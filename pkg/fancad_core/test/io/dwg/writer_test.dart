@@ -10,13 +10,12 @@ import 'package:test/test.dart';
 
 void main() {
   group('R2000 writer', () {
-    test('writes an empty drawing the reader can open', () {
-      final bytes = const R2000Writer().writeEmpty();
+    test('the seed library is a valid empty R2000 drawing', () {
+      final bytes = const R2000Writer().writeEmptyTemplate();
       expect(DwgReader.supportsBytes(bytes), isTrue);
 
       final drawing = DwgReader.readBytes(bytes);
       expect(drawing.version, 2000);
-      expect(drawing.objectCount, 0);
       expect(drawing.entities, isEmpty);
     });
 
