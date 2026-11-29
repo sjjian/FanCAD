@@ -130,7 +130,11 @@ extension on DwgReader {
         final numMore = typeName == 'DIMSTYLE_CONTROL' && _version >= 2000
             ? br.rc()
             : 0;
-        final h = numEntries > 0 || numMore > 0 ? openHandles() : null;
+        // BLOCK_CONTROL always carries the model/paper space handles, even
+        // when there are no user blocks in `entries`.
+        final h = numEntries > 0 || numMore > 0 || typeName == 'BLOCK_CONTROL'
+            ? openHandles()
+            : null;
         final entries = <int>[];
         final extra = <String, Object?>{};
         if (h != null) {
