@@ -116,6 +116,7 @@ final class R11Reader {
   /// consumes exactly its fields, and the declared entity count stops the
   /// walk.
   DwgDrawing _decodeR14() {
+    _readR14HeaderVariables();
     if (_layers.isEmpty) {
       _layers[1] = const DwgLayer(
         handle: 1,
@@ -621,6 +622,132 @@ final class R11Reader {
       // Same.
     }
     _headerVariables = {..._headerVariables, ...tail};
+  }
+
+  /// Reads the R1.4 header variables.
+  ///
+  /// R1.4 uses the same byte-aligned fields as R2.x up to `CLAYER`, but the
+  /// point-unit vectors store only their X component, the CECOLOR follows as
+  /// one RS, and a fixed 128-entry layer-colour vector sits before the
+  /// dimension arrow. The stream stops after `FILLETRAD`.
+  void _readR14HeaderVariables() {
+    final bytes = ByteData.sublistView(_data);
+    var at = 0x0c;
+    bool fits(int count) => at + count <= _data.length;
+    void skip(int count) {
+      if (!fits(count)) throw const _SkipEntity();
+      at += count;
+    }
+
+    List<double> p3() {
+      if (!fits(24)) throw const _SkipEntity();
+      final values = [
+        bytes.getFloat64(at, Endian.little),
+        bytes.getFloat64(at + 8, Endian.little),
+        bytes.getFloat64(at + 16, Endian.little),
+      ];
+      at += 24;
+      return values;
+    }
+
+    List<double> p2() {
+      if (!fits(16)) throw const _SkipEntity();
+      final values = [
+        bytes.getFloat64(at, Endian.little),
+        bytes.getFloat64(at + 8, Endian.little),
+      ];
+      at += 16;
+      return values;
+    }
+
+    double rd() {
+      if (!fits(8)) throw const _SkipEntity();
+      final value = bytes.getFloat64(at, Endian.little);
+      at += 8;
+      return value;
+    }
+
+    int rs() {
+      if (!fits(2)) throw const _SkipEntity();
+      final value = bytes.getUint16(at, Endian.little);
+      at += 2;
+      return value;
+    }
+
+    try {
+      final insbase = p3();
+      final dwgSize = bytes.getUint32(at, Endian.little);
+      at += 4;
+      final numEntities = bytes.getUint16(at, Endian.little);
+      at += 2;
+      final extmin = p3();
+      final extmax = p3();
+      final limmin = p2();
+      final limmax = p2();
+      final viewCenter = p3();
+      final viewSize = rd();
+      final snapMode = rs();
+      final snapUnitX = rd();
+      final gridMode = rs();
+      final gridUnitX = rd();
+      final orthoMode = rs();
+      final regenMode = rs();
+      final fillMode = rs();
+      final textSize = rd();
+      final traceWidth = rd();
+      final currentLayer = rs();
+      final currentColor = rs();
+      skip(128 * 2); // layer_colors, one RS per layer
+      final dimArrow = rd();
+      final aspectRatio = rd();
+      final units = rs();
+      final precision = rs();
+      final dimTol = rs();
+      final dimLim = rs();
+      final axisMode = rs();
+      final axisUnit = p2();
+      final sketchInc = rd();
+      final filletRadius = rd();
+      _headerVariables = {
+        'INSBASE': insbase,
+        'dwg_size': dwgSize,
+        'numentities': numEntities,
+        'EXTMIN': extmin,
+        'EXTMAX': extmax,
+        'LIMMIN': limmin,
+        'LIMMAX': limmax,
+        'VIEWCTR': viewCenter,
+        'VIEWSIZE': viewSize,
+        'SNAPMODE': snapMode,
+        // Before R2.0 only the X component is stored; the Y defaults match
+        // the reference decoder's initialized header.
+        'SNAPUNIT': [snapUnitX, 1.0],
+        'GRIDMODE': gridMode,
+        'GRIDUNIT': [gridUnitX, 0.0],
+        'ORTHOMODE': orthoMode,
+        'REGENMODE': regenMode,
+        'FILLMODE': fillMode,
+        'TEXTSIZE': textSize,
+        'TRACEWID': traceWidth,
+        // The synthetic layer handles are index+1.
+        'CLAYER': [2, currentLayer + 1],
+        'CECOLOR': currentColor,
+        'DIMARROW': dimArrow,
+        'aspect_ratio': aspectRatio,
+        'LUNITS': units,
+        'LUPREC': precision,
+        'DIMTOL': dimTol,
+        'DIMLIM': dimLim,
+        'AXISMODE': axisMode,
+        'AXISUNIT': axisUnit,
+        'SKETCHINC': sketchInc,
+        'FILLETRAD': filletRadius,
+      };
+    } on _SkipEntity {
+      // A truncated header keeps the drawing usable with default settings.
+    } on RangeError {
+      // Same.
+    }
   }
 
   /// Builds the single dimension style a pre-R13 drawing stores in its header.

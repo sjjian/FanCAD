@@ -84,6 +84,29 @@ Uint8List _r14File() {
   const lineSize = 2 + 2 + 16 + 16;
   bytes.setUint32(0x24, entityStart + lineSize, Endian.little); // dwg_size
   bytes.setUint16(0x28, 1, Endian.little); // numentities
+  const headerDoubles = {
+    42: 1.0, // EXTMIN.x
+    50: 2.0, // EXTMIN.y
+    66: 4.0, // EXTMAX.x
+    74: 5.0, // EXTMAX.y
+    156: 1.0, // SNAPUNIT.x
+    180: 0.75, // TEXTSIZE
+    188: 0.2, // TRACEWID
+    464: 1.3, // aspect_ratio
+    482: 0.0, // AXISUNIT.x
+    490: 0.25, // AXISUNIT.y
+    498: 0.1, // SKETCHINC
+    506: 0.5, // FILLETRAD
+  };
+  headerDoubles.forEach(
+    (at, value) => bytes.setFloat64(at, value, Endian.little),
+  );
+  bytes.setUint16(196, 0, Endian.little); // CLAYER index
+  bytes.setUint16(198, 7, Endian.little); // CECOLOR
+  bytes.setUint16(472, 2, Endian.little); // LUNITS
+  bytes.setUint16(474, 4, Endian.little); // LUPREC
+  bytes.setUint16(476, 1, Endian.little); // DIMTOL
+  bytes.setUint16(478, 1, Endian.little); // DIMLIM
   bytes.setUint16(entityStart, 1, Endian.little); // LINE
   bytes.setUint16(entityStart + 2, 1, Endian.little); // layer 1
   const doubles = [2.0, 3.0, 3.0, 4.0];
@@ -300,6 +323,25 @@ void main() {
     expect(header['TEXTSIZE'], 0.3);
     expect(header['CLAYER'], [8, 1]);
     expect(drawing.entities.single.typeName, 'LINE');
+  });
+
+  test('AC1.40 reads its header variables', () {
+    final header = R11Reader.read(_r14File()).headerVariables;
+    expect(header['EXTMIN'], [1.0, 2.0, 0.0]);
+    expect(header['EXTMAX'], [4.0, 5.0, 0.0]);
+    expect(header['TEXTSIZE'], 0.75);
+    expect(header['TRACEWID'], 0.2);
+    expect(header['CLAYER'], [2, 1]);
+    expect(header['CECOLOR'], 7);
+    expect(header['SNAPUNIT'], [1.0, 1.0]);
+    expect(header['GRIDUNIT'], [0.0, 0.0]);
+    expect(header['LUNITS'], 2);
+    expect(header['LUPREC'], 4);
+    expect(header['DIMTOL'], 1);
+    expect(header['AXISUNIT'], [0.0, 0.25]);
+    expect(header['SKETCHINC'], 0.1);
+    expect(header['FILLETRAD'], 0.5);
+    expect(header['numentities'], 1);
   });
 
   test('AC1.40 reads the RS-typed entity stream without record sizes', () {
