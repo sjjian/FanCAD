@@ -71,8 +71,30 @@ final class ShapeEntity extends CadEntity {
 
   @override
   void emit(EmitContext context, GeometrySink sink) {
-    // Without the SHX glyph there is nothing meaningful to draw. Drawing a
-    // box or the shape number would claim geometry the file does not have.
+    if (size <= 0) return;
+    final def = context.styles.textStyle(styleName);
+    final font = context.shxFonts.lookup(def.fontFamily);
+    final glyph = font?.glyphs[shapeNumber];
+    if (glyph == null) return;
+    final strokes = font!.layoutGlyph(
+      glyph,
+      origin: position,
+      height: size,
+      rotation: rotation,
+      widthFactor: widthFactor * def.widthFactor,
+      obliqueAngle: obliqueAngle,
+    );
+    if (strokes.isEmpty) return;
+    final style = context.styleFor(props);
+    for (final stroke in strokes) {
+      if (stroke.length < 2) continue;
+      final xy = Float64List(stroke.length * 2);
+      for (var i = 0; i < stroke.length; i++) {
+        xy[i * 2] = stroke[i].x;
+        xy[i * 2 + 1] = stroke[i].y;
+      }
+      sink.polyline(context.applyBuffer(xy), style);
+    }
   }
 
   @override

@@ -45,6 +45,11 @@ class ShxFont {
 
   bool get isEmpty => glyphs.isEmpty;
 
+  /// A shape file (as opposed to a text unifont). Shape definitions are
+  /// already in shape units, so a SHAPE's size scales them directly instead
+  /// of dividing by the unifont's capital-height metric.
+  bool get isShapeFile => header.toLowerCase().contains('shapes');
+
   ShxGlyph? glyph(int code) => glyphs[code] ?? glyphs[code & 0xFF];
 
   /// Strokes [text] at [origin], scaled so a capital A is about [height] tall.
@@ -56,8 +61,6 @@ class ShxFont {
     double widthFactor = 1,
   }) {
     final scale = above == 0 ? height : height / above;
-    final cos = math.cos(rotation);
-    final sin = math.sin(rotation);
     final polylines = <List<Vec2>>[];
     var cursor = 0.0;
 
@@ -67,34 +70,68 @@ class ShxFont {
         cursor += height * 0.6 * widthFactor;
         continue;
       }
-      var pen = Vec2.zero();
-      var current = <Vec2>[];
+      final start = origin + Vec2(cursor * scale, 0).rotated(rotation);
+      polylines.addAll(
+        layoutGlyph(
+          glyph,
+          origin: start,
+          height: height,
+          rotation: rotation,
+          widthFactor: widthFactor,
+        ),
+      );
       var maxX = 0.0;
       for (final command in glyph.commands) {
-        pen = command.to;
-        if (pen.x > maxX) maxX = pen.x;
-        final world = Vec2(
-          origin.x +
-              (cursor + pen.x * widthFactor) * scale * cos -
-              pen.y * scale * sin,
-          origin.y +
-              (cursor + pen.x * widthFactor) * scale * sin +
-              pen.y * scale * cos,
-        );
-        if (command.penDown) {
-          if (current.isEmpty) {
-            final previous = glyph.commands.isEmpty ? origin : world;
-            current.add(previous);
-          }
-          current.add(world);
-        } else {
-          if (current.length >= 2) polylines.add(current);
-          current = [world];
-        }
+        if (command.to.x > maxX) maxX = command.to.x;
       }
-      if (current.length >= 2) polylines.add(current);
       cursor += (maxX == 0 ? above : maxX) * widthFactor;
     }
+    return polylines;
+  }
+
+  /// Strokes one glyph. A SHAPE entity uses this directly: its `shapeNumber`
+  /// selects a glyph from a shape file, not a character from a text run.
+  List<List<Vec2>> layoutGlyph(
+    ShxGlyph glyph, {
+    required Vec2 origin,
+    required double height,
+    double rotation = 0,
+    double widthFactor = 1,
+    double obliqueAngle = 0,
+  }) {
+    if (height <= 0) return const [];
+    final scale = isShapeFile
+        ? height
+        : (above == 0 ? height : height / above);
+    final cos = math.cos(rotation);
+    final sin = math.sin(rotation);
+    final shear = math.tan(obliqueAngle);
+    Vec2 world(Vec2 point) {
+      final x = point.x * widthFactor + point.y * shear;
+      final y = point.y;
+      return Vec2(
+        origin.x + (x * cos - y * sin) * scale,
+        origin.y + (x * sin + y * cos) * scale,
+      );
+    }
+
+    final polylines = <List<Vec2>>[];
+    var current = <Vec2>[];
+    var pen = Vec2.zero();
+    for (final command in glyph.commands) {
+      final from = pen;
+      pen = command.to;
+      if (command.penDown) {
+        if (current.isEmpty) current.add(world(from));
+        current.add(world(pen));
+      } else if (current.length >= 2) {
+        polylines.add(current);
+        current = <Vec2>[];
+      } else {
+        current = <Vec2>[];
+      }
+    }
+    if (current.length >= 2) polylines.add(current);
     return polylines;
   }
 
