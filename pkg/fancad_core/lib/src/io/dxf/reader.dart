@@ -15,6 +15,7 @@ import '../../model/entity/text_alignment.dart';
 import '../../model/style.dart';
 import '../acis_sat.dart';
 import '../ocs.dart';
+import '../text_codepage.dart';
 
 /// Reads ASCII DXF into a [DrawingData].
 ///
@@ -26,7 +27,85 @@ class DxfReader {
   const DxfReader();
 
   Future<DrawingData> readFile(String path) async {
-    return readString(await File(path).readAsString());
+    return readString(_decodeFile(await File(path).readAsBytes()));
+  }
+
+  /// Decodes a DXF file using its declared version and codepage.
+  ///
+  /// R2007+ DXF is UTF-8 by specification. Older files are encoded with
+  /// `$DWGCODEPAGE`; a file that declares neither is probed as UTF-8, then
+  /// GBK, then Latin-1.
+  static String _decodeFile(Uint8List bytes) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xef &&
+        bytes[1] == 0xbb &&
+        bytes[2] == 0xbf) {
+      return utf8.decode(bytes.sublist(3));
+    }
+    final version = _headerValue(bytes, r'$ACADVER');
+    if (version != null && _isUtf8Version(version)) {
+      try {
+        return utf8.decode(bytes);
+      } on FormatException {
+        // A mislabelled legacy file: fall through to its codepage.
+      }
+    }
+    final codePage = _headerValue(bytes, r'$DWGCODEPAGE');
+    if (codePage != null) {
+      return decodeTextCodepage(bytes, _codepageOf(codePage));
+    }
+    return decodeTextCodepageAuto(bytes);
+  }
+
+  static bool _isUtf8Version(String version) => switch (version.trim()) {
+    'AC1021' || 'AC1024' || 'AC1027' || 'AC1032' => true,
+    _ => false,
+  };
+
+  static int _codepageOf(String value) {
+    final normalized = value.trim().toUpperCase().replaceAll('-', '_');
+    return switch (normalized) {
+      'ANSI_936' || 'CP936' || 'GBK' || 'GB2312' => 39,
+      _ => 0,
+    };
+  }
+
+  /// Reads an ASCII header value that follows its `9/$NAME` marker.
+  static String? _headerValue(Uint8List bytes, String name) {
+    final marker = _indexOfAscii(bytes, name);
+    if (marker < 0) return null;
+    final markerLineEnd = _indexOfByte(bytes, 0x0a, marker);
+    if (markerLineEnd < 0) return null;
+    final valueLineEnd = _indexOfByte(bytes, 0x0a, markerLineEnd + 1);
+    if (valueLineEnd < 0) return null;
+    var end = _indexOfByte(bytes, 0x0a, valueLineEnd + 1);
+    if (end < 0) end = bytes.length;
+    final value = latin1
+        .decode(Uint8List.sublistView(bytes, valueLineEnd + 1, end))
+        .trim();
+    return value.isEmpty ? null : value;
+  }
+
+  static int _indexOfAscii(Uint8List data, String needle) {
+    if (needle.isEmpty) return 0;
+    final first = needle.codeUnitAt(0);
+    final limit = data.length - needle.length;
+    outer:
+    for (var i = 0; i <= limit; i++) {
+      if (data[i] != first) continue;
+      for (var j = 1; j < needle.length; j++) {
+        if (data[i + j] != needle.codeUnitAt(j)) continue outer;
+      }
+      return i;
+    }
+    return -1;
+  }
+
+  static int _indexOfByte(Uint8List data, int byte, int start) {
+    for (var i = start; i < data.length; i++) {
+      if (data[i] == byte) return i;
+    }
+    return -1;
   }
 
   DrawingData readString(String text) {
@@ -117,7 +196,21 @@ class DxfReader {
         continue;
       }
       if (section == 'ENTITIES' || section == 'BLOCKS') {
-        final entity = _decode(type, scan.collectPairs(), nextId++);
+        if (type == 'POLYLINE') {
+          final entity = _readPolyline(scan, nextId++);
+          if (entity != null) addEntity(entity);
+          continue;
+        }
+        var entity = _decode(type, scan.collectPairs(), nextId++);
+        if (entity is InsertEntity) {
+          final attributes = _readAttributes(scan);
+          if (attributes.isNotEmpty) {
+            entity = entity.withAttributes({
+              ...entity.attributes,
+              ...attributes,
+            });
+          }
+        }
         if (entity != null) addEntity(entity);
       }
     }
@@ -513,6 +606,102 @@ class DxfReader {
     return bakeOcs(entity, _extrusion({for (final (c, v) in pairs) c: v}));
   }
 
+  /// Consumes the ATTRIB records that follow an INSERT, up to SEQEND.
+  ///
+  /// Old-style polyline VERTEX records and INSERT attributes are sub-records,
+  /// not independent entities. Folding them into their owner here keeps the
+  /// main scan a single group-0 dispatch loop.
+  static Map<String, String> _readAttributes(_Scan scan) {
+    final attributes = <String, String>{};
+    while (true) {
+      final pair = scan.next();
+      if (pair == null) break;
+      if (pair.code != 0) {
+        scan.push(pair);
+        break;
+      }
+      if (pair.value == 'ATTRIB') {
+        final values = scan.collectMap();
+        final tag = values[2];
+        if (tag != null && tag.isNotEmpty) {
+          attributes[tag] = values[1] ?? '';
+        }
+        continue;
+      }
+      if (pair.value == 'SEQEND') {
+        scan.collectPairs();
+        break;
+      }
+      scan.push(pair);
+      break;
+    }
+    return attributes;
+  }
+
+  /// Reads an old-style POLYLINE and its VERTEX records.
+  ///
+  /// LWPOLYLINE stores vertices inline; R12 and earlier use a header record
+  /// followed by VERTEX entities and a SEQEND. Polyface meshes store face
+  /// indices rather than coordinates and have no model counterpart, so they
+  /// are consumed but not turned into a polyline.
+  static CadEntity? _readPolyline(_Scan scan, int id) {
+    final values = scan.collectMap();
+    final props = _propsOf(values);
+    final flags = int.tryParse(values[70] ?? '0') ?? 0;
+    final mesh = (flags & (16 | 64)) != 0;
+    final buffer = <double>[];
+    while (true) {
+      final pair = scan.next();
+      if (pair == null) break;
+      if (pair.code != 0) {
+        scan.push(pair);
+        break;
+      }
+      if (pair.value == 'VERTEX') {
+        final vertex = scan.collectMap();
+        if (!mesh) {
+          buffer
+            ..add(double.tryParse(vertex[10] ?? '') ?? 0)
+            ..add(double.tryParse(vertex[20] ?? '') ?? 0)
+            ..add(double.tryParse(vertex[42] ?? '') ?? 0);
+        }
+        continue;
+      }
+      if (pair.value == 'SEQEND') {
+        scan.collectPairs();
+        break;
+      }
+      scan.push(pair);
+      break;
+    }
+    if (buffer.isEmpty) return null;
+    final polyline = PolylineEntity(
+      id: id,
+      props: props,
+      vertices: Float64List.fromList(buffer),
+      closed: flags & 1 != 0,
+      constantWidth: double.tryParse(values[43] ?? '') ?? 0,
+    );
+    return bakeOcs(polyline, _extrusion(values));
+  }
+
+  /// The common attributes shared by every decoded entity.
+  static EntityProps _propsOf(Map<int, String> v) => EntityProps(
+    layer: v[8] ?? '0',
+    color: v.containsKey(420)
+        ? CadColor.rgb(int.tryParse(v[420]!) ?? 0)
+        : v.containsKey(62)
+        ? CadColor.indexed(int.tryParse(v[62]!) ?? 256)
+        : const CadColor.byLayer(),
+    lineType: v[6] ?? 'ByLayer',
+    lineWeight: v.containsKey(370)
+        ? int.tryParse(v[370]!) ?? LineWeight.byLayer
+        : LineWeight.byLayer,
+    lineTypeScale: v.containsKey(48) ? double.tryParse(v[48]!) ?? 1 : 1,
+    transparency: _transparencyFromDxf(v[440]),
+    visible: (int.tryParse(v[60] ?? '0') ?? 0) == 0,
+  );
+
   /// The entity as the file wrote it, still in its OCS.
   static CadEntity? _decodeInOcs(
     String type,
@@ -536,21 +725,7 @@ class DxfReader {
       }
     }
 
-    final props = EntityProps(
-      layer: v[8] ?? '0',
-      color: v.containsKey(420)
-          ? CadColor.rgb(int.tryParse(v[420]!) ?? 0)
-          : v.containsKey(62)
-          ? CadColor.indexed(int.tryParse(v[62]!) ?? 256)
-          : const CadColor.byLayer(),
-      lineType: v[6] ?? 'ByLayer',
-      lineWeight: v.containsKey(370)
-          ? int.tryParse(v[370]!) ?? LineWeight.byLayer
-          : LineWeight.byLayer,
-      lineTypeScale: v.containsKey(48) ? double.tryParse(v[48]!) ?? 1 : 1,
-      transparency: _transparencyFromDxf(v[440]),
-      visible: (int.tryParse(v[60] ?? '0') ?? 0) == 0,
-    );
+    final props = _propsOf(v);
     double n(int code, [double fallback = 0]) =>
         double.tryParse(v[code] ?? '') ?? fallback;
     Vec2 xy(int xCode, int yCode) => Vec2(n(xCode), n(yCode));
@@ -757,20 +932,56 @@ class DxfReader {
           direction: Vec2(n(11, 1), n(21)),
         );
       case 'DIMENSION':
+        final dimensionType = int.tryParse(v[70] ?? '0') ?? 0;
+        final family = dimensionType & 0x0F;
+        Vec2? groupPoint(int code) =>
+            (v.containsKey(code) || v.containsKey(code + 10))
+            ? Vec2(n(code), n(code + 10))
+            : null;
+        final p10 = groupPoint(10);
+        final p13 = groupPoint(13);
+        final p14 = groupPoint(14);
+        final p15 = groupPoint(15);
+        final points = <Vec2>[];
+        void add(Vec2? point) {
+          if (point != null) points.add(point);
+        }
+        switch (family) {
+          case 2:
+            // xline1 start/end, xline2 start, arc definition point.
+            add(p13);
+            add(p14);
+            add(p15);
+            add(p10);
+          case 5:
+            // DWG order: arc point, xline1, xline2, angle vertex.
+            add(p10);
+            add(p13);
+            add(p14);
+            add(p15);
+          case 3 || 4:
+            // Diameter/radius: centre and definition point on the circle.
+            add(p15);
+            add(p10);
+          default:
+            // Linear, aligned and ordinate: first origin, second origin,
+            // dimension line definition point.
+            add(p13);
+            add(p14);
+            add(p10);
+        }
         return DimensionEntity(
           id: id,
           props: props,
           blockName: v[2] ?? '',
-          textPosition: Vec2(n(10), n(20)),
-          definitionPoints: [
-            if (v.containsKey(13) || v.containsKey(23)) Vec2(n(13), n(23)),
-            if (v.containsKey(14) || v.containsKey(24)) Vec2(n(14), n(24)),
-            if (v.containsKey(15) || v.containsKey(25)) Vec2(n(15), n(25)),
-          ],
+          textPosition: v.containsKey(11)
+              ? Vec2(n(11), n(21))
+              : (p10 ?? Vec2.zero()),
+          definitionPoints: points,
           measurement: n(42),
           overrideText: v[1] ?? '',
           styleName: v[3] ?? 'Standard',
-          dimensionType: int.tryParse(v[70] ?? '0') ?? 0,
+          dimensionType: dimensionType,
         );
       case 'SPLINE':
         return _spline(id, props, pairs, v);

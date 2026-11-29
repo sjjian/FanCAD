@@ -21,8 +21,8 @@ class SpatialIndex {
   final Set<int> _removed = {};
 
   /// Entries no window query can return, because their box is empty or not
-  /// finite. A POINT has a zero-size box but can still be on screen, so a
-  /// caller that emits only query hits has to emit these as well.
+  /// finite. A zero-size box (a POINT) is still indexable and a window that
+  /// contains it matches normally.
   final Set<int> _unplaced = {};
 
   _Node? _root;

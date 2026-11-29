@@ -12,6 +12,7 @@ import 'r2000_dictionary.dart';
 import 'r2000_dictionaryvar.dart';
 import 'r2000_dimstyle.dart';
 import 'r2000_group.dart';
+import 'r2000_header_writer.dart';
 import 'r2000_imagedef_reactor.dart';
 import 'r2000_layer.dart';
 import 'r2000_layout.dart';
@@ -115,10 +116,22 @@ final class R2000WriteItem {
     this.columnSpacing = 0,
     this.rowSpacing = 0,
     this.frozenLayers = const [],
+    this.sourceId,
   });
+
+  /// Document entity id this item came from. Groups reference entities by
+  /// document id, but the writer allocates fresh DWG handles.
+  final int? sourceId;
 
   /// MINSERT writes the same data as INSERT plus a rectangular array.
   bool get isArray => columnCount > 1 || rowCount > 1;
+
+  R2000WriteItem withSourceId(int id) => withAppearance(
+    colorIndex: colorIndex,
+    visible: visible,
+    lineWeight: lineWeight,
+    sourceId: id,
+  );
 
   R2000WriteItem withLayer(String layer) => withAppearance(
     layer: layer,
@@ -142,6 +155,7 @@ final class R2000WriteItem {
     String? textStyle,
     String? dimStyle,
     String? mleaderStyle,
+    int? sourceId,
   }) => R2000WriteItem(
     kind,
     values,
@@ -170,6 +184,7 @@ final class R2000WriteItem {
     columnSpacing: columnSpacing,
     rowSpacing: rowSpacing,
     frozenLayers: frozenLayers,
+    sourceId: sourceId ?? this.sourceId,
   );
 
   factory R2000WriteItem.line(double x1, double y1, double x2, double y2) =>
@@ -692,6 +707,7 @@ final class R2000Appender {
     Map<String, (double, double)> blockBasePoints = const {},
     Uint8List? template,
     Uint8List? headerSection,
+    Map<String, Object?>? headerValues,
   }) {
     final source = template ?? const R2000Writer().writeEmptyTemplate();
     final out = Uint8List.fromList(source);
@@ -699,11 +715,10 @@ final class R2000Appender {
     R2000WriteItem applyLayer(R2000WriteItem item) =>
         layer == null ? item : item.withLayer(layer);
     final resolved = [for (final item in items) applyLayer(item)];
-    final paperItems = [
+    final resolvedPaper = [
       for (final entry in paperLayouts)
         for (final item in entry.items) applyLayer(item),
     ];
-    final resolvedPaper = paperItems;
     final blockNames = blocks.keys.toList()..sort();
     final blockItems = <String, List<R2000WriteItem>>{
       for (final name in blockNames)
@@ -1049,6 +1064,18 @@ final class R2000Appender {
       }
     }
     final modelGroups = _planGroups(resolved, maxHandle + 1);
+    final entityHandleById = <int, int>{};
+    void rememberHandles(
+      List<R2000WriteItem> items,
+      List<_HandleGroup> groups,
+    ) {
+      for (var i = 0; i < items.length && i < groups.length; i++) {
+        final id = items[i].sourceId;
+        if (id != null && id > 0) entityHandleById[id] = groups[i].main;
+      }
+    }
+
+    rememberHandles(resolved, modelGroups.groups);
     final paperPlans =
         <
           ({
@@ -1062,6 +1089,7 @@ final class R2000Appender {
       final plannedItems = [for (final item in spec.items) applyLayer(item)];
       final planned = _planGroups(plannedItems, nextHandle);
       paperPlans.add((spec: spec, items: plannedItems, groups: planned.groups));
+      rememberHandles(plannedItems, planned.groups);
       nextHandle = planned.next;
     }
     final imageDefHandles = <String, int>{};
@@ -1114,6 +1142,7 @@ final class R2000Appender {
       final planned = _planGroups(blockItems[name]!, nextHandle);
       nextHandle = planned.next;
       blockHandles[name] = header;
+      rememberHandles(blockItems[name]!, planned.groups);
       blockPlans.add((
         name: name,
         header: header,
@@ -1496,7 +1525,8 @@ final class R2000Appender {
 
     if (layoutDictionary != null &&
         rootDictionary != null &&
-        modelLayoutHandle != null) {
+        modelLayoutHandle != null &&
+        paperBlockPlans.isNotEmpty) {
       final items = <String, int>{'Model': modelLayoutHandle};
       for (var i = 0; i < paperBlockPlans.length; i++) {
         items[paperNames[i]] = paperBlockPlans[i].layoutHandle;
@@ -1524,7 +1554,7 @@ final class R2000Appender {
           name: group.name,
           unnamed: group.unnamed,
           selectable: group.selectable,
-          entities: group.entityIds,
+          entities: [for (final id in group.entityIds) ?entityHandleById[id]],
         ),
       );
       appendedHandles.add(handle);
@@ -2202,9 +2232,19 @@ final class R2000Appender {
     final headerRef = layout.sections.firstWhere(
       (section) => section.number == 0,
     );
-    final headerBytes =
-        headerSection ??
-        out.sublist(headerRef.address, headerRef.address + headerRef.size);
+    final headerBytes = headerValues != null
+        // Handles are allocated by this call, so HANDSEED can only be filled
+        // here: every object above the template's seed handle (44) needs a
+        // free next-handle value.
+        ? encodeR2000HeaderSection(source, {
+            ...headerValues,
+            'HANDSEED': [0, nextHandle],
+          })
+        : headerSection ??
+              out.sublist(
+                headerRef.address,
+                headerRef.address + headerRef.size,
+              );
     return assembleR2000Container(
       source: out,
       layout: layout,
@@ -2310,7 +2350,6 @@ final class R2000Appender {
     int imageClass = 0,
     int mleaderClass = 0,
     int wipeoutClass = 0,
-    int entmode = 2,
     int? owner,
     Map<String, int> blockHandles = const {},
     Map<String, int> imageDefHandles = const {},
@@ -2328,7 +2367,6 @@ final class R2000Appender {
         layerHandle,
         layout,
         owner: owner,
-        entmode: entmode,
         typeCode: item.kind == R2000Kind.image
             ? imageClass
             : item.kind == R2000Kind.mleader
@@ -3215,6 +3253,7 @@ final class R2000Appender {
         point(1);
         tail.bd(0); // leader length
       case 5: // angular, three points
+        // The model keeps the DWG order: def, xline1, xline2, center.
         point(0);
         point(1);
         point(2);

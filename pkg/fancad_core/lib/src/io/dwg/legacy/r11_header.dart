@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-/// The fixed header of an R10/R11/R12 (AC1006/AC1009) DWG.
+/// The fixed header of an R1.4-R12 (AC1.40–AC1009) DWG.
 ///
 /// Pre-R13 files are not the R13+ object-map format. They start with this
 /// header, a table of section headers and a run of entities rather than a
@@ -26,10 +26,11 @@ class R11Header {
     this.declaredEntityCount = -1,
   });
 
-  /// `AC1006` (R10) or `AC1009` (R11/R12).
+  /// `AC1.40`, `AC1003`, `AC2.10`, `AC1004`, `AC1006` or `AC1009`.
   final String magic;
 
-  /// 10 for AC1006, 11 for AC1009.
+  /// 1 for AC1.40, 2 for AC1003, 3 for AC2.10, 9 for AC1004, 10 for AC1006
+  /// and 11 for AC1009.
   final int version;
   final int maintRelease;
   final int zeroOneOrThree;

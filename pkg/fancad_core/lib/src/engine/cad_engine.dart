@@ -136,10 +136,8 @@ final class CadEngine {
   Future<SaveResult> save(String path, {String? format}) async {
     var target = path;
     final wanted = format?.trim().toLowerCase().replaceFirst('.', '');
-    if (wanted != null &&
-        wanted.isNotEmpty &&
-        !target.toLowerCase().endsWith('.$wanted')) {
-      target = '$target.$wanted';
+    if (wanted != null && wanted.isNotEmpty) {
+      target = _withExtension(target, wanted);
     }
     final saved = await _files.save(target, _session.document);
     markSaved(saved.path);
@@ -254,4 +252,15 @@ final class AdvancedCadEngine {
 /// First-party view of the mutable session behind a [CadEngine].
 extension CadEngineAdvanced on CadEngine {
   DocumentSession get session => _session;
+}
+
+/// Replaces the last path segment's extension instead of appending a second
+/// one: `save('plan.dwg', format: 'dxf')` writes `plan.dxf`.
+String _withExtension(String path, String extension) {
+  final slash = path.lastIndexOf('/');
+  final back = path.lastIndexOf(r'\');
+  final nameStart = (slash > back ? slash : back) + 1;
+  final dot = path.lastIndexOf('.');
+  if (dot > nameStart) return '${path.substring(0, dot)}.$extension';
+  return '$path.$extension';
 }

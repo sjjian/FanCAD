@@ -29,17 +29,23 @@ void main() {
     expect(File(path).readAsStringSync(), contains(r'$ACADVER'));
   });
 
-  test(
-    'an acadVer override lands in the header instead of the R2000 default',
-    () {
-      final dxf = const DxfWriter().writeString(
-        CadDocument(),
-        acadVer: 'AC1032',
-      );
-      expect(dxf, contains('AC1032'));
-      expect(dxf, isNot(contains('AC1015')));
-    },
-  );
+  test('an acadVer override lands in the header instead of the default', () {
+    final dxf = const DxfWriter().writeString(CadDocument(), acadVer: 'AC1032');
+    expect(dxf, contains('AC1032'));
+    expect(dxf, isNot(contains('AC1015')));
+  });
+
+  test('the default writer declares UTF-8 DXF', () {
+    final dxf = const DxfWriter().writeString(
+      drawing(
+        entities: const [
+          TextEntity(id: 0, position: Vec2.zero(), content: '中文', height: 2.5),
+        ],
+      ),
+    );
+    expect(dxf, contains('AC1021'));
+    expect(dxf, contains('中文'));
+  });
 
   eachCase(
     [
@@ -433,6 +439,54 @@ void main() {
     expect(dim.definitionPoints[0], const Vec2(0, 0));
     expect(dim.definitionPoints[1], const Vec2(10, 0));
     expect(dim.definitionPoints[2], const Vec2(5, 4));
+  });
+
+  test('a radius dimension keeps its centre and chord through DXF', () {
+    const points = [Vec2(10, 10), Vec2(20, 10)];
+    final original = drawing(
+      entities: const [
+        DimensionEntity(
+          id: 0,
+          dimensionType: 4,
+          definitionPoints: points,
+          textPosition: Vec2(20, 10),
+          measurement: 10,
+        ),
+      ],
+    );
+
+    final restored = CadDocument.fromData(
+      const DxfReader().readString(const DxfWriter().writeString(original)),
+    );
+    final dim = restored.entities.whereType<DimensionEntity>().single;
+    expect(dim.definitionPoints, points);
+  });
+
+  test('a four-point angular dimension keeps its centre through DXF', () {
+    const points = [
+      Vec2(5, 5), // arc definition point
+      Vec2(10, 0), // xline1
+      Vec2(0, 10), // xline2
+      Vec2.zero(), // angle vertex
+    ];
+    final original = drawing(
+      entities: const [
+        DimensionEntity(
+          id: 0,
+          dimensionType: 5,
+          definitionPoints: points,
+          textPosition: Vec2(4, 4),
+          measurement: 90,
+        ),
+      ],
+    );
+
+    final restored = CadDocument.fromData(
+      const DxfReader().readString(const DxfWriter().writeString(original)),
+    );
+    final dim = restored.entities.whereType<DimensionEntity>().single;
+    expect(dim.definitionPoints, points);
+    expect(dim.textPosition, const Vec2(4, 4));
   });
 
   test('the current text style round-trips through DXF', () {

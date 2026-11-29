@@ -41,6 +41,70 @@ class DrawingData {
 
   final String modelSpaceBlockName;
 
+  /// Replaces every persisted field except [modelSpaceBlockName] with a copy
+  /// of [source].
+  ///
+  /// [CadDocument.fromData] wraps a file read, and the engine must not depend
+  /// on callers remembering each table. Keeping the copy here means a new
+  /// table is added in one place instead of being silently dropped on open.
+  void copyFrom(DrawingData source) {
+    if (identical(this, source)) return;
+    _entities
+      ..clear()
+      ..addAll(source._entities);
+    _layers
+      ..clear()
+      ..addAll(source._layers);
+    _lineTypes
+      ..clear()
+      ..addAll(source._lineTypes);
+    _textStyles
+      ..clear()
+      ..addAll(source._textStyles);
+    _dimStyles
+      ..clear()
+      ..addAll(source._dimStyles);
+    _groups
+      ..clear()
+      ..addAll(source._groups);
+    _mlineStyles
+      ..clear()
+      ..addAll(source._mlineStyles);
+    _plotSettings
+      ..clear()
+      ..addAll(source._plotSettings);
+    _scales
+      ..clear()
+      ..addAll(source._scales);
+    _dictionaryVars
+      ..clear()
+      ..addAll(source._dictionaryVars);
+    _mleaderStyles
+      ..clear()
+      ..addAll(source._mleaderStyles);
+    _visualStyles
+      ..clear()
+      ..addAll(source._visualStyles);
+    _materials
+      ..clear()
+      ..addAll(source._materials);
+    _rasterVariables = source._rasterVariables;
+    _wipeoutVariables = source._wipeoutVariables;
+    _blocks
+      ..clear()
+      ..addAll(source._blocks);
+    _layouts
+      ..clear()
+      ..addAll(source._layouts);
+    _headerVariables
+      ..clear()
+      ..addAll(source._headerVariables);
+    _nextId = source._nextId;
+    currentLayer = source.currentLayer;
+    currentDimStyle = source.currentDimStyle;
+    currentTextStyle = source.currentTextStyle;
+  }
+
   final Map<int, CadEntity> _entities = {};
   final Map<String, LayerDef> _layers = {};
   final Map<String, LineTypeDef> _lineTypes = {};
@@ -458,6 +522,20 @@ class _DataBlockLookup implements BlockLookup {
         final entity = data.entity(id);
         if (entity == null || !entity.props.visible) continue;
         box = box.union(entity.computeBounds(blocks: this));
+      }
+      // A block's base point is its own origin; an INSERT transforms the
+      // definition with the base point at (0,0), exactly as the runtime
+      // CadDocument.boundsOf does.
+      if ((block.basePoint.x != 0 || block.basePoint.y != 0) &&
+          box.isNotEmpty) {
+        final dx = -block.basePoint.x;
+        final dy = -block.basePoint.y;
+        box = Bounds2(
+          box.minX + dx,
+          box.minY + dy,
+          box.maxX + dx,
+          box.maxY + dy,
+        );
       }
       return box;
     } finally {

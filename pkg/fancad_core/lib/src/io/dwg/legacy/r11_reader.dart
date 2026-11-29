@@ -1,12 +1,11 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../text_codepage.dart' show decodeTextCodepage;
 import '../model.dart';
 import 'r11_header.dart';
 import 'r11_tables.dart';
 
-/// Reads an R10/R11/R12 (AC1006/AC1009) drawing into the shared [DwgDrawing]
-/// model.
+/// Reads an R1.4-R12 drawing into the shared [DwgDrawing] model.
 ///
 /// Pre-R13 files do not have the R13+ object map. Entities live in a flat
 /// run between `entities_start` and `entities_end` (and again inside the
@@ -20,11 +19,11 @@ import 'r11_tables.dart';
 /// [R11Tables]; this class maps their records onto synthetic handles because
 /// AC1009 has no persistent handles.
 final class R11Reader {
-  R11Reader._(this._data, this._header, this._tables);
+  R11Reader._(this._data, this._header);
 
   final Uint8List _data;
   final R11Header _header;
-  final R11Tables _tables;
+  late R11Tables _tables;
 
   final Map<int, DwgLayer> _layers = {};
   final Map<int, DwgBlock> _blocks = {};
@@ -35,10 +34,9 @@ final class R11Reader {
   final Map<int, int> _counts = {};
   Map<String, Object?> _headerVariables = const {};
   var _nextHandle = 1;
-  final Map<String, int> _layerIndexToHandle = {};
+  final Map<int, int> _blockAddressToHandle = {};
   final Map<String, int> _blockNameToHandle = {};
-  final Map<String, int> _styleIndexToHandle = {};
-  final Map<String, int> _ltypeIndexToHandle = {};
+  var _codepage = 0;
 
   /// Synthetic block handles for the implicit model and paper spaces.
   static const _modelSpaceHandle = 0x7f000001;
@@ -46,14 +44,29 @@ final class R11Reader {
 
   static DwgDrawing read(Uint8List data) {
     final header = R11Header.parse(data);
-    final tables = R11Tables.parse(data, header);
-    return R11Reader._(data, header, tables)._decode();
+    return R11Reader._(data, header)._decode();
   }
 
   DwgDrawing _decode() {
-    _readTables();
-    if (_header.version == 1) return _decodeR14();
+    // R1.4 has no pointer tables, but installing the implicit model/paper
+    // spaces still uses the same block map.
+    if (_header.version == 1) {
+      _readR14HeaderVariables();
+      _tables = R11Tables.empty();
+      _readTables();
+      return _decodeR14();
+    }
+    // Read the header first: its codepage decides how the table names and
+    // entity strings are decoded.
     _readHeaderVariables();
+    _codepage = (_headerVariables['codepage'] as num?)?.toInt() ?? 0;
+    try {
+      _tables = R11Tables.parse(_data, _header, codepage: _codepage);
+    } on RangeError {
+      // A truncated table must not take the whole drawing down.
+      _tables = R11Tables.empty();
+    }
+    _readTables();
     _installLegacyDimStyle();
     final entities = <DwgEntity>[];
     // LibreDWG reads the extras section last, so records reached through a
@@ -116,7 +129,6 @@ final class R11Reader {
   /// consumes exactly its fields, and the declared entity count stops the
   /// walk.
   DwgDrawing _decodeR14() {
-    _readR14HeaderVariables();
     if (_layers.isEmpty) {
       _layers[1] = const DwgLayer(
         handle: 1,
@@ -133,7 +145,7 @@ final class R11Reader {
     while (at + 4 <= end && (limit < 0 || count < limit)) {
       final rawType = _u16(at);
       count++;
-      final reader = _ByteReader(_data, at + 4, end);
+      final reader = _ByteReader(_data, at + 4, end, _codepage);
       try {
         final fixed = _r14FixedType(rawType);
         if (fixed == _typeBlock) {
@@ -167,10 +179,14 @@ final class R11Reader {
           }
         } else {
           final decoded = _r14Entity(fixed, reader);
-          if (decoded != null) {
-            entities.add(decoded);
-            _counts[decoded.type] = (_counts[decoded.type] ?? 0) + 1;
+          if (decoded == null) {
+            // Without a record size there is no safe way to skip an unknown
+            // payload; continuing would decode the rest of the stream from the
+            // middle of this record.
+            break;
           }
+          entities.add(decoded);
+          _counts[decoded.type] = (_counts[decoded.type] ?? 0) + 1;
         }
         at = reader.position;
       } on _SkipEntity {
@@ -314,7 +330,6 @@ final class R11Reader {
         flags: (flag & 1) | ((flag & 4) << 1) | (signed < 0 ? 2 : 0),
         ltypeHandle: (record.values['ltype_index'] as int? ?? 0) + 1,
       );
-      _layerIndexToHandle[record.name] = handle;
     }
     index = 0;
     for (final record in _tables.byTable('STYLE')) {
@@ -331,7 +346,6 @@ final class R11Reader {
         fontFile: record.values['font_file'] as String? ?? '',
         bigFontFile: record.values['bigfont_file'] as String? ?? '',
       );
-      _styleIndexToHandle[record.name] = handle;
     }
     index = 0;
     for (final record in _tables.byTable('LTYPE')) {
@@ -350,7 +364,6 @@ final class R11Reader {
           for (var i = 0; i < count && i < all.length; i++) all[i] as double,
         ],
       );
-      _ltypeIndexToHandle[record.name] = handle;
     }
     // The pointer table does not contain the implicit model/paper spaces; the
     // R13+ reader exposes them as ordinary block records, so synthesise them.
@@ -376,6 +389,15 @@ final class R11Reader {
         baseY: 0,
       );
       _blockNameToHandle[record.name] = handle;
+      final address = record.values['block_address'];
+      if (address is int &&
+          _header.blocksSize > 0 &&
+          address >= _header.blocksStart &&
+          address < _header.blocksStart + _header.blocksSize &&
+          address < _data.length &&
+          (_data[address] & 0x7f) == _typeBlock) {
+        _blockAddressToHandle[address] = handle;
+      }
     }
   }
 
@@ -389,6 +411,9 @@ final class R11Reader {
   void _readHeaderVariables() {
     var at = _header.headerVariablesStart;
     final bytes = ByteData.sublistView(_data);
+    // The codepage sits late in the tail; strings before it (mostly ASCII
+    // menu/dimension text) use the unknown-codepage fallback.
+    var codepage = 0;
     bool fits(int count) => at + count <= _data.length;
     void skip(int count) {
       if (!fits(count)) throw const _SkipEntity();
@@ -406,7 +431,7 @@ final class R11Reader {
       if (!fits(length)) throw const _SkipEntity();
       final end = _data.indexOf(0, at);
       final stop = end < 0 || end > at + length ? at + length : end;
-      final value = latin1.decode(_data.sublist(at, stop));
+      final value = decodeTextCodepage(_data.sublist(at, stop), codepage);
       at += length;
       return value;
     }
@@ -590,6 +615,10 @@ final class R11Reader {
       skip(14); // seven date/time words
       skip(8); // ANGBASE
       skip(2); // ANGDIR
+      if (numVars <= 101) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
       final pointMode = rs();
       final pointSize = rd();
       final polylineWidth = rd();
@@ -672,6 +701,7 @@ final class R11Reader {
 
       skip(10); // UCS section header
       final codePage = rs();
+      codepage = codePage;
       final ucsOrigin = p3();
       final ucsXDirection = p3();
       final ucsYDirection = p3();
@@ -1000,7 +1030,7 @@ final class R11Reader {
       final opts = _u16(at + 6);
       // R11/R12 append a two-byte CRC to every entity record; R10 does not.
       final dataEnd = _header.version >= 11 ? recordEnd - 2 : recordEnd;
-      final reader = _ByteReader(_data, at + 8, dataEnd);
+      final reader = _ByteReader(_data, at + 8, dataEnd, _codepage);
       if (fixedType == _typeJump) {
         // A JUMP switches to another entity section. R10 stores the polyline
         // record in `extras` while its vertices stay in `entities`; following
@@ -1018,8 +1048,13 @@ final class R11Reader {
       if (fixedType == _typeBlock) {
         final parsed = _readBlock(reader, opts);
         if (parsed != null) {
-          final handle =
-              _blockNameToHandle[parsed.name] ?? _findBlock(parsed.name);
+          // The pointer table carries the real block name and the offset of
+          // this BLOCK record. Pre-R13 BLOCK entities often repeat neither, so
+          // match by address first and only fall back to the name.
+          var handle = _blockAddressToHandle[at];
+          if (handle == null && parsed.name.isNotEmpty) {
+            handle = _blockNameToHandle[parsed.name] ?? _findBlock(parsed.name);
+          }
           if (handle != null) {
             currentBlock = handle;
             final existing = _blocks[handle];
@@ -1805,9 +1840,9 @@ final class R11Reader {
         if ((opts & 64) != 0) r.skip(16); // xline2end
         if ((opts & 0x400) != 0) r.f64(); // text rotation
       case 5: // three-point angular
+        add(defX, defY); // def_pt is the first point in the DWG order
         if ((opts & 8) != 0) read3(add); // xline1
         if ((opts & 16) != 0) read3(add); // xline2
-        add(defX, defY);
         if ((opts & 32) != 0) read3(add); // center
         if ((opts & 64) != 0) r.skip(16); // xline2end
         if ((opts & 0x400) != 0) r.f64(); // text rotation
@@ -1925,11 +1960,12 @@ final class _SectionRange {
 }
 
 final class _ByteReader {
-  _ByteReader(this._data, this.position, this.limit);
+  _ByteReader(this._data, this.position, this.limit, this.codepage);
 
   final Uint8List _data;
   int position;
   final int limit;
+  final int codepage;
 
   int get remaining => limit - position;
 
@@ -1964,9 +2000,9 @@ final class _ByteReader {
   String text() {
     final length = u16();
     _check(length);
-    final value = latin1.decode(
+    final value = decodeTextCodepage(
       _data.sublist(position, position + length),
-      allowInvalid: true,
+      codepage,
     );
     position += length;
     return value;

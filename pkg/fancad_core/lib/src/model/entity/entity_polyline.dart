@@ -550,6 +550,14 @@ final class PolylineEntity extends CadEntity implements Curve {
       final a = vertexAt(i);
       final b = vertexAt((i + 1) % count);
       sum += a.x * b.y - b.x * a.y;
+      final bulge = bulgeAt(i);
+      if (bulge.abs() < 1e-12) continue;
+      // The chord is already in the shoelace sum. Replace it with the arc by
+      // adding the signed circular segment between them.
+      final arc = Flatten.bulgeArc(a, b, bulge);
+      if (arc == null) continue;
+      final sweep = 4 * math.atan(bulge);
+      sum += arc.radius * arc.radius * (sweep - math.sin(sweep));
     }
     return sum / 2;
   }

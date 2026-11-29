@@ -49,4 +49,21 @@ void main() {
     expect(result.components, hasLength(2));
     expect(result.signedArea, closeTo(200, 0.01));
   });
+
+  test('intersect and xor fold three operands pairwise', () {
+    final a = square(0, 0, 10, 10);
+    final b = square(2, 2, 8, 8);
+    final c = square(4, 4, 6, 6);
+
+    // A ∩ (B ∪ C) would still be 36 because C is inside B; A ∩ B ∩ C is 4.
+    expect(
+      boolean.apply(RegionOp.intersect, [a, b, c]).signedArea,
+      closeTo(4, 0.01),
+    );
+    // A xor (B ∪ C) is 64; A xor B xor C adds the inner square back.
+    expect(
+      boolean.apply(RegionOp.xor, [a, b, c]).signedArea,
+      closeTo(68, 0.01),
+    );
+  });
 }

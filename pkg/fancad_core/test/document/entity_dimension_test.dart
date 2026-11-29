@@ -20,6 +20,28 @@ void main() {
     expect(DimensionEntity.measuredLength(const [Vec2.zero()], 0), 0);
   });
 
+  test('explode applies the dimension block transform to its members', () {
+    final document = CadDocument();
+    document.addEntity(
+      const LineEntity(id: 1, start: Vec2.zero(), end: Vec2(1, 0)),
+      blockName: r'*D1',
+    );
+    const dim = DimensionEntity(
+      id: 2,
+      blockName: r'*D1',
+      definitionPoints: [Vec2.zero(), Vec2(10, 0)],
+      textPosition: Vec2(5, 2),
+      measurement: 10,
+      blockTranslation: Vec2(10, 20),
+      blockScale: Vec2(2, 2),
+    );
+
+    final line = dim.explode(document).whereType<LineEntity>().single;
+    expect(line.id, 0);
+    expect(line.start, const Vec2(10, 20));
+    expect(line.end, const Vec2(12, 20));
+  });
+
   test('a *D block of strokes still shows the measurement', () {
     final document = CadDocument();
     document.addEntity(

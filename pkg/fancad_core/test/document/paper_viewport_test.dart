@@ -33,6 +33,15 @@ void main() {
     expect(viewport.copyWith(scale: 0).modelWindow, const Bounds2.empty());
   });
 
+  test('a rotated viewport swaps the visible model window', () {
+    final rotated = viewport.copyWith(rotation: math.pi / 2);
+    final window = rotated.modelWindow;
+    expect(window.minX, closeTo(-10, 1e-9));
+    expect(window.minY, closeTo(-21, 1e-9));
+    expect(window.maxX, closeTo(30, 1e-9));
+    expect(window.maxY, closeTo(29, 1e-9));
+  });
+
   test('edge grips resize one side and a zero-area drag is ignored', () {
     expect(
       viewport.withGrip(4, const Vec2(50, -10)).paperBounds,

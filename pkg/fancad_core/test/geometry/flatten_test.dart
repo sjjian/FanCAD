@@ -31,6 +31,30 @@ void main() {
     },
   );
 
+  test('a spline with more than maxSegments/4 controls still tessellates', () {
+    const count = 1500;
+    final controls = Float64List(count * 2);
+    for (var i = 0; i < count; i++) {
+      controls[i * 2] = i.toDouble();
+      controls[i * 2 + 1] = 0;
+    }
+    final knots = <double>[
+      ...List.filled(4, 0.0),
+      for (var i = 1; i <= count - 4; i++) i / (count - 3),
+      ...List.filled(4, 1.0),
+    ];
+
+    final samples = Flatten.bspline(
+      controlPoints: controls,
+      knots: knots,
+      degree: 3,
+      tolerance: 0.1,
+    );
+
+    expect(samples.length, greaterThan(0));
+    expect(samples.length, lessThanOrEqualTo((Flatten.maxSegments + 1) * 2));
+  });
+
   test('a zero bulge or collapsed chord cannot invent an arc', () {
     expect(Flatten.bulgeArc(const Vec2.zero(), const Vec2(10, 0), 0), isNull);
     expect(Flatten.bulgeArc(const Vec2.zero(), const Vec2.zero(), 1), isNull);

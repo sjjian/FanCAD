@@ -93,6 +93,9 @@ class DrawingFileService {
   }
 
   /// Compares [source] to a freshly written-and-reread copy at [path].
+  ///
+  /// [path] is replaced by the written copy. Pass a scratch path, not the
+  /// drawing's working file.
   Future<FidelityReport> audit(String path, DrawingData source) async {
     final outcome = await save(path, source);
     final reopened = await open(outcome.path);

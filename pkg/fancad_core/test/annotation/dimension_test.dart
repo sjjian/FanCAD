@@ -193,6 +193,30 @@ void main() {
     );
   });
 
+  test('a DWG-order angular uses the centre as the vertex', () {
+    const dim = DimensionEntity(
+      id: 1,
+      definitionPoints: [Vec2(5, 5), Vec2(10, 0), Vec2(0, 10), Vec2.zero()],
+      textPosition: Vec2(4, 4),
+      measurement: 90,
+      dimensionType: 5,
+    );
+    final sink = PolylineSink();
+    graphics.emit(dim, context, sink);
+    expect(
+      sink.polylines.any(_isSegment(Vec2.zero(), const Vec2(10, 0))),
+      isTrue,
+    );
+    expect(
+      sink.polylines.any(_isSegment(Vec2.zero(), const Vec2(0, 10))),
+      isTrue,
+    );
+    expect(
+      sink.polylines.any(_isSegment(Vec2.zero(), const Vec2(5, 5))),
+      isFalse,
+    );
+  });
+
   test('an X-ordinate draws a vertical dogleg, not a linear dimension', () {
     const dim = DimensionEntity(
       id: 1,

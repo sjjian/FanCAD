@@ -1,9 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:fancad_core/src/core.dart';
 import 'package:fancad_core/src/io/dxf/reader.dart';
 import 'package:fancad_core/src/io/dxf/writer.dart';
 import 'package:fancad_test/fancad_test.dart';
+import 'package:gbk_codec/gbk_codec.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -34,6 +37,103 @@ void main() {
       final line = loaded.entities.whereType<LineEntity>().single;
       expect(line.start, const Vec2.zero());
       expect(line.end, const Vec2(10, 0));
+    },
+  );
+
+  test(r'readFile decodes an R2000 DXF with $DWGCODEPAGE ANSI_936', () async {
+    final dir = tempDir(prefix: 'fancad-dxf-gbk-');
+    final path = '${dir.path}/gbk.dxf';
+    await File(path).writeAsBytes(
+      gbk_bytes.encode(r'''
+  0
+SECTION
+  2
+HEADER
+  9
+$ACADVER
+  1
+AC1015
+  9
+$DWGCODEPAGE
+  3
+ANSI_936
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+TEXT
+  8
+0
+ 10
+0
+ 20
+0
+ 40
+2.5
+  1
+中文
+  0
+ENDSEC
+  0
+EOF
+'''),
+    );
+
+    final document = await reader.readFile(path);
+    final text = document.entities.whereType<TextEntity>().single;
+    expect(text.content, '中文');
+  });
+
+  test(
+    'readFile uses UTF-8 for an R2007 DXF even with a legacy codepage',
+    () async {
+      final dir = tempDir(prefix: 'fancad-dxf-utf8-');
+      final path = '${dir.path}/utf8.dxf';
+      await File(path).writeAsBytes(
+        utf8.encode(r'''
+  0
+SECTION
+  2
+HEADER
+  9
+$ACADVER
+  1
+AC1021
+  9
+$DWGCODEPAGE
+  3
+ANSI_936
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+TEXT
+  8
+0
+ 10
+0
+ 20
+0
+ 40
+2.5
+  1
+中文
+  0
+ENDSEC
+  0
+EOF
+'''),
+      );
+
+      final document = await reader.readFile(path);
+      final text = document.entities.whereType<TextEntity>().single;
+      expect(text.content, '中文');
     },
   );
 
@@ -967,7 +1067,11 @@ EOF
       final dim = document.entities.whereType<DimensionEntity>().single;
       expect(dim.blockName, '*D1');
       expect(dim.textPosition, const Vec2(5, 8));
-      expect(dim.definitionPoints, const [Vec2.zero(), Vec2(10, 0)]);
+      expect(dim.definitionPoints, const [
+        Vec2.zero(),
+        Vec2(10, 0),
+        Vec2(5, 8),
+      ]);
       expect(dim.measurement, 10);
       expect(dim.overrideText, 'TYP');
       expect(dim.styleName, 'ARCH');
@@ -1435,5 +1539,91 @@ EOF
       expect(viewport.paperBounds.maxX, closeTo(90, 1e-9));
       expect(viewport.paperBounds.maxY, closeTo(70, 1e-9));
     });
+  });
+
+  test('ATTRIB records are folded into their INSERT', () {
+    final document = parse(r'''
+  0
+SECTION
+  2
+ENTITIES
+  0
+INSERT
+  8
+0
+  2
+B
+ 10
+0
+ 20
+0
+ 66
+1
+  0
+ATTRIB
+  8
+0
+  1
+VALUE
+  2
+TAG
+ 40
+2.5
+ 10
+1
+ 20
+2
+  0
+SEQEND
+  0
+ENDSEC
+  0
+EOF
+''');
+    expect(document.entities.whereType<AttribEntity>(), isEmpty);
+    final insert = document.entities.whereType<InsertEntity>().single;
+    expect(insert.attributes, {'TAG': 'VALUE'});
+  });
+
+  test('an old-style POLYLINE and its VERTEX records become one polyline', () {
+    final document = parse(r'''
+  0
+SECTION
+  2
+ENTITIES
+  0
+POLYLINE
+  8
+0
+ 66
+1
+ 70
+1
+  0
+VERTEX
+ 10
+0
+ 20
+0
+  0
+VERTEX
+ 10
+10
+ 20
+0
+ 42
+0.5
+  0
+SEQEND
+  0
+ENDSEC
+  0
+EOF
+''');
+    final polyline = document.entities.whereType<PolylineEntity>().single;
+    expect(polyline.vertexCount, 2);
+    expect(polyline.closed, isTrue);
+    expect(polyline.vertexAt(1), const Vec2(10, 0));
+    expect(polyline.bulgeAt(1), 0.5);
   });
 }

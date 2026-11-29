@@ -409,6 +409,22 @@ void main() {
       },
     );
 
+    test('DrawingData.extents subtracts the block base point too', () {
+      final document = DrawingData()
+        ..putBlock(const BlockRecord(name: 'TICK', basePoint: Vec2(100, 50)))
+        ..addEntity(
+          const LineEntity(id: 1, start: Vec2(100, 50), end: Vec2(101, 50)),
+          blockName: 'TICK',
+        )
+        ..addEntity(
+          const InsertEntity(id: 2, blockName: 'TICK', position: Vec2(10, 20)),
+        );
+      expect(document.extents.minX, closeTo(10, 1e-9));
+      expect(document.extents.minY, closeTo(20, 1e-9));
+      expect(document.extents.maxX, closeTo(11, 1e-9));
+      expect(document.extents.maxY, closeTo(20, 1e-9));
+    });
+
     test('queryVisible skips hidden entities and respects the index', () {
       final document = CadDocument();
       final visible = document.addEntity(
@@ -428,6 +444,15 @@ void main() {
       document.invalidateCaches();
       expect(document.queryVisible(const Bounds2(-1, -1, 6, 6)), [visible.id]);
       expect(document.queryVisible(const Bounds2(20, 20, 21, 21)), isEmpty);
+    });
+
+    test('a zero-size POINT is still returned by a window query', () {
+      final document = CadDocument();
+      final point = document.addEntity(
+        const PointEntity(id: 0, position: Vec2(5, 5)),
+      );
+      expect(document.queryVisible(const Bounds2(0, 0, 10, 10)), [point.id]);
+      expect(document.queryVisible(const Bounds2(20, 20, 30, 30)), isEmpty);
     });
 
     test('a missing layer stays plottable and editable', () {

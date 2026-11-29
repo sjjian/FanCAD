@@ -217,50 +217,47 @@ class ClipperRegionBoolean implements RegionBoolean {
       ..removeWhere((operand) => operand.components.isEmpty);
     if (geometry.isEmpty) return const RegionGeometry(components: []);
     final scale = tolerance > 0 ? 1 / tolerance : 1000.0;
-    final paths = [
-      for (final operand in geometry) ...[
-        for (final component in operand.components) ...[
-          _path(component.outer, scale, tolerance),
-          for (final hole in component.holes) _path(hole, scale, tolerance),
-        ],
-      ],
-    ];
-    final subject = [
-      for (final component in geometry.first.components) ...[
+    Paths64 pathsOf(RegionGeometry operand) => [
+      for (final component in operand.components) ...[
         _path(component.outer, scale, tolerance),
         for (final hole in component.holes) _path(hole, scale, tolerance),
       ],
     ];
-    final clip = [
-      for (final operand in geometry.skip(1)) ...[
-        for (final component in operand.components) ...[
-          _path(component.outer, scale, tolerance),
-          for (final hole in component.holes) _path(hole, scale, tolerance),
-        ],
-      ],
-    ];
+    final paths = [for (final operand in geometry) ...pathsOf(operand)];
+    final subject = pathsOf(geometry.first);
+    final clip = [for (final operand in geometry.skip(1)) ...pathsOf(operand)];
     Paths64 result;
     switch (op) {
       case RegionOp.union:
         result = Clipper.union(subject: paths, fillRule: FillRule.nonZero);
       case RegionOp.subtract:
+        // A - (B ∪ C) is the same as A - B - C, so folding is unnecessary.
         result = Clipper.difference(
           subject: subject,
           clip: clip,
           fillRule: FillRule.nonZero,
         );
       case RegionOp.intersect:
-        result = Clipper.intersect(
-          subject: subject,
-          clip: clip,
-          fillRule: FillRule.nonZero,
-        );
+        // The clip paths are one filled region, so passing B and C together
+        // would compute A ∩ (B ∪ C). Fold pairwise instead.
+        result = subject;
+        for (final operand in geometry.skip(1)) {
+          result = Clipper.intersect(
+            subject: result,
+            clip: pathsOf(operand),
+            fillRule: FillRule.nonZero,
+          );
+          if (result.isEmpty) break;
+        }
       case RegionOp.xor:
-        result = Clipper.xor(
-          subject: subject,
-          clip: clip,
-          fillRule: FillRule.nonZero,
-        );
+        result = subject;
+        for (final operand in geometry.skip(1)) {
+          result = Clipper.xor(
+            subject: result,
+            clip: pathsOf(operand),
+            fillRule: FillRule.nonZero,
+          );
+        }
     }
     final loops = <RegionLoop>[];
     for (final path in result) {

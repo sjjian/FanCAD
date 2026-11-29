@@ -162,7 +162,14 @@ final class DimensionEntity extends CadEntity {
   }
 
   /// `[vertex, first, second]` regardless of whether [dimensionType] is 2 or 5.
+  ///
+  /// A three-point angular from a DWG keeps the stream order
+  /// `[def, xline1, xline2, center]`; the centre is the vertex. Older callers
+  /// that only supplied `[xline1, xline2, vertex]` still work.
   static List<Vec2> angularPoints(List<Vec2> points, int dimensionType) {
+    if ((dimensionType & 0x0F) == 5 && points.length >= 4) {
+      return [points[3], points[1], points[2]];
+    }
     if ((dimensionType & 0x0F) == 5 && points.length >= 3) {
       return [points[2], points[0], points[1]];
     }
@@ -401,9 +408,12 @@ final class DimensionEntity extends CadEntity {
     if (blockName.isNotEmpty) {
       final ids = drawing.entityIdsOf(blockName);
       if (ids != null && ids.isNotEmpty) {
+        final transform = blockTransform;
         return [
           for (final id in ids)
-            if (drawing.entity(id) case final member?) member.withId(0),
+            if (drawing.entity(id) case final member?)
+              (transform.isIdentity ? member : member.transformed(transform))
+                  .withId(0),
         ];
       }
     }

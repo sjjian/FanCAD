@@ -31,7 +31,7 @@ final class WipeoutEntity extends CadEntity {
     origin: _point(json['origin']),
     uVector: _point(json['u'], fallback: const Vec2(1, 0)),
     vVector: _point(json['v'], fallback: const Vec2(0, 1)),
-    clipVertices: _pointBuffer(json['clip']),
+    clipVertices: _pointBuffer(json['clipVertices'] ?? json['clip']),
     frame: json['frame'] as bool? ?? true,
   );
 

@@ -543,7 +543,14 @@ void main() {
       expect(canWriteR2000Document(document), isTrue);
       final parsed = DwgReader.readBytes(writeR2000Document(document));
       final reopened = dwgToDocument(parsed);
-      expect(reopened.groups['Pair']?.entityIds, [first.id, second.id]);
+      final reopenedIds = reopened.entities
+          .whereType<LineEntity>()
+          .map((entity) => entity.id)
+          .toSet();
+      expect(reopened.groups['Pair']?.entityIds.toSet(), reopenedIds);
+      // The group must reference the handles actually written, not the
+      // document ids that the writer replaced with fresh handles.
+      expect(reopenedIds.intersection({first.id, second.id}), isEmpty);
       final style = reopened.mlineStyles['WIDE'];
       expect(style, isNotNull);
       expect(style!.flag, 1);
@@ -1104,6 +1111,116 @@ void main() {
         ],
       );
       expect(canWriteR2000Document(document), isFalse);
+    });
+
+    test('advances HANDSEED past every written handle', () {
+      final document = drawing(
+        entities: [
+          for (var i = 0; i < 120; i++)
+            LineEntity(
+              id: 0,
+              start: Vec2(0, i.toDouble()),
+              end: Vec2(1, i.toDouble()),
+            ),
+        ],
+      );
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final maxHandle = parsed.entities
+          .map((entity) => entity.handle)
+          .fold(0, (a, b) => a > b ? a : b);
+      final handseed = parsed.headerVariables['HANDSEED'] as List;
+      expect(handseed[1] as int, greaterThan(maxHandle));
+    });
+
+    test('writes the three-point angular definition point first', () {
+      final points = [
+        const Vec2(5, 5), // def
+        const Vec2(10, 0), // xline1
+        const Vec2(0, 10), // xline2
+        const Vec2(0, 0), // center
+      ];
+      final document = drawing(
+        entities: [
+          DimensionEntity(
+            id: 0,
+            dimensionType: 5,
+            definitionPoints: points,
+            textPosition: const Vec2(3, 3),
+            measurement: 90,
+          ),
+        ],
+      );
+      final reopened = dwgToDocument(
+        DwgReader.readBytes(writeR2000Document(document)),
+      );
+      final dimension = reopened.entities.whereType<DimensionEntity>().single;
+      expect(dimension.definitionPoints, points);
+    });
+
+    test('keeps the layout dictionary in sync with the layout objects', () {
+      final document = drawing(
+        entities: const [
+          LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+        ],
+      );
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final root = parsed.otherObjects.values.firstWhere(
+        (object) =>
+            object.typeName == 'DICTIONARY' &&
+            (object.values['items'] as Map?)?['ACAD_LAYOUT'] is int,
+      );
+      final layoutDictionary = parsed
+          .otherObjects[(root.values['items'] as Map)['ACAD_LAYOUT'] as int]!;
+      final names = (layoutDictionary.values['items'] as Map).keys;
+      expect(
+        names,
+        containsAll(parsed.layouts.values.map((layout) => layout.name)),
+      );
+    });
+
+    test('keeps a viewport off after a round trip', () {
+      final document =
+          drawing(
+            blocks: const [
+              BlockRecord(name: '*Paper_Space0', isLayoutBlock: true),
+            ],
+          )..addLayout(
+            const Layout(
+              name: 'Sheet',
+              blockName: '*Paper_Space0',
+              viewports: [
+                PaperViewport(
+                  paperBounds: Bounds2(0, 0, 10, 10),
+                  modelCenter: Vec2(1, 1),
+                  scale: 1,
+                  isOn: false,
+                ),
+              ],
+            ),
+          );
+      final reopened = dwgToDocument(
+        DwgReader.readBytes(writeR2000Document(document)),
+      );
+      final viewport = reopened.layouts
+          .firstWhere((layout) => !layout.isModelSpace)
+          .viewports
+          .single;
+      expect(viewport.isOn, isFalse);
+    });
+
+    test('rejects new objects R2000 would truncate', () {
+      final material = drawing()
+        ..putMaterial(const CadMaterialDef(name: 'Glass', translucence: 0.5));
+      expect(canWriteR2000Document(material), isFalse);
+
+      final mline = drawing()
+        ..putMlineStyle(
+          const MlineStyleDef(
+            name: 'WIDE',
+            lines: [MlineStyleLine(offset: 0, lineType: 'Continuous')],
+          ),
+        );
+      expect(canWriteR2000Document(mline), isFalse);
     });
   });
 }

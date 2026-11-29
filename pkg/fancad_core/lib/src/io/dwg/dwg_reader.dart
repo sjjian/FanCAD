@@ -234,7 +234,6 @@ final class DwgReader {
   final Map<int, DwgLayout> _layoutRecords = {};
   final Map<int, DwgObject> _otherObjects = {};
   Map<String, Object?> _headerVariables = const {};
-  Map<String, int> _headerPositions = const {};
   late int _maintVersion;
   final Map<int, String> _classNames = {};
   final Map<int, bool> _classIsEntity = {};
@@ -302,15 +301,6 @@ final class DwgReader {
     if (R11Header.supports(data)) return R11Reader.read(data);
     final reader = DwgReader._().._load(data);
     return reader._read();
-  }
-
-  /// Bit offset of every header variable in [data]'s header data stream.
-  ///
-  /// The R2000 writer uses these offsets to patch the template's header
-  /// variables in place without re-encoding the whole section.
-  static Map<String, int> headerBitPositions(Uint8List data) {
-    final reader = DwgReader._().._load(data);
-    return Map.unmodifiable(reader._headerPositions);
   }
 
   void _load(Uint8List data) {

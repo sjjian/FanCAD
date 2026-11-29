@@ -120,6 +120,16 @@ void main() {
       expect(transaction.isEmpty, isTrue);
     });
 
+    test('the current layer cannot be left dangling by a drop', () {
+      final document = CadDocument()
+        ..putLayer(const LayerDef(name: 'WORK'))
+        ..currentLayer = 'WORK';
+      final transaction = Transaction(document);
+      expect(transaction.removeLayer('WORK'), isFalse);
+      expect(transaction.isEmpty, isTrue);
+      expect(document.layer('WORK'), isNotNull);
+    });
+
     test('model space or a missing tab cannot invent a drop', () {
       final document = CadDocument();
       final transaction = Transaction(document);
@@ -717,6 +727,25 @@ void main() {
       expect(document.entitiesOf('*Paper_Space'), hasLength(1));
     });
 
+    test('undoing a deleted active tab restores it as the active tab', () {
+      final document = newDocument()
+        ..addLayout(
+          const Layout(name: 'Layout1', blockName: '*Paper_Space', tabOrder: 1),
+        );
+      final session = DocumentSession(id: '1', document: document);
+      expect(document.setActiveLayout('Layout1'), isTrue);
+
+      session.edit('Delete Layout', (transaction) {
+        transaction.removeLayout('Layout1');
+      });
+      expect(document.activeLayoutName, 'Model');
+      expect(document.layouts.any((item) => item.name == 'Layout1'), isFalse);
+
+      expect(session.undo(), isTrue);
+      expect(document.layouts.any((item) => item.name == 'Layout1'), isTrue);
+      expect(document.activeLayoutName, 'Layout1');
+    });
+
     test('adding a paper viewport is invertible', () {
       final document = newDocument()
         ..addLayout(
@@ -881,6 +910,60 @@ void main() {
       expect(dim.definitionPoints[0], const Vec2.zero());
       expect(dim.definitionPoints[1], const Vec2(10, 0));
       expect(dim.definitionPoints[2].y, closeTo(7, 1e-9));
+    });
+
+    test('moving a dimension text grip keeps the new position', () {
+      final document = CadDocument();
+      final transaction = Transaction(document, label: 'draw');
+      final lineId = transaction.add(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+      );
+      final dimId = transaction.add(
+        DimensionOperations.linearDimension(
+          const Vec2.zero(),
+          const Vec2(10, 0),
+          const Vec2(5, 3),
+          sourceIds: [lineId],
+        )!,
+      );
+      transaction.commit();
+
+      final grip = Transaction(document, label: 'Move note');
+      expect(grip.moveGrip(dimId, 3, const Vec2(2, 8)), isTrue);
+      grip.commit();
+
+      final dim = document.entity(dimId)! as DimensionEntity;
+      expect(dim.textPosition, const Vec2(2, 8));
+      expect(dim.sourceIds, [lineId]);
+    });
+
+    test('a locked dimension is not regenerated when its source moves', () {
+      final document = CadDocument()
+        ..putLayer(const LayerDef(name: 'LOCKED', locked: true));
+      final transaction = Transaction(document, label: 'draw');
+      final lineId = transaction.add(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+      );
+      final dimId = transaction.add(
+        DimensionEntity(
+          id: 0,
+          props: const EntityProps(layer: 'LOCKED'),
+          definitionPoints: const [Vec2.zero(), Vec2(10, 0), Vec2(5, 3)],
+          textPosition: const Vec2(5, 3),
+          measurement: 10,
+          sourceIds: [lineId],
+        ),
+      );
+      transaction.commit();
+      final before = document.entity(dimId)! as DimensionEntity;
+
+      final move = Transaction(document, label: 'Move');
+      expect(move.transform(lineId, const Mat3.translation(0, 4)), isTrue);
+      move.commit();
+
+      final after = document.entity(dimId)! as DimensionEntity;
+      expect(after.definitionPoints, before.definitionPoints);
+      expect(move.skipped, contains(dimId));
     });
 
     test('erasing the source keeps the last measurement', () {

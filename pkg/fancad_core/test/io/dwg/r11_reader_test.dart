@@ -218,6 +218,54 @@ Uint8List _headerFile() {
   return data;
 }
 
+/// An AC1009 file with an empty-named BLOCK entity and a BLOCK table record
+/// that carries the name. Only the table's block offset can associate them.
+Uint8List _blockFile() {
+  final base = _file();
+  final data = Uint8List(0x400)..setRange(0, base.length, base);
+  final bytes = ByteData.sublistView(data);
+  const blockTableAddress = 0x1a0;
+  const blocksStart = 0x220;
+  const blockSize = 26; // BLOCK + base point + CRC
+  const lineSize = 58;
+  const endblkSize = 10;
+
+  // BLOCK table header: size 45 (R11 includes used + block_entity + flag2).
+  bytes.setUint16(0x2c, 45, Endian.little);
+  bytes.setInt16(0x2c + 2, 1, Endian.little);
+  bytes.setUint16(0x2c + 4, 0, Endian.little);
+  bytes.setUint32(0x2c + 6, blockTableAddress, Endian.little);
+  data[blockTableAddress] = 0; // flag
+  data[blockTableAddress + 1] = 'B'.codeUnitAt(0);
+  bytes.setInt16(blockTableAddress + 33, -1, Endian.little); // used
+  bytes.setUint32(blockTableAddress + 35, 0, Endian.little); // block offset
+
+  // Empty entity section; the interesting entity is inside the block section.
+  bytes.setUint32(0x14, 0x80, Endian.little);
+  bytes.setUint32(0x18, 0x80, Endian.little);
+  bytes.setUint32(0x1c, blocksStart, Endian.little);
+  bytes.setUint32(0x20, blockSize + lineSize + endblkSize, Endian.little);
+
+  // BLOCK at blocksStart: empty name, base (3, 4).
+  data[blocksStart] = 12;
+  bytes.setUint16(blocksStart + 2, blockSize, Endian.little);
+  bytes.setFloat64(blocksStart + 8, 3, Endian.little);
+  bytes.setFloat64(blocksStart + 16, 4, Endian.little);
+
+  final lineAt = blocksStart + blockSize;
+  data[lineAt] = 1;
+  bytes.setUint16(lineAt + 2, lineSize, Endian.little);
+  const doubles = [2.0, 3.0, 4.0, 3.0, 4.0, 5.0];
+  for (var i = 0; i < doubles.length; i++) {
+    bytes.setFloat64(lineAt + 8 + i * 8, doubles[i], Endian.little);
+  }
+
+  final endblkAt = lineAt + lineSize;
+  data[endblkAt] = 13;
+  bytes.setUint16(endblkAt + 2, endblkSize, Endian.little);
+  return data;
+}
+
 void main() {
   test('the R11 reader decodes a LINE and maps its layer index', () {
     final drawing = R11Reader.read(_file());
@@ -231,6 +279,17 @@ void main() {
     expect(line.entmode, 2); // model space
     expect(drawing.layerOf(line)?.name, '0');
     expect(drawing.layers.values.single.colorIndex, 7);
+  });
+
+  test('associates an empty-named BLOCK entity by its table offset', () {
+    final drawing = R11Reader.read(_blockFile());
+    expect(drawing.blocks[1]?.name, 'B');
+    expect(drawing.blocks[1]?.baseX, 3);
+    expect(drawing.blocks[1]?.baseY, 4);
+    final line = drawing.entities.single;
+    expect(line.typeName, 'LINE');
+    expect(line.entmode, 0);
+    expect(line.ownerHandle, 1);
   });
 
   test('reads a SHAPE shape number, rotation and style index', () {
@@ -298,6 +357,16 @@ void main() {
     expect(header['DIMSCALE'], 1.5);
     expect(header['ELEVATION'], 1.5);
     expect(header.containsKey('PDMODE'), isFalse);
+    expect(header.containsKey('USERR1'), isFalse);
+  });
+
+  test('stops before PDMODE when the header declares 101 variables', () {
+    final header = R11Reader.read(
+      _tailHeaderFile(numHeaderVars: 101),
+    ).headerVariables;
+    expect(header['DIMSCALE'], 1.5);
+    expect(header.containsKey('PDMODE'), isFalse);
+    expect(header.containsKey('PDSIZE'), isFalse);
     expect(header.containsKey('USERR1'), isFalse);
   });
 

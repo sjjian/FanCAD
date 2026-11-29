@@ -19,8 +19,12 @@ on `SavedDrawing`.
 
 ## Formats
 
-- **DWG** — read R13-R2018, write R2000.
-- **DXF** — read and write ASCII DXF.
+- **DWG** — read R1.4-R2018, write R2000.
+- **DXF** — read R12-R2018 ASCII DXF. R2007+ files are decoded as UTF-8;
+  older files use `$DWGCODEPAGE` (ANSI_936/GBK and Latin-1 are supported, and
+  an undeclared file is probed as UTF-8, then GBK, then Latin-1). Old-style
+  `POLYLINE`/`VERTEX` and INSERT `ATTRIB` records are supported. Writes are
+  UTF-8 DXF R2007 by default.
 - **FCB** — removed. It was the transfer format for the old native FFI
   backend; it is no longer read or written.
 

@@ -2,10 +2,10 @@ part of 'entity.dart';
 
 /// A SHX shape inserted from a shape file.
 ///
-/// The glyph itself lives in an external SHX file, which this package does not
-/// parse, so there is nothing to rasterise. Keeping the insert as a real
-/// entity still preserves its placement, size, rotation, shape number and
-/// style, so a legacy drawing can be saved without losing the reference.
+/// The glyph lives in an external SHX file. When the renderer has that font
+/// loaded, [emit] strokes the glyph; otherwise the entity still preserves its
+/// placement, size, rotation, shape number and style so a legacy drawing can
+/// be saved without losing the reference.
 @JsonSerializable(
   createFactory: false,
   includeIfNull: false,
@@ -74,7 +74,7 @@ final class ShapeEntity extends CadEntity {
     if (size <= 0) return;
     final def = context.styles.textStyle(styleName);
     final font = context.shxFonts.lookup(def.fontFamily);
-    final glyph = font?.glyphs[shapeNumber];
+    final glyph = font?.glyph(shapeNumber);
     if (glyph == null) return;
     final strokes = font!.layoutGlyph(
       glyph,
@@ -105,13 +105,29 @@ final class ShapeEntity extends CadEntity {
     BlockLookup blocks = BlockLookup.empty,
     double tolerance = 1e-3,
   }) {
-    final extent = size.abs();
-    return Bounds2(
-      position.x,
-      position.y,
-      position.x + extent,
-      position.y + extent,
-    );
+    if (size <= 0) return Bounds2.empty();
+    final scale = size.abs();
+    // A shape glyph can extend past its insertion cell when it is rotated,
+    // slanted, or has a wide width factor. Keep the bound conservative rather
+    // than culling a visible glyph, but rotate an origin-anchored box instead
+    // of returning a fixed square in world axes.
+    final slant = obliqueAngle.abs() < math.pi / 2
+        ? math.tan(obliqueAngle).abs()
+        : 1.0;
+    final width = scale * (widthFactor.abs() + slant + 0.25);
+    final height = scale * 1.5;
+    final rotationMatrix = Mat3.rotation(rotation);
+    var bounds = Bounds2.empty();
+    for (final corner in [
+      Vec2(0, -scale * 0.5),
+      Vec2(width, -scale * 0.5),
+      Vec2(width, height),
+      Vec2(0, height),
+    ]) {
+      final point = position + rotationMatrix.transformDirection(corner);
+      bounds = bounds.expandToInclude(point.x, point.y);
+    }
+    return bounds;
   }
 
   @override
@@ -143,14 +159,22 @@ final class ShapeEntity extends CadEntity {
   @override
   ShapeEntity transformed(Mat3 matrix) {
     final rotated = matrix.transformDirection(Vec2(1, 0));
+    final mirrored = matrix.determinant < 0;
     return ShapeEntity(
       id: id,
       props: props,
       position: matrix.transform(position),
       size: size * rotated.length,
-      rotation: rotation + math.atan2(rotated.y, rotated.x),
-      widthFactor: widthFactor,
-      obliqueAngle: obliqueAngle,
+      rotation:
+          rotation +
+          math.atan2(rotated.y, rotated.x) +
+          (mirrored ? math.pi : 0),
+      // A negative width factor mirrors the glyph in its local frame; the
+      // half-turn above turns that into a reflection across the transformed
+      // y axis. The shear must flip too, or a slanted glyph leans the wrong
+      // way after the reflection.
+      widthFactor: mirrored ? -widthFactor : widthFactor,
+      obliqueAngle: mirrored ? -obliqueAngle : obliqueAngle,
       shapeNumber: shapeNumber,
       styleName: styleName,
     );

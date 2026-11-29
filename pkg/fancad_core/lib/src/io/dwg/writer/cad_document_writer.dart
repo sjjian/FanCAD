@@ -10,7 +10,6 @@ import '../acis_sab.dart';
 import '../dwg_reader.dart';
 import '../model.dart';
 import 'r2000_appender.dart';
-import 'r2000_header_writer.dart';
 import 'r2000_writer.dart';
 import 'template_layout.dart';
 
@@ -111,6 +110,78 @@ bool canWriteR2000Document(DrawingData document) {
   if (standardDim != null && standardDim != DimStyleDef.standard) {
     return false;
   }
+  // R2000 predates the material fields added in R2007, and an MLINESTYLE
+  // line can only carry the R2000 linetype index. Reject rather than silently
+  // dropping them.
+  for (final material in document.materials.values) {
+    if (material.translucence != 0 ||
+        material.selfIllumination != 0 ||
+        material.reflectivity != 0 ||
+        material.illuminationModel != 0 ||
+        material.channelFlags != 0 ||
+        material.mode != 0) {
+      return false;
+    }
+  }
+  for (final style in document.mlineStyles.values) {
+    if (style.fillColor.kind == ColorKind.trueColor) return false;
+    for (final line in style.lines) {
+      if (line.lineType.toUpperCase() != 'BYLAYER') return false;
+      if (line.color.kind == ColorKind.trueColor) return false;
+    }
+  }
+  for (final style in document.mleaderStyles.values) {
+    if (style.lineColor.kind == ColorKind.trueColor ||
+        style.textColor.kind == ColorKind.trueColor ||
+        style.blockColor.kind == ColorKind.trueColor) {
+      return false;
+    }
+  }
+  for (final style in document.visualStyles.values) {
+    if (style.faceMonoColor.kind == ColorKind.trueColor ||
+        style.edgeIntersectionColor.kind == ColorKind.trueColor ||
+        style.edgeObscuredColor.kind == ColorKind.trueColor ||
+        style.edgeColor.kind == ColorKind.trueColor ||
+        style.edgeSilhouetteColor.kind == ColorKind.trueColor) {
+      return false;
+    }
+  }
+  for (final settings in document.plotSettings.values) {
+    if (settings.shadeplotType != 0 ||
+        settings.shadeplotResolutionLevel != 0 ||
+        settings.shadeplotCustomDpi != 0) {
+      return false;
+    }
+  }
+  // Groups reference document ids, which the writer maps to fresh handles.
+  // Every member must exist and live in a block the writer actually emits.
+  final skippedEntityIds = <int>{};
+  for (final block in document.blocks.values) {
+    if (block.name == modelSpace ||
+        block.isLayoutBlock ||
+        (!block.isAnonymous && !block.isXref)) {
+      continue;
+    }
+    skippedEntityIds.addAll(block.entityIds);
+  }
+  final writtenEntityIds = <int>{
+    for (final entity in document.entities)
+      if (!skippedEntityIds.contains(entity.id)) entity.id,
+  };
+  for (final group in document.groups.values) {
+    if (group.entityIds.any((id) => !writtenEntityIds.contains(id))) {
+      return false;
+    }
+  }
+  for (final layout in document.layouts) {
+    for (final viewport in layout.viewports) {
+      if (viewport.frozenLayers.any(
+        (name) => !document.layers.containsKey(name),
+      )) {
+        return false;
+      }
+    }
+  }
   return true;
 }
 
@@ -143,7 +214,6 @@ Uint8List writeR2000Document(DrawingData document) {
     if (value == null || !value.isFinite) continue;
     headerValues[name] = value;
   }
-  final headerSection = encodeR2000HeaderSection(baseTemplate, headerValues);
   final entities = document.entitiesOf(document.modelSpaceBlockName);
   final items = <R2000WriteItem>[
     for (final entity in entities) ?_item(entity, document),
@@ -179,7 +249,8 @@ Uint8List writeR2000Document(DrawingData document) {
       viewport.modelCenter.y,
       bounds.height / viewport.scale,
       rotation: viewport.rotation,
-      statusFlag: (viewport.isOn ? 0x20 : 0) | (viewport.locked ? 0x4000 : 0),
+      statusFlag:
+          0x8000 | (viewport.isOn ? 0x20 : 0) | (viewport.locked ? 0x4000 : 0),
       frozenLayers: viewport.frozenLayers,
     ).withLayer(viewport.layer);
   }
@@ -418,7 +489,7 @@ Uint8List writeR2000Document(DrawingData document) {
     blocks: blocks,
     blockBasePoints: basePoints,
     template: baseTemplate,
-    headerSection: headerSection,
+    headerValues: headerValues,
   );
 }
 
@@ -675,7 +746,8 @@ R2000WriteItem? _item(CadEntity entity, DrawingData document) {
             : entity is ShapeEntity
             ? entity.styleName
             : 'Standard',
-      );
+      )
+      .withSourceId(entity.id);
 }
 
 int _colorIndex(CadColor color) => switch (color.kind) {

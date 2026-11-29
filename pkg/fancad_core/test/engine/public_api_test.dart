@@ -32,6 +32,48 @@ void main() {
     expect(changes.last.modified, contains(line.id));
   });
 
+  test('save(format:) replaces the existing extension', () async {
+    final engine = CadEngine();
+    addTearDown(engine.dispose);
+    final directory = Directory.systemTemp.createTempSync('fancad-save-format');
+    addTearDown(() {
+      if (directory.existsSync()) directory.deleteSync(recursive: true);
+    });
+
+    final saved = await engine.save(
+      '${directory.path}/plan.dwg',
+      format: 'dxf',
+    );
+
+    expect(saved.path, '${directory.path}/plan.dxf');
+    expect(File(saved.path).existsSync(), isTrue);
+  });
+
+  test('visibleOnly false keeps hidden entities in a window query', () {
+    final engine = CadEngine();
+    addTearDown(engine.dispose);
+
+    engine.edit((context) {
+      context.add(
+        const LineEntity(
+          id: 0,
+          props: EntityProps(visible: false),
+          start: Vec2.zero(),
+          end: Vec2(1, 0),
+        ),
+      );
+    });
+
+    const window = Bounds2(-1, -1, 2, 2);
+    expect(engine.query(const EntityQuery(window: window)).entities, isEmpty);
+    expect(
+      engine
+          .query(const EntityQuery(window: window, visibleOnly: false))
+          .entities,
+      hasLength(1),
+    );
+  });
+
   test(
     'a consumer can create, edit, query, undo and save through an engine',
     () {

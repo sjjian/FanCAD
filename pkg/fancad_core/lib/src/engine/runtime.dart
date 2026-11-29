@@ -136,7 +136,11 @@ final class EngineQueryRunner {
   static EntityQueryResult run(DocumentSession session, EntityQuery query) {
     final document = session.document;
     final ids = query.window != null
-        ? document.queryVisible(query.window!)
+        ? (query.visibleOnly
+              ? document.queryVisible(query.window!)
+              : document
+                    .indexFor(document.currentBlockName)
+                    .search(query.window!))
         : [
             for (final entity in document.entitiesOf(document.currentBlockName))
               entity.id,

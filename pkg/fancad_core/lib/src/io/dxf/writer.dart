@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 
 import '../../model/document/drawing_data.dart';
 import '../../model/document/layout.dart';
 import '../../model/entity/entity.dart';
 import '../../model/style.dart';
+import '../file_write.dart';
 import '../region_sat_writer.dart';
 
 /// Header variables that DXF stores as integers (group 70).
@@ -76,16 +76,19 @@ const _headerStringVars = <String>{
   'STYLESHEET',
 };
 
-/// Writes a drawing as ASCII DXF R2000.
+/// Writes a drawing as ASCII DXF.
 ///
-/// DXF is the interchange format that does not depend on the reference decoder. A save
-/// that cannot produce DWG still produces a file AutoCAD, LibreCAD and every
-/// other tool in the ecosystem can open, which is the difference between
+/// R2000 is the default for callers that need the old container. The writer
+/// writes UTF-8 bytes, so the default is R2007 (AC1021): DXF 2007 was the
+/// first version whose specification defines UTF-8, and declaring R2000 while
+/// writing UTF-8 makes CJK strings unreadable in other CAD applications.
+/// A save that cannot produce DWG still produces a file AutoCAD, LibreCAD and
+/// every other tool in the ecosystem can open, which is the difference between
 /// "FanCAD drawings are trapped" and "FanCAD drawings travel".
 class DxfWriter {
   const DxfWriter();
 
-  String writeString(DrawingData document, {String acadVer = 'AC1015'}) {
+  String writeString(DrawingData document, {String acadVer = 'AC1021'}) {
     final out = StringBuffer();
     void pair(int code, Object value) {
       out.writeln(code);
@@ -224,9 +227,7 @@ class DxfWriter {
   }
 
   Future<void> writeFile(String path, DrawingData document) async {
-    final file = File(path);
-    await file.parent.create(recursive: true);
-    await file.writeAsString(writeString(document), encoding: utf8);
+    await writeBytesAtomically(path, utf8.encode(writeString(document)));
   }
 
   void _lineTypes(void Function(int, Object) pair, DrawingData document) {
@@ -546,14 +547,48 @@ class DxfWriter {
         _common(pair, entity, paperSpace: paperSpace);
         if (entity.blockName.isNotEmpty) pair(2, entity.blockName);
         pair(3, entity.styleName);
-        pair(10, entity.textPosition.x);
-        pair(20, entity.textPosition.y);
         pair(70, entity.dimensionType);
         pair(1, entity.overrideText);
         pair(42, entity.measurement);
-        for (var i = 0; i < entity.definitionPoints.length && i < 3; i++) {
-          pair(13 + i, entity.definitionPoints[i].x);
-          pair(23 + i, entity.definitionPoints[i].y);
+        pair(11, entity.textPosition.x);
+        pair(21, entity.textPosition.y);
+        final points = entity.definitionPoints;
+        void point(int index, int code) {
+          if (index >= points.length) return;
+          pair(code, points[index].x);
+          pair(code + 10, points[index].y);
+        }
+
+        switch (entity.dimensionType & 0x0F) {
+          case 2:
+            // xline1 start/end, xline2 start, arc definition point.
+            point(0, 13);
+            point(1, 14);
+            point(2, 15);
+            point(3, 10);
+          case 5:
+            if (points.length >= 4) {
+              // DWG order: arc point, xline1, xline2, angle vertex.
+              point(0, 10);
+              point(1, 13);
+              point(2, 14);
+              point(3, 15);
+            } else {
+              // Legacy model order: xline1, xline2, angle vertex.
+              point(0, 13);
+              point(1, 14);
+              point(2, 15);
+            }
+          case 3 || 4:
+            // Definition point on the circle and its centre.
+            point(1, 10);
+            point(0, 15);
+          default:
+            // Linear, aligned and ordinate: first origin, second origin,
+            // dimension line definition point.
+            point(0, 13);
+            point(1, 14);
+            point(2, 10);
         }
       case SolidEntity(:final corners):
         pair(0, 'SOLID');

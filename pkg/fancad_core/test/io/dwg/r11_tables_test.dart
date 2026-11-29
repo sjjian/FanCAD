@@ -81,4 +81,25 @@ void main() {
     expect(block.values['block_offset'], 0x66);
     expect(block.values['block_address'], 0x1066);
   });
+
+  test('decodes table names with the drawing codepage', () {
+    final data = _file(
+      tableIndex: 1,
+      size: 41,
+      address: 0x60,
+      write: (bytes, at) {
+        bytes.setUint8(at, 0);
+        bytes.setUint8(at + 1, 0xd6); // 中 in GBK
+        bytes.setUint8(at + 2, 0xd0);
+        bytes.setInt16(at + 33, -1, Endian.little);
+        bytes.setUint16(at + 35, 7, Endian.little);
+        bytes.setUint16(at + 37, 0, Endian.little);
+      },
+    );
+    final header = R11Header.parse(data);
+    expect(
+      R11Tables.parse(data, header, codepage: 39).byTable('LAYER').single.name,
+      '中',
+    );
+  });
 }

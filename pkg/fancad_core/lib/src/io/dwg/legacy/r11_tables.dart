@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../text_codepage.dart' show decodeTextCodepage;
 import 'r11_header.dart';
 
 /// One record in an R11/R12 pointer table.
@@ -39,7 +39,9 @@ class R11Tables {
 
   final List<R11TableRecord> records;
 
-  static R11Tables parse(Uint8List data, R11Header header) {
+  static R11Tables empty() => R11Tables._(<R11TableRecord>[]);
+
+  static R11Tables parse(Uint8List data, R11Header header, {int codepage = 0}) {
     final records = <R11TableRecord>[];
     final hasCrc = header.version >= 11;
     for (final table in header.tables) {
@@ -54,6 +56,7 @@ class R11Tables {
           ByteData.sublistView(data, start, start + dataSize),
           blockBase: header.blocksStart,
           hasUsed: hasCrc,
+          codepage: codepage,
         );
         if (record != null) records.add(record);
       }
@@ -67,8 +70,9 @@ class R11Tables {
     ByteData bytes, {
     required int blockBase,
     required bool hasUsed,
+    required int codepage,
   }) {
-    final cursor = _Cursor(bytes);
+    final cursor = _Cursor(bytes, codepage);
     final flag = cursor.u8();
     final name = cursor.fixedString(32);
     final used = hasUsed ? cursor.i16() : -1;
@@ -183,9 +187,10 @@ class R11Tables {
 }
 
 class _Cursor {
-  _Cursor(this.bytes);
+  _Cursor(this.bytes, this.codepage);
 
   final ByteData bytes;
+  final int codepage;
   int offset = 0;
 
   int get remaining => bytes.lengthInBytes - offset;
@@ -222,10 +227,11 @@ class _Cursor {
     while (stop < end && bytes.getUint8(stop) != 0) {
       stop++;
     }
-    final text = utf8.decode(
-      bytes.buffer.asUint8List(bytes.offsetInBytes + offset, stop - offset),
-      allowMalformed: true,
+    final raw = bytes.buffer.asUint8List(
+      bytes.offsetInBytes + offset,
+      stop - offset,
     );
+    final text = decodeTextCodepage(raw, codepage);
     offset = end;
     return text;
   }

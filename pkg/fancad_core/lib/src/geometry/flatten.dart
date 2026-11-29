@@ -237,11 +237,14 @@ class Flatten {
       polygonLength += math.sqrt(dx * dx + dy * dy);
     }
     final fraction = to - from;
+    final lower = n * 4 < maxSegments ? n * 4 : maxSegments;
     final samples = tolerance <= 0
         ? maxSegments
-        : (polygonLength * fraction / math.max(tolerance * 8, 1e-9))
-              .ceil()
-              .clamp(n * 4, maxSegments);
+        : (polygonLength * fraction / math.max(tolerance * 8, 1e-9)).ceil()
+          // A dense control polygon may ask for more than the hard
+          // ceiling; int.clamp throws when the lower bound exceeds the
+          // upper one, so cap the lower bound first.
+          .clamp(lower, maxSegments);
     final tMin = knots[degree];
     final tMax = knots[n];
     if (!(tMax > tMin)) return Float64List.fromList(controlPoints);

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:fancad_core/src/core.dart';
@@ -11,6 +12,22 @@ void main() {
     );
     expect(polyline.withGrip(-1, const Vec2(1, 1)), same(polyline));
     expect(polyline.withGrip(99, const Vec2(1, 1)), same(polyline));
+  });
+
+  test('signed area includes bulged segments', () {
+    final halfCircle = PolylineEntity(
+      id: 1,
+      vertices: Float64List.fromList([0, 0, 1, 10, 0, 0]),
+      closed: true,
+    );
+    expect(halfCircle.signedArea, closeTo(math.pi * 25 / 2, 1e-9));
+
+    final clockwise = PolylineEntity(
+      id: 2,
+      vertices: Float64List.fromList([0, 0, -1, 10, 0, 0]),
+      closed: true,
+    );
+    expect(clockwise.signedArea, closeTo(-math.pi * 25 / 2, 1e-9));
   });
 
   test('a lone vertex cannot invent an offset or a reverse', () {

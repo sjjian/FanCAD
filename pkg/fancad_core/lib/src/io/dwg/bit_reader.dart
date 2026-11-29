@@ -1,7 +1,6 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:gbk_codec/gbk_codec.dart';
+import '../text_codepage.dart';
 
 /// A big-endian bit reader for DWG.
 ///
@@ -249,7 +248,7 @@ final class DwgBitReader {
       bitPos += length * 8;
       raw = Uint8List.sublistView(bytes, start, start + length);
     }
-    final text = _decodeCodepage(raw, codepage);
+    final text = decodeTextCodepage(raw, codepage);
     // R2000 often counts the terminating NUL in the length. A C string would
     // stop there, so do the same before callers compare text.
     final nul = text.indexOf('\x00');
@@ -257,7 +256,7 @@ final class DwgBitReader {
   }
 
   /// Decodes bytes using the drawing codepage (used by inline xdata strings).
-  String decodeCodepage(Uint8List raw) => _decodeCodepage(raw, codepage);
+  String decodeCodepage(Uint8List raw) => decodeTextCodepage(raw, codepage);
 
   /// `H`: 4-bit code, 4-bit size, then size bytes big-endian.
   int h() {
@@ -355,22 +354,6 @@ final class DwgBitReader {
     }
     return true;
   }
-}
-
-/// Decodes a DWG byte string: UTF-8 when valid, GBK when it yields CJK, and
-/// Latin-1 otherwise.
-String _decodeCodepage(Uint8List raw, int codepage) {
-  if (codepage == 39) {
-    // The file header names ANSI_936, so every TV string is GBK, including
-    // Greek and punctuation that are not in the CJK blocks.
-    return gbk_bytes.decode(raw);
-  }
-  try {
-    return utf8.decode(raw);
-  } on FormatException {
-    // Not UTF-8, fall through to Latin-1.
-  }
-  return latin1.decode(raw);
 }
 
 final _unicodeEscape = RegExp(r'\\U\+([0-9A-Fa-f]{4})');

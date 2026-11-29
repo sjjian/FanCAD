@@ -1188,6 +1188,13 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
   final dictionaryVarNames = _dictionaryNames(drawing, 'DICTIONARYVAR');
   final mleaderStyleNames = _dictionaryNames(drawing, 'MLEADERSTYLE');
   final visualStyleNames = _dictionaryNames(drawing, 'VISUALSTYLE');
+  final ltypeEntries = <int>[];
+  for (final object in drawing.otherObjects.values) {
+    if (object.typeName != 'LTYPE_CONTROL') continue;
+    final entries = object.values['entries'];
+    if (entries is List) ltypeEntries.addAll(entries.whereType<int>());
+    break;
+  }
 
   for (final object in drawing.otherObjects.values) {
     switch (object.typeName) {
@@ -1532,10 +1539,14 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
           for (final rawLine in rawLines) {
             if (rawLine is! Map) continue;
             final index = (rawLine['lt_index'] as num?)?.toInt() ?? 32767;
-            var lineType = 'ByLayer';
-            if (index >= 0 && index < drawing.linetypes.length) {
-              lineType = drawing.linetypes.values.elementAt(index).name;
-            }
+            final lineType = switch (index) {
+              32767 => 'ByLayer',
+              32766 => 'ByBlock',
+              0 => 'Continuous',
+              _ when index >= 0 && index < ltypeEntries.length =>
+                drawing.linetypes[ltypeEntries[index]]?.name ?? 'ByLayer',
+              _ => 'ByLayer',
+            };
             lines.add(
               MlineStyleLine(
                 offset: (rawLine['offset'] as num?)?.toDouble() ?? 0,

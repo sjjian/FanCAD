@@ -125,16 +125,14 @@ abstract class PaperViewport with _$PaperViewport {
   }
 
   /// The model-space window this viewport shows.
+  ///
+  /// The visible paper rectangle is mapped back through [paperToModel], so a
+  /// rotated viewport returns the AABB of the rotated rectangle rather than a
+  /// scale-only box that ignores [rotation].
   Bounds2 get modelWindow {
-    if (scale == 0) return const Bounds2.empty();
-    final halfW = paperBounds.width / (2 * scale);
-    final halfH = paperBounds.height / (2 * scale);
-    return Bounds2(
-      modelCenter.x - halfW,
-      modelCenter.y - halfH,
-      modelCenter.x + halfW,
-      modelCenter.y + halfH,
-    );
+    final inverse = paperToModel();
+    if (inverse == null) return const Bounds2.empty();
+    return paperBounds.transformed(inverse);
   }
 
   factory PaperViewport.fromJson(Map<String, Object?> json) =>

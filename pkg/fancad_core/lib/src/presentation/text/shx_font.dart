@@ -100,9 +100,7 @@ class ShxFont {
     double obliqueAngle = 0,
   }) {
     if (height <= 0) return const [];
-    final scale = isShapeFile
-        ? height
-        : (above == 0 ? height : height / above);
+    final scale = isShapeFile ? height : (above == 0 ? height : height / above);
     final cos = math.cos(rotation);
     final sin = math.sin(rotation);
     final shear = math.tan(obliqueAngle);

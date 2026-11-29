@@ -483,13 +483,17 @@ final class ActiveLayoutPatch extends Patch {
 
 /// Creates or replaces a layout tab.
 final class PutLayoutPatch extends Patch {
-  const PutLayoutPatch(this.layout);
+  const PutLayoutPatch(this.layout, {this.activate = false});
 
   final Layout layout;
+
+  /// Restores the active tab when undoing a layout deletion.
+  final bool activate;
 
   @override
   DocumentChange applyTo(CadDocument document) {
     document.addLayout(layout);
+    if (activate) document.setActiveLayout(layout.name);
     return const DocumentChange(structureChanged: true);
   }
 
@@ -497,10 +501,13 @@ final class PutLayoutPatch extends Patch {
   Patch inverse(CadDocument document) {
     for (final existing in document.layouts) {
       if (existing.name == layout.name) {
-        return PutLayoutPatch(existing);
+        return PutLayoutPatch(
+          existing,
+          activate: document.activeLayoutName == layout.name,
+        );
       }
     }
-    return RemoveLayoutPatch(layout);
+    return RemoveLayoutPatch(layout, wasActive: activate);
   }
 
   @override
@@ -509,9 +516,12 @@ final class PutLayoutPatch extends Patch {
 
 /// Drops a paper layout tab.
 final class RemoveLayoutPatch extends Patch {
-  const RemoveLayoutPatch(this.previous);
+  const RemoveLayoutPatch(this.previous, {this.wasActive = false});
 
   final Layout previous;
+
+  /// Whether the removed tab was active, so undo can put it back.
+  final bool wasActive;
 
   @override
   DocumentChange applyTo(CadDocument document) {
@@ -520,7 +530,8 @@ final class RemoveLayoutPatch extends Patch {
   }
 
   @override
-  Patch inverse(CadDocument document) => PutLayoutPatch(previous);
+  Patch inverse(CadDocument document) =>
+      PutLayoutPatch(previous, activate: wasActive);
 
   @override
   String describe() => 'Delete layout "${previous.name}"';
@@ -621,6 +632,11 @@ class Transaction {
   DocumentChange _change = const DocumentChange();
   bool _committed = false;
   bool _regenerating = false;
+
+  /// Dimensions whose text grip was moved in this transaction. Regeneration
+  /// follows the measured sources and would otherwise put the note back on the
+  /// dimension line midpoint.
+  final Set<int> _textEditedDimensions = {};
 
   bool get isEmpty => _forward.isEmpty;
   bool get isNotEmpty => _forward.isNotEmpty;
@@ -809,11 +825,13 @@ class Transaction {
     try {
       for (final entity in document.entities.toList()) {
         if (entity is! DimensionEntity || entity.sourceIds.isEmpty) continue;
+        if (_textEditedDimensions.contains(entity.id)) continue;
         final sourcesMoved = entity.sourceIds.any(movedIds.contains);
         if (!sourcesMoved && !movedIds.contains(entity.id)) continue;
         // The dimension was transformed with its sources. Regenerating would
         // drop the *D block and snap DIMLINEAR back onto the axes.
         if (sourcesMoved && movedIds.contains(entity.id)) continue;
+        if (!_isEditable(entity.id)) continue;
         final sources = <CadEntity>[
           for (final id in entity.sourceIds) ?document.entity(id),
         ];
@@ -850,6 +868,7 @@ class Transaction {
           if (document.entity(id) != null) id,
       ];
       if (remaining.length == entity.sourceIds.length) continue;
+      if (!_isEditable(entity.id)) continue;
       _run(
         ModifyEntityPatch(
           before: entity,
@@ -962,10 +981,17 @@ class Transaction {
     if (!_isEditable(id)) return false;
     final before = document.entity(id);
     if (before == null) return false;
+    final textGrip =
+        before is DimensionEntity &&
+        gripIndex == before.definitionPoints.length;
     final after = before.withGrip(gripIndex, target);
     if (identical(after, before)) return false;
     _run(ModifyEntityPatch(before: before, after: after));
-    _regenAssociated({id});
+    if (textGrip) {
+      _textEditedDimensions.add(id);
+    } else {
+      _regenAssociated({id});
+    }
     return true;
   }
 
@@ -986,6 +1012,9 @@ class Transaction {
     if (name == '0') return false;
     final existing = document.layer(name);
     if (existing == null) return false;
+    // Removing the current layer would leave $CLAYER pointing at a missing
+    // table record. Callers must switch current layer first.
+    if (name == document.currentLayer) return false;
     final inUse = document.entities.any((entity) => entity.props.layer == name);
     if (inUse) return false;
     _run(RemoveLayerPatch(name, existing));
@@ -1066,7 +1095,12 @@ class Transaction {
       }
     }
     if (previous == null || previous.isModelSpace) return false;
-    _run(RemoveLayoutPatch(previous));
+    _run(
+      RemoveLayoutPatch(
+        previous,
+        wasActive: document.activeLayoutName == previous.name,
+      ),
+    );
     return true;
   }
 

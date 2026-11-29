@@ -33,26 +33,8 @@ class CadDocument extends DrawingData
   factory CadDocument.fromData(DrawingData source) {
     final document = CadDocument(
       modelSpaceBlockName: source.modelSpaceBlockName,
-      layers: source.layers,
-      lineTypes: source.lineTypes,
-      textStyles: source.textStyles,
-      dimStyles: source.dimStyles,
     );
-    document.entityMap
-      ..clear()
-      ..addAll(source.entityMap);
-    document.blockMap
-      ..clear()
-      ..addAll(source.blockMap);
-    document.layoutList
-      ..clear()
-      ..addAll(source.layoutList);
-    document.headerMap
-      ..clear()
-      ..addAll(source.headerMap);
-    document.currentLayer = source.currentLayer;
-    document.currentDimStyle = source.currentDimStyle;
-    document.currentTextStyle = source.currentTextStyle;
+    document.copyFrom(source);
     document._activeLayoutName = document.layoutList.first.name;
     document.reindex();
     return document;

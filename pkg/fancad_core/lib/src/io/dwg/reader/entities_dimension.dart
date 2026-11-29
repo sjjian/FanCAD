@@ -41,10 +41,12 @@ extension on DwgReader {
         br.bd(); // oblique angle
       case DwgReader._typeDimAng3pt:
         family = 5;
-        read3(br.bd);
-        read3(br.bd);
-        read3(br.bd);
-        read3(br.bd);
+        // The DWG stream stores def_pt, xline1, xline2 and center in this
+        // order. Keep it so the writer can round-trip it directly.
+        read3(br.bd); // def_pt
+        read3(br.bd); // xline1
+        read3(br.bd); // xline2
+        read3(br.bd); // center
       case DwgReader._typeDimAng2ln:
         family = 2;
         final defX = br.rd();
