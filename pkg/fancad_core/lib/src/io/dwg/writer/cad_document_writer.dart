@@ -255,6 +255,7 @@ Uint8List writeR2000Document(DrawingData document) {
   int? mleaderStyleDictionary;
   int? materialDictionary;
   int? visualStyleDictionary;
+  int? imageDictionary;
   final templateRootItems = <String, int>{};
   for (final object in templateDrawing.otherObjects.values) {
     if (object.typeName != 'DICTIONARY') continue;
@@ -285,6 +286,9 @@ Uint8List writeR2000Document(DrawingData document) {
     }
     if (items['ACAD_MATERIAL'] is int) {
       materialDictionary = items['ACAD_MATERIAL'] as int;
+    }
+    if (items['ACAD_IMAGE_DICT'] is int) {
+      imageDictionary = items['ACAD_IMAGE_DICT'] as int;
     }
     for (final entry in items.entries) {
       if (entry.key is String && entry.value is int) {
@@ -392,6 +396,7 @@ Uint8List writeR2000Document(DrawingData document) {
     mleaderStyleDictionary: mleaderStyleDictionary,
     visualStyleDictionary: visualStyleDictionary,
     materialDictionary: materialDictionary,
+    imageDictionary: imageDictionary,
     groups: document.groups,
     mlineStyles: document.mlineStyles,
     templateMlineStyles: templateMlineStyles,

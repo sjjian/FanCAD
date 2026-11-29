@@ -12,6 +12,7 @@ import 'r2000_dictionary.dart';
 import 'r2000_dictionaryvar.dart';
 import 'r2000_dimstyle.dart';
 import 'r2000_group.dart';
+import 'r2000_imagedef_reactor.dart';
 import 'r2000_layer.dart';
 import 'r2000_layout.dart';
 import 'r2000_ltype.dart';
@@ -652,6 +653,7 @@ final class R2000Appender {
     int? mleaderStyleDictionary,
     int? visualStyleDictionary,
     int? materialDictionary,
+    int? imageDictionary,
     Map<String, CadGroup> groups = const {},
     Map<String, MlineStyleDef> mlineStyles = const {},
     Map<String, int> templateMlineStyles = const {},
@@ -753,6 +755,7 @@ final class R2000Appender {
     final hasWipeout = allItems.any((item) => item.kind == R2000Kind.wipeout);
     var imageClass = 0;
     var imageDefClass = 0;
+    var imageDefReactorClass = 0;
     var mleaderClass = 0;
     var wipeoutClass = 0;
     var plotSettingsClass = 0;
@@ -786,6 +789,7 @@ final class R2000Appender {
       var nextClass = table.maxNumber + 1;
       imageClass = table.numberNamed('IMAGE') ?? 0;
       imageDefClass = table.numberNamed('IMAGEDEF') ?? 0;
+      imageDefReactorClass = table.numberNamed('IMAGEDEF_REACTOR') ?? 0;
       mleaderClass = table.numberNamed('MULTILEADER') ?? 0;
       wipeoutClass = table.numberNamed('WIPEOUT') ?? 0;
       plotSettingsClass = table.numberNamed('PLOTSETTINGS') ?? 0;
@@ -817,6 +821,18 @@ final class R2000Appender {
               number: imageDefClass,
               cppName: 'AcDbRasterImageDef',
               dxfName: 'IMAGEDEF',
+              itemClassId: 499,
+            ),
+          );
+        }
+        if (imageDefReactorClass == 0) {
+          imageDefReactorClass = nextClass++;
+          additions.add(
+            R2000ClassDef(
+              number: imageDefReactorClass,
+              appName: 'ObjectDBX Classes',
+              cppName: 'AcDbRasterImageDefReactor',
+              dxfName: 'IMAGEDEF_REACTOR',
               itemClassId: 499,
             ),
           );
@@ -1034,6 +1050,7 @@ final class R2000Appender {
     for (final path in imagePaths) {
       imageDefHandles[path] = nextHandle++;
     }
+
     for (final name in newLineTypes) {
       lineTypeHandles[name] = nextHandle++;
     }
@@ -1109,6 +1126,43 @@ final class R2000Appender {
       ));
     }
 
+    // Image definitions normally live in ACAD_IMAGE_DICT, and each image
+    // entity carries a reactor that points back at its definition.
+    int? imageDictionaryHandle;
+    final imageReactorHandles = <int, int>{};
+    final imageReactorsByPath = <String, List<int>>{};
+    if (imagePaths.isNotEmpty && imageDefReactorClass != 0) {
+      final dictionary = imageDictionary ?? nextHandle++;
+      imageDictionaryHandle = dictionary;
+      if (imageDictionary == null) newDictionaryHandles.add(dictionary);
+      final entityImages = <({String path, int handle})>[];
+      for (var i = 0; i < resolved.length; i++) {
+        final item = resolved[i];
+        if (item.kind != R2000Kind.image || item.text.isEmpty) continue;
+        entityImages.add((path: item.text, handle: modelGroups.groups[i].main));
+      }
+      for (final plan in paperPlans) {
+        for (var i = 0; i < plan.items.length; i++) {
+          final item = plan.items[i];
+          if (item.kind != R2000Kind.image || item.text.isEmpty) continue;
+          entityImages.add((path: item.text, handle: plan.groups[i].main));
+        }
+      }
+      for (final plan in blockPlans) {
+        final items = blockItems[plan.name]!;
+        for (var i = 0; i < items.length; i++) {
+          final item = items[i];
+          if (item.kind != R2000Kind.image || item.text.isEmpty) continue;
+          entityImages.add((path: item.text, handle: plan.groups[i].main));
+        }
+      }
+      for (final entry in entityImages) {
+        final reactor = nextHandle++;
+        imageReactorHandles[entry.handle] = reactor;
+        imageReactorsByPath.putIfAbsent(entry.path, () => []).add(reactor);
+      }
+    }
+
     // Objects are appended at the file end. When an existing object must
     // change (the model-space block header), it is relocated here and its
     // object-map entry is repointed, so no bytes before the append point move.
@@ -1131,6 +1185,7 @@ final class R2000Appender {
         wipeoutClass: wipeoutClass,
         blockHandles: blockHandles,
         imageDefHandles: imageDefHandles,
+        imageReactorHandles: imageReactorHandles,
         lineTypeHandles: lineTypeHandles,
         textStyleHandles: textStyleHandles,
         dimStyleHandles: dimStyleHandles,
@@ -1225,7 +1280,16 @@ final class R2000Appender {
 
     for (final path in imagePaths) {
       final handle = imageDefHandles[path]!;
-      appended.add(_imageDefObject(handle, path, imageDefClass));
+      final dictionary = imageDictionaryHandle;
+      appended.add(
+        _imageDefObject(
+          handle,
+          path,
+          imageDefClass,
+          owner: dictionary ?? 0,
+          reactors: [?dictionary, ...?imageReactorsByPath[path]],
+        ),
+      );
       appendedHandles.add(handle);
     }
 
@@ -1726,6 +1790,51 @@ final class R2000Appender {
       appendedHandles.add(dictionary);
     }
 
+    if (imageDictionaryHandle != null && rootDictionary != null) {
+      if (imageDefReactorClass != 0) {
+        for (final entry in imageReactorHandles.entries) {
+          appended.add(
+            encodeImageDefReactorObject(
+              type: imageDefReactorClass,
+              handle: entry.value,
+              owner: entry.key,
+            ),
+          );
+          appendedHandles.add(entry.value);
+        }
+      }
+      if (rootItems['ACAD_IMAGE_DICT'] != imageDictionaryHandle) {
+        rootItems['ACAD_IMAGE_DICT'] = imageDictionaryHandle;
+        rootItemsChanged = true;
+      }
+      final used = <String>{};
+      final imageNames = <String, String>{};
+      for (final path in imagePaths) {
+        final base = _imageName(path);
+        var candidate = base;
+        var suffix = 2;
+        while (!used.add(candidate.toLowerCase())) {
+          candidate = '$base ($suffix)';
+          suffix++;
+        }
+        imageNames[path] = candidate;
+      }
+      final encoded = encodeDictionary(
+        handle: imageDictionaryHandle,
+        owner: rootDictionary,
+        reactor: rootDictionary,
+        items: {
+          for (final path in imagePaths)
+            imageNames[path]!: imageDefHandles[path]!,
+        },
+      );
+      if (imageDictionary != null) {
+        replacements[imageDictionary] = encoded;
+      }
+      appended.add(encoded);
+      appendedHandles.add(imageDictionaryHandle);
+    }
+
     if (rootItemsChanged && rootDictionary != null) {
       final encoded = encodeDictionary(
         handle: rootDictionary,
@@ -1967,6 +2076,9 @@ final class R2000Appender {
       for (final handle in materialHandles.values) {
         addEntry(handle, offsetOf(handle));
       }
+      for (final handle in imageReactorHandles.values) {
+        addEntry(handle, offsetOf(handle));
+      }
       for (final handle in newDictionaryHandles) {
         addEntry(handle, offsetOf(handle));
       }
@@ -2132,6 +2244,7 @@ final class R2000Appender {
     int? owner,
     Map<String, int> blockHandles = const {},
     Map<String, int> imageDefHandles = const {},
+    Map<int, int> imageReactorHandles = const {},
     Map<String, int> lineTypeHandles = const {},
     Map<String, int> textStyleHandles = const {},
     Map<String, int> dimStyleHandles = const {},
@@ -2158,6 +2271,7 @@ final class R2000Appender {
         seqend: group.seqend,
         blockHandles: blockHandles,
         imageDefs: imageDefHandles,
+        imageReactors: imageReactorHandles,
         lineTypeHandles: lineTypeHandles,
         textStyleHandles: textStyleHandles,
         dimStyleHandles: dimStyleHandles,
@@ -2229,6 +2343,7 @@ final class R2000Appender {
     int? seqend,
     Map<String, int> blockHandles = const {},
     Map<String, int> imageDefs = const {},
+    Map<int, int> imageReactors = const {},
     Map<String, int> lineTypeHandles = const {},
     Map<String, int> textStyleHandles = const {},
     Map<String, int> dimStyleHandles = const {},
@@ -2616,7 +2731,7 @@ final class R2000Appender {
     }
     if (item.kind == R2000Kind.image) {
       handles.h(imageDefs[item.text] ?? 0, code: 5);
-      handles.h(0, code: 3); // image-def reactor
+      handles.h(imageReactors[handle] ?? 0, code: 3); // image-def reactor
     }
     if (item.kind == R2000Kind.wipeout) {
       handles.h(0, code: 5); // imagedef
@@ -2887,12 +3002,18 @@ final class R2000Appender {
     tail.rd(1);
   }
 
-  Uint8List _imageDefObject(int handle, String path, int typeCode) {
+  Uint8List _imageDefObject(
+    int handle,
+    String path,
+    int typeCode, {
+    int owner = 0,
+    List<int> reactors = const [],
+  }) {
     final data = DwgBitWriter();
     final bitsizePos = beginObject(data, typeCode);
     data.h(handle);
     data.bs(0); // EED
-    data.bl(0); // reactors
+    data.bl(reactors.length); // reactors
     data.bl(0); // class version
     data.rd(1);
     data.rd(1); // image size
@@ -2902,7 +3023,10 @@ final class R2000Appender {
     data.rd(1);
     data.rd(1); // pixel size
     endObjectData(data, bitsizePos);
-    data.h(0, code: 4); // owner
+    data.h(owner, code: 4);
+    for (final reactor in reactors) {
+      data.h(reactor, code: 4);
+    }
     data.h(0, code: 3); // xdic
     return finishObject(data);
   }
@@ -3063,4 +3187,16 @@ final class R2000Appender {
       writer.rc(byte);
     }
   }
+}
+
+/// The ACAD_IMAGE_DICT key for a raster image: the file stem.
+String _imageName(String path) {
+  var name = path;
+  final slash = name.lastIndexOf('/');
+  final backslash = name.lastIndexOf(r'\');
+  final cut = slash > backslash ? slash : backslash;
+  if (cut >= 0) name = name.substring(cut + 1);
+  final dot = name.lastIndexOf('.');
+  if (dot > 0) name = name.substring(0, dot);
+  return name.isEmpty ? 'IMAGE' : name;
 }

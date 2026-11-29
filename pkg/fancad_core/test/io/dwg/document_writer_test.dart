@@ -692,6 +692,44 @@ void main() {
       );
     });
 
+    test('writes an image dictionary and reactor', () {
+      final document = drawing();
+      document.addEntity(
+        const ImageEntity(
+          id: 0,
+          reference: 'assets/logo.png',
+          origin: Vec2(10, 10),
+          uVector: Vec2(20, 0),
+          vVector: Vec2(0, 10),
+        ),
+      );
+
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+
+      final rootEntry = parsed.otherObjects.values
+          .where((object) => object.typeName == 'DICTIONARY')
+          .map((object) => object.values['items'])
+          .whereType<Map<Object?, Object?>>()
+          .firstWhere((items) => items['ACAD_IMAGE_DICT'] is int);
+      final dictionary =
+          parsed.otherObjects[rootEntry['ACAD_IMAGE_DICT'] as int];
+      final items = dictionary!.values['items'] as Map<Object?, Object?>;
+      expect(items.keys, ['logo']);
+      expect(items['logo'], parsed.imageDefs.keys.single);
+
+      final reactors = parsed.otherObjects.values.where(
+        (object) => object.typeName == 'IMAGEDEF_REACTOR',
+      );
+      expect(reactors, hasLength(1));
+
+      final reopened = dwgToDocument(parsed);
+      expect(
+        reopened.entities.whereType<ImageEntity>().single.reference,
+        'assets/logo.png',
+      );
+    });
+
     test('writes visual styles', () {
       final document = drawing();
       document.addEntity(
