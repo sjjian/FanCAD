@@ -260,15 +260,9 @@ class MTextLayout {
           if (atom.isEmpty) continue;
           w = _atomWidth(atom, frag.style, height);
         }
-        if (line.isEmpty && w > width) {
-          // AutoCAD breaks an unbroken word that is wider than the column;
-          // otherwise a note without spaces would run off the drawing.
-          for (final piece in _splitToWidth(atom, frag.style, height, width)) {
-            if (line.isNotEmpty) breakLine();
-            append(frag, piece, _atomWidth(piece, frag.style, height));
-          }
-          continue;
-        }
+        // A word wider than the column overflows it. Breaking inside the word
+        // turned a table entry like `Frame(OUT)` in a narrow cell into a stack
+        // of fragments, while AutoCAD and GstarCAD both keep it on one line.
         append(frag, atom, w);
       }
     }
@@ -316,28 +310,6 @@ class MTextLayout {
     }
     flush();
     return atoms;
-  }
-
-  /// Greedy character split for an atom that cannot fit on a line by itself.
-  List<String> _splitToWidth(
-    String atom,
-    _Style style,
-    double height,
-    double width,
-  ) {
-    final pieces = <String>[];
-    final buffer = StringBuffer();
-    for (final rune in atom.runes) {
-      final char = String.fromCharCode(rune);
-      final candidate = '$buffer$char';
-      if (buffer.isNotEmpty && _atomWidth(candidate, style, height) > width) {
-        pieces.add(buffer.toString());
-        buffer.clear();
-      }
-      buffer.write(char);
-    }
-    if (buffer.isNotEmpty) pieces.add(buffer.toString());
-    return pieces;
   }
 
   double _atomWidth(String text, _Style style, double height) =>

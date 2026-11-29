@@ -97,12 +97,15 @@ void main() {
   });
 
   group('MTEXT wrapping', () {
+    // Two words: the SHX face (20 per A) wraps them, the TTF face (10 per
+    // character) fits both on one line. A word wider than the column is not a
+    // wrap point, so the fixture uses a space.
     const entity = MTextEntity(
       id: 1,
       position: Vec2.zero(),
-      content: 'AAAA',
+      content: 'AA AA',
       height: 10,
-      rectangleWidth: 45,
+      rectangleWidth: 50,
       styleName: 'WIDE',
     );
 
@@ -116,7 +119,7 @@ void main() {
       ).layout(entity);
 
       expect(shxRuns.map((run) => run.text), ['AA', 'AA']);
-      expect(ttfRuns.map((run) => run.text), ['AAAA']);
+      expect(ttfRuns.map((run) => run.text), ['AA AA']);
     });
 
     test('emission lays the wrapped lines on separate rows', () {
@@ -133,7 +136,7 @@ void main() {
       entity.emit(_context(), sink);
 
       expect(sink.polylines, isEmpty);
-      expect(sink.texts.single.text, 'AAAA');
+      expect(sink.texts.single.text, 'AA AA');
     });
 
     test('a stroked line hangs below the attachment point', () {

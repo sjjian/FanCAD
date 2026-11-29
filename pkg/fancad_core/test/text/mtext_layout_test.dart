@@ -447,6 +447,23 @@ void main() {
     });
   });
 
+  test('a word wider than the column overflows instead of breaking', () {
+    // A table cell can be narrower than its entry. AutoCAD and GstarCAD keep
+    // the word on one line; splitting it at characters stacked `Frame(OUT)`
+    // into four rows inside the cell.
+    final runs = MTextLayout(measureWidth: (text, height) => text.length * 10.0)
+        .layout(
+          const MTextEntity(
+            id: 1,
+            position: Vec2.zero(),
+            content: 'Frame(OUT)',
+            height: 2.5,
+            rectangleWidth: 25,
+          ),
+        );
+    expect(runs.map((run) => run.text), ['Frame(OUT)']);
+  });
+
   group('legacy \\f family names', () {
     List<MTextRun> runsFor(String rawName) => const MTextLayout().layout(
       MTextEntity(
