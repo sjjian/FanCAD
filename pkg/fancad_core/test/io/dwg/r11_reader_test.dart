@@ -72,6 +72,25 @@ Uint8List _file({int version = 11}) {
   return data;
 }
 
+/// A minimal AC1.40 file: the header-variable prefix ends at 0x202 and is
+/// followed by one RS-typed LINE.
+Uint8List _r14File() {
+  final data = Uint8List(0x300);
+  data.setRange(0, 6, 'AC1.40'.codeUnits);
+  final bytes = ByteData.sublistView(data);
+  const entityStart = 0x202;
+  const lineSize = 2 + 2 + 16 + 16;
+  bytes.setUint32(0x24, entityStart + lineSize, Endian.little); // dwg_size
+  bytes.setUint16(0x28, 1, Endian.little); // numentities
+  bytes.setUint16(entityStart, 1, Endian.little); // LINE
+  bytes.setUint16(entityStart + 2, 1, Endian.little); // layer 1
+  const doubles = [2.0, 3.0, 3.0, 4.0];
+  for (var i = 0; i < doubles.length; i++) {
+    bytes.setFloat64(entityStart + 4 + i * 8, doubles[i], Endian.little);
+  }
+  return data;
+}
+
 void main() {
   test('the R11 reader decodes a LINE and maps its layer index', () {
     final drawing = R11Reader.read(_file());
@@ -104,6 +123,17 @@ void main() {
     expect(line.typeName, 'LINE');
     expect(line.values, [2.0, 3.0, 4.0, 3.0, 4.0, 5.0]);
     expect(drawing.layers.values.single.colorIndex, 7);
+    expect(drawing.layerOf(line)?.name, '0');
+  });
+
+  test('AC1.40 reads the RS-typed entity stream without record sizes', () {
+    final data = _r14File();
+    expect(DwgReader.supportsBytes(data), isTrue);
+    final drawing = DwgReader.readBytes(data);
+    expect(drawing.version, 1);
+    final line = drawing.entities.single;
+    expect(line.typeName, 'LINE');
+    expect(line.values, [2.0, 3.0, 0, 3.0, 4.0, 0]);
     expect(drawing.layerOf(line)?.name, '0');
   });
 

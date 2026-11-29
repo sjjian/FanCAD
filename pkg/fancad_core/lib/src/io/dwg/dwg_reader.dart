@@ -32,8 +32,8 @@ part 'reader/objects.dart';
 /// top of that it walks the object map, decodes common entity data, tables and
 /// the supported entity types into a [DwgDrawing].
 ///
-/// R2.6-R12 (`AC1003`/`AC2.10`/`AC1004`/`AC1006`/`AC1009`) predate that layout.
-/// Those files are handed to the separate flat-stream decoder in
+/// R1.4-R12 (`AC1.40`/`AC1003`/`AC2.10`/`AC1004`/`AC1006`/`AC1009`) predate
+/// that layout. Those files are handed to the separate flat-stream decoder in
 /// `legacy/r11_reader.dart`, which fills the same [DwgDrawing] so the document
 /// mapper and R2000 writer stay unchanged.
 final class DwgReader {
@@ -265,7 +265,8 @@ final class DwgReader {
   static bool supportsBytes(Uint8List data) {
     if (data.length < 6) return false;
     final magic = String.fromCharCodes(data.sublist(0, 6));
-    return magic == 'AC1003' ||
+    return magic == 'AC1.40' ||
+        magic == 'AC1003' ||
         magic == 'AC2.10' ||
         magic == 'AC1004' ||
         magic == 'AC1006' ||

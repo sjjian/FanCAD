@@ -23,6 +23,7 @@ class R11Header {
     required this.extrasStart,
     required this.extrasSize,
     required this.tables,
+    this.declaredEntityCount = -1,
   });
 
   /// `AC1006` (R10) or `AC1009` (R11/R12).
@@ -46,10 +47,15 @@ class R11Header {
   /// BLOCK, LAYER, STYLE, LTYPE, VIEW in file order.
   final List<R11SectionHeader> tables;
 
+  /// The entity count declared in the header, or -1 when the format does not
+  /// store one. R1.4 has no per-entity size, so its walker needs this.
+  final int declaredEntityCount;
+
   static const int _headerStart = 0x0b;
   static const int _tablesStart = 0x2c;
 
   static const _versions = {
+    'AC1.40': 1,
     'AC1003': 2, // R2.6
     'AC2.10': 3, // R2.10
     'AC1004': 9,
@@ -68,8 +74,9 @@ class R11Header {
   factory R11Header.parse(Uint8List data) {
     final version = versionOf(data);
     if (version == null || data.length < _tablesStart) {
-      throw const FormatException('not an R10/R11/R12 (AC1006/AC1009) DWG');
+      throw const FormatException('not a supported pre-R13 DWG');
     }
+    if (version == 1) return R11Header._parseR14(data);
     final bytes = ByteData.sublistView(data);
     final numEntitySections = bytes.getUint16(0x0d, Endian.little);
     final sections = bytes.getUint16(0x0f, Endian.little);
@@ -109,6 +116,61 @@ class R11Header {
       extrasStart: bytes.getUint32(0x24, Endian.little),
       extrasSize: extrasSize,
       tables: tables,
+    );
+  }
+
+  /// R1.4 has no fixed section header or pointer tables: the header variables
+  /// start at 0x0c and stop after FILLETRAD, then the entity stream runs to
+  /// the `dwg_size` stored inside those variables.
+  factory R11Header._parseR14(Uint8List data) {
+    final bytes = ByteData.sublistView(data);
+    int u16(int at) => bytes.getUint16(at, Endian.little);
+    int u32(int at) => bytes.getUint32(at, Endian.little);
+    var at = 0x0c;
+    at += 24; // INSBASE
+    final dwgSize = u32(at);
+    at += 4;
+    final numEntities = u16(at);
+    at += 2;
+    at += 24 * 2; // EXTMIN, EXTMAX
+    at += 16 * 2; // LIMMIN, LIMMAX
+    at += 24; // VIEWCTR
+    at += 8; // VIEWSIZE
+    at += 2; // SNAPMODE
+    at += 8; // SNAPUNIT.x (one RD before R2.0)
+    at += 2; // GRIDMODE
+    at += 8; // GRIDUNIT.x (one RD before R2.0)
+    at += 2 * 3; // ORTHOMODE, REGENMODE, FILLMODE
+    at += 8 * 2; // TEXTSIZE, TRACEWID
+    at += 2; // CLAYER
+    at += 2; // CECOLOR
+    at += 128 * 2; // layer_colors
+    at += 8 * 2; // DIMARROW, aspect_ratio
+    at += 2 * 2; // LUNITS, LUPREC
+    at += 2 * 2; // DIMTOL, DIMLIM
+    at += 2; // AXISMODE
+    at += 16; // AXISUNIT
+    at += 8 * 2; // SKETCHINC, FILLETRAD
+    if (dwgSize > data.length || at > dwgSize) {
+      throw const FormatException('invalid R1.4 entity range');
+    }
+    return R11Header._(
+      magic: 'AC1.40',
+      version: 1,
+      maintRelease: 0,
+      zeroOneOrThree: 0,
+      numEntitySections: 0,
+      sections: 0,
+      numHeaderVars: 0,
+      dwgVersion: 3,
+      entitiesStart: at,
+      entitiesEnd: dwgSize,
+      blocksStart: 0,
+      blocksSize: 0,
+      extrasStart: 0,
+      extrasSize: 0,
+      tables: const [],
+      declaredEntityCount: numEntities,
     );
   }
 

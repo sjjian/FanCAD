@@ -50,6 +50,7 @@ final class R11Reader {
 
   DwgDrawing _decode() {
     _readTables();
+    if (_header.version == 1) return _decodeR14();
     final entities = <DwgEntity>[];
     // LibreDWG reads the extras section last, so records reached through a
     // JUMP are decoded in place (to keep ownership) but emitted at the end.
@@ -102,6 +103,189 @@ final class R11Reader {
       styles: Map.unmodifiable(_styles),
       linetypes: Map.unmodifiable(_linetypes),
       otherObjects: Map.unmodifiable(_otherObjects),
+    );
+  }
+
+  /// R1.4 has a single entity stream with no per-record size. Each decoder
+  /// consumes exactly its fields, and the declared entity count stops the
+  /// walk.
+  DwgDrawing _decodeR14() {
+    if (_layers.isEmpty) {
+      _layers[1] = const DwgLayer(
+        handle: 1,
+        name: '0',
+        colorIndex: 7,
+        flags: 0,
+      );
+    }
+    final entities = <DwgEntity>[];
+    var at = _header.entitiesStart;
+    final end = _header.entitiesEnd;
+    final limit = _header.declaredEntityCount;
+    var count = 0;
+    while (at + 4 <= end && (limit < 0 || count < limit)) {
+      final rawType = _u16(at);
+      count++;
+      final reader = _ByteReader(_data, at + 4, end);
+      try {
+        final fixed = _r14FixedType(rawType);
+        if (fixed == _typeBlock) {
+          final name = reader.text();
+          final baseX = reader.f64();
+          final baseY = reader.f64();
+          final handle = name == '*MODEL_SPACE'
+              ? _modelSpaceHandle
+              : _blockNameToHandle.putIfAbsent(
+                  name,
+                  () => 0x7f000100 + _blockNameToHandle.length,
+                );
+          final existing = _blocks[handle];
+          _blocks[handle] = DwgBlock(
+            handle: handle,
+            name: existing?.name ?? name,
+            baseX: baseX,
+            baseY: baseY,
+          );
+        } else if (fixed == _typeEndblk ||
+            fixed == 5 ||
+            fixed == 6 ||
+            fixed == 10) {
+          if (fixed == 6) {
+            reader.u16();
+            reader.u16();
+            reader.f64();
+            reader.f64();
+          } else if (fixed == 10) {
+            reader.text(); // menu file
+          }
+        } else {
+          final decoded = _r14Entity(fixed, reader);
+          if (decoded != null) {
+            entities.add(decoded);
+            _counts[decoded.type] = (_counts[decoded.type] ?? 0) + 1;
+          }
+        }
+        at = reader.position;
+      } on _SkipEntity {
+        break; // without a size field there is no safe place to resync
+      } on RangeError {
+        break;
+      }
+    }
+    return DwgDrawing(
+      version: 1,
+      objectCount: entities.length,
+      entities: List.unmodifiable(entities),
+      counts: Map.unmodifiable(_counts),
+      layers: Map.unmodifiable(_layers),
+      blocks: Map.unmodifiable(_blocks),
+      imageDefs: const {},
+      styles: Map.unmodifiable(_styles),
+      linetypes: Map.unmodifiable(_linetypes),
+      otherObjects: const {},
+    );
+  }
+
+  int _r14FixedType(int rawType) {
+    // Before R2.0 the type is an RS; values above 127 are the low byte as a
+    // signed number, so 0xffff means the deleted LINE variant.
+    if (rawType > 127) {
+      final low = rawType & 0xff;
+      final signed = low >= 128 ? low - 256 : low;
+      return signed.abs();
+    }
+    return rawType;
+  }
+
+  DwgEntity? _r14Entity(int fixedType, _ByteReader r) {
+    var typeCode = 0;
+    var typeName = '';
+    final values = <double>[];
+    var text = '';
+    var blockHandle = 0;
+    switch (fixedType) {
+      case _typeLine:
+        typeCode = _typeLineR13;
+        typeName = 'LINE';
+        final x1 = r.f64(), y1 = r.f64();
+        final x2 = r.f64(), y2 = r.f64();
+        values.addAll([x1, y1, 0, x2, y2, 0]);
+      case _typePoint:
+        typeCode = _typePointR13;
+        typeName = 'POINT';
+        values.addAll([r.f64(), r.f64(), 0, 0]);
+      case _typeCircle:
+        typeCode = _typeCircleR13;
+        typeName = 'CIRCLE';
+        values.addAll([r.f64(), r.f64(), 0, r.f64()]);
+      case _typeArc:
+        typeCode = _typeArcR13;
+        typeName = 'ARC';
+        values.addAll([r.f64(), r.f64(), 0, r.f64(), r.f64(), r.f64()]);
+      case _typeText:
+        typeCode = _typeTextR13;
+        typeName = 'TEXT';
+        final x = r.f64();
+        final y = r.f64();
+        final height = r.f64();
+        final oblique = r.f64(); // present before R2.0
+        text = r.text();
+        values.addAll([x, y, height, 0, 1, oblique, 0, 0, 0, x, y]);
+      case _typeTrace:
+        typeCode = _typeTraceR13;
+        typeName = 'TRACE';
+        for (var i = 0; i < 4; i++) {
+          values
+            ..add(r.f64())
+            ..add(r.f64())
+            ..add(0);
+        }
+      case _typeSolid:
+        typeCode = _typeSolidR13;
+        typeName = 'SOLID';
+        for (var i = 0; i < 4; i++) {
+          values
+            ..add(r.f64())
+            ..add(r.f64());
+        }
+      case _typeShape:
+        typeCode = _typeShapeR13;
+        typeName = 'SHAPE';
+        final x = r.f64();
+        final y = r.f64();
+        final scale = r.f64();
+        final rotation = r.f64();
+        final shapeId = r.u16();
+        values.addAll([x, y, scale, shapeId.toDouble(), rotation, 1, 0]);
+      case _typeInsert:
+        typeCode = _typeInsertR13;
+        typeName = 'INSERT';
+        final name = r.text();
+        blockHandle = name == '*MODEL_SPACE'
+            ? _modelSpaceHandle
+            : _blockNameToHandle.putIfAbsent(
+                name,
+                () => 0x7f000100 + _blockNameToHandle.length,
+              );
+        final x = r.f64();
+        final y = r.f64();
+        final sx = r.f64();
+        final sy = r.f64();
+        final rotation = r.f64();
+        values.addAll([x, y, 0, sx, sy, 1, rotation]);
+      default:
+        return null;
+    }
+    return DwgEntity(
+      handle: _nextHandle++,
+      type: typeCode,
+      typeName: typeName,
+      values: values,
+      text: text,
+      layerHandle: 1,
+      colorIndex: 256,
+      entmode: 2,
+      blockHandle: blockHandle,
     );
   }
 
