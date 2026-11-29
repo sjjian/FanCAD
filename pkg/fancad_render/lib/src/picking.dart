@@ -129,6 +129,7 @@ class Picker {
         _emitEntity(entity, space.context, sink);
         final closest =
             _closestOn(sink, world, radius) ??
+            _insideText(entity, sink, world) ??
             _insideRegion(entity, space, world);
         if (closest == null) continue;
         if (space.paperClip != null &&
@@ -204,7 +205,11 @@ class Picker {
         // the empty middle of a large circle. Check the geometry.
         final sink = PolylineSink();
         _emitEntity(entity, space.context, sink);
-        if (_crosses(sink, window)) result.add(id);
+        final textBox = _textBoxOf(entity, sink);
+        if (_crosses(sink, window) ||
+            (textBox.isNotEmpty && textBox.intersects(window))) {
+          result.add(id);
+        }
       }
     }
     return result;
@@ -313,6 +318,34 @@ class Picker {
         },
       );
     }
+  }
+
+  /// The box a note fills, for picking it away from its strokes.
+  ///
+  /// A SHX run emits strokes, so the aperture test only hit a glyph outline:
+  /// hovering the gap between two letters, or between two lines, found
+  /// nothing while the same note on the TTF path was picked by its box. The
+  /// union of the emitted strokes is the box the reader sees.
+  static Bounds2 _textBoxOf(CadEntity entity, PolylineSink sink) {
+    if (entity is! TextEntity && entity is! MTextEntity) {
+      return const Bounds2.empty();
+    }
+    var box = const Bounds2.empty();
+    for (final xy in sink.polylines) {
+      if (xy.length < 2) continue;
+      box = box.union(Bounds2.fromXY(xy));
+    }
+    return box;
+  }
+
+  static PolylineHit? _insideText(
+    CadEntity entity,
+    PolylineSink sink,
+    Vec2 world,
+  ) {
+    final box = _textBoxOf(entity, sink);
+    if (box.isEmpty || !box.containsPoint(world.x, world.y)) return null;
+    return PolylineHit(world, 0, 0);
   }
 
   /// A REGION is picked anywhere inside it, not only on its outline.

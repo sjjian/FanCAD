@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/testing.dart';
+import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -391,5 +392,96 @@ void main() {
     final hit = const Picker().pickTopmost(document, view, const Vec2(50, 50));
     expect(hit, isNotNull);
     expect(document.entity(hit!.entityId), isA<RegionEntity>());
+  });
+
+  test('a stroked note picks anywhere inside its box', () {
+    // Ink only covers the left fifth of each advance, so the gaps between
+    // letters are real holes. The pick aperture is deliberately smaller.
+    final font = ShxFont(
+      header: 'AutoCAD-86 unifont 1.0',
+      above: 1,
+      glyphs: {
+        65: const ShxGlyph(
+          code: 65,
+          name: 'A',
+          advance: 1,
+          commands: [
+            ShxDraw(to: Vec2(0, 0), penDown: true),
+            ShxDraw(to: Vec2(0.2, 1), penDown: true),
+          ],
+        ),
+      },
+    );
+    final document = drawing(
+      textStyles: const [TextStyleDef(name: 'CHINA', fontFamily: 'wide.shx')],
+      entities: const [
+        TextEntity(
+          id: 1,
+          position: Vec2(0, 0),
+          content: 'AAA',
+          height: 10,
+          styleName: 'CHINA',
+        ),
+      ],
+    );
+    final view = CadViewport(center: const Vec2(15, 5), scale: 10, size: size);
+    final picker = Picker(shxFonts: ShxFontTable({'wide': font}));
+
+    // x=15 is three units from the nearest stroke and outside the aperture.
+    final hit = picker.pickTopmost(document, view, const Vec2(15, 5));
+    expect(hit, isNotNull);
+    expect(hit!.entityId, 1);
+    expect(document.entity(1), isA<TextEntity>());
+
+    // A crossing window strictly inside the box touches no stroke, but it
+    // still selects the note.
+    final crossed = picker.pickWindow(
+      document,
+      view,
+      const Bounds2(14, 3, 16, 4),
+      crossing: true,
+    );
+    expect(crossed, [1]);
+  });
+
+  test('a gap between the lines of a note still picks it', () {
+    final font = ShxFont(
+      header: 'AutoCAD-86 unifont 1.0',
+      above: 1,
+      glyphs: {
+        65: const ShxGlyph(
+          code: 65,
+          name: 'A',
+          advance: 1,
+          commands: [
+            ShxDraw(to: Vec2(0, 0), penDown: true),
+            ShxDraw(to: Vec2(0.2, 1), penDown: true),
+          ],
+        ),
+      },
+    );
+    final document = drawing(
+      textStyles: const [TextStyleDef(name: 'CHINA', fontFamily: 'wide.shx')],
+      entities: const [
+        MTextEntity(
+          id: 2,
+          position: Vec2(0, 0),
+          content: 'AAAA\\PA',
+          height: 10,
+          styleName: 'CHINA',
+        ),
+      ],
+    );
+    final view = CadViewport(
+      center: const Vec2(15, -13),
+      scale: 10,
+      size: size,
+    );
+    final picker = Picker(shxFonts: ShxFontTable({'wide': font}));
+
+    // Between the two rows: inside the note, far from either stroke.
+    final hit = picker.pickTopmost(document, view, const Vec2(15, -13));
+    expect(hit, isNotNull);
+    expect(hit!.entityId, 2);
   });
 }
