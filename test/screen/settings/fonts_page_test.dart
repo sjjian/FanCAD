@@ -10,18 +10,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 Uint8List _shxFont() {
-  const header = 'AutoCAD-86 shapes 1.0';
-  const glyph = [65, 0, 4, 0, 1, 8, 4, 0, 0];
+  final record = <int>[...latin1.encode('TXT'), 0, 8, 2, 2, 0, 0, 0];
+  final payload = <int>[...latin1.encode(''), 0, 1, 0x40, 0];
   return Uint8List.fromList([
-    ...latin1.encode(header),
+    ...latin1.encode('AutoCAD-86 unifont 1.0'),
+    0x0D,
+    0x0A,
     0x1A,
+    2,
     0,
     0,
-    255,
     0,
-    1,
+    record.length & 0xFF,
+    (record.length >> 8) & 0xFF,
+    ...record,
+    65,
     0,
-    ...glyph,
+    payload.length & 0xFF,
+    (payload.length >> 8) & 0xFF,
+    ...payload,
   ]);
 }
 

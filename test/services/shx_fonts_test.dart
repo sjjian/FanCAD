@@ -8,34 +8,43 @@ import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+List<int> _u16(int value) => [value & 0xFF, (value >> 8) & 0xFF];
+
+List<int> _u32(int value) => [
+  value & 0xFF,
+  (value >> 8) & 0xFF,
+  (value >> 16) & 0xFF,
+  (value >> 24) & 0xFF,
+];
+
+/// A real-layout `AutoCAD-86 unifont` buffer.
 Uint8List _shx({
-  String header = 'AutoCAD-86 shapes 1.0',
-  required List<(int code, String name, List<int> shape)> glyphs,
+  required List<(int code, String name, List<int> data)> glyphs,
+  int above = 8,
 }) {
+  final record = <int>[...latin1.encode('TXT'), 0, above, 2, 2, 0, 0, 0];
   final out = <int>[
-    ...latin1.encode(header),
+    ...latin1.encode('AutoCAD-86 unifont 1.0'),
+    0x0D,
+    0x0A,
     0x1A,
-    0,
-    0,
-    255,
-    0,
-    glyphs.length & 0xFF,
-    (glyphs.length >> 8) & 0xFF,
+    ..._u32(glyphs.length + 1),
+    ..._u16(record.length),
+    ...record,
   ];
-  for (final (code, name, shape) in glyphs) {
-    final payload = <int>[...latin1.encode(name), 0, ...shape];
-    out.add(code & 0xFF);
-    out.add((code >> 8) & 0xFF);
-    out.add(payload.length & 0xFF);
-    out.add((payload.length >> 8) & 0xFF);
-    out.addAll(payload);
+  for (final (code, name, data) in glyphs) {
+    final payload = <int>[...latin1.encode(name), 0, ...data];
+    out
+      ..addAll(_u16(code))
+      ..addAll(_u16(payload.length))
+      ..addAll(payload);
   }
   return Uint8List.fromList(out);
 }
 
 Uint8List _fontBytes(int code, String name) => _shx(
   glyphs: [
-    (code, name, [1, 8, 4, 0, 0]),
+    (code, name, [1, 0x40, 0]),
   ],
 );
 
