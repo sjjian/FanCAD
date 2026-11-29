@@ -20,13 +20,7 @@ bool canWriteR2000Document(DrawingData document) {
   final modelSpace = document.modelSpaceBlockName;
   // The R2000 writer copies the template's header section. Settings that the
   // template does not already hold would be lost, so let DXF carry them.
-  for (final name in const [
-    'LTSCALE',
-    'PDMODE',
-    'PDSIZE',
-    'CELTSCALE',
-    'INSUNITS',
-  ]) {
+  for (final name in const ['PDMODE', 'PDSIZE', 'CELTSCALE', 'INSUNITS']) {
     final wanted = document.headerVariables['\$$name'];
     if (wanted == null) continue;
     final current = _templateHeaderVariables()[name];
@@ -34,17 +28,19 @@ bool canWriteR2000Document(DrawingData document) {
     final b = current is num ? current.toDouble() : null;
     if (a == null || b == null || (a - b).abs() > 1e-9) return false;
   }
-  // A paper viewport is a window into model space. The R2000 writer can copy
-  // the sheet entities but cannot encode the VIEWPORT that shows the model,
-  // so saving would silently produce a blank sheet.
-  for (final layout in document.layouts) {
-    if (!layout.isModelSpace && layout.viewports.isNotEmpty) return false;
-  }
+  // The template carries one paper-space tab. A viewport is written as a
+  // real VIEWPORT entity, but a second layout would have nowhere to go.
+  final viewportBlocks = <String>{
+    for (final layout in document.layouts)
+      if (!layout.isModelSpace && layout.viewports.isNotEmpty) layout.blockName,
+  };
   var paperBlocks = 0;
   for (final block in document.blocks.values) {
     if (block.name == modelSpace) continue;
     if (block.isLayoutBlock) {
-      if (block.entityIds.isEmpty) continue;
+      if (block.entityIds.isEmpty && !viewportBlocks.contains(block.name)) {
+        continue;
+      }
       paperBlocks++;
       if (paperBlocks > 1) return false;
       for (final entity in document.entitiesOf(block.name)) {
@@ -122,9 +118,22 @@ Map<String, Object?> _templateHeaderVariables() =>
 /// Call [canWriteR2000Document] first; the writer skips entities it cannot
 /// represent.
 Uint8List writeR2000Document(DrawingData document) {
+  // The template's $LTSCALE is 1. Fold a different drawing scale into each
+  // entity's linetype scale instead of rejecting the save. The stored entities
+  // then dash at the same spacing as the original, even though the header
+  // variable itself stays at the template value.
+  final templateScale = _templateHeaderVariables()['LTSCALE'];
+  final wantedScale = double.tryParse(
+    document.headerVariables['\$LTSCALE'] ?? '',
+  );
+  final lineTypeScale =
+      wantedScale != null && wantedScale > 0 && templateScale is num
+      ? wantedScale / templateScale.toDouble()
+      : 1.0;
   final entities = document.entitiesOf(document.modelSpaceBlockName);
   final items = <R2000WriteItem>[
-    for (final entity in entities) ?_item(entity, document),
+    for (final entity in entities)
+      ?_item(entity, document, lineTypeScale: lineTypeScale),
   ];
   bool writesBlock(BlockRecord block) =>
       block.name != document.modelSpaceBlockName &&
@@ -135,7 +144,7 @@ Uint8List writeR2000Document(DrawingData document) {
       if (writesBlock(block))
         block.name: [
           for (final entity in document.entitiesOf(block.name))
-            ?_item(entity, document),
+            ?_item(entity, document, lineTypeScale: lineTypeScale),
         ],
   };
   final basePoints = <String, (double, double)>{
@@ -149,8 +158,36 @@ Uint8List writeR2000Document(DrawingData document) {
           block.name != document.modelSpaceBlockName &&
           block.entityIds.isNotEmpty)
         for (final entity in document.entitiesOf(block.name))
-          ?_item(entity, document),
+          ?_item(entity, document, lineTypeScale: lineTypeScale),
   ];
+  // Each layout window becomes a VIEWPORT in the paper-space block. The
+  // template only has one paper tab, which canWrite has already enforced.
+  for (final layout in document.layouts) {
+    if (layout.isModelSpace) continue;
+    final block = document.blocks[layout.blockName];
+    if (block == null || !block.isLayoutBlock) continue;
+    for (final viewport in layout.viewports) {
+      final bounds = viewport.paperBounds;
+      if (bounds.width <= 0 || bounds.height <= 0 || viewport.scale <= 0) {
+        continue;
+      }
+      paperItems.add(
+        R2000WriteItem.viewport(
+          bounds.center.x,
+          bounds.center.y,
+          bounds.width,
+          bounds.height,
+          viewport.modelCenter.x,
+          viewport.modelCenter.y,
+          bounds.height / viewport.scale,
+          rotation: viewport.rotation,
+          statusFlag:
+              (viewport.isOn ? 0x20 : 0) | (viewport.locked ? 0x4000 : 0),
+          frozenLayers: viewport.frozenLayers,
+        ).withLayer(viewport.layer),
+      );
+    }
+  }
   final colors = <String, int>{};
   final flags = <String, int>{};
   final layerLineTypes = <String, String>{};
@@ -257,6 +294,7 @@ bool _supports(CadEntity entity) => switch (entity) {
   LeaderEntity() ||
   MLeaderEntity() ||
   WipeoutEntity() => true,
+  ShapeEntity() => true,
   SolidEntity() => true,
   PolylineEntity() => true,
   SplineEntity() => entity.controlPointCount >= 2,
@@ -276,7 +314,11 @@ bool _supports(CadEntity entity) => switch (entity) {
   _ => false,
 };
 
-R2000WriteItem? _item(CadEntity entity, DrawingData document) {
+R2000WriteItem? _item(
+  CadEntity entity,
+  DrawingData document, {
+  double lineTypeScale = 1,
+}) {
   final item = switch (entity) {
     LineEntity() => R2000WriteItem.line(
       entity.start.x,
@@ -394,6 +436,15 @@ R2000WriteItem? _item(CadEntity entity, DrawingData document) {
       _regionSat(entity)!,
       solid: entity.source?.sourceType == '3DSOLID',
     ),
+    ShapeEntity() => R2000WriteItem.shape(
+      entity.position.x,
+      entity.position.y,
+      entity.size,
+      entity.rotation,
+      entity.widthFactor,
+      entity.obliqueAngle,
+      entity.shapeNumber,
+    ),
     ImageEntity() => R2000WriteItem.image(
       entity.origin.x,
       entity.origin.y,
@@ -478,8 +529,12 @@ R2000WriteItem? _item(CadEntity entity, DrawingData document) {
         visible: props.visible,
         lineWeight: _lineWeight(props.lineWeight),
         lineType: props.lineType,
-        lineTypeScale: props.lineTypeScale,
-        textStyle: entity is TextLike ? entity.styleName : 'Standard',
+        lineTypeScale: props.lineTypeScale * lineTypeScale,
+        textStyle: entity is TextLike
+            ? entity.styleName
+            : entity is ShapeEntity
+            ? entity.styleName
+            : 'Standard',
       );
 }
 

@@ -258,6 +258,16 @@ void main() {
       ),
       const RayEntity(id: 12, origin: Vec2(1, 2), direction: Vec2(0, 1)),
       const XLineEntity(id: 13, origin: Vec2(2, 3), direction: Vec2(1, 1)),
+      const ShapeEntity(
+        id: 18,
+        position: Vec2(6, 7),
+        size: 2,
+        rotation: 0.5,
+        widthFactor: 0.8,
+        obliqueAngle: 0.15,
+        shapeNumber: 131,
+        styleName: 'SHAPES',
+      ),
       const ImageEntity(
         id: 14,
         reference: 'photo.png',

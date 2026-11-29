@@ -36,6 +36,7 @@ CadEntity bakeOcs(CadEntity entity, Vec3 extrusion) {
     ImageEntity() ||
     WipeoutEntity() ||
     RegionEntity() ||
+    ShapeEntity() ||
     UnknownEntity() => entity,
   };
 }

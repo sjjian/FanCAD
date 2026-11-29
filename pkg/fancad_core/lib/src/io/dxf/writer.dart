@@ -707,6 +707,22 @@ class DxfWriter {
           pair(first ? 1 : 3, line);
           first = false;
         }
+      case ShapeEntity():
+        pair(0, 'SHAPE');
+        _common(pair, entity, paperSpace: paperSpace);
+        pair(10, entity.position.x);
+        pair(20, entity.position.y);
+        pair(40, entity.size);
+        // DXF names the shape; the number is the only identity a DWG carries.
+        pair(2, entity.shapeNumber.toString());
+        if (entity.rotation != 0) {
+          pair(50, entity.rotation * 180 / math.pi);
+        }
+        if (entity.widthFactor != 1) pair(41, entity.widthFactor);
+        if (entity.obliqueAngle != 0) {
+          pair(51, entity.obliqueAngle * 180 / math.pi);
+        }
+        pair(7, entity.styleName);
       case UnknownEntity():
         // ASCII DXF cannot carry the original DWG payload. A POINT at the
         // origin would move every unsupported object onto 0,0.

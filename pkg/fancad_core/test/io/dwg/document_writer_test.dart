@@ -180,6 +180,39 @@ void main() {
       expect(wipeout.clipVertices, [0, 0, 1, 0, 1, 1, 0, 1]);
     });
 
+    test('writes a SHAPE with its shape number and style', () {
+      final document = drawing(
+        entities: const [
+          ShapeEntity(
+            id: 0,
+            position: Vec2(6, 7),
+            size: 2,
+            rotation: 0.5,
+            widthFactor: 0.8,
+            obliqueAngle: 0.15,
+            shapeNumber: 131,
+          ),
+        ],
+      );
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final shape = parsed.entities.single;
+      expect(shape.typeName, 'SHAPE');
+      expect(shape.values[0], 6);
+      expect(shape.values[1], 7);
+      expect(shape.values[3], 2);
+      expect(shape.values[4], 0.5);
+      expect(shape.values[5], 0.8);
+      expect(shape.values[6], 0.15);
+      expect(shape.values[7], 131);
+      final reopened = dwgToDocument(parsed);
+      final mapped = reopened.entities.whereType<ShapeEntity>().single;
+      expect(mapped.position, const Vec2(6, 7));
+      expect(mapped.shapeNumber, 131);
+      expect(mapped.rotation, 0.5);
+      expect(mapped.widthFactor, 0.8);
+    });
+
     test('writes block definitions and inserts', () {
       final document = drawing(
         blocks: const [
@@ -482,7 +515,7 @@ void main() {
       expect(style.decimalPlaces, 3);
     });
 
-    test('rejects a sheet whose viewport would be lost', () {
+    test('writes a paper layout viewport', () {
       final document =
           drawing(
             blocks: const [
@@ -494,13 +527,35 @@ void main() {
               blockName: '*Paper_Space0',
               viewports: [
                 PaperViewport(
-                  paperBounds: Bounds2(0, 0, 100, 100),
-                  modelCenter: Vec2.zero(),
+                  paperBounds: Bounds2(10, 20, 90, 120),
+                  modelCenter: Vec2(5, 6),
+                  scale: 2,
+                  rotation: 0.3,
+                  locked: true,
+                  layer: 'Viewports',
                 ),
               ],
             ),
           );
-      expect(canWriteR2000Document(document), isFalse);
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final source = parsed.entities.singleWhere(
+        (entity) => entity.typeName == 'VIEWPORT',
+      );
+      expect(source.values.take(5), [50.0, 70.0, 0.0, 80.0, 100.0]);
+      expect(source.values[17], 5);
+      expect(source.values[18], 6);
+      expect(source.values[12], 50); // 100 paper units at 1:2
+      final reopened = dwgToDocument(parsed);
+      final layout = reopened.layouts.firstWhere((row) => !row.isModelSpace);
+      final viewport = layout.viewports.single;
+      expect(viewport.paperBounds, const Bounds2(10, 20, 90, 120));
+      expect(viewport.modelCenter, const Vec2(5, 6));
+      expect(viewport.scale, 2);
+      expect(viewport.rotation, 0.3);
+      expect(viewport.isOn, isTrue);
+      expect(viewport.locked, isTrue);
+      expect(viewport.layer, 'Viewports');
     });
 
     test(
@@ -582,9 +637,18 @@ void main() {
       expect(canWriteR2000Document(document), isFalse);
     });
 
+    test('folds the drawing linetype scale into the entity scale', () {
+      final document = drawing(
+        entities: const [
+          LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+        ],
+      )..setHeaderVariable(r'$LTSCALE', '20');
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      expect(parsed.entities.single.lineTypeScale, 20);
+    });
+
     test('rejects header settings the template cannot store', () {
-      final dashed = drawing()..setHeaderVariable(r'$LTSCALE', '20');
-      expect(canWriteR2000Document(dashed), isFalse);
       final points = drawing()..setHeaderVariable(r'$PDMODE', '34');
       expect(canWriteR2000Document(points), isFalse);
       final same = drawing()..setHeaderVariable(r'$LTSCALE', '1');

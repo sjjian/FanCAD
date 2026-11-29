@@ -20,6 +20,7 @@ enum R2000Kind {
   circle,
   arc,
   text,
+  shape,
   lwpolyline,
   point,
   solid,
@@ -41,6 +42,7 @@ enum R2000Kind {
   seqend,
   mleader,
   wipeout,
+  viewport,
 }
 
 /// A block attribute value written after an INSERT.
@@ -97,6 +99,7 @@ final class R2000WriteItem {
     this.rowCount = 1,
     this.columnSpacing = 0,
     this.rowSpacing = 0,
+    this.frozenLayers = const [],
   });
 
   /// MINSERT writes the same data as INSERT plus a rectangular array.
@@ -148,6 +151,7 @@ final class R2000WriteItem {
     rowCount: rowCount,
     columnSpacing: columnSpacing,
     rowSpacing: rowSpacing,
+    frozenLayers: frozenLayers,
   );
 
   factory R2000WriteItem.line(double x1, double y1, double x2, double y2) =>
@@ -181,6 +185,49 @@ final class R2000WriteItem {
     hAlign: hAlign,
     vAlign: vAlign,
   );
+
+  factory R2000WriteItem.viewport(
+    double cx,
+    double cy,
+    double width,
+    double height,
+    double viewX,
+    double viewY,
+    double viewSize, {
+    double rotation = 0,
+    int statusFlag = 0x20,
+    List<String> frozenLayers = const [],
+  }) => R2000WriteItem(R2000Kind.viewport, [
+    cx,
+    cy,
+    width,
+    height,
+    viewX,
+    viewY,
+    rotation,
+    viewSize,
+    viewX,
+    viewY,
+    statusFlag.toDouble(),
+  ], frozenLayers: frozenLayers);
+
+  factory R2000WriteItem.shape(
+    double x,
+    double y,
+    double size,
+    double rotation,
+    double widthFactor,
+    double oblique,
+    int shapeNumber,
+  ) => R2000WriteItem(R2000Kind.shape, [
+    x,
+    y,
+    size,
+    rotation,
+    widthFactor,
+    oblique,
+    shapeNumber.toDouble(),
+  ]);
 
   factory R2000WriteItem.lwPolyline(
     List<double> points, {
@@ -481,6 +528,9 @@ final class R2000WriteItem {
   final int rowCount;
   final double columnSpacing;
   final double rowSpacing;
+
+  /// Layer names frozen in a paper-space VIEWPORT (VPLAYER).
+  final List<String> frozenLayers;
 }
 
 final class _HandleGroup {
@@ -865,6 +915,7 @@ final class R2000Appender {
         lineTypeHandles: lineTypeHandles,
         textStyleHandles: textStyleHandles,
         dimStyleHandles: dimStyleHandles,
+        layerHandles: layerHandles,
       );
     }
 
@@ -906,6 +957,7 @@ final class R2000Appender {
         lineTypeHandles: lineTypeHandles,
         textStyleHandles: textStyleHandles,
         dimStyleHandles: dimStyleHandles,
+        layerHandles: layerHandles,
       );
     }
 
@@ -1025,6 +1077,7 @@ final class R2000Appender {
           imageDefHandles: imageDefHandles,
           lineTypeHandles: lineTypeHandles,
           textStyleHandles: textStyleHandles,
+          layerHandles: layerHandles,
         );
       }
       appended.add(
@@ -1392,6 +1445,7 @@ final class R2000Appender {
     Map<String, int> lineTypeHandles = const {},
     Map<String, int> textStyleHandles = const {},
     Map<String, int> dimStyleHandles = const {},
+    Map<String, int> layerHandles = const {},
   }) {
     appended.add(
       _object(
@@ -1416,6 +1470,7 @@ final class R2000Appender {
         lineTypeHandles: lineTypeHandles,
         textStyleHandles: textStyleHandles,
         dimStyleHandles: dimStyleHandles,
+        layerHandles: layerHandles,
       ),
     );
     appendedHandles.add(group.main);
@@ -1485,6 +1540,7 @@ final class R2000Appender {
     Map<String, int> lineTypeHandles = const {},
     Map<String, int> textStyleHandles = const {},
     Map<String, int> dimStyleHandles = const {},
+    Map<String, int> layerHandles = const {},
   }) {
     final upperLineType = item.lineType.toUpperCase();
     final lineTypeHandle = lineTypeHandles[upperLineType] ?? 0;
@@ -1539,6 +1595,63 @@ final class R2000Appender {
         tail.bs(0); // generation
         tail.bs(item.hAlign); // horizontal alignment
         tail.bs(item.vAlign); // vertical alignment
+      case R2000Kind.shape:
+        final v = item.values;
+        tail.bd(v[0]);
+        tail.bd(v[1]);
+        tail.bd(0);
+        tail.bd(v[2]); // size / scale
+        tail.bd(v[3]); // rotation
+        tail.bd(v[4]); // width factor
+        tail.bd(v[5]); // oblique angle
+        tail.bd(0); // thickness (BD0 in the SHAPE record, not BT)
+        tail.bs(v[6].toInt()); // shape number inside the SHX file
+        tail.be(0, 0, 1);
+      case R2000Kind.viewport:
+        final v = item.values;
+        tail.bd(v[0]);
+        tail.bd(v[1]);
+        tail.bd(0);
+        tail.bd(v[2]); // paper width
+        tail.bd(v[3]); // paper height
+        tail.bd(v[4]); // view target x
+        tail.bd(v[5]); // view target y
+        tail.bd(0);
+        tail.bd(0);
+        tail.bd(0);
+        tail.bd(1); // view direction
+        tail.bd(v[6]); // view twist
+        tail.bd(v[7]); // view size in model units
+        tail.bd(50); // lens length
+        tail.bd(0); // front clipping plane
+        tail.bd(0); // back clipping plane
+        tail.bd(0); // snap angle
+        tail.rd(v[8]); // VIEWCTR x
+        tail.rd(v[9]); // VIEWCTR y
+        tail.rd(0); // SNAPBASE
+        tail.rd(0);
+        tail.rd(1); // SNAPUNIT
+        tail.rd(1);
+        tail.rd(0); // GRIDUNIT
+        tail.rd(0);
+        tail.bs(100); // circle zoom
+        tail.bl(item.frozenLayers.length);
+        tail.bl(v[10].toInt()); // status: on/off and lock bits
+        _tv(tail, ''); // style sheet
+        tail.rc(0); // render mode
+        tail.b(true); // UCS at origin
+        tail.b(true); // UCS per viewport
+        for (var i = 0; i < 3; i++) {
+          tail.bd(0); // UCS origin
+        }
+        tail.bd(1);
+        tail.bd(0);
+        tail.bd(0); // UCS x direction
+        tail.bd(0);
+        tail.bd(1);
+        tail.bd(0); // UCS y direction
+        tail.bd(0); // UCS elevation
+        tail.bs(0); // UCS orthographic view
       case R2000Kind.attrib:
         _textLike(tail, item.values, item.text);
         tail.bs(0); // generation
@@ -1775,7 +1888,8 @@ final class R2000Appender {
     if (item.kind == R2000Kind.text ||
         item.kind == R2000Kind.mtext ||
         item.kind == R2000Kind.attrib ||
-        item.kind == R2000Kind.attdef) {
+        item.kind == R2000Kind.attdef ||
+        item.kind == R2000Kind.shape) {
       handles.h(
         textStyleHandles[item.textStyle.toUpperCase()] ??
             layout.standardTextStyle,
@@ -1810,6 +1924,15 @@ final class R2000Appender {
       handles.h(0, code: 5); // imagedef
       handles.h(0, code: 3); // image-def reactor
     }
+    if (item.kind == R2000Kind.viewport) {
+      for (final name in item.frozenLayers) {
+        handles.h(layerHandles[name] ?? layerHandles['0'] ?? 0, code: 5);
+      }
+      handles.h(0, code: 5); // clip boundary
+      handles.h(0, code: 5); // vport entity header
+      handles.h(0, code: 5); // named UCS
+      handles.h(0, code: 5); // base UCS
+    }
     if (item.kind == R2000Kind.insert) {
       final blockHandle = _blockHandle(item.text, layout, blockHandles);
       handles.h(blockHandle, code: 5);
@@ -1840,6 +1963,7 @@ final class R2000Appender {
     R2000Kind.circle => 0x12,
     R2000Kind.arc => 0x11,
     R2000Kind.text => 0x01,
+    R2000Kind.shape => 0x21,
     R2000Kind.lwpolyline => 0x4d,
     R2000Kind.point => 0x1b,
     R2000Kind.solid => 0x1f,
@@ -1859,6 +1983,7 @@ final class R2000Appender {
     R2000Kind.seqend => 0x06,
     R2000Kind.mleader => 0x1f,
     R2000Kind.wipeout => 0x1f,
+    R2000Kind.viewport => 0x22,
   };
 
   int _blockHandle(

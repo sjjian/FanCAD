@@ -64,6 +64,7 @@ export 'src/model/entity/entity.dart'
         PolylineEntity,
         RayEntity,
         RegionEntity,
+        ShapeEntity,
         SolidEntity,
         SplineEntity,
         TextEntity,

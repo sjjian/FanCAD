@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:fancad_core/src/core.dart';
+import 'package:fancad_core/src/io/dwg/dwg_document.dart';
 import 'package:fancad_core/src/io/dwg/dwg_reader.dart';
 import 'package:fancad_core/src/io/dwg/legacy/r11_reader.dart';
 import 'package:test/test.dart';
@@ -91,6 +93,25 @@ Uint8List _r14File() {
   return data;
 }
 
+/// A minimal AC1009 file whose only entity is a SHAPE with rotation and style.
+Uint8List _shapeFile() {
+  final data = _file();
+  final bytes = ByteData.sublistView(data);
+  data[0x80] = 4; // SHAPE
+  data[0x81] = 0; // no optional common data
+  bytes.setUint16(0x82, 44, Endian.little);
+  bytes.setUint16(0x84, 0, Endian.little); // layer index
+  bytes.setUint16(0x86, 3, Endian.little); // rotation + style present
+  bytes.setFloat64(0x88, 6.0, Endian.little);
+  bytes.setFloat64(0x90, 7.0, Endian.little);
+  bytes.setFloat64(0x98, 2.0, Endian.little);
+  data[0xa0] = 131; // shape number inside the SHX file
+  bytes.setFloat64(0xa1, 0.5, Endian.little); // rotation
+  data[0xa9] = 0; // STYLE index
+  bytes.setUint32(0x18, 0x80 + 44, Endian.little); // entities_end
+  return data;
+}
+
 /// An AC1009 file with the leading header variables and one LINE at 0x200.
 Uint8List _headerFile() {
   final data = Uint8List(0x240);
@@ -145,6 +166,21 @@ void main() {
     expect(line.entmode, 2); // model space
     expect(drawing.layerOf(line)?.name, '0');
     expect(drawing.layers.values.single.colorIndex, 7);
+  });
+
+  test('reads a SHAPE shape number, rotation and style index', () {
+    final drawing = R11Reader.read(_shapeFile());
+    final shape = drawing.entities.single;
+    expect(shape.typeName, 'SHAPE');
+    expect(shape.type, 0x21);
+    expect(shape.values, [6.0, 7.0, 2.0, 131.0, 0.5, 1.0, 0.0]);
+    expect(shape.textStyleHandle, 1); // synthetic handle: index + 1
+    final document = dwgToDocument(drawing);
+    final mapped = document.entities.whereType<ShapeEntity>().single;
+    expect(mapped.position, const Vec2(6, 7));
+    expect(mapped.size, 2);
+    expect(mapped.rotation, 0.5);
+    expect(mapped.shapeNumber, 131);
   });
 
   test('DwgReader dispatches AC1009 to the legacy decoder', () {

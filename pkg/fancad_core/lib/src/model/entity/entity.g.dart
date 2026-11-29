@@ -137,6 +137,18 @@ Map<String, dynamic> _$RayEntityToJson(RayEntity instance) => <String, dynamic>{
   'direction': vec2ToJson(instance.direction),
 };
 
+Map<String, dynamic> _$ShapeEntityToJson(
+  ShapeEntity instance,
+) => <String, dynamic>{
+  'position': vec2ToJson(instance.position),
+  if (omitOne(instance.size) case final value?) 'size': value,
+  if (omitZero(instance.rotation) case final value?) 'rotation': value,
+  if (omitOne(instance.widthFactor) case final value?) 'widthFactor': value,
+  if (omitZero(instance.obliqueAngle) case final value?) 'oblique': value,
+  if (omitZero(instance.shapeNumber) case final value?) 'shapeNumber': value,
+  'style': instance.styleName,
+};
+
 Map<String, dynamic> _$SolidEntityToJson(SolidEntity instance) =>
     <String, dynamic>{'corners': vec2ListToJson(instance.corners)};
 

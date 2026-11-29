@@ -42,6 +42,7 @@ part 'entity_point.dart';
 part 'entity_polyline.dart';
 part 'entity_ray.dart';
 part 'entity_region.dart';
+part 'entity_shape.dart';
 part 'entity_solid.dart';
 part 'entity_spline.dart';
 part 'entity_text.dart';
@@ -74,6 +75,7 @@ enum EntityKind {
   attdef,
   attrib,
   region,
+  shape,
   unknown;
 
   static EntityKind parse(String value) => EntityKind.values.firstWhere(
@@ -314,6 +316,7 @@ sealed class CadEntity implements Entity {
       EntityKind.image => ImageEntity.fromGeometry(id, props, json),
       EntityKind.wipeout => WipeoutEntity.fromGeometry(id, props, json),
       EntityKind.region => RegionEntity.fromGeometry(id, props, json),
+      EntityKind.shape => ShapeEntity.fromGeometry(id, props, json),
       EntityKind.unknown => UnknownEntity.fromGeometry(id, props, json),
     };
   }

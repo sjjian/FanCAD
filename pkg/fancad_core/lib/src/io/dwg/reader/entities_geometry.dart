@@ -221,11 +221,10 @@ extension on DwgReader {
     final rotation = br.bd();
     final width = br.bd();
     final oblique = br.bd();
-    br.bs(); // style_id: index into the STYLE table
-    br.bd();
-    br.bd();
-    br.bd(); // extrusion
-    return [x, y, z, scale, rotation, width, oblique];
+    br.bd(); // thickness (SHAPE stores it as BD0, not BT)
+    final shapeNumber = br.bs(); // index into the SHX named by the style
+    _be(br); // extrusion
+    return [x, y, z, scale, rotation, width, oblique, shapeNumber.toDouble()];
   }
 
   List<double> _readPolylinePface(DwgBitReader br) {

@@ -808,7 +808,10 @@ final class R11Reader {
       case _typeShape:
         typeCode = _typeShapeR13;
         typeName = 'SHAPE';
-        values = _readShape(r, opts);
+        final parsed = _readShape(r, opts);
+        values = parsed.values;
+        // Legacy table records use synthetic handles, index + 1.
+        textStyleHandle = parsed.style + 1;
       case _typePolyline:
         final parsed = _readPolyline(r, opts);
         values = parsed.values;
@@ -1097,16 +1100,19 @@ final class R11Reader {
     return corners;
   }
 
-  List<double> _readShape(_ByteReader r, int opts) {
+  ({List<double> values, int style}) _readShape(_ByteReader r, int opts) {
     final x = r.f64();
     final y = r.f64();
     final scale = r.f64();
     final shapeId = r.u8();
     final rotation = (opts & 1) != 0 ? r.f64() : 0.0;
-    if ((opts & 2) != 0) r.u8(); // shape style index
+    final style = (opts & 2) != 0 ? r.u8() : 0;
     final width = (opts & 4) != 0 ? r.f64() : 1.0;
     final oblique = (opts & 8) != 0 ? r.f64() : 0.0;
-    return [x, y, scale, shapeId.toDouble(), rotation, width, oblique];
+    return (
+      values: [x, y, scale, shapeId.toDouble(), rotation, width, oblique],
+      style: style,
+    );
   }
 
   _Polyline _readPolyline(_ByteReader r, int opts) {

@@ -1059,6 +1059,22 @@ CadEntity? _toCadEntity(DwgEntity source, DwgDrawing drawing) {
         startParam: v[7],
         endParam: v[8],
       );
+    case 0x21: // SHAPE: R13+ appends the shape number, pre-R13 puts it third.
+      if (v.length < 5) return null;
+      final r13Layout = v.length >= 8;
+      final size = r13Layout ? v[3] : v[2];
+      final shapeNumber = r13Layout ? v[7].toInt() : v[3].toInt();
+      return ShapeEntity(
+        id: id,
+        props: props,
+        position: Vec2(v[0], v[1]),
+        size: size == 0 ? 1 : size,
+        rotation: v[4],
+        widthFactor: v.length > 5 && v[5] != 0 ? v[5] : 1,
+        obliqueAngle: v.length > 6 ? v[6] : 0,
+        shapeNumber: shapeNumber,
+        styleName: _textStyleFor(source, drawing),
+      );
     case 0x20: // TRACE
     case 0x1f: // SOLID
     case 0x1c: // 3DFACE: drop Z
