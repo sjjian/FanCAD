@@ -648,9 +648,31 @@ void main() {
       expect(parsed.entities.single.lineTypeScale, 20);
     });
 
+    test('patches point display and insertion units into the header', () {
+      final document =
+          drawing(entities: const [PointEntity(id: 0, position: Vec2(1, 2))])
+            ..setHeaderVariable(r'$PDMODE', '3')
+            ..setHeaderVariable(r'$PDSIZE', '2.5')
+            ..setHeaderVariable(r'$INSUNITS', '6');
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final header = parsed.headerVariables;
+      expect(header['PDMODE'], 3);
+      expect(header['PDSIZE'], 2.5);
+      expect(header['INSUNITS'], 6);
+      // Fields after the widened values must still decode.
+      expect(header['LTSCALE'], 1.0);
+      expect(header['TEXTSIZE'], 0.2);
+      expect(header['DIMASZ'], 0.18);
+      final reopened = dwgToDocument(parsed);
+      expect(reopened.headerVariables[r'$PDMODE'], '3');
+      expect(reopened.headerVariables[r'$PDSIZE'], '2.5');
+      expect(reopened.headerVariables[r'$INSUNITS'], '6');
+    });
+
     test('rejects header settings the template cannot store', () {
-      final points = drawing()..setHeaderVariable(r'$PDMODE', '34');
-      expect(canWriteR2000Document(points), isFalse);
+      final celt = drawing()..setHeaderVariable(r'$CELTSCALE', '20');
+      expect(canWriteR2000Document(celt), isFalse);
       final same = drawing()..setHeaderVariable(r'$LTSCALE', '1');
       expect(canWriteR2000Document(same), isTrue);
     });

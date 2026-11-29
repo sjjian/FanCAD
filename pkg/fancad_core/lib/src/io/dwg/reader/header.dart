@@ -26,6 +26,10 @@ final class _HeaderCtx {
 
   final Map<String, Object?> out = {};
 
+  /// Bit offset of each variable in the header data stream, recorded before
+  /// the field is read. The writer uses this to patch the template in place.
+  final Map<String, int> positions = {};
+
   bool get v2000 => version >= 2000;
   bool get v2004 => version >= 2004;
   bool get v2007 => version >= 2007;
@@ -37,20 +41,60 @@ final class _HeaderCtx {
   bool get r13to2004 => version <= 2004;
   bool get upTo14 => version <= 14;
 
-  void b(String name) => out[name] = data.b();
-  void bs(String name) => out[name] = data.bs();
-  void rc(String name) => out[name] = data.rc();
-  void bl(String name) => out[name] = data.bl();
-  void bll(String name) => out[name] = data.bll();
-  void bd(String name) => out[name] = data.bd();
+  void b(String name) {
+    positions[name] = data.bitPos;
+    out[name] = data.b();
+  }
 
-  void bsd(String name) => out[name] = _signed16(data.bs());
-  void bld(String name) => out[name] = _signed32(data.bl());
+  void bs(String name) {
+    positions[name] = data.bitPos;
+    out[name] = data.bs();
+  }
 
-  void p3(String name) => out[name] = [data.bd(), data.bd(), data.bd()];
-  void p2rd(String name) => out[name] = [data.rd(), data.rd()];
+  void rc(String name) {
+    positions[name] = data.bitPos;
+    out[name] = data.rc();
+  }
 
-  void inlineTv(String name) => out[name] = data.tv();
+  void bl(String name) {
+    positions[name] = data.bitPos;
+    out[name] = data.bl();
+  }
+
+  void bll(String name) {
+    positions[name] = data.bitPos;
+    out[name] = data.bll();
+  }
+
+  void bd(String name) {
+    positions[name] = data.bitPos;
+    out[name] = data.bd();
+  }
+
+  void bsd(String name) {
+    positions[name] = data.bitPos;
+    out[name] = _signed16(data.bs());
+  }
+
+  void bld(String name) {
+    positions[name] = data.bitPos;
+    out[name] = _signed32(data.bl());
+  }
+
+  void p3(String name) {
+    positions[name] = data.bitPos;
+    out[name] = [data.bd(), data.bd(), data.bd()];
+  }
+
+  void p2rd(String name) {
+    positions[name] = data.bitPos;
+    out[name] = [data.rd(), data.rd()];
+  }
+
+  void inlineTv(String name) {
+    positions[name] = data.bitPos;
+    out[name] = data.tv();
+  }
 
   void streamTu(String name) {
     final reader = strings;
@@ -61,19 +105,25 @@ final class _HeaderCtx {
     out[name] = _tu(reader);
   }
 
-  void timebll(String name) => out[name] = [data.bl(), data.bl()];
+  void timebll(String name) {
+    positions[name] = data.bitPos;
+    out[name] = [data.bl(), data.bl()];
+  }
 
   void handle(String name) {
+    positions[name] = handles.bitPos;
     final value = handles.h();
     out[name] = [handles.hCode, value];
   }
 
   void dataHandle(String name) {
+    positions[name] = data.bitPos;
     final value = data.h();
     out[name] = [data.hCode, value];
   }
 
   void cmc(String name) {
+    positions[name] = data.bitPos;
     final index = data.bs();
     if (version < 2004) {
       out[name] = index;
@@ -146,6 +196,7 @@ extension on DwgReader {
     );
     _decodeHeaderVariables(ctx);
     _headerVariables = ctx.out;
+    _headerPositions = ctx.positions;
   }
 
   /// R2004+: decompressed `AcDb:Header` section.
@@ -186,6 +237,7 @@ extension on DwgReader {
       );
       _decodeHeaderVariables(ctx);
       _headerVariables = ctx.out;
+      _headerPositions = ctx.positions;
       return;
     }
 
@@ -216,6 +268,7 @@ extension on DwgReader {
     );
     _decodeHeaderVariables(ctx);
     _headerVariables = ctx.out;
+    _headerPositions = ctx.positions;
   }
 
   /// Mirrors the reference decoder's `section_string_stream` for R2007+ sections.

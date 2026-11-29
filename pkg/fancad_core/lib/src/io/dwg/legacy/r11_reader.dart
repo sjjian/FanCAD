@@ -616,6 +616,193 @@ final class R11Reader {
         for (var i = 0; i < 5; i++) 'USERI${i + 1}': userInts[i],
         for (var i = 0; i < 5; i++) 'USERR${i + 1}': userReals[i],
       });
+      if (numVars <= 114) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+      int rsSigned() {
+        final value = rs();
+        return value >= 0x8000 ? value - 0x10000 : value;
+      }
+
+      final dimAlt = rc();
+      final dimAltDecimals = rc();
+      final dimAsso = rc();
+      final dimShow = rc();
+      final dimPost = text(16);
+      final dimAPost = text(16);
+      if (numVars <= 120) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+      final dimAltFactor = rd();
+      final dimLineFactor = rd();
+      if (numVars <= 122) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+      final splineSegments = rs();
+      final splineFrame = rs();
+      final attrRequest = rs();
+      final attrDialog = rs();
+      final chamferA = rd();
+      final chamferB = rd();
+      final mirrorText = rs();
+      tail.addAll({
+        'DIMALT': dimAlt,
+        'DIMALTD': dimAltDecimals,
+        'DIMASO': dimAsso,
+        'DIMSHO': dimShow,
+        if (dimPost.isNotEmpty) 'DIMPOST': dimPost,
+        if (dimAPost.isNotEmpty) 'DIMAPOST': dimAPost,
+        'DIMALTF': dimAltFactor,
+        'DIMLFAC': dimLineFactor,
+        'SPLINESEGS': splineSegments,
+        'SPLFRAME': splineFrame,
+        'ATTREQ': attrRequest,
+        'ATTDIA': attrDialog,
+        'CHAMFERA': chamferA,
+        'CHAMFERB': chamferB,
+        'MIRRTEXT': mirrorText,
+      });
+      if (numVars <= 129) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+
+      skip(10); // UCS section header
+      final codePage = rs();
+      final ucsOrigin = p3();
+      final ucsXDirection = p3();
+      final ucsYDirection = p3();
+      final target = p3();
+      final lensLength = rd();
+      final viewTwist = rd();
+      final frontZ = rd();
+      final backZ = rd();
+      final viewMode = rs();
+      final dimToFl = rc();
+      final dimBlock1 = text(33);
+      final dimBlock2 = text(33);
+      final dimSah = rc();
+      final dimTix = rc();
+      final dimSoxd = rc();
+      final dimTvp = rd();
+      skip(33); // unknown_string
+      final handling = rs();
+      skip(8); // HANDSEED
+      final surfU = rs();
+      final surfV = rs();
+      final surfType = rs();
+      final surfTab1 = rs();
+      final surfTab2 = rs();
+      tail.addAll({
+        'codepage': codePage,
+        'UCSORG': ucsOrigin,
+        'UCSXDIR': ucsXDirection,
+        'UCSYDIR': ucsYDirection,
+        'TARGET': target,
+        'LENSLENGTH': lensLength,
+        'VIEWTWIST': viewTwist,
+        'FRONTZ': frontZ,
+        'BACKZ': backZ,
+        'VIEWMODE': viewMode,
+        'DIMTOFL': dimToFl,
+        if (dimBlock1.isNotEmpty) 'DIMBLK1_T': dimBlock1,
+        if (dimBlock2.isNotEmpty) 'DIMBLK2_T': dimBlock2,
+        'DIMSAH': dimSah,
+        'DIMTIX': dimTix,
+        'DIMSOXD': dimSoxd,
+        'DIMTVP': dimTvp,
+        'HANDLING': handling,
+        'SURFU': surfU,
+        'SURFV': surfV,
+        'SURFTYPE': surfType,
+        'SURFTAB1': surfTab1,
+        'SURFTAB2': surfTab2,
+      });
+      skip(10); // VPORT section header
+      final flatLand = rs();
+      final splineType = rs();
+      final ucsIcon = rs();
+      final ucsNameHandle = rsSigned();
+      tail.addAll({
+        'FLATLAND': flatLand,
+        'SPLINETYPE': splineType,
+        'UCSICON': ucsIcon,
+        'UCSNAME': [2, ucsNameHandle],
+      });
+      if (numVars <= 158) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+
+      skip(10); // APPID section header
+      final worldView = rs();
+      tail['WORLDVIEW'] = worldView;
+      if (numVars <= 160) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+      skip(4); // unknown_51e, unknown_520
+      skip(10); // DIMSTYLE section header
+      skip(5); // unknown_52c, unknown_52e, unknown_530
+      final dimColorD = rs();
+      final dimColorE = rs();
+      final dimColorT = rs();
+      final shadeEdge = rs();
+      final shadeDiffuse = rs();
+      skip(2); // unknown_59
+      final unitMode = rs();
+      skip(8 * 4); // unit1_ratio..unit4_ratio
+      skip(32 * 4); // unit1_name..unit4_name
+      final dimToleranceFactor = rd();
+      final pucsOrigin = p3();
+      final pucsXDirection = p3();
+      final pucsYDirection = p3();
+      final pucsName = rsSigned();
+      final tileMode = rs();
+      final paperLimitCheck = rs();
+      skip(2); // unknown_10
+      final paperExtMin = p3();
+      final paperExtMax = p3();
+      final paperLimMin = p2();
+      final paperLimMax = p2();
+      final paperInsBase = p3();
+      tail.addAll({
+        'DIMCLRD_C': dimColorD,
+        'DIMCLRE_C': dimColorE,
+        'DIMCLRT_C': dimColorT,
+        'SHADEDGE': shadeEdge,
+        'SHADEDIF': shadeDiffuse,
+        'UNITMODE': unitMode,
+        'DIMTFAC': dimToleranceFactor,
+        'PUCSORG': pucsOrigin,
+        'PUCSXDIR': pucsXDirection,
+        'PUCSYDIR': pucsYDirection,
+        'PUCSNAME': [2, pucsName],
+        'TILEMODE': tileMode,
+        'PLIMCHECK': paperLimitCheck,
+        'PEXTMIN': paperExtMin,
+        'PEXTMAX': paperExtMax,
+        'PLIMMIN': paperLimMin,
+        'PLIMMAX': paperLimMax,
+        'PINSBASE': paperInsBase,
+      });
+      skip(10); // VX section header
+      final maxActiveViewports = rs();
+      final dimGap = rd();
+      final paperElevation = rd();
+      tail.addAll({
+        'MAXACTVP': maxActiveViewports,
+        'DIMGAP': dimGap,
+        'PELEVATION': paperElevation,
+      });
+      if (numVars <= 204) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+      tail['VISRETAIN'] = rs();
     } on _SkipEntity {
       // The prefix is still valid when the tail is truncated.
     } on RangeError {
@@ -779,6 +966,7 @@ final class R11Reader {
         'DIMEXO': value('DIMEXO', 0.625),
         'DIMEXE': value('DIMEXE', 1.25),
         'DIMSCALE': value('DIMSCALE', 1),
+        'DIMGAP': value('DIMGAP', 0.625),
         if (textStyleHandle is int) 'DIMTXSTY': [2, textStyleHandle],
       },
     );

@@ -138,7 +138,7 @@ Uint8List _shapeFile() {
 /// An AC1009 file with only header variables, including the tail through the
 /// user variables. Entities and tables are empty.
 Uint8List _tailHeaderFile({int numHeaderVars = 205}) {
-  final data = Uint8List(0x500);
+  final data = Uint8List(0x800);
   final bytes = ByteData.sublistView(data);
   data.setRange(0, 6, 'AC1009'.codeUnits);
   data[0x0b] = 0;
@@ -164,8 +164,11 @@ Uint8List _tailHeaderFile({int numHeaderVars = 205}) {
     863: 2.5, // PDSIZE
     871: 0.75, // PLINEWID
     889: 4.5, // USERR1
+    1707: 0.123, // DIMGAP
   };
   dims.forEach((at, value) => bytes.setFloat64(at, value, Endian.little));
+  bytes.setUint16(1705, 16, Endian.little); // MAXACTVP
+  bytes.setUint16(1723, 1, Endian.little); // VISRETAIN
   for (var i = 0; i < 3; i++) {
     bytes.setFloat64(569 + i * 8, [0.0, 0.0, 1.0][i], Endian.little);
   }
@@ -266,6 +269,9 @@ void main() {
     expect(header['PLINEWID'], 0.75);
     expect(header['USERI1'], 7);
     expect(header['USERR1'], 4.5);
+    expect(header['MAXACTVP'], 16);
+    expect(header['DIMGAP'], 0.123);
+    expect(header['VISRETAIN'], 1);
   });
 
   test('builds the legacy dimension style from the header', () {
@@ -277,6 +283,7 @@ void main() {
     expect(dimension?.values['DIMEXO'], 0.125);
     expect(dimension?.values['DIMEXE'], 0.375);
     expect(dimension?.values['DIMSCALE'], 1.5);
+    expect(dimension?.values['DIMGAP'], 0.123);
     final document = dwgToDocument(drawing);
     expect(document.dimStyles['Legacy']?.textHeight, 0.2);
     expect(document.dimStyles['Legacy']?.arrowSize, 0.25);

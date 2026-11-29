@@ -8,6 +8,7 @@ import '../aci_palette.dart';
 import '../acis_sab.dart';
 import '../dwg_reader.dart';
 import 'r2000_appender.dart';
+import 'r2000_header_patch.dart';
 import 'r2000_writer.dart';
 
 /// Converts a [DrawingData] into the subset the R2000 writer can encode.
@@ -18,15 +19,27 @@ import 'r2000_writer.dart';
 /// to another format instead of silently dropping geometry.
 bool canWriteR2000Document(DrawingData document) {
   final modelSpace = document.modelSpaceBlockName;
-  // The R2000 writer copies the template's header section. Settings that the
-  // template does not already hold would be lost, so let DXF carry them.
-  for (final name in const ['PDMODE', 'PDSIZE', 'CELTSCALE', 'INSUNITS']) {
+  // The R2000 writer copies the template's header section. PDMODE, PDSIZE and
+  // INSUNITS are patched in place; CELTSCALE cannot be widened without moving
+  // the classes section, so a custom value still falls back to DXF.
+  for (final name in const ['CELTSCALE']) {
     final wanted = document.headerVariables['\$$name'];
     if (wanted == null) continue;
     final current = _templateHeaderVariables()[name];
     final a = double.tryParse(wanted);
     final b = current is num ? current.toDouble() : null;
     if (a == null || b == null || (a - b).abs() > 1e-9) return false;
+  }
+  for (final name in const ['PDMODE', 'INSUNITS']) {
+    final raw = document.headerVariables['\$$name'];
+    if (raw == null) continue;
+    final value = int.tryParse(raw);
+    if (value == null || value < 0 || value > 0xffff) return false;
+  }
+  final pointSize = document.headerVariables[r'$PDSIZE'];
+  if (pointSize != null) {
+    final value = double.tryParse(pointSize);
+    if (value == null || !value.isFinite) return false;
   }
   // The template carries one paper-space tab. A viewport is written as a
   // real VIEWPORT entity, but a second layout would have nowhere to go.
@@ -130,6 +143,18 @@ Uint8List writeR2000Document(DrawingData document) {
       wantedScale != null && wantedScale > 0 && templateScale is num
       ? wantedScale / templateScale.toDouble()
       : 1.0;
+  final baseTemplate = const R2000Writer().writeEmptyTemplate();
+  final template =
+      patchR2000HeaderVariables(
+        baseTemplate,
+        current: _templateHeaderVariables(),
+        pointMode: int.tryParse(document.headerVariables[r'$PDMODE'] ?? ''),
+        pointSize: double.tryParse(document.headerVariables[r'$PDSIZE'] ?? ''),
+        insertionUnits: int.tryParse(
+          document.headerVariables[r'$INSUNITS'] ?? '',
+        ),
+      ) ??
+      baseTemplate;
   final entities = document.entitiesOf(document.modelSpaceBlockName);
   final items = <R2000WriteItem>[
     for (final entity in entities)
@@ -276,6 +301,7 @@ Uint8List writeR2000Document(DrawingData document) {
     dimStyleDefs: dimStyleDefs,
     blocks: blocks,
     blockBasePoints: basePoints,
+    template: template,
   );
 }
 
