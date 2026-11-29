@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/testing.dart';
+import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -286,4 +287,52 @@ void main() {
       expect(session.selection.ids, isEmpty);
     },
   );
+
+  test('hovering a stroked note between its letters highlights it', () {
+    final font = ShxFont(
+      header: 'AutoCAD-86 unifont 1.0',
+      above: 1,
+      glyphs: {
+        65: const ShxGlyph(
+          code: 65,
+          name: 'A',
+          advance: 1,
+          commands: [
+            ShxDraw(to: Vec2(0, 0), penDown: true),
+            ShxDraw(to: Vec2(0.2, 1), penDown: true),
+          ],
+        ),
+      },
+    );
+    final document = drawing(
+      textStyles: const [TextStyleDef(name: 'CHINA', fontFamily: 'wide.shx')],
+      entities: const [
+        TextEntity(
+          id: 1,
+          position: Vec2(0, 0),
+          content: 'AAA',
+          height: 10,
+          styleName: 'CHINA',
+        ),
+      ],
+    );
+    final session = DocumentSession(id: 't', document: document);
+    final toolView = CadViewport(
+      center: const Vec2(15, 5),
+      scale: 10,
+      size: const Size(800, 600),
+    );
+    final controller = ToolController(
+      session: session,
+      viewportProvider: () => toolView,
+      picker: Picker(shxFonts: ShxFontTable({'wide': font})),
+    );
+    addTearDown(controller.dispose);
+    controller.defaultTool = SelectionTool();
+
+    // Between the two letters: no stroke is within the aperture, but the
+    // note still highlights so its dashed outline appears.
+    controller.onPointerMove(const Vec2(15, 5), move(Offset.zero));
+    expect(controller.buildOverlay().highlightedIds, [1]);
+  });
 }

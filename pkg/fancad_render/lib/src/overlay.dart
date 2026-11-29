@@ -553,6 +553,11 @@ class OverlayPainter {
 ///
 /// Dash lengths are in pixels so the selected look stays the same at every
 /// zoom, which is what the user is reading, not the drawing units.
+///
+/// Segments that share an endpoint are one stroke and keep the dash phase
+/// running. Restarting the pattern at every vertex made a stroked glyph — the
+/// SHX highlight — look solid, because each short segment fit inside the "on"
+/// part of the pattern and was drawn whole.
 @visibleForTesting
 Float32List dashOutline(Float32List src, {double on = 4, double off = 3}) {
   if (src.length < 4 || on <= 0) return src;
@@ -569,11 +574,18 @@ Float32List dashOutline(Float32List src, {double on = 4, double off = 3}) {
     buffer[length++] = y1;
   }
 
+  final cycle = on + off;
+  var phase = 0.0;
+  var lastX = double.nan;
+  var lastY = double.nan;
   for (var i = 0; i + 3 < src.length; i += 4) {
     final x0 = src[i];
     final y0 = src[i + 1];
     final x1 = src[i + 2];
     final y1 = src[i + 3];
+    if (x0 != lastX || y0 != lastY) phase = 0;
+    lastX = x1;
+    lastY = y1;
     final dx = x1 - x0;
     final dy = y1 - y0;
     final total = math.sqrt(dx * dx + dy * dy);
@@ -582,14 +594,22 @@ Float32List dashOutline(Float32List src, {double on = 4, double off = 3}) {
     final uy = dy / total;
     var travelled = 0.0;
     while (travelled < total) {
-      final end = math.min(travelled + on, total);
-      add(
-        x0 + ux * travelled,
-        y0 + uy * travelled,
-        x0 + ux * end,
-        y0 + uy * end,
-      );
-      travelled = end + off;
+      final inCycle = phase % cycle;
+      if (inCycle < on) {
+        final end = math.min(travelled + (on - inCycle), total);
+        add(
+          x0 + ux * travelled,
+          y0 + uy * travelled,
+          x0 + ux * end,
+          y0 + uy * end,
+        );
+        phase += end - travelled;
+        travelled = end;
+      } else {
+        final skip = math.min(travelled + cycle - inCycle, total);
+        phase += skip - travelled;
+        travelled = skip;
+      }
     }
   }
   return Float32List.sublistView(buffer, 0, length);

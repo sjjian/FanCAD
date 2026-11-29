@@ -115,6 +115,29 @@ void main() {
     },
   );
 
+  test('connected short segments keep dashing instead of turning solid', () {
+    // Three 3 px segments in a row is one 9 px stroke. Dashing each segment
+    // on its own would draw all of them whole; a stroke keeps the pattern.
+    final dashes = dashOutline(
+      Float32List.fromList([0, 0, 3, 0, 3, 0, 6, 0, 6, 0, 9, 0]),
+    );
+    expect(dashes.length, 12);
+    expect(dashes[0], 0);
+    expect(dashes[2], 3);
+    expect(dashes[4], 3);
+    expect(dashes[6], 4);
+    // The gap 4..7 is the dash the old per-segment walk could not show.
+    expect(dashes[8], 7);
+    expect(dashes[10], 9);
+
+    // A new stroke starts the pattern over.
+    final separate = dashOutline(
+      Float32List.fromList([0, 0, 3, 0, 10, 0, 13, 0]),
+    );
+    expect(separate.length, 8);
+    expect(separate[4], 10);
+  });
+
   test(
     'selection dashes stay light on a dark canvas and dark on a light one',
     () {
