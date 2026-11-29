@@ -9,6 +9,7 @@ import '../../model/entity/text_alignment.dart';
 import '../../model/style.dart';
 import '../style/resolved_style.dart';
 import '../text/shx_font_table.dart';
+import '../text/shx_text.dart';
 
 /// Where [TextGeometry.origin] sits on the laid-out run.
 ///
@@ -169,14 +170,6 @@ TextGeometry composeEmittedText({
   );
 }
 
-/// True when [text] cannot be a txt.shx shape (CJK, symbols, etc.).
-bool _hasHighCodepoint(String text) {
-  for (final unit in text.runes) {
-    if (unit > 0xFF) return true;
-  }
-  return false;
-}
-
 /// Emits [text] as SHX strokes when the style is a loaded shape font,
 /// otherwise as [TextGeometry] for the TTF fallback.
 void emitStyledText({
@@ -201,19 +194,21 @@ void emitStyledText({
 }) {
   if (text.isEmpty) return;
   final def = context.styles.textStyle(styleName);
-  final family = (fontOverride != null && fontOverride.isNotEmpty)
+  final override = fontOverride != null && fontOverride.isNotEmpty
       ? fontOverride
-      : def.fontFamily;
-  final wantsShx = (fontOverride != null && fontOverride.isNotEmpty)
+      : null;
+  final family = override ?? def.fontFamily;
+  final wantsShx = override != null
       ? TextStyleDef(name: '', fontFamily: family).isShxFont
       : def.isShxFont;
-  final font = wantsShx ? context.shxFonts.lookup(family) : null;
-  // txt.shx only has 8-bit shapes. A CJK note would be masked into a random
-  // stroke or dropped; those strings stay on the TTF path.
-  if (font != null && !_hasHighCodepoint(text)) {
+  final main = wantsShx ? context.shxFonts.lookup(family) : null;
+  // A CJK run uses the STYLE's big font; a `\F` override still keeps it.
+  final big = main == null ? null : context.shxFonts.lookup(def.bigFontFamily);
+  final stroke = main == null ? null : ShxStrokeText(main: main, big: big);
+  if (stroke != null && stroke.canStroke(text)) {
     final styleHeight = height > 0 ? height : def.height;
     final factor = widthFactor * def.widthFactor;
-    final width = font.measureWidth(
+    final width = stroke.measureWidth(
       text,
       height: styleHeight,
       widthFactor: factor,
@@ -240,7 +235,7 @@ void emitStyledText({
     final start = (dx == 0 && dy == 0)
         ? origin
         : origin + Vec2(dx, dy).rotated(rotation);
-    final strokes = font.layout(
+    final strokes = stroke.layout(
       text,
       origin: start,
       height: styleHeight,
@@ -531,18 +526,20 @@ class EmitContext {
   /// Resolving per style keeps measurement and emission on the same face:
   ///
   /// * a loaded SHX face measures with its own advances;
-  /// * text with CJK glyphs falls back to the TTF callback, which is what
-  ///   [emitStyledText] does with a stroke face;
-  /// * a style without SHX uses the TTF callback unchanged.
+  /// * CJK characters measure with the STYLE's big font when it is loaded;
+  /// * a run that cannot be stroked, or a style without SHX, uses the TTF
+  ///   callback unchanged.
   double Function(String text, double height) measureFor(String styleName) {
     final def = styles.textStyle(styleName);
-    final shx = def.isShxFont ? shxFonts.lookup(def.fontFamily) : null;
-    if (shx == null) return _ttfMeasure;
+    final main = def.isShxFont ? shxFonts.lookup(def.fontFamily) : null;
+    if (main == null) return _ttfMeasure;
+    final big = shxFonts.lookup(def.bigFontFamily);
+    final stroke = ShxStrokeText(main: main, big: big);
     return (text, height) {
-      if (_hasHighCodepoint(text)) return _ttfMeasure(text, height);
+      if (!stroke.canStroke(text)) return _ttfMeasure(text, height);
       // The per-run width factor is applied by the layout; the style's own
       // factor belongs to the face and must be part of the advance.
-      return shx.measureWidth(
+      return stroke.measureWidth(
         text,
         height: height,
         widthFactor: def.widthFactor,

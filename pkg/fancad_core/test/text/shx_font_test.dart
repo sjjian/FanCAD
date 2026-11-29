@@ -80,6 +80,53 @@ Uint8List _shapes(List<(int, String, List<int>)> glyphs) {
   return Uint8List.fromList(out);
 }
 
+/// A real-layout `AutoCAD-86 bigfont` buffer.
+///
+/// The first u16 is the header-record length, the second the table size. Each
+/// table entry points at a payload whose leading code (or name) is separated
+/// from the commands by a NUL.
+Uint8List _bigfont({
+  String name = 'TEST',
+  int above = 64,
+  int mode = 2,
+  required Map<int, List<int>> glyphs,
+}) {
+  final headerEnd = [
+    ...latin1.encode('AutoCAD-86 bigfont 1.0'),
+    0x0D,
+    0x0A,
+    0x1A,
+  ];
+  final record = [...latin1.encode(name), 0, above, 0, mode, 0];
+  final payloads = <int, List<int>>{
+    0: record,
+    for (final entry in glyphs.entries)
+      entry.key: [entry.key & 0xFF, (entry.key >> 8) & 0xFF, 0, ...entry.value],
+  };
+  final codes = [0, ...glyphs.keys];
+  final tableStart = headerEnd.length + 6;
+  var dataOffset = tableStart + codes.length * 8;
+  final table = <int>[];
+  final data = <int>[];
+  for (final code in codes) {
+    final payload = payloads[code]!;
+    table
+      ..addAll(_u16(code))
+      ..addAll(_u16(payload.length))
+      ..addAll(_u32(dataOffset));
+    data.addAll(payload);
+    dataOffset += payload.length;
+  }
+  return Uint8List.fromList([
+    ...headerEnd,
+    ..._u16(8),
+    ..._u16(codes.length),
+    ..._u16(0),
+    ...table,
+    ...data,
+  ]);
+}
+
 void main() {
   test('parse reads the header record and a glyph advance', () {
     final font = ShxFont.parse(
@@ -188,7 +235,7 @@ void main() {
     expect(font.glyph(65), isNull);
   });
 
-  test('a bigfont is listed but not decoded yet', () {
+  test('a truncated bigfont header stays empty', () {
     final font = ShxFont.parse(
       Uint8List.fromList([
         ...latin1.encode('AutoCAD-86 bigfont 1.0'),
@@ -271,5 +318,43 @@ void main() {
     final strokes = font.layout('A', origin: Vec2.zero(), height: 10);
     expect(strokes, isNotEmpty);
     expect(strokes.first.last, const Vec2(10, 10));
+  });
+
+  test('a big font maps CJK runes through its code page', () {
+    final font = ShxFont.parse(
+      _bigfont(
+        above: 64,
+        glyphs: {
+          0xD6D0: [1, 0x40, 0],
+        },
+      ),
+    );
+
+    expect(font.isBigFont, isTrue);
+    expect(font.above, 64);
+    expect(font.glyphCount, greaterThan(0));
+    // GBK 中 is D6D0; the table also has a fallback for Big5 names, but this
+    // font has no Big5 glyph so only the GBK code resolves.
+    expect(font.glyphForRune(0x4E2D), isNotNull);
+    expect(font.glyphForRune(0x4E2E), isNull);
+    expect(font.measureWidth('中', height: 64), closeTo(4, 1e-9));
+
+    final layout = font.layout('中', origin: Vec2.zero(), height: 64);
+    expect(layout, isNotEmpty);
+  });
+
+  test('a Traditional name selects Big5 for the same rune', () {
+    final font = ShxFont.parse(
+      _bigfont(
+        name: 'Traditional Chinese Font(CHINESET)',
+        above: 48,
+        glyphs: {
+          0xA4A4: [1, 0x40, 0],
+        },
+      ),
+    );
+
+    expect(font.glyphForRune(0x4E2D), isNotNull);
+    expect(font.glyphForRune(0x4E2D)?.code, 0xA4A4);
   });
 }

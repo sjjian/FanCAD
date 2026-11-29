@@ -102,3 +102,4 @@ export 'src/presentation/style/resolved_style.dart'
     show ResolvedStyle, StyleResolver;
 export 'src/presentation/text/shx_font.dart' show ShxDraw, ShxFont, ShxGlyph;
 export 'src/presentation/text/shx_font_table.dart' show ShxFontTable;
+export 'src/presentation/text/shx_text.dart' show ShxStrokeText;

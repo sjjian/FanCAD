@@ -145,6 +145,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.4"
+  chinese_codec:
+    dependency: transitive
+    description:
+      name: chinese_codec
+      sha256: "6558184a0e2ba9d63dd784c9db4b6a072dd08a15bda39f0eb6d19ab5623c258f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.3"
   cli_config:
     dependency: transitive
     description:

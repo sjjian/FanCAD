@@ -37,16 +37,9 @@ void main() {
     expect(font.glyphs.length, greaterThan(200));
     expect(font.above, greaterThan(1));
     expect(font.glyph(65), isNotNull);
+    expect(font.measureWidth('A', height: font.above), greaterThan(0));
     expect(
-      font.measureWidth('A', height: font.above),
-      greaterThan(0),
-    );
-    expect(
-      font.layout(
-        'NOTE',
-        origin: Vec2.zero(),
-        height: font.above,
-      ),
+      font.layout('NOTE', origin: Vec2.zero(), height: font.above),
       isNotEmpty,
     );
   });
@@ -62,5 +55,27 @@ void main() {
     expect(font.isShapeFile, isTrue);
     expect(font.glyphs, isNotEmpty);
     expect(font.glyphs.values.map((glyph) => glyph.name), contains('BOX'));
+  });
+
+  test('a real Big5 and a real GBK big font map Chinese runes', () {
+    if (folder == null) {
+      markTestSkipped('no CAD font folder on this machine');
+      return;
+    }
+    final traditional = File('$folder/chineset.shx');
+    if (traditional.existsSync()) {
+      final font = ShxFont.parse(traditional.readAsBytesSync());
+      expect(font.isBigFont, isTrue);
+      expect(font.glyphCount, greaterThan(5000));
+      expect(font.above, greaterThan(0));
+      // 導 is Traditional-only; Big5 has it, GBK does not.
+      expect(font.glyphForRune(0x5C0E), isNotNull);
+    }
+    final simplified = File('$folder/gbcbig.shx');
+    if (simplified.existsSync()) {
+      final font = ShxFont.parse(simplified.readAsBytesSync());
+      expect(font.isBigFont, isTrue);
+      expect(font.glyphForRune(0x4E2D), isNotNull);
+    }
   });
 }
