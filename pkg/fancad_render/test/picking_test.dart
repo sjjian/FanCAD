@@ -433,6 +433,26 @@ void main() {
     expect(hit!.entityId, 1);
     expect(document.entity(1), isA<TextEntity>());
 
+    // The real face is wider than the font-independent document index.
+    const tail = Vec2(20.8, 5);
+    expect(document.boundsOfEntity(document.entity(1)!).maxX, lessThan(tail.x));
+    expect(picker.pickTopmost(document, view, tail)?.entityId, 1);
+    expect(picker.pickTopmost(document, view, const Vec2(24, 5)), isNull);
+
+    document.addEntity(
+      const TextEntity(
+        id: 2,
+        position: Vec2(100, 0),
+        content: 'AAA',
+        height: 10,
+        styleName: 'CHINA',
+      ),
+    );
+    expect(
+      picker.pickTopmost(document, view, const Vec2(120.8, 5))?.entityId,
+      2,
+    );
+
     // A crossing window strictly inside the box touches no stroke, but it
     // still selects the note.
     final crossed = picker.pickWindow(

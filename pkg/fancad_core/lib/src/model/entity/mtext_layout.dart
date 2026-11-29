@@ -6,6 +6,13 @@ import '../../geometry/vector.dart';
 import 'entity.dart';
 import 'text_alignment.dart';
 
+typedef _PlacedLine = ({
+  List<MTextRun> runs,
+  double left,
+  double width,
+  TextHAlign? align,
+});
+
 /// One laid-out run of MTEXT.
 class MTextRun {
   const MTextRun({
@@ -101,7 +108,7 @@ class MTextLayout {
   List<MTextRun> layout(MTextEntity entity) {
     final paragraphs = _parse(entity.content);
     final width = entity.rectangleWidth;
-    final runs = <MTextRun>[];
+    final placedLines = <_PlacedLine>[];
     var y = 0.0;
 
     for (final paragraph in paragraphs) {
@@ -122,21 +129,23 @@ class MTextLayout {
         final style = line.first.style;
         final indent = style.leftIndent + (firstLine ? style.firstIndent : 0);
         firstLine = false;
-        final placed = _placeLine(
-          entity,
-          line,
-          Vec2(entity.position.x + indent, entity.position.y - y),
-        );
-        runs.addAll(placed.runs);
+        final origin = Vec2(entity.position.x + indent, entity.position.y - y);
+        final placed = _placeLine(entity, line, origin);
+        placedLines.add((
+          runs: placed.runs,
+          left: origin.x,
+          width: placed.width,
+          align: style.hAlign,
+        ));
         y += placed.lineHeight;
       }
     }
-    if (runs.isEmpty) {
+    if (placedLines.every((line) => line.runs.isEmpty)) {
       return [
         MTextRun(text: '', origin: entity.position, height: entity.height),
       ];
     }
-    return _attach(entity, runs, y);
+    return _attach(entity, placedLines, y);
   }
 
   /// Moves the laid-out column so [entity.position] is the attachment corner.
@@ -153,24 +162,18 @@ class MTextLayout {
   /// width so a one-line label stays on its point.
   List<MTextRun> _attach(
     MTextEntity entity,
-    List<MTextRun> runs,
+    List<_PlacedLine> lines,
     double totalHeight,
   ) {
     var maxRight = entity.position.x;
-    for (final run in runs) {
-      final right = run.origin.x + _runWidth(run);
-      if (right > maxRight) maxRight = right;
+    for (final line in lines) {
+      maxRight = math.max(maxRight, line.left + line.width);
     }
     final defined = entity.rectangleWidth > 0;
     final pin = defined || hugToAttachment;
     final columnWidth = defined
         ? entity.rectangleWidth
         : math.max(0.0, maxRight - entity.position.x);
-
-    final justified = [
-      for (final run in runs)
-        run.translated(Vec2(_inlineDx(entity, run, columnWidth, pin), 0)),
-    ];
 
     final dx = switch (entity.hAlign) {
       TextHAlign.center ||
@@ -184,37 +187,21 @@ class MTextLayout {
       TextVAlign.bottom || TextVAlign.baseline => totalHeight,
       _ => 0.0,
     };
-    if (dx == 0 && dy == 0) return justified;
-    final delta = Vec2(dx, dy);
-    return [for (final run in justified) run.translated(delta)];
-  }
-
-  double _inlineDx(
-    MTextEntity entity,
-    MTextRun run,
-    double columnWidth,
-    bool defined,
-  ) {
-    final align = run.hAlign ?? (defined ? entity.hAlign : TextHAlign.left);
-    final width = _runWidth(run);
-    final left = entity.position.x;
-    return switch (align) {
-      TextHAlign.center ||
-      TextHAlign.middle ||
-      TextHAlign.fit => left + (columnWidth - width) / 2 - run.origin.x,
-      TextHAlign.right => left + columnWidth - width - run.origin.x,
-      _ => 0.0,
-    };
-  }
-
-  double _runWidth(MTextRun run) {
-    if (run.text.isEmpty) {
-      final from = run.barFrom;
-      final to = run.barTo;
-      if (from == null || to == null) return 0;
-      return (to.x - from.x).abs();
+    final runs = <MTextRun>[];
+    for (final line in lines) {
+      final align = line.align ?? (pin ? entity.hAlign : TextHAlign.left);
+      final inset = entity.position.x - line.left;
+      final lineDx = switch (align) {
+        TextHAlign.center ||
+        TextHAlign.middle ||
+        TextHAlign.fit => inset + (columnWidth - line.width) / 2,
+        TextHAlign.right => inset + columnWidth - line.width,
+        _ => 0.0,
+      };
+      final delta = Vec2(dx + lineDx, dy);
+      runs.addAll(line.runs.map((run) => run.translated(delta)));
     }
-    return _textWidth(run.text, run.height, run.font) * run.widthFactor;
+    return runs;
   }
 
   List<List<_Frag>> _wrap(
@@ -315,7 +302,7 @@ class MTextLayout {
   double _atomWidth(String text, _Style style, double height) =>
       _textWidth(text, height, style.font) * style.widthFactor;
 
-  ({List<MTextRun> runs, double lineHeight}) _placeLine(
+  ({List<MTextRun> runs, double lineHeight, double width}) _placeLine(
     MTextEntity entity,
     List<_Frag> line,
     Vec2 origin,
@@ -378,7 +365,11 @@ class MTextLayout {
     }
     // AutoCAD's default MTEXT line space is 5/3 of the cap height. 1.2 was
     // shorter than the TTF line box, so `\P` rows sat on top of each other.
-    return (runs: runs, lineHeight: math.max(lineH, entity.height) * (5 / 3));
+    return (
+      runs: runs,
+      lineHeight: math.max(lineH, entity.height) * (5 / 3),
+      width: x - origin.x,
+    );
   }
 
   MTextRun _run(

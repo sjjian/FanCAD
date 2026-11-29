@@ -512,6 +512,9 @@ class _DataBlockLookup implements BlockLookup {
   List<int>? entityIdsOf(String blockName) => data.entityIdsOf(blockName);
 
   @override
+  bool blockHasText(String blockName) => false;
+
+  @override
   Bounds2 boundsOf(String blockName) {
     if (!_visiting.add(blockName)) return const Bounds2.empty();
     try {

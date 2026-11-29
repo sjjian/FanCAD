@@ -262,6 +262,44 @@ void main() {
     expect(context.measureRuns('WIDE')('AA', 10, ''), closeTo(40, 1e-9));
   });
 
+  test('an available big font strokes CJK without its main font', () {
+    final document = drawing(
+      textStyles: const [
+        TextStyleDef(
+          name: 'CHINA',
+          fontFamily: 'missing.shx',
+          bigFontFamily: 'big.shx',
+        ),
+      ],
+    );
+    final context = document.emitContext(
+      tolerance: 0.1,
+      shxFonts: ShxFontTable({'big': _bigFont()}),
+      measureWidth: (text, height) => text.length * height * 2,
+    );
+
+    for (final content in ['A中B', r'\Fmissing,big|c136;A中B']) {
+      final sink = PolylineSink();
+      MTextEntity(
+        id: 1,
+        position: Vec2.zero(),
+        content: content,
+        height: 10,
+        styleName: 'CHINA',
+      ).emit(context, sink);
+
+      expect(sink.texts.map((text) => text.text), ['A', 'B']);
+      expect(sink.texts.last.origin.x, closeTo(30, 1e-9));
+      expect(sink.polylines, hasLength(1));
+    }
+    expect(context.measureFor('CHINA')('A中B', 10), closeTo(50, 1e-9));
+    expect(
+      context.measureFor('CHINA', fontOverride: 'missing,big')('A中B', 10),
+      closeTo(50, 1e-9),
+    );
+    expect(context.measureFor('CHINA', fontOverride: 'Arial')('中', 10), 20);
+  });
+
   group('CJK through a big font', () {
     test('measurement mixes the Latin and CJK advances', () {
       final stroke = ShxStrokeText(main: _wideFont(), big: _bigFont());
@@ -276,6 +314,27 @@ void main() {
       final stroke = ShxStrokeText(main: _wideFont(), big: _bigFont());
       expect(stroke.canStroke('A開'), isFalse);
     });
+  });
+
+  test('a Unicode glyph can come from the main SHX face', () {
+    final main = ShxFont(
+      header: 'AutoCAD-86 unifont 1.0',
+      above: 2,
+      glyphs: {
+        0x100: const ShxGlyph(
+          code: 0x100,
+          name: 'Ā',
+          commands: [ShxDraw(to: Vec2(3, 2), penDown: true)],
+          advance: 3,
+        ),
+      },
+    );
+    final stroke = ShxStrokeText(main: main, big: _bigFont());
+    expect(stroke.measureWidth('Ā', height: 10), 15);
+    expect(
+      stroke.layout('Ā', origin: Vec2.zero(), height: 10).single.last,
+      const Vec2(15, 10),
+    );
   });
 
   test('MTEXT strokes CJK when the style names a big font', () {

@@ -17,10 +17,13 @@ class ShxStrokeText {
   /// font (`hztxt.shx` with no big-font column is a common DXF). The same face
   /// then answers both ASCII and CJK, instead of sending every Chinese run to
   /// the TTF substitute.
-  factory ShxStrokeText.resolve({required ShxFont main, ShxFont? big}) =>
-      ShxStrokeText(main: main, big: big ?? (main.isBigFont ? main : null));
+  factory ShxStrokeText.resolve({required ShxFont? main, ShxFont? big}) =>
+      ShxStrokeText(
+        main: main,
+        big: big ?? (main?.isBigFont == true ? main : null),
+      );
 
-  final ShxFont main;
+  final ShxFont? main;
   final ShxFont? big;
 
   /// True when every character has a stroke source.
@@ -35,11 +38,21 @@ class ShxStrokeText {
     return true;
   }
 
-  ShxGlyph? glyphFor(int rune) {
-    if (rune <= 0xFF) return main.glyph(rune) ?? main.glyph(0x3F);
+  ShxGlyph? glyphFor(int rune) => _resolveGlyph(rune)?.glyph;
+
+  ({ShxFont font, ShxGlyph glyph})? _resolveGlyph(int rune) {
+    final main = this.main;
+    if (rune <= 0xFF) {
+      if (main == null) return null;
+      final glyph = main.glyphForRune(rune);
+      return glyph == null ? null : (font: main, glyph: glyph);
+    }
     final big = this.big;
-    if (big == null) return null;
-    return big.glyphForRune(rune);
+    final bigGlyph = big?.glyphForRune(rune);
+    if (big != null && bigGlyph != null) return (font: big, glyph: bigGlyph);
+    if (main == null || main == big) return null;
+    final glyph = main.glyphForRune(rune);
+    return glyph == null ? null : (font: main, glyph: glyph);
   }
 
   /// Splits [text] into stroke and fallback slices, in reading order.
@@ -76,12 +89,12 @@ class ShxStrokeText {
     if (text.isEmpty || height <= 0) return 0;
     var width = 0.0;
     for (final rune in text.runes) {
-      final glyph = glyphFor(rune);
-      if (glyph == null) {
+      final resolved = _resolveGlyph(rune);
+      if (resolved == null) {
         width += height * 0.6 * widthFactor;
         continue;
       }
-      width += _advance(_fontFor(rune), glyph, height, widthFactor);
+      width += _advance(resolved.font, resolved.glyph, height, widthFactor);
     }
     return width;
   }
@@ -98,12 +111,12 @@ class ShxStrokeText {
     if (height <= 0) return out;
     var cursor = 0.0;
     for (final rune in text.runes) {
-      final glyph = glyphFor(rune);
-      if (glyph == null) {
+      final resolved = _resolveGlyph(rune);
+      if (resolved == null) {
         cursor += height * 0.6 * widthFactor;
         continue;
       }
-      final font = _fontFor(rune);
+      final (:font, :glyph) = resolved;
       final start = origin + Vec2(cursor, 0).rotated(rotation);
       out.addAll(
         font.layoutGlyph(
@@ -119,8 +132,6 @@ class ShxStrokeText {
     }
     return out;
   }
-
-  ShxFont _fontFor(int rune) => rune <= 0xFF ? main : big!;
 
   static double _advance(
     ShxFont font,

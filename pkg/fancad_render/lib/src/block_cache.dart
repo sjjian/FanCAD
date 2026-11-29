@@ -71,6 +71,9 @@ class BlockDisplayCache implements BlockLookup {
   List<int>? entityIdsOf(String blockName) => document.entityIdsOf(blockName);
 
   @override
+  bool blockHasText(String blockName) => document.blockHasText(blockName);
+
+  @override
   Bounds2 boundsOf(String blockName) => document.boundsOf(blockName);
 
   @override

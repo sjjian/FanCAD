@@ -196,17 +196,7 @@ void emitStyledText({
   if (text.isEmpty) return;
   final def = context.styles.textStyle(styleName);
   final override = _fontOverride(fontOverride);
-  final family = override.main.isEmpty ? def.fontFamily : override.main;
-  // Look the family up rather than trusting a name heuristic: drawings record
-  // `txt`, `romans` and `romand` without an extension, and only the table
-  // knows whether a face exists. A miss keeps the TTF path.
-  final main = context.shxFonts.lookup(family);
-  // A CJK run uses the STYLE's big font; a `\F` override can name its own.
-  final bigFamily = override.big.isEmpty ? def.bigFontFamily : override.big;
-  final big = main == null ? null : context.shxFonts.lookup(bigFamily);
-  final stroke = main == null
-      ? null
-      : ShxStrokeText.resolve(main: main, big: big);
+  final stroke = context._strokeText(def, override);
   final mirrored = def.backwards || def.upsideDown;
   // The TTF slice must name the main face, not the `main,big` pair.
   final emittedOverride = override.main.isEmpty ? null : override.main;
@@ -516,6 +506,9 @@ abstract class BlockLookup {
   /// The entity ids owned by the named block, or null when it is missing.
   List<int>? entityIdsOf(String blockName);
 
+  /// Whether a renderable block owns text, regardless of clipping or font.
+  bool blockHasText(String blockName);
+
   /// Emits the contents of the named block.
   void emitBlock(String blockName, EmitContext context, GeometrySink sink);
 
@@ -530,6 +523,9 @@ class _EmptyBlockLookup implements BlockLookup {
 
   @override
   List<int>? entityIdsOf(String blockName) => null;
+
+  @override
+  bool blockHasText(String blockName) => false;
 
   @override
   void emitBlock(String blockName, EmitContext context, GeometrySink sink) {}
@@ -692,13 +688,8 @@ class EmitContext {
     String? fontOverride,
   }) {
     final def = styles.textStyle(styleName);
-    final override = _fontOverride(fontOverride);
-    final family = override.main.isEmpty ? def.fontFamily : override.main;
-    final main = shxFonts.lookup(family);
-    if (main == null) return _ttfMeasure;
-    final bigFamily = override.big.isEmpty ? def.bigFontFamily : override.big;
-    final big = shxFonts.lookup(bigFamily);
-    final stroke = ShxStrokeText.resolve(main: main, big: big);
+    final stroke = _strokeText(def, _fontOverride(fontOverride));
+    if (stroke == null) return _ttfMeasure;
     return (text, height) {
       if (text.isEmpty || height <= 0) return 0.0;
       if (stroke.canStroke(text)) {
@@ -722,6 +713,26 @@ class EmitContext {
       }
       return width;
     };
+  }
+
+  ShxStrokeText? _strokeText(
+    TextStyleDef def,
+    ({String main, String big}) override,
+  ) {
+    final family = override.main.isEmpty ? def.fontFamily : override.main;
+    // Look the family up rather than trusting a name heuristic: drawings record
+    // `txt`, `romans` and `romand` without an extension, and only the table
+    // knows whether a face exists. A miss keeps the TTF path for missing glyphs.
+    final main = shxFonts.lookup(family);
+    // A CJK run uses the STYLE's big font; a `\F` override can name its own.
+    final bigFamily = override.big.isNotEmpty
+        ? override.big
+        : override.main.isEmpty || main != null
+        ? def.bigFontFamily
+        : '';
+    final big = shxFonts.lookup(bigFamily);
+    if (main == null && big == null) return null;
+    return ShxStrokeText.resolve(main: main, big: big);
   }
 
   /// [measureFor] for a caller that measures many runs of one style, each with

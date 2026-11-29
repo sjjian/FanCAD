@@ -344,6 +344,22 @@ void main() {
       );
       expect(centered.single.hAlign, TextHAlign.center);
     });
+
+    test('paragraph centering preserves adjacent mixed-height runs', () {
+      final runs = const MTextLayout().layout(
+        const MTextEntity(
+          id: 1,
+          position: Vec2(100, 50),
+          content: r'\pxqc;{\H0.5x;DWG No.}(FG Code)',
+          height: 10,
+          rectangleWidth: 100,
+          attachment: 2,
+        ),
+      );
+      expect(runs.map((run) => run.text), ['DWG No.', '(FG Code)']);
+      expect(runs.first.origin.x, closeTo(62.5, 1e-9));
+      expect(runs.last.origin.x, closeTo(83.5, 1e-9));
+    });
   });
 
   test('MTEXT wrapping uses a supplied measured width', () {

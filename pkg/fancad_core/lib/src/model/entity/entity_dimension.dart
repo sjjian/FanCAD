@@ -252,13 +252,15 @@ final class DimensionEntity extends CadEntity {
         // A *D block is supposed to hold the measurement MTEXT. Some DWGs
         // (and an overlapping owner map) leave only the strokes; returning
         // here would keep the red ticks and drop the number.
-        final probe = _TextAwareSink(sink);
+        final probe = context.blocks.blockHasText(blockName)
+            ? null
+            : _TextAwareSink(sink);
         context.blocks.emitBlock(
           blockName,
           context.descend(blockTransform, style),
-          probe,
+          probe ?? sink,
         );
-        if (!probe.sawText) {
+        if (probe != null && !probe.sawText) {
           const DimensionGraphics().emitText(this, context, sink);
         }
         return;

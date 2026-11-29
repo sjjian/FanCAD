@@ -626,6 +626,16 @@ class CadDocument extends DrawingData
   List<int>? entityIdsOf(String blockName) => blockMap[blockName]?.entityIds;
 
   @override
+  bool blockHasText(String blockName) {
+    final ids = entityIdsOf(blockName);
+    if (ids == null) return false;
+    return ids.any((id) {
+      final member = entity(id);
+      return member is TextLike && member.content.trim().isNotEmpty;
+    });
+  }
+
+  @override
   void emitBlock(String blockName, EmitContext context, GeometrySink sink) {
     final block = blockMap[blockName];
     if (block == null) return;

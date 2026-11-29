@@ -80,6 +80,59 @@ class Picker {
   /// them, so a click lands on the line it looks like it is on.
   final TextMeasure? measureWidth;
 
+  static final _textIndexes =
+      Expando<Expando<({int version, Map<String, SpatialIndex> blocks})>>();
+
+  Iterable<int> _pointCandidates(
+    CadDocument document,
+    LayoutSpace space,
+  ) sync* {
+    final drawingIndex = document.indexFor(space.blockName);
+    final ids = drawingIndex.search(space.query);
+    if (shxFonts.isEmpty) {
+      yield* ids;
+      return;
+    }
+
+    final byPicker = _textIndexes[document] ??=
+        Expando<({int version, Map<String, SpatialIndex> blocks})>();
+    var cached = byPicker[this];
+    if (cached == null || cached.version != document.version) {
+      cached = (version: document.version, blocks: <String, SpatialIndex>{});
+      byPicker[this] = cached;
+    }
+    final textIndex = cached.blocks.putIfAbsent(
+      space.blockName,
+      () => _textOverflowIndex(document, space.blockName, drawingIndex),
+    );
+    yield* {...ids, ...textIndex.search(space.query)};
+  }
+
+  SpatialIndex _textOverflowIndex(
+    CadDocument document,
+    String blockName,
+    SpatialIndex drawingIndex,
+  ) {
+    final context = document.emitContext(
+      tolerance: document.defaultTolerance,
+      measureWidth: measureWidth,
+      shxFonts: shxFonts,
+    );
+    final entries = <int, Bounds2>{};
+    for (final entity in document.entitiesOf(blockName)) {
+      if (entity is! TextEntity && entity is! MTextEntity) continue;
+      final sink = PolylineSink();
+      entity.emit(context, sink);
+      final strokes = _textBoxOf(entity, sink);
+      if (strokes.isEmpty) continue;
+      final indexed = drawingIndex.boundsOf(entity.id);
+      if (indexed == null || !indexed.containsBox(strokes)) {
+        entries[entity.id] = strokes;
+      }
+    }
+    return SpatialIndex()..bulkLoad(entries);
+  }
+
   /// The entity nearest [world], or null when nothing is within the aperture.
   PickHit? pickTopmost(
     CadDocument document,
@@ -118,7 +171,7 @@ class Picker {
       measureWidth: measureWidth,
       shxFonts: shxFonts,
     )) {
-      for (final id in document.indexFor(space.blockName).search(space.query)) {
+      for (final id in _pointCandidates(document, space)) {
         final entity = document.entity(id);
         if (entity == null) continue;
         if (!_isSelectable(document, entity)) continue;

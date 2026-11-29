@@ -87,6 +87,68 @@ void main() {
     expect(sink.texts.single.text, '40');
   });
 
+  test(
+    'a dimension keeps its SHX block label without adding fallback text',
+    () {
+      const blockName = r'*D$1';
+      const label = MTextEntity(
+        id: 1,
+        position: Vec2(5, 2),
+        content: 'A',
+        height: 1,
+        styleName: 'Stroke',
+      );
+      const dimension = DimensionEntity(
+        id: 3,
+        blockName: blockName,
+        overrideText: '25',
+        textPosition: Vec2(5, 2),
+        measurement: 10,
+      );
+      final document =
+          CadDocument(
+              textStyles: const {
+                'Stroke': TextStyleDef(
+                  name: 'Stroke',
+                  fontFamily: 'stroke.shx',
+                ),
+              },
+            )
+            ..addEntity(label, blockName: blockName)
+            ..addEntity(
+              const LineEntity(id: 2, start: Vec2.zero(), end: Vec2(10, 0)),
+              blockName: blockName,
+            );
+      final context = document.emitContext(
+        tolerance: 0.1,
+        shxFonts: ShxFontTable({
+          'stroke': ShxFont(
+            header: 'AutoCAD-86 unifont 1.0',
+            glyphs: const {
+              65: ShxGlyph(
+                code: 65,
+                name: 'A',
+                commands: [ShxDraw(to: Vec2(1, 1), penDown: true)],
+              ),
+            },
+          ),
+        }),
+      );
+      final sink = PolylineSink();
+      dimension.emit(context, sink);
+      expect(sink.polylines, hasLength(2));
+      expect(sink.texts, isEmpty);
+
+      final clipped = PolylineSink();
+      dimension.emit(
+        context.withQuery(const Bounds2(0, -0.1, 10, 0.1)),
+        clipped,
+      );
+      expect(clipped.polylines, hasLength(1));
+      expect(clipped.texts, isEmpty);
+    },
+  );
+
   test('a *D block is placed by the dimension block translation', () {
     final document = CadDocument()
       ..putBlock(const BlockRecord(name: r'*D$1', isAnonymous: true))
