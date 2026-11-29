@@ -8,9 +8,10 @@ import '../../services/settings.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import 'about_page.dart';
+import 'fonts_page.dart';
 
 /// Pages inside the settings dialog.
-enum SettingsTab { general, assistant, models, mcp, about }
+enum SettingsTab { general, assistant, models, fonts, mcp, about }
 
 const _settingsRouteName = 'fancad.settings';
 
@@ -29,6 +30,7 @@ SettingsTab settingsTabFromPanelId(String panelId) {
   return switch (panelId) {
     'preferences:assistant' => SettingsTab.assistant,
     'preferences:models' => SettingsTab.models,
+    'preferences:fonts' => SettingsTab.fonts,
     'preferences:mcp' => SettingsTab.mcp,
     'preferences:about' => SettingsTab.about,
     _ => SettingsTab.general,
@@ -262,6 +264,12 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                   onTap: () => _setTab(SettingsTab.models),
                 ),
                 _SettingsNavItem(
+                  tabKey: const Key('settings-tab-fonts'),
+                  label: l10n.settings_tab_fonts,
+                  selected: tab == SettingsTab.fonts,
+                  onTap: () => _setTab(SettingsTab.fonts),
+                ),
+                _SettingsNavItem(
                   tabKey: const Key('settings-tab-mcp'),
                   label: l10n.settings_tab_mcp,
                   selected: tab == SettingsTab.mcp,
@@ -284,8 +292,9 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
               SettingsTab.general => 0,
               SettingsTab.assistant => 1,
               SettingsTab.models => 2,
-              SettingsTab.mcp => 3,
-              SettingsTab.about => 4,
+              SettingsTab.fonts => 3,
+              SettingsTab.mcp => 4,
+              SettingsTab.about => 5,
             },
             children: [
               _GeneralPage(),
@@ -300,6 +309,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                 onAddProfile: _addProfile,
                 onRemoveProfile: _removeProfile,
               ),
+              const FontsPage(),
               _McpPage(
                 port: _mcpPort,
                 allowlist: _mcpAllowlist,

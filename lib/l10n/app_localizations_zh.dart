@@ -96,6 +96,129 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_api_key_env => 'API 密钥环境变量';
 
   @override
+  String get settings_tab_fonts => '字体';
+
+  @override
+  String get settings_fonts_intro =>
+      'FanCAD 直接从这些目录读取 SHX 字体，文件留在本机；找不到对应字体时，文字继续使用系统字体。';
+
+  @override
+  String get settings_fonts_directories => '字体目录';
+
+  @override
+  String get settings_fonts_add => '添加目录…';
+
+  @override
+  String get settings_fonts_import => '导入 .shx…';
+
+  @override
+  String get settings_fonts_rescan => '重新扫描';
+
+  @override
+  String get settings_fonts_remove => '移除';
+
+  @override
+  String get settings_fonts_move_up => '上移';
+
+  @override
+  String get settings_fonts_move_down => '下移';
+
+  @override
+  String get settings_fonts_empty => '尚未添加字体目录，SHX 文字将使用系统字体。';
+
+  @override
+  String settings_fonts_font_count(int count) {
+    return '$count 个字体';
+  }
+
+  @override
+  String get settings_fonts_dir_empty => '此目录没有 .shx 文件';
+
+  @override
+  String get settings_fonts_dir_missing => '目录不存在';
+
+  @override
+  String get settings_fonts_dir_unreadable => '无法读取此目录';
+
+  @override
+  String get settings_fonts_imported => '已导入字体';
+
+  @override
+  String get settings_fonts_open_folder => '打开文件夹';
+
+  @override
+  String get settings_fonts_clear_imported => '清空';
+
+  @override
+  String get settings_fonts_detected_title => '已安装的 CAD 字体';
+
+  @override
+  String get settings_fonts_detect => '检测已安装的 CAD 字体';
+
+  @override
+  String get settings_fonts_detecting => '正在搜索…';
+
+  @override
+  String get settings_fonts_detect_none => '没有找到 CAD 字体目录，可以手动添加。';
+
+  @override
+  String get settings_fonts_detect_hint =>
+      '检查本机安装的浩辰、AutoCAD、中望、BricsCAD 的字体目录。';
+
+  @override
+  String get settings_fonts_add_one => '添加';
+
+  @override
+  String settings_fonts_added_resolved(String path) {
+    return '已添加 $path';
+  }
+
+  @override
+  String get settings_fonts_auto => '自动使用检测到的 CAD 字体';
+
+  @override
+  String get settings_fonts_status => '状态';
+
+  @override
+  String settings_fonts_loaded(int count) {
+    return '已加载 $count 个 SHX 字体';
+  }
+
+  @override
+  String get settings_fonts_scanning => '正在扫描字体目录…';
+
+  @override
+  String settings_fonts_missing_main(String names) {
+    return '当前图纸需要 $names';
+  }
+
+  @override
+  String settings_fonts_missing_big(String names) {
+    return '缺少大字体：$names';
+  }
+
+  @override
+  String get settings_fonts_missing_hint => '这些文字继续使用系统字体显示。';
+
+  @override
+  String get settings_fonts_search_order => '搜索顺序';
+
+  @override
+  String get settings_fonts_origin_drawing => '图纸目录';
+
+  @override
+  String get settings_fonts_origin_imported => '已导入';
+
+  @override
+  String get settings_fonts_origin_user => '已添加';
+
+  @override
+  String get settings_fonts_origin_detected => '自动检测';
+
+  @override
+  String get settings_fonts_origin_environment => '环境变量';
+
+  @override
   String get open_settings => '打开设置';
 
   @override

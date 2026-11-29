@@ -148,6 +148,8 @@ class SettingsKeys {
 
   static const String themeBrightness = 'appearance.brightness';
   static const String language = 'appearance.language';
+  static const String shxFontDirectories = 'fonts.shxDirectories';
+  static const String detectShxFonts = 'fonts.detectInstalled';
   static const String sidebarWidth = 'layout.sidebarWidth';
   static const String sidebarOpen = 'layout.sidebarOpen';
   static const String sidebarView = 'layout.sidebarView';
@@ -213,6 +215,36 @@ class AppearanceSettings implements AppearanceStore {
   void save(AppearanceModel value) {
     _store.set(SettingsKeys.themeBrightness, value.theme.id);
     _store.set(SettingsKeys.language, value.language);
+  }
+}
+
+/// SHX font folders in `settings.json`.
+abstract interface class FontsStore {
+  FontsModel load();
+
+  void save(FontsModel value);
+}
+
+class FontsSettings implements FontsStore {
+  FontsSettings(this._store);
+
+  final SettingsStore _store;
+
+  @override
+  FontsModel load() {
+    return FontsModel(
+      shxDirectories: _store.getStringList(SettingsKeys.shxFontDirectories),
+      detectInstalled: _store.getBool(
+        SettingsKeys.detectShxFonts,
+        fallback: true,
+      ),
+    );
+  }
+
+  @override
+  void save(FontsModel value) {
+    _store.set(SettingsKeys.shxFontDirectories, value.shxDirectories);
+    _store.set(SettingsKeys.detectShxFonts, value.detectInstalled);
   }
 }
 

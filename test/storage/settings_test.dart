@@ -147,4 +147,30 @@ void main() {
     expect(store.getString(SettingsKeys.themeBrightness), 'light');
     store.dispose();
   });
+
+  test('font folders round-trip in order and keep the detect toggle', () {
+    final store = SettingsStore.inMemory();
+    final fonts = FontsSettings(store);
+
+    final defaults = fonts.load();
+    expect(defaults.shxDirectories, isEmpty);
+    expect(defaults.detectInstalled, isTrue);
+
+    fonts.save(
+      const FontsModel(
+        shxDirectories: ['/opt/cad/fonts', '/home/me/fonts'],
+        detectInstalled: false,
+      ),
+    );
+
+    expect(store.getStringList(SettingsKeys.shxFontDirectories), [
+      '/opt/cad/fonts',
+      '/home/me/fonts',
+    ]);
+    expect(store.getBool(SettingsKeys.detectShxFonts), isFalse);
+
+    final reloaded = fonts.load();
+    expect(reloaded.shxDirectories, ['/opt/cad/fonts', '/home/me/fonts']);
+    expect(reloaded.detectInstalled, isFalse);
+  });
 }

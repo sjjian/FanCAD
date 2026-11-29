@@ -33,7 +33,8 @@ class WorkbenchPreferencesCommand extends FanCadCommand
     ParamSpec(
       name: 'tab',
       type: ParamType.text,
-      description: 'Settings page: general, assistant, models, mcp or about',
+      description:
+          'Settings page: general, assistant, models, fonts, mcp or about',
       required: false,
     ),
   ];
@@ -44,6 +45,7 @@ class WorkbenchPreferencesCommand extends FanCadCommand
     context.services.revealPanel(switch (tab) {
       'assistant' => 'preferences:assistant',
       'models' => 'preferences:models',
+      'fonts' => 'preferences:fonts',
       'mcp' => 'preferences:mcp',
       'about' => 'preferences:about',
       _ => 'preferences',

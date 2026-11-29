@@ -466,8 +466,11 @@ class EmitContext {
   /// recursing into their definition.
   final Bounds2? clip;
 
-  /// Measured advance of a text run, used by MTEXT wrapping. Null falls
-  /// back to 0.6 em per character when no SHX is loaded.
+  /// Measured advance of a text run on the TTF path, used by MTEXT wrapping.
+  /// Null falls back to 0.6 em per character.
+  ///
+  /// A style whose SHX face is loaded measures through [measureFor] instead;
+  /// this callback only covers the fallback face.
   final double Function(String text, double height)? measureWidth;
 
   /// Tag → value while emitting a block through an insert. Null means the
@@ -519,6 +522,36 @@ class EmitContext {
 
   ResolvedStyle styleFor(EntityProps props) =>
       styles.resolve(props, inheritedStyle);
+
+  /// Wraps text at the width the painter will actually draw.
+  ///
+  /// MTEXT used to measure every column with the `Standard` style, so a note
+  /// set in `isocp.shx` was painted with that face but wrapped against
+  /// `txt.shx`. The two widths differ, and the line ran out of its rectangle.
+  /// Resolving per style keeps measurement and emission on the same face:
+  ///
+  /// * a loaded SHX face measures with its own advances;
+  /// * text with CJK glyphs falls back to the TTF callback, which is what
+  ///   [emitStyledText] does with a stroke face;
+  /// * a style without SHX uses the TTF callback unchanged.
+  double Function(String text, double height) measureFor(String styleName) {
+    final def = styles.textStyle(styleName);
+    final shx = def.isShxFont ? shxFonts.lookup(def.fontFamily) : null;
+    if (shx == null) return _ttfMeasure;
+    return (text, height) {
+      if (_hasHighCodepoint(text)) return _ttfMeasure(text, height);
+      // The per-run width factor is applied by the layout; the style's own
+      // factor belongs to the face and must be part of the advance.
+      return shx.measureWidth(
+        text,
+        height: height,
+        widthFactor: def.widthFactor,
+      );
+    };
+  }
+
+  double _ttfMeasure(String text, double height) =>
+      measureWidth?.call(text, height) ?? text.length * height * 0.6;
 
   /// True when [world] is smaller than [minExtent] on both axes.
   bool isSubPixelWorld(Bounds2 world) =>

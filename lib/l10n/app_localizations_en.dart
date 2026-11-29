@@ -101,6 +101,132 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_api_key_env => 'API key environment variable';
 
   @override
+  String get settings_tab_fonts => 'Fonts';
+
+  @override
+  String get settings_fonts_intro =>
+      'FanCAD reads SHX fonts from these folders. Files stay on this computer; text with no matching font keeps using a system font.';
+
+  @override
+  String get settings_fonts_directories => 'Font folders';
+
+  @override
+  String get settings_fonts_add => 'Add folder...';
+
+  @override
+  String get settings_fonts_import => 'Import .shx...';
+
+  @override
+  String get settings_fonts_rescan => 'Rescan';
+
+  @override
+  String get settings_fonts_remove => 'Remove';
+
+  @override
+  String get settings_fonts_move_up => 'Move up';
+
+  @override
+  String get settings_fonts_move_down => 'Move down';
+
+  @override
+  String get settings_fonts_empty =>
+      'No font folders yet. SHX text uses a system font.';
+
+  @override
+  String settings_fonts_font_count(int count) {
+    return '$count fonts';
+  }
+
+  @override
+  String get settings_fonts_dir_empty => 'No .shx files here';
+
+  @override
+  String get settings_fonts_dir_missing => 'Folder not found';
+
+  @override
+  String get settings_fonts_dir_unreadable => 'Cannot read this folder';
+
+  @override
+  String get settings_fonts_imported => 'Imported fonts';
+
+  @override
+  String get settings_fonts_open_folder => 'Open folder';
+
+  @override
+  String get settings_fonts_clear_imported => 'Clear';
+
+  @override
+  String get settings_fonts_detected_title => 'Installed CAD fonts';
+
+  @override
+  String get settings_fonts_detect => 'Detect installed CAD fonts';
+
+  @override
+  String get settings_fonts_detecting => 'Searching...';
+
+  @override
+  String get settings_fonts_detect_none =>
+      'No CAD font folder found. Add one manually.';
+
+  @override
+  String get settings_fonts_detect_hint =>
+      'Checks the font folders of GstarCAD, AutoCAD, ZWCAD and BricsCAD installed on this computer.';
+
+  @override
+  String get settings_fonts_add_one => 'Add';
+
+  @override
+  String settings_fonts_added_resolved(String path) {
+    return 'Added $path';
+  }
+
+  @override
+  String get settings_fonts_auto => 'Use detected CAD fonts';
+
+  @override
+  String get settings_fonts_status => 'Status';
+
+  @override
+  String settings_fonts_loaded(int count) {
+    return 'SHX fonts loaded: $count';
+  }
+
+  @override
+  String get settings_fonts_scanning => 'Scanning font folders...';
+
+  @override
+  String settings_fonts_missing_main(String names) {
+    return 'This drawing needs $names';
+  }
+
+  @override
+  String settings_fonts_missing_big(String names) {
+    return 'Missing big fonts: $names';
+  }
+
+  @override
+  String get settings_fonts_missing_hint =>
+      'Those runs keep using a system font.';
+
+  @override
+  String get settings_fonts_search_order => 'Search order';
+
+  @override
+  String get settings_fonts_origin_drawing => 'Drawing folder';
+
+  @override
+  String get settings_fonts_origin_imported => 'Imported';
+
+  @override
+  String get settings_fonts_origin_user => 'Added';
+
+  @override
+  String get settings_fonts_origin_detected => 'Detected';
+
+  @override
+  String get settings_fonts_origin_environment => 'Environment';
+
+  @override
   String get open_settings => 'Open settings';
 
   @override

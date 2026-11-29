@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:fancad/services/workspace.dart';
+import 'package:fancad/models/fonts.dart';
+import 'package:fancad/services/shx_fonts.dart';
 import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -32,54 +33,142 @@ Uint8List _shx({
   return Uint8List.fromList(out);
 }
 
+Uint8List _fontBytes(int code, String name) => _shx(
+  glyphs: [
+    (code, name, [1, 8, 4, 0, 0]),
+  ],
+);
+
+ShxFontDirectoryModel _root(String path) =>
+    ShxFontDirectoryModel(path: path, origin: ShxFontOrigin.user);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('FANCAD_FONT_PATH and the drawing folder are the only search roots', () {
-    final dirs = ShxFontCatalog.searchDirectories(
-      drawingPath: '/tmp/drawings/plan.dwg',
-      environment: {ShxFontCatalog.envPath: '/opt/extra:/opt/more'},
+  group('ShxFontCatalog.scan', () {
+    test('the first folder wins a family', () async {
+      final first = tempDir(prefix: 'fancad-shx-a');
+      final second = tempDir(prefix: 'fancad-shx-b');
+      File(p.join(first.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
+      File(
+        p.join(second.path, 'txt.shx'),
+      ).writeAsBytesSync(_fontBytes(66, 'B'));
+
+      final catalog = ShxFontCatalog(environment: const {});
+      final scan = await catalog.scan([_root(first.path), _root(second.path)]);
+
+      expect(scan.loadedFamilies, 1);
+      expect(scan.families, ['txt']);
+      expect(scan.table.lookup('txt')?.glyph(65)?.name, 'A');
+      expect(scan.table.lookup('txt')?.glyph(66), isNull);
+    });
+
+    test('a missing folder and an empty folder are reported', () async {
+      final empty = tempDir(prefix: 'fancad-shx-empty');
+      File(p.join(empty.path, 'notes.txt')).writeAsStringSync('not a font');
+      final missing = p.join(empty.path, 'gone');
+
+      final scan = await ShxFontCatalog(
+        environment: const {},
+      ).scan([_root(empty.path), _root(missing)]);
+
+      expect(scan.directories[0].status, ShxDirectoryStatus.empty);
+      expect(scan.directories[1].status, ShxDirectoryStatus.missing);
+      expect(scan.table.isEmpty, isTrue);
+    });
+
+    test('a truncated file is indexed but never parsed into glyphs', () async {
+      final dir = tempDir(prefix: 'fancad-shx-truncated');
+      File(p.join(dir.path, 'txt.shx')).writeAsBytesSync(Uint8List(0));
+
+      final scan = await ShxFontCatalog(
+        environment: const {},
+      ).scan([_root(dir.path)]);
+
+      expect(scan.families, ['txt']);
+      expect(scan.table.lookup('txt'), isNull);
+    });
+
+    test('the parsed face is reused until the file changes', () async {
+      final dir = tempDir(prefix: 'fancad-shx-cache');
+      final file = File(p.join(dir.path, 'txt.shx'))
+        ..writeAsBytesSync(_fontBytes(65, 'A'));
+      final catalog = ShxFontCatalog(environment: const {});
+
+      final first = await catalog.scan([_root(dir.path)]);
+      expect(first.table.lookup('txt')?.glyph(65)?.name, 'A');
+
+      // The second face is larger on purpose: a size change is a reliable
+      // cache miss even on a filesystem with one-second mtime resolution.
+      file.writeAsBytesSync(
+        _shx(
+          glyphs: [
+            (66, 'B', [1, 8, 4, 0, 0]),
+            (67, 'C', [1, 8, 4, 0, 0]),
+          ],
+        ),
+      );
+      final second = await catalog.scan([_root(dir.path)]);
+      expect(second.table.lookup('txt')?.glyph(66)?.name, 'B');
+      expect(second.table.lookup('txt')?.glyph(65), isNull);
+    });
+
+    test(
+      'an environment path joins the search after the user folder',
+      () async {
+        final user = tempDir(prefix: 'fancad-shx-user');
+        final env = tempDir(prefix: 'fancad-shx-env');
+        File(
+          p.join(user.path, 'txt.shx'),
+        ).writeAsBytesSync(_fontBytes(65, 'A'));
+        File(
+          p.join(env.path, 'romans.shx'),
+        ).writeAsBytesSync(_fontBytes(82, 'R'));
+
+        final catalog = ShxFontCatalog(
+          environment: {shxFontsEnvPath: env.path},
+        );
+        final scan = await catalog.scan([_root(user.path), _root(env.path)]);
+
+        expect(scan.loadedFamilies, 2);
+        expect(scan.table.lookup('txt'), isNotNull);
+        expect(scan.table.lookup('romans'), isNotNull);
+      },
     );
-    expect(dirs, [
-      '/opt/extra',
-      '/opt/more',
-      '/tmp/drawings',
-      p.join('/tmp/drawings', 'fonts'),
-    ]);
   });
 
-  test('no env and no drawing cannot invent a font folder', () {
-    expect(ShxFontCatalog.searchDirectories(environment: const {}), isEmpty);
-  });
+  group('ShxFontDiscovery', () {
+    tearDown(ShxFontDiscovery.resetSessionCache);
 
-  test('a later folder of the same family overrides an earlier one', () {
-    final first = tempDir(prefix: 'fancad-shx-a');
-    final second = tempDir(prefix: 'fancad-shx-b');
-    File(p.join(first.path, 'txt.shx')).writeAsBytesSync(
-      _shx(
-        glyphs: [
-          (65, 'A', [1, 8, 4, 0, 0]),
-        ],
-      ),
-    );
-    File(p.join(second.path, 'txt.shx')).writeAsBytesSync(
-      _shx(
-        glyphs: [
-          (66, 'B', [1, 8, 4, 0, 0]),
-        ],
-      ),
-    );
+    test('an install root resolves to its Fonts child', () async {
+      final root = tempDir(prefix: 'fancad-shx-root');
+      final fonts = Directory(p.join(root.path, 'Fonts'))..createSync();
+      File(p.join(fonts.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
 
-    final table = ShxFontCatalog.load(directories: [first.path, second.path]);
-    expect(table.isEmpty, isFalse);
-    expect(table.lookup('txt')?.glyph(66)?.name, 'B');
-    expect(table.lookup('txt')?.glyph(65), isNull);
-  });
+      expect(
+        await ShxFontDiscovery.resolveFontDirectory(root.path),
+        fonts.path,
+      );
+    });
 
-  test('an empty or truncated SHX file cannot invent a face', () {
-    final dir = tempDir(prefix: 'fancad-shx-empty');
-    File(p.join(dir.path, 'txt.shx')).writeAsBytesSync(Uint8List(0));
-    File(p.join(dir.path, 'notes.txt')).writeAsStringSync('not a font');
-    expect(ShxFontCatalog.load(directories: [dir.path]).isEmpty, isTrue);
+    test('a Windows install contributes only folders with .shx', () async {
+      final programs = tempDir(prefix: 'fancad-shx-programs');
+      final gstar = Directory(
+        p.join(programs.path, 'Gstarsoft', 'GstarCAD 2024', 'Fonts'),
+      )..createSync(recursive: true);
+      File(p.join(gstar.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
+      final empty = Directory(
+        p.join(programs.path, 'Autodesk', 'AutoCAD 2024', 'Fonts'),
+      )..createSync(recursive: true);
+      File(p.join(empty.path, 'readme.txt')).writeAsStringSync('no fonts');
+
+      final found = await ShxFontDiscovery.installed(
+        platform: ShxPlatform.windows,
+        environment: {'ProgramFiles': programs.path},
+        home: programs.path,
+      );
+
+      expect(found, [gstar.path]);
+    });
   });
 }

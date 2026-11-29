@@ -47,7 +47,7 @@ final assistantAccountsNotifierProvider =
     );
 
 typedef _$AssistantAccountsNotifier = Notifier<AssistantAccountsModel>;
-String _$mcpNotifierHash() => r'9a8875aa99e4aa5ad6eee8c2374628e6404f8351';
+String _$mcpNotifierHash() => r'17a308d8a90dbf7021f1aaa1bc7d1c20817a6b65';
 
 /// MCP bind settings plus the localhost listener the stdio proxy connects to.
 ///

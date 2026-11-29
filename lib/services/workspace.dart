@@ -14,6 +14,7 @@ import '../commands/builtins.dart';
 import '../commands/file/commands.dart';
 import '../l10n/l10n.dart';
 import '../models/command_line.dart';
+import '../models/fonts.dart';
 import '../models/settings.dart';
 import '../models/workspace.dart';
 import '../storage/workspace.dart';
@@ -23,6 +24,7 @@ import 'command_line.dart';
 import 'frame_timing.dart';
 import 'layout.dart';
 import 'providers.dart';
+import 'shx_fonts.dart';
 
 part 'workspace.g.dart';
 
@@ -149,7 +151,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// PASTECLIP in another drawing reads it. Not the OS clipboard.
   late final ClipboardStore clipboard;
 
-  ShxFontTable _shxFonts = const ShxFontTable();
   bool _disposed = false;
 
   /// Logical pixels of the side panes covering the canvas. The camera stays
@@ -691,6 +692,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     }
     _setStore(_store.copyWith(activeIndex: index));
     snapEngine.snapToGrid = _store.sessions[index].showGrid;
+    if (!_store.sessions[index].isStartPage) {
+      // A different drawing can carry its own font folder. The notifier skips
+      // the rescan when the search path is unchanged.
+      unawaited(reloadShxFonts());
+    }
   }
 
   void activateTab(DocumentTab tab) {
@@ -845,6 +851,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       nextActive = sessions.length - 1;
     }
     _setStore(_store.copyWith(sessions: sessions, activeIndex: nextActive));
+    // The drawing that now owns the window can sit in another folder and carry
+    // its own fonts. An empty active slot clears the drawing search root.
+    unawaited(reloadShxFonts());
     // Closing the last real drawing leaves an empty window. A file that never
     // became a drawing should land back on the start page instead.
     if (openingShell && _store.sessions.isEmpty) openStartTab();
@@ -1647,21 +1656,77 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   }
 
   @override
-  ShxFontTable get shxFonts => _shxFonts;
+  ShxFontTable get shxFonts =>
+      ref.read(shxFontsNotifierProvider.notifier).table;
 
-  /// Loads SHX from `FANCAD_FONT_PATH` and the drawing directory.
+  /// Rescans SHX folders for the drawing that is active now.
+  ///
+  /// User folders, the drawing folder and installed CAD fonts all live in
+  /// [ShxFontsNotifier]; this method feeds it the drawing and the faces its
+  /// STYLE table references, then drops the text caches of every open tab.
   ///
   /// Not called from the constructor: headless tests must not walk the disk.
-  /// [active] reads [state], which is uninitialized until [build] returns, so
-  /// skip it when no tab has been opened yet.
   Future<void> reloadShxFonts({String? drawingPath}) async {
     if (_disposed) return;
-    _shxFonts = ShxFontCatalog.load(
-      drawingPath: drawingPath ?? (_hosts.isEmpty ? null : active?.filePath),
-    );
-    for (final tab in _hosts.values) {
-      tab.invalidateAll();
+    final tab = _hosts.isEmpty ? null : active;
+    final required = _requiredShxFamilies(tab);
+    final status = await ref
+        .read(shxFontsNotifierProvider.notifier)
+        .reload(
+          drawingPath: drawingPath ?? tab?.filePath ?? '',
+          requiredMain: required.main,
+          requiredBig: required.big,
+        );
+    if (_disposed) return;
+    for (final host in _hosts.values) {
+      host.invalidateAll();
     }
+    _reportMissingShx(status);
+  }
+
+  /// STYLE fonts of [tab] that only an SHX face can draw.
+  ({List<String> main, List<String> big}) _requiredShxFamilies(
+    DocumentTab? tab,
+  ) {
+    final main = <String>[];
+    final big = <String>[];
+    final document = tab?.document;
+    if (document == null) return (main: main, big: big);
+    for (final style in document.textStyles.values) {
+      final family = style.fontFamily.trim();
+      if (family.isEmpty) continue;
+      if (!style.isShxFont && !family.toLowerCase().endsWith('.shx')) {
+        continue;
+      }
+      _addFamily(main, family);
+      final bigFont = style.bigFontFamily.trim();
+      if (bigFont.isNotEmpty) _addFamily(big, bigFont);
+    }
+    return (main: main, big: big);
+  }
+
+  static void _addFamily(List<String> list, String family) {
+    final key = ShxFontTable.normalizeFamily(family);
+    if (list.any((item) => ShxFontTable.normalizeFamily(item) == key)) return;
+    list.add(family);
+  }
+
+  String? _missingNotice;
+
+  /// Tells the user once per drawing why its text changed face.
+  void _reportMissingShx(ShxFontsModel status) {
+    if (status.missingMainFonts.isEmpty) {
+      _missingNotice = null;
+      return;
+    }
+    final key = '${status.drawingPath}|${status.missingMainFonts.join(',')}';
+    if (key == _missingNotice) return;
+    _missingNotice = key;
+    commandLine.write(
+      'Missing SHX fonts: ${status.missingMainFonts.join(', ')}. '
+      'Add the CAD Fonts folder in Settings > Fonts.',
+      level: HistoryLevel.warning,
+    );
   }
 
   /// Statistics for [session], without bringing its tab forward.
@@ -2909,79 +2974,5 @@ class FallbackCommandInput implements CommandInput {
   void setMarkers(List<Vec2> points) {
     primary.setMarkers(points);
     _fallback?.setMarkers(points);
-  }
-}
-
-/// Discovers SHX files on disk and builds the table the scene builder strokes.
-///
-/// Core never searches the filesystem. The host only reads `FANCAD_FONT_PATH`
-/// and fonts that travel with the drawing — not another CAD install.
-class ShxFontCatalog {
-  static const envPath = 'FANCAD_FONT_PATH';
-
-  /// Folders checked from first to last. A later file of the same family
-  /// wins, so a `fonts/` next to the drawing overrides `FANCAD_FONT_PATH`.
-  static List<String> searchDirectories({
-    String? drawingPath,
-    Map<String, String>? environment,
-  }) {
-    final env = environment ?? Platform.environment;
-    final dirs = <String>[];
-    void add(String? path) {
-      final trimmed = path?.trim() ?? '';
-      if (trimmed.isEmpty) return;
-      if (!dirs.contains(trimmed)) dirs.add(trimmed);
-    }
-
-    final extra = env[envPath];
-    if (extra != null && extra.isNotEmpty) {
-      final sep = Platform.isWindows ? ';' : ':';
-      for (final part in extra.split(sep)) {
-        add(part);
-      }
-    }
-
-    final drawing = drawingPath?.trim() ?? '';
-    if (drawing.isNotEmpty) {
-      final dir = p.dirname(drawing);
-      add(dir);
-      add(p.join(dir, 'fonts'));
-    }
-    return dirs;
-  }
-
-  /// Parses every `.shx` in [directories], or the default search path.
-  ///
-  /// Empty or truncated files are skipped. Does not throw: a missing font
-  /// must not prevent a drawing from opening.
-  static ShxFontTable load({
-    String? drawingPath,
-    Map<String, String>? environment,
-    Iterable<String>? directories,
-  }) {
-    final byFamily = <String, ShxFont>{};
-    final dirs =
-        directories ??
-        searchDirectories(drawingPath: drawingPath, environment: environment);
-    for (final dir in dirs) {
-      final folder = Directory(dir);
-      if (!folder.existsSync()) continue;
-      try {
-        for (final entity in folder.listSync(followLinks: false)) {
-          if (entity is! File) continue;
-          if (!entity.path.toLowerCase().endsWith('.shx')) continue;
-          try {
-            final font = ShxFont.parse(entity.readAsBytesSync());
-            if (font.isEmpty) continue;
-            final family = ShxFontTable.normalizeFamily(
-              p.basename(entity.path),
-            );
-            if (family.isEmpty) continue;
-            byFamily[family] = font;
-          } catch (_) {}
-        }
-      } catch (_) {}
-    }
-    return ShxFontTable(byFamily);
   }
 }

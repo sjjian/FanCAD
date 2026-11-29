@@ -561,6 +561,274 @@ as String,
 }
 
 /// @nodoc
+mixin _$FontsModel {
+
+ List<String> get shxDirectories;/// Also search the font folders of a CAD application installed here.
+ bool get detectInstalled;
+/// Create a copy of FontsModel
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FontsModelCopyWith<FontsModel> get copyWith => _$FontsModelCopyWithImpl<FontsModel>(this as FontsModel, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FontsModel&&const DeepCollectionEquality().equals(other.shxDirectories, shxDirectories)&&(identical(other.detectInstalled, detectInstalled) || other.detectInstalled == detectInstalled));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(shxDirectories),detectInstalled);
+
+@override
+String toString() {
+  return 'FontsModel(shxDirectories: $shxDirectories, detectInstalled: $detectInstalled)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FontsModelCopyWith<$Res>  {
+  factory $FontsModelCopyWith(FontsModel value, $Res Function(FontsModel) _then) = _$FontsModelCopyWithImpl;
+@useResult
+$Res call({
+ List<String> shxDirectories, bool detectInstalled
+});
+
+
+
+
+}
+/// @nodoc
+class _$FontsModelCopyWithImpl<$Res>
+    implements $FontsModelCopyWith<$Res> {
+  _$FontsModelCopyWithImpl(this._self, this._then);
+
+  final FontsModel _self;
+  final $Res Function(FontsModel) _then;
+
+/// Create a copy of FontsModel
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? shxDirectories = null,Object? detectInstalled = null,}) {
+  return _then(_self.copyWith(
+shxDirectories: null == shxDirectories ? _self.shxDirectories : shxDirectories // ignore: cast_nullable_to_non_nullable
+as List<String>,detectInstalled: null == detectInstalled ? _self.detectInstalled : detectInstalled // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [FontsModel].
+extension FontsModelPatterns on FontsModel {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _FontsModel value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _FontsModel() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _FontsModel value)  $default,){
+final _that = this;
+switch (_that) {
+case _FontsModel():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _FontsModel value)?  $default,){
+final _that = this;
+switch (_that) {
+case _FontsModel() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<String> shxDirectories,  bool detectInstalled)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _FontsModel() when $default != null:
+return $default(_that.shxDirectories,_that.detectInstalled);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<String> shxDirectories,  bool detectInstalled)  $default,) {final _that = this;
+switch (_that) {
+case _FontsModel():
+return $default(_that.shxDirectories,_that.detectInstalled);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<String> shxDirectories,  bool detectInstalled)?  $default,) {final _that = this;
+switch (_that) {
+case _FontsModel() when $default != null:
+return $default(_that.shxDirectories,_that.detectInstalled);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _FontsModel implements FontsModel {
+  const _FontsModel({final  List<String> shxDirectories = const [], this.detectInstalled = true}): _shxDirectories = shxDirectories;
+  
+
+ final  List<String> _shxDirectories;
+@override@JsonKey() List<String> get shxDirectories {
+  if (_shxDirectories is EqualUnmodifiableListView) return _shxDirectories;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_shxDirectories);
+}
+
+/// Also search the font folders of a CAD application installed here.
+@override@JsonKey() final  bool detectInstalled;
+
+/// Create a copy of FontsModel
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$FontsModelCopyWith<_FontsModel> get copyWith => __$FontsModelCopyWithImpl<_FontsModel>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FontsModel&&const DeepCollectionEquality().equals(other._shxDirectories, _shxDirectories)&&(identical(other.detectInstalled, detectInstalled) || other.detectInstalled == detectInstalled));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_shxDirectories),detectInstalled);
+
+@override
+String toString() {
+  return 'FontsModel(shxDirectories: $shxDirectories, detectInstalled: $detectInstalled)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$FontsModelCopyWith<$Res> implements $FontsModelCopyWith<$Res> {
+  factory _$FontsModelCopyWith(_FontsModel value, $Res Function(_FontsModel) _then) = __$FontsModelCopyWithImpl;
+@override @useResult
+$Res call({
+ List<String> shxDirectories, bool detectInstalled
+});
+
+
+
+
+}
+/// @nodoc
+class __$FontsModelCopyWithImpl<$Res>
+    implements _$FontsModelCopyWith<$Res> {
+  __$FontsModelCopyWithImpl(this._self, this._then);
+
+  final _FontsModel _self;
+  final $Res Function(_FontsModel) _then;
+
+/// Create a copy of FontsModel
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? shxDirectories = null,Object? detectInstalled = null,}) {
+  return _then(_FontsModel(
+shxDirectories: null == shxDirectories ? _self._shxDirectories : shxDirectories // ignore: cast_nullable_to_non_nullable
+as List<String>,detectInstalled: null == detectInstalled ? _self.detectInstalled : detectInstalled // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$McpModel {
 
  McpBindModel get bind; String get token;

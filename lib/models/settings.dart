@@ -104,6 +104,20 @@ abstract class AppearanceModel with _$AppearanceModel {
   }) = _AppearanceModel;
 }
 
+/// SHX font folders the user added in settings.
+///
+/// Order is priority: the first folder that holds a family wins. The list is
+/// absolute paths so a moved working directory cannot silently repoint it.
+@freezed
+abstract class FontsModel with _$FontsModel {
+  const factory FontsModel({
+    @Default([]) List<String> shxDirectories,
+
+    /// Also search the font folders of a CAD application installed here.
+    @Default(true) bool detectInstalled,
+  }) = _FontsModel;
+}
+
 /// Application-layer store of MCP bind settings.
 @freezed
 abstract class McpModel with _$McpModel {

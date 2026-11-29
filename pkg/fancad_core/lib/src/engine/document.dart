@@ -791,8 +791,6 @@ class CadDocument extends DrawingData
     double pixelsPerUnit = 0,
     Bounds2? query,
   }) {
-    final style = textStyle('Standard');
-    final shx = shxFonts.lookup(style.fontFamily);
     return EmitContext(
       tolerance: tolerance,
       transform: transform,
@@ -804,13 +802,9 @@ class CadDocument extends DrawingData
       minExtent: minExtent,
       pixelsPerUnit: pixelsPerUnit,
       query: query,
-      measureWidth: (shx != null)
-          ? (text, height) => shx.measureWidth(
-              text,
-              height: height,
-              widthFactor: style.widthFactor,
-            )
-          : measureWidth,
+      // MTEXT resolves the SHX face of its own style through this context.
+      // A single `Standard` override here would shadow every other style.
+      measureWidth: measureWidth,
     );
   }
 

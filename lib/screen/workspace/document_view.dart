@@ -14,6 +14,7 @@ import '../../l10n/l10n.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
 import '../../services/command_line.dart';
+import '../../services/shx_fonts.dart';
 import '../../services/workspace.dart';
 import '../command_line/dynamic_input_hud.dart';
 import '../widgets/tokens.dart';
@@ -539,6 +540,9 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
   @override
   Widget build(BuildContext context) {
     final tab = widget.tab;
+    // A font folder change rebuilds the canvas with a new SHX table; the table
+    // itself lives on the notifier, so the revision is the watchable part.
+    ref.watch(shxFontsNotifierProvider.select((status) => status.revision));
     final pending = ref.watch(
       workspaceNotifierProvider.select((s) => s.highlightIds),
     );

@@ -36,6 +36,12 @@ void main() {
         tab: SettingsTab.general,
       ),
       (
+        name: 'preferences:fonts',
+        panel: 'preferences:fonts',
+        isPanel: true,
+        tab: SettingsTab.fonts,
+      ),
+      (
         name: 'preferences:mcp',
         panel: 'preferences:mcp',
         isPanel: true,
@@ -94,6 +100,7 @@ void main() {
     expect(find.byKey(const Key('settings-tab-general')), findsOneWidget);
     expect(find.byKey(const Key('settings-tab-assistant')), findsOneWidget);
     expect(find.byKey(const Key('settings-tab-models')), findsOneWidget);
+    expect(find.byKey(const Key('settings-tab-fonts')), findsOneWidget);
     expect(find.byKey(const Key('settings-tab-mcp')), findsOneWidget);
     expect(find.byKey(const Key('settings-tab-about')), findsOneWidget);
 

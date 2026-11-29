@@ -11,6 +11,7 @@ class AppSettings {
       assistant = AssistantSettings(store),
       layout = LayoutSettings(store),
       appearance = AppearanceSettings(store),
+      fonts = FontsSettings(store),
       extensions = ExtensionSettings(store),
       mcp = McpSettings(store),
       updates = UpdatesSettings(store);
@@ -19,6 +20,7 @@ class AppSettings {
   final AssistantStore assistant;
   final LayoutStore layout;
   final AppearanceStore appearance;
+  final FontsStore fonts;
   final ExtensionStore extensions;
   final McpStore mcp;
   final UpdatesStore updates;
