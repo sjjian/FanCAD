@@ -1,8 +1,9 @@
-/// A valid empty R2000 DWG produced by the reference decoder once, kept as a bridge while
-/// the real header-vars/classes encoders are written.
+/// Seed object library for the R2000 writer.
 ///
-/// It is data, not code: the writer can already emit a file the reference decoder opens,
-/// and subsequent milestones replace this template with encoded sections.
+/// This is a valid empty drawing produced by the reference decoder. The
+/// writer no longer uses it as a file layout: it re-encodes the header and
+/// lays out a fresh container. Only the seed objects (table controls, seed
+/// rows, block headers and dictionaries) are read from these bytes.
 library;
 
 const String r2000EmptyTemplateBase64 =

@@ -142,7 +142,7 @@ Uint8List writeR2000Document(DrawingData document) {
     if (value == null || !value.isFinite) continue;
     headerValues[name] = value;
   }
-  final template = writeR2000HeaderSection(baseTemplate, headerValues);
+  final headerSection = encodeR2000HeaderSection(baseTemplate, headerValues);
   final entities = document.entitiesOf(document.modelSpaceBlockName);
   final items = <R2000WriteItem>[
     for (final entity in entities) ?_item(entity, document),
@@ -288,7 +288,8 @@ Uint8List writeR2000Document(DrawingData document) {
     dimStyleDefs: dimStyleDefs,
     blocks: blocks,
     blockBasePoints: basePoints,
-    template: template,
+    template: baseTemplate,
+    headerSection: headerSection,
   );
 }
 

@@ -6,6 +6,7 @@ import 'bit_writer.dart';
 import 'dwg_crc.dart';
 import 'r2000_block.dart';
 import 'r2000_classes.dart';
+import 'r2000_container.dart';
 import 'r2000_dimstyle.dart';
 import 'r2000_layer.dart';
 import 'r2000_ltype.dart';
@@ -573,11 +574,12 @@ typedef R2000DimStyleDef = ({
   String textStyle,
 });
 
-/// Appends entities to the valid empty R2000 template.
+/// Appends entities to the R2000 seed object library.
 ///
-/// The writer adds object records, object-map entries and the model-space
-/// block header links, then moves the handles section to the file end and
-/// updates the section locator.
+/// Object records are encoded first, then [assembleR2000Container] copies the
+/// unchanged seed objects into a fresh object region, places the new ones,
+/// rebuilds the handles section and writes the section locator. There is no
+/// fixed template layout, dead header or padding to grow into.
 final class R2000Appender {
   const R2000Appender();
 
@@ -621,15 +623,8 @@ final class R2000Appender {
     Map<String, List<R2000WriteItem>> blocks = const {},
     Map<String, (double, double)> blockBasePoints = const {},
     Uint8List? template,
+    Uint8List? headerSection,
   }) {
-    if (items.isEmpty &&
-        paperItems.isEmpty &&
-        blocks.isEmpty &&
-        layerColors.isEmpty &&
-        lineTypeDefs.isEmpty &&
-        textStyleDefs.isEmpty) {
-      return template ?? const R2000Writer().writeEmptyTemplate();
-    }
     final source = template ?? const R2000Writer().writeEmptyTemplate();
     final out = Uint8List.fromList(source);
     final layout = R2000TemplateLayout.read(out);
@@ -1200,150 +1195,135 @@ final class R2000Appender {
       }
     }
 
-    final objectOffsets = <int, int>{};
-    var cursor = out.length;
-    for (var i = 0; i < appended.length; i++) {
-      objectOffsets[appendedHandles[i]] = cursor;
-      cursor += appended[i].length;
-    }
-
     // The object map is a sequence of CRC-protected pages. Readers (and
     // AutoCAD) cap a page at 2040 bytes, so split large drawings instead of
     // emitting one oversized page. Handle and offset deltas restart at each
     // page boundary.
-    const maxPageSize = 2040;
-    final pages = <Uint8List>[];
-    var entries = DwgBitWriter();
-    var prevHandle = 0;
-    var prevOffset = 0;
+    Uint8List buildHandles(int Function(int handle) offsetOf) {
+      const maxPageSize = 2040;
+      final pages = <Uint8List>[];
+      var entries = DwgBitWriter();
+      var prevHandle = 0;
+      var prevOffset = 0;
 
-    void flushPage() {
-      if (entries.bitLength == 0) return;
-      final entryBytes = entries.finish();
-      final pageSize = 2 + entryBytes.length;
-      final page = Uint8List(pageSize + 2);
-      page[0] = (pageSize >> 8) & 0xff;
-      page[1] = pageSize & 0xff;
-      page.setRange(2, 2 + entryBytes.length, entryBytes);
-      // Handles pages store their CRC-16 in big-endian order.
-      final pageCrc = dwgCrc16(0xc0c1, page, 0, pageSize);
-      page[pageSize] = (pageCrc >> 8) & 0xff;
-      page[pageSize + 1] = pageCrc & 0xff;
-      pages.add(page);
-      entries = DwgBitWriter();
-      prevHandle = 0;
-      prevOffset = 0;
-    }
+      void flushPage() {
+        if (entries.bitLength == 0) return;
+        final entryBytes = entries.finish();
+        final pageSize = 2 + entryBytes.length;
+        final page = Uint8List(pageSize + 2);
+        page[0] = (pageSize >> 8) & 0xff;
+        page[1] = pageSize & 0xff;
+        page.setRange(2, 2 + entryBytes.length, entryBytes);
+        // Handles pages store their CRC-16 in big-endian order.
+        final pageCrc = dwgCrc16(0xc0c1, page, 0, pageSize);
+        page[pageSize] = (pageCrc >> 8) & 0xff;
+        page[pageSize + 1] = pageCrc & 0xff;
+        pages.add(page);
+        entries = DwgBitWriter();
+        prevHandle = 0;
+        prevOffset = 0;
+      }
 
-    void addEntry(int handle, int offset) {
-      var entry = DwgBitWriter();
-      entry.umc(handle - prevHandle);
-      entry.mc(offset - prevOffset);
-      if (entries.bitLength + entry.bitLength > (maxPageSize - 2) * 8) {
-        flushPage();
-        entry = DwgBitWriter();
-        entry.umc(handle);
-        entry.mc(offset);
+      void addEntry(int handle, int offset) {
+        var entry = DwgBitWriter();
+        entry.umc(handle - prevHandle);
+        entry.mc(offset - prevOffset);
+        if (entries.bitLength + entry.bitLength > (maxPageSize - 2) * 8) {
+          flushPage();
+          entry = DwgBitWriter();
+          entry.umc(handle);
+          entry.mc(offset);
+        }
+        entries.append(entry);
+        prevHandle = handle;
+        prevOffset = offset;
       }
-      entries.append(entry);
-      prevHandle = handle;
-      prevOffset = offset;
-    }
 
-    for (final object in layout.objects) {
-      addEntry(
-        object.handle,
-        replacements.containsKey(object.handle)
-            ? objectOffsets[object.handle]!
-            : object.offset,
-      );
-    }
-    for (final group in modelGroups.groups) {
-      addEntry(group.main, objectOffsets[group.main]!);
-      for (final handle in group.attributes) {
-        addEntry(handle, objectOffsets[handle]!);
+      for (final object in layout.objects) {
+        addEntry(object.handle, offsetOf(object.handle));
       }
-      if (group.seqend != null) {
-        addEntry(group.seqend!, objectOffsets[group.seqend!]!);
-      }
-    }
-    for (final group in paperGroups.groups) {
-      addEntry(group.main, objectOffsets[group.main]!);
-      for (final handle in group.attributes) {
-        addEntry(handle, objectOffsets[handle]!);
-      }
-      if (group.seqend != null) {
-        addEntry(group.seqend!, objectOffsets[group.seqend!]!);
-      }
-    }
-    for (final path in imagePaths) {
-      final handle = imageDefHandles[path]!;
-      addEntry(handle, objectOffsets[handle]!);
-    }
-    for (final name in newDimStyles) {
-      final handle = dimStyleHandles[name]!;
-      addEntry(handle, objectOffsets[handle]!);
-    }
-    for (final name in newLineTypes) {
-      final handle = lineTypeHandles[name]!;
-      addEntry(handle, objectOffsets[handle]!);
-    }
-    for (final name in newTextStyles) {
-      final handle = textStyleHandles[name]!;
-      addEntry(handle, objectOffsets[handle]!);
-    }
-    for (final name in newLayers) {
-      final handle = layerHandles[name]!;
-      addEntry(handle, objectOffsets[handle]!);
-    }
-    for (final plan in blockPlans) {
-      addEntry(plan.header, objectOffsets[plan.header]!);
-      addEntry(plan.begin, objectOffsets[plan.begin]!);
-      for (final group in plan.groups) {
-        addEntry(group.main, objectOffsets[group.main]!);
+      for (final group in modelGroups.groups) {
+        addEntry(group.main, offsetOf(group.main));
         for (final handle in group.attributes) {
-          addEntry(handle, objectOffsets[handle]!);
+          addEntry(handle, offsetOf(handle));
         }
         if (group.seqend != null) {
-          addEntry(group.seqend!, objectOffsets[group.seqend!]!);
+          addEntry(group.seqend!, offsetOf(group.seqend!));
         }
       }
-      addEntry(plan.end, objectOffsets[plan.end]!);
+      for (final group in paperGroups.groups) {
+        addEntry(group.main, offsetOf(group.main));
+        for (final handle in group.attributes) {
+          addEntry(handle, offsetOf(handle));
+        }
+        if (group.seqend != null) {
+          addEntry(group.seqend!, offsetOf(group.seqend!));
+        }
+      }
+      for (final path in imagePaths) {
+        final handle = imageDefHandles[path]!;
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final name in newDimStyles) {
+        final handle = dimStyleHandles[name]!;
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final name in newLineTypes) {
+        final handle = lineTypeHandles[name]!;
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final name in newTextStyles) {
+        final handle = textStyleHandles[name]!;
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final name in newLayers) {
+        final handle = layerHandles[name]!;
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final plan in blockPlans) {
+        addEntry(plan.header, offsetOf(plan.header));
+        addEntry(plan.begin, offsetOf(plan.begin));
+        for (final group in plan.groups) {
+          addEntry(group.main, offsetOf(group.main));
+          for (final handle in group.attributes) {
+            addEntry(handle, offsetOf(handle));
+          }
+          if (group.seqend != null) {
+            addEntry(group.seqend!, offsetOf(group.seqend!));
+          }
+        }
+        addEntry(plan.end, offsetOf(plan.end));
+      }
+
+      flushPage();
+      final handles = Uint8List(
+        pages.fold<int>(0, (total, page) => total + page.length),
+      );
+      var pageAt = 0;
+      for (final page in pages) {
+        handles.setRange(pageAt, pageAt + page.length, page);
+        pageAt += page.length;
+      }
+      return handles;
     }
 
-    flushPage();
-    final handles = Uint8List(
-      pages.fold<int>(0, (total, page) => total + page.length),
+    final headerRef = layout.sections.firstWhere(
+      (section) => section.number == 0,
     );
-    var pageAt = 0;
-    for (final page in pages) {
-      handles.setRange(pageAt, pageAt + page.length, page);
-      pageAt += page.length;
-    }
-
-    final classesAddress = cursor;
-    if (newClasses != null) {
-      _patchSection(out, 1, classesAddress, newClassesSize);
-      cursor += newClasses.length;
-    }
-    final handlesAddress = cursor;
-    _patchSection(out, 2, handlesAddress, handles.length);
-    _patchHeaderCrc(out);
-
-    final result = Uint8List(cursor + handles.length);
-    result.setRange(0, out.length, out);
-    var at = out.length;
-    for (final object in appended) {
-      result.setRange(at, at + object.length, object);
-      at += object.length;
-    }
-    var write = classesAddress;
-    if (newClasses != null) {
-      result.setRange(write, write + newClasses.length, newClasses);
-      write += newClasses.length;
-    }
-    result.setRange(handlesAddress, handlesAddress + handles.length, handles);
-    return result;
+    final headerBytes =
+        headerSection ??
+        out.sublist(headerRef.address, headerRef.address + headerRef.size);
+    return assembleR2000Container(
+      source: out,
+      layout: layout,
+      headerSection: headerBytes,
+      classesSection: newClasses,
+      classesSize: newClasses == null ? null : newClassesSize,
+      appended: appended,
+      appendedHandles: appendedHandles,
+      replacedHandles: replacements.keys.toSet(),
+      buildHandles: buildHandles,
+    );
   }
 
   /// Re-encodes the model-space block header with new first/last entity
@@ -1606,7 +1586,9 @@ final class R2000Appender {
         tail.bd(v[5]); // oblique angle
         tail.bd(0); // thickness (BD0 in the SHAPE record, not BT)
         tail.bs(v[6].toInt()); // shape number inside the SHX file
-        tail.be(0, 0, 1);
+        tail.bd(0); // extrusion X
+        tail.bd(0); // extrusion Y
+        tail.bd(1); // extrusion Z
       case R2000Kind.viewport:
         final v = item.values;
         tail.bd(v[0]);
@@ -2365,39 +2347,4 @@ final class R2000Appender {
       writer.rc(byte);
     }
   }
-
-  void _patchSection(Uint8List data, int number, int address, int size) {
-    final count = _u32(data, 0x15);
-    for (var i = 0; i < count; i++) {
-      final at = 0x19 + i * 9;
-      if (data[at] != number) continue;
-      _writeU32(data, at + 1, address);
-      _writeU32(data, at + 5, size);
-      return;
-    }
-  }
-
-  /// The header CRC covers the version, header fields, section locator and
-  /// the sentinel, and sits right after the section records.
-  void _patchHeaderCrc(Uint8List out) {
-    final sections = _u32(out, 0x15);
-    final at = 0x19 + sections * 9;
-    if (at + 2 > out.length) return;
-    final crc = dwgCrc16(0xc0c1, out, 0, at);
-    out[at] = crc & 0xff;
-    out[at + 1] = (crc >> 8) & 0xff;
-  }
-
-  void _writeU32(Uint8List data, int at, int value) {
-    data[at] = value & 0xff;
-    data[at + 1] = (value >> 8) & 0xff;
-    data[at + 2] = (value >> 16) & 0xff;
-    data[at + 3] = (value >> 24) & 0xff;
-  }
-
-  int _u32(Uint8List data, int at) =>
-      data[at] |
-      (data[at + 1] << 8) |
-      (data[at + 2] << 16) |
-      (data[at + 3] << 24);
 }

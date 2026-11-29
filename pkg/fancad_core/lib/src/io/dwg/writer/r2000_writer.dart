@@ -3,16 +3,16 @@ import 'dart:typed_data';
 
 import 'r2000_empty_template.dart';
 
-/// Minimal R2000 DWG writer.
+/// R2000 DWG writer entry points.
 ///
-/// M4a only writes the file header, section locator and an empty object map.
-/// The bit writer and object encoders are added next; keeping the container
-/// separate means the first round-trip test does not depend on entity encoding.
+/// The real writer re-encodes the header and assembles a fresh container from
+/// the seed object library. [writeEmpty] is the small container-only fixture
+/// used by the writer tests.
 final class R2000Writer {
   const R2000Writer();
 
-  /// A valid empty R2000 drawing. Currently a one-time generated template;
-  /// replacing it with encoded header/classes sections is the next M4 step.
+  /// The seed object library: a valid empty drawing whose objects the
+  /// writer reuses. The container is rebuilt by the appender.
   Uint8List writeEmptyTemplate() => base64Decode(r2000EmptyTemplateBase64);
 
   Uint8List writeEmpty() {

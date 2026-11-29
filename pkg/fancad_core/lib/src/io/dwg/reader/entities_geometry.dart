@@ -223,7 +223,9 @@ extension on DwgReader {
     final oblique = br.bd();
     br.bd(); // thickness (SHAPE stores it as BD0, not BT)
     final shapeNumber = br.bs(); // index into the SHX named by the style
-    _be(br); // extrusion
+    br.bd(); // extrusion X (3BD, not BE)
+    br.bd(); // extrusion Y
+    br.bd(); // extrusion Z
     return [x, y, z, scale, rotation, width, oblique, shapeNumber.toDouble()];
   }
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'bit_writer.dart';
+import 'dwg_crc.dart';
 
 /// Re-encodes the R2000 header section from field values.
 ///
@@ -10,7 +11,7 @@ import 'bit_writer.dart';
 /// template's spare bytes, this writes a fresh header section at the end of
 /// the file and points the section locator at it. Classes and objects keep
 /// their offsets, and any header value can change width safely.
-Uint8List writeR2000HeaderSection(
+Uint8List encodeR2000HeaderSection(
   Uint8List source,
   Map<String, Object?> values,
 ) {
@@ -18,17 +19,34 @@ Uint8List writeR2000HeaderSection(
   _writeVariables(writer, values);
   final data = writer.finish();
   final location = _sectionRecord(source, 0);
-  if (location == null) return source;
-  final original = _u32(source, location + 1);
+  final original = location == null ? 0 : _u32(source, location + 1);
+  final originalSize = location == null ? 0 : _u32(source, location + 5);
 
-  final section = Uint8List(20 + data.length);
-  // Keep the template's 16-byte sentinel so a future template change carries
-  // over without hard-coding the sequence here.
+  final section = Uint8List(20 + data.length + 2 + 16);
+  // Keep the template's sentinels so a future template change carries over
+  // without hard-coding the sequences here.
   if (original + 16 <= source.length) {
     section.setRange(0, 16, source, original);
   }
   _writeU32(section, 16, data.length);
   section.setRange(20, 20 + data.length, data);
+  final crc = dwgCrc16(0xc0c1, section, 16, 20 + data.length);
+  section[20 + data.length] = crc & 0xff;
+  section[21 + data.length] = (crc >> 8) & 0xff;
+  final end = original + originalSize - 16;
+  if (originalSize >= 16 && end >= 0 && end + 16 <= source.length) {
+    section.setRange(22 + data.length, section.length, source, end);
+  }
+  return section;
+}
+
+Uint8List writeR2000HeaderSection(
+  Uint8List source,
+  Map<String, Object?> values,
+) {
+  final section = encodeR2000HeaderSection(source, values);
+  final location = _sectionRecord(source, 0);
+  if (location == null) return source;
 
   final out = Uint8List(source.length + section.length)
     ..setRange(0, source.length, source)
@@ -128,13 +146,7 @@ void _writeVariables(DwgBitWriter w, Map<String, Object?> v) {
   bs('AUPREC');
   bs('ATTMODE');
   bs('PDMODE');
-  for (final name in const [
-    'USERI1',
-    'USERI2',
-    'USERI3',
-    'USERI4',
-    'USERI5',
-  ]) {
+  for (final name in const ['USERI1', 'USERI2', 'USERI3', 'USERI4', 'USERI5']) {
     bsd(name);
   }
   for (final name in const [
@@ -302,12 +314,7 @@ void _writeVariables(DwgBitWriter w, Map<String, Object?> v) {
   }
   b('DIMSD1');
   b('DIMSD2');
-  for (final name in const [
-    'DIMTOLJ',
-    'DIMTZIN',
-    'DIMALTZ',
-    'DIMALTTZ',
-  ]) {
+  for (final name in const ['DIMTOLJ', 'DIMTZIN', 'DIMALTZ', 'DIMALTTZ']) {
     bs(name);
   }
   b('DIMUPT');
@@ -382,9 +389,7 @@ void _writeVariables(DwgBitWriter w, Map<String, Object?> v) {
 
 void _tv(DwgBitWriter writer, String value) {
   final wide = value.codeUnits.any((unit) => unit > 0xff);
-  final bytes = wide
-      ? utf8.encode(value)
-      : Uint8List.fromList(value.codeUnits);
+  final bytes = wide ? utf8.encode(value) : Uint8List.fromList(value.codeUnits);
   writer.bs(bytes.length);
   for (final byte in bytes) {
     writer.rc(byte);
@@ -403,7 +408,10 @@ int? _sectionRecord(Uint8List data, int number) {
 }
 
 int _u32(Uint8List data, int at) =>
-    data[at] | (data[at + 1] << 8) | (data[at + 2] << 16) | (data[at + 3] << 24);
+    data[at] |
+    (data[at + 1] << 8) |
+    (data[at + 2] << 16) |
+    (data[at + 3] << 24);
 
 void _writeU32(Uint8List data, int at, int value) {
   data[at] = value & 0xff;
