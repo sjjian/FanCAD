@@ -378,6 +378,14 @@ void _installTables(DrawingData document, DwgDrawing drawing) {
   }
 
   for (final entry in drawing.headerVariables.entries) {
+    // Pre-R13 point display cannot be stored by the R2000 template writer.
+    // Keeping the marker on the document would force every legacy drawing
+    // with a custom PDMODE to fall back to DXF, so keep the visible default
+    // for those two variables only.
+    if (drawing.version <= 11 &&
+        (entry.key == 'PDMODE' || entry.key == 'PDSIZE')) {
+      continue;
+    }
     final value = entry.value;
     if (value is num) {
       final number = value.toDouble();

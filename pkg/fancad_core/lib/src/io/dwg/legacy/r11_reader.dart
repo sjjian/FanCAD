@@ -30,6 +30,7 @@ final class R11Reader {
   final Map<int, DwgBlock> _blocks = {};
   final Map<int, DwgStyle> _styles = {};
   final Map<int, DwgLinetype> _linetypes = {};
+  final Map<int, DwgDimStyle> _dimStyles = {};
   final Map<int, DwgEntity> _otherObjects = {};
   final Map<int, int> _counts = {};
   Map<String, Object?> _headerVariables = const {};
@@ -53,6 +54,7 @@ final class R11Reader {
     _readTables();
     if (_header.version == 1) return _decodeR14();
     _readHeaderVariables();
+    _installLegacyDimStyle();
     final entities = <DwgEntity>[];
     // LibreDWG reads the extras section last, so records reached through a
     // JUMP are decoded in place (to keep ownership) but emitted at the end.
@@ -104,6 +106,7 @@ final class R11Reader {
       imageDefs: const {},
       styles: Map.unmodifiable(_styles),
       linetypes: Map.unmodifiable(_linetypes),
+      dimStyles: Map.unmodifiable(_dimStyles),
       headerVariables: Map.unmodifiable(_headerVariables),
       otherObjects: Map.unmodifiable(_otherObjects),
     );
@@ -185,6 +188,7 @@ final class R11Reader {
       imageDefs: const {},
       styles: Map.unmodifiable(_styles),
       linetypes: Map.unmodifiable(_linetypes),
+      dimStyles: Map.unmodifiable(_dimStyles),
       headerVariables: Map.unmodifiable(_headerVariables),
       otherObjects: const {},
     );
@@ -376,14 +380,36 @@ final class R11Reader {
 
   /// Reads the leading header variables shared by R2.x-R12.
   ///
-  /// Only the prefix up to `CLAYER` is needed: it carries the drawing limits,
-  /// the model extents, the view, the scale settings and the current layer.
-  /// The long, version-dependent tail (dimension and plotting settings) is not
-  /// consumed because it has no effect on the document model yet.
+  /// The prefix up to `CLAYER` carries the extents, view, scale and current
+  /// layer. The contiguous tail adds the current text style, dimension
+  /// settings, elevation/thickness, point display and user variables. The
+  /// version-specific sections after `USERR5` are laid out through separate
+  /// section headers and are not consumed.
   void _readHeaderVariables() {
     var at = _header.headerVariablesStart;
     final bytes = ByteData.sublistView(_data);
     bool fits(int count) => at + count <= _data.length;
+    void skip(int count) {
+      if (!fits(count)) throw const _SkipEntity();
+      at += count;
+    }
+
+    int rc() {
+      if (!fits(1)) throw const _SkipEntity();
+      final value = _data[at];
+      at += 1;
+      return value;
+    }
+
+    String text(int length) {
+      if (!fits(length)) throw const _SkipEntity();
+      final end = _data.indexOf(0, at);
+      final stop = end < 0 || end > at + length ? at + length : end;
+      final value = latin1.decode(_data.sublist(at, stop));
+      at += length;
+      return value;
+    }
+
     List<double> p3() {
       if (!fits(24)) throw const _SkipEntity();
       final values = [
@@ -419,6 +445,7 @@ final class R11Reader {
       return value;
     }
 
+    var prefixRead = false;
     try {
       final insbase = p3();
       // One RS follows INSBASE: PLINEGEN from R10, numentities before it.
@@ -470,11 +497,164 @@ final class R11Reader {
         // The synthetic layer handles are index+1.
         'CLAYER': [8, currentLayer + 1],
       };
+      prefixRead = true;
     } on _SkipEntity {
       // A truncated header keeps the drawing usable with default settings.
     } on RangeError {
       // Same.
     }
+    if (!prefixRead) return;
+
+    // Older files stop at a header-variable count gate. Up to R2.10 the
+    // dimension variables are the last block; only R10/R11 reach the point
+    // and user variables. Reading past a gate would consume entity bytes.
+    final numVars = _header.numHeaderVars;
+    final tail = <String, Object?>{};
+    try {
+      // CECOLOR is two legacy RL words. Then one RS plus a six-byte block
+      // holds either the R2-R9 unknowns or PSLTSCALE/TREEDEPTH for R10/R11.
+      skip(8);
+      skip(2);
+      skip(6);
+      skip(8); // aspect_ratio
+      skip(2); // LUNITS
+      skip(2); // LUPREC
+      skip(2); // AXISMODE
+      skip(16); // AXISUNIT
+      skip(8); // SKETCHINC
+      skip(8); // FILLETRAD
+      skip(2); // AUNITS
+      skip(2); // AUPREC
+      final textStyle = rs();
+      skip(2); // OSMODE
+      skip(2); // ATTMODE
+      skip(15); // MENU
+      final dimScale = rd();
+      final dimAsz = rd();
+      final dimExo = rd();
+      final dimDli = rd();
+      final dimExe = rd();
+      final dimTp = rd();
+      final dimTm = rd();
+      final dimTxt = rd();
+      final dimCen = rd();
+      final dimTsz = rd();
+      tail.addAll({
+        'TEXTSTYLE': [2, textStyle + 1],
+        'DIMSCALE': dimScale,
+        'DIMASZ': dimAsz,
+        'DIMEXO': dimExo,
+        'DIMDLI': dimDli,
+        'DIMEXE': dimExe,
+        'DIMTP': dimTp,
+        'DIMTM': dimTm,
+        'DIMTXT': dimTxt,
+        'DIMCEN': dimCen,
+        'DIMTSZ': dimTsz,
+      });
+      skip(7); // DIMTOL..DIMTAD (RC each)
+      skip(1); // LIMCHECK
+      if (numVars <= 74) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+      skip(46); // MENUEXT
+      final elevation = rd();
+      final thickness = rd();
+      final viewDirection = p3();
+      skip(144); // VPOINT[XYZ] and their alternates
+      skip(2); // flag_3d
+      skip(2); // BLIPMODE
+      tail.addAll({
+        'ELEVATION': elevation,
+        'THICKNESS': thickness,
+        'VIEWDIR': viewDirection,
+      });
+      if (numVars <= 83) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+      final dimZin = rc();
+      final dimRnd = rd();
+      final dimDle = rd();
+      final dimBlock = text(33);
+      final circleZoom = rs();
+      final coords = rs();
+      final ceColor = rs();
+      final ceLType = rs();
+      skip(32); // TDCREATE, TDUPDATE, TDINDWG, TDUSRTIMER
+      skip(2); // USRTIMER
+      skip(2); // FASTZOOM
+      skip(2); // SKPOLY
+      skip(14); // seven date/time words
+      skip(8); // ANGBASE
+      skip(2); // ANGDIR
+      final pointMode = rs();
+      final pointSize = rd();
+      final polylineWidth = rd();
+      tail.addAll({
+        'DIMZIN': dimZin,
+        'DIMRND': dimRnd,
+        'DIMDLE': dimDle,
+        if (dimBlock.isNotEmpty) 'DIMBLK_T': dimBlock,
+        'circle_zoom': circleZoom,
+        'COORDS': coords,
+        'CECOLOR': ceColor,
+        'CELTYPE': [2, ceLType],
+        'PDMODE': pointMode,
+        'PDSIZE': pointSize,
+        'PLINEWID': polylineWidth,
+      });
+      if (numVars <= 104) {
+        _headerVariables = {..._headerVariables, ...tail};
+        return;
+      }
+      final userInts = [for (var i = 0; i < 5; i++) rs()];
+      final userReals = [for (var i = 0; i < 5; i++) rd()];
+      tail.addAll({
+        for (var i = 0; i < 5; i++) 'USERI${i + 1}': userInts[i],
+        for (var i = 0; i < 5; i++) 'USERR${i + 1}': userReals[i],
+      });
+    } on _SkipEntity {
+      // The prefix is still valid when the tail is truncated.
+    } on RangeError {
+      // Same.
+    }
+    _headerVariables = {..._headerVariables, ...tail};
+  }
+
+  /// Builds the single dimension style a pre-R13 drawing stores in its header.
+  ///
+  /// R2.x-R12 have no DIMSTYLE table; every dimension uses the header's
+  /// DIMTXT/DIMASZ/DIMEXO/DIMEXE/DIMSCALE values. The style is named `Legacy`
+  /// so it does not collide with the template's `Standard` row when the file
+  /// is later written as R2000.
+  void _installLegacyDimStyle() {
+    final header = _headerVariables;
+    final textHeight = header['DIMTXT'];
+    if (textHeight is! num) return;
+    double value(String key, double fallback) {
+      final raw = header[key];
+      return raw is num ? raw.toDouble() : fallback;
+    }
+
+    final textStyle = header['TEXTSTYLE'];
+    final textStyleHandle = textStyle is List && textStyle.length > 1
+        ? textStyle[1]
+        : null;
+    _dimStyles[1] = DwgDimStyle(
+      handle: 1,
+      name: 'Legacy',
+      flags: 0,
+      values: {
+        'DIMTXT': textHeight.toDouble(),
+        'DIMASZ': value('DIMASZ', 2.5),
+        'DIMEXO': value('DIMEXO', 0.625),
+        'DIMEXE': value('DIMEXE', 1.25),
+        'DIMSCALE': value('DIMSCALE', 1),
+        if (textStyleHandle is int) 'DIMTXSTY': [2, textStyleHandle],
+      },
+    );
   }
 
   void _walkEntities(
@@ -735,6 +915,7 @@ final class R11Reader {
     final ltypeHandle = ltypeIndex >= 0 ? ltypeIndex + 1 : 0;
     final ltypeFlags = ltypeIndex >= 0 ? 3 : 0;
     int textStyleHandle = 0;
+    var dimStyleHandle = 0;
     var typeCode = 0;
     var typeName = '';
     List<double> values;
@@ -837,6 +1018,7 @@ final class R11Reader {
         blockRef = parsed.blockIndex + 1;
         typeCode = parsed.r13Type;
         typeName = parsed.name;
+        dimStyleHandle = 1;
       default:
         throw const _SkipEntity();
     }
@@ -858,6 +1040,7 @@ final class R11Reader {
       ownerHandle: inBlock ? blockHandle : 0,
       blockHandle: blockRef,
       textStyleHandle: textStyleHandle,
+      dimStyleHandle: dimStyleHandle,
       visible: true,
     );
   }

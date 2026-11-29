@@ -112,6 +112,45 @@ Uint8List _shapeFile() {
   return data;
 }
 
+/// An AC1009 file with only header variables, including the tail through the
+/// user variables. Entities and tables are empty.
+Uint8List _tailHeaderFile({int numHeaderVars = 205}) {
+  final data = Uint8List(0x500);
+  final bytes = ByteData.sublistView(data);
+  data.setRange(0, 6, 'AC1009'.codeUnits);
+  data[0x0b] = 0;
+  data[0x0c] = 1;
+  bytes.setUint16(0x0d, 3, Endian.little);
+  bytes.setUint16(0x0f, 5, Endian.little);
+  bytes.setUint16(0x11, numHeaderVars, Endian.little);
+  // The five table headers stay empty, so the drawing has no tables.
+  bytes.setUint16(398, 0, Endian.little); // TEXTSTYLE index
+  const dims = {
+    419: 1.5, // DIMSCALE
+    427: 0.25, // DIMASZ
+    435: 0.125, // DIMEXO
+    443: 0.5, // DIMDLI
+    451: 0.375, // DIMEXE
+    459: 0.0625, // DIMTP
+    467: 0.125, // DIMTM
+    475: 0.2, // DIMTXT
+    483: 0.1, // DIMCEN
+    491: 0.0, // DIMTSZ
+    553: 1.5, // ELEVATION
+    561: 0.25, // THICKNESS
+    863: 2.5, // PDSIZE
+    871: 0.75, // PLINEWID
+    889: 4.5, // USERR1
+  };
+  dims.forEach((at, value) => bytes.setFloat64(at, value, Endian.little));
+  for (var i = 0; i < 3; i++) {
+    bytes.setFloat64(569 + i * 8, [0.0, 0.0, 1.0][i], Endian.little);
+  }
+  bytes.setUint16(861, 34, Endian.little); // PDMODE
+  bytes.setUint16(879, 7, Endian.little); // USERI1
+  return data;
+}
+
 /// An AC1009 file with the leading header variables and one LINE at 0x200.
 Uint8List _headerFile() {
   final data = Uint8List(0x240);
@@ -181,6 +220,55 @@ void main() {
     expect(mapped.size, 2);
     expect(mapped.rotation, 0.5);
     expect(mapped.shapeNumber, 131);
+  });
+
+  test('reads the dimension and point tail of the header variables', () {
+    final header = R11Reader.read(_tailHeaderFile()).headerVariables;
+    expect(header['TEXTSTYLE'], [2, 1]);
+    expect(header['DIMSCALE'], 1.5);
+    expect(header['DIMASZ'], 0.25);
+    expect(header['DIMEXO'], 0.125);
+    expect(header['DIMDLI'], 0.5);
+    expect(header['DIMEXE'], 0.375);
+    expect(header['DIMTP'], 0.0625);
+    expect(header['DIMTM'], 0.125);
+    expect(header['DIMTXT'], 0.2);
+    expect(header['DIMCEN'], 0.1);
+    expect(header['DIMTSZ'], 0);
+    expect(header['ELEVATION'], 1.5);
+    expect(header['THICKNESS'], 0.25);
+    expect(header['VIEWDIR'], [0.0, 0.0, 1.0]);
+    expect(header['PDMODE'], 34);
+    expect(header['PDSIZE'], 2.5);
+    expect(header['PLINEWID'], 0.75);
+    expect(header['USERI1'], 7);
+    expect(header['USERR1'], 4.5);
+  });
+
+  test('builds the legacy dimension style from the header', () {
+    final drawing = R11Reader.read(_tailHeaderFile());
+    final dimension = drawing.dimStyles[1];
+    expect(dimension?.name, 'Legacy');
+    expect(dimension?.values['DIMTXT'], 0.2);
+    expect(dimension?.values['DIMASZ'], 0.25);
+    expect(dimension?.values['DIMEXO'], 0.125);
+    expect(dimension?.values['DIMEXE'], 0.375);
+    expect(dimension?.values['DIMSCALE'], 1.5);
+    final document = dwgToDocument(drawing);
+    expect(document.dimStyles['Legacy']?.textHeight, 0.2);
+    expect(document.dimStyles['Legacy']?.arrowSize, 0.25);
+  });
+
+  test('stops at the header-variable count gate', () {
+    // R2.10 declares 83 variables: the tail ends after BLIPMODE, so the
+    // reader must not consume the entity section that follows it.
+    final header = R11Reader.read(
+      _tailHeaderFile(numHeaderVars: 83),
+    ).headerVariables;
+    expect(header['DIMSCALE'], 1.5);
+    expect(header['ELEVATION'], 1.5);
+    expect(header.containsKey('PDMODE'), isFalse);
+    expect(header.containsKey('USERR1'), isFalse);
   });
 
   test('DwgReader dispatches AC1009 to the legacy decoder', () {
