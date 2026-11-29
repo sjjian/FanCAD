@@ -503,6 +503,42 @@ void main() {
       expect(canWriteR2000Document(document), isFalse);
     });
 
+    test(
+      'skips an anonymous dimension block instead of rejecting the save',
+      () {
+        final document = drawing(
+          blocks: const [BlockRecord(name: '*D1', isAnonymous: true)],
+          owned: {
+            '*D1': [UnknownEntity(id: 0, originalType: 'SHAPE')],
+          },
+          entities: const [
+            DimensionEntity(
+              id: 0,
+              blockName: '*D1',
+              definitionPoints: [Vec2.zero(), Vec2(10, 0), Vec2(10, 5)],
+            ),
+          ],
+        );
+        expect(canWriteR2000Document(document), isTrue);
+        final parsed = DwgReader.readBytes(writeR2000Document(document));
+        expect(
+          parsed.blocks.values.any((block) => block.name == '*D1'),
+          isFalse,
+        );
+        final reopened = dwgToDocument(parsed);
+        expect(reopened.entities.whereType<DimensionEntity>(), hasLength(1));
+      },
+    );
+
+    test('exposes model and paper space when there are no user blocks', () {
+      final parsed = DwgReader.readBytes(writeR2000Document(drawing()));
+      final control = parsed.otherObjects.values.firstWhere(
+        (object) => object.typeName == 'BLOCK_CONTROL',
+      );
+      expect(control.values['model_space'], isNotNull);
+      expect(control.values['paper_space'], isNotNull);
+    });
+
     test('approximates a true-colour layer with an ACI on R2000', () {
       final document = drawing(
         layers: const [LayerDef(name: 'RGB', color: CadColor.rgb(0x123456))],

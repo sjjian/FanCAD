@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../model/document/block_record.dart';
 import '../../../model/document/drawing_data.dart';
 import '../../../model/entity/entity.dart';
 import '../../../model/style.dart';
@@ -51,7 +52,12 @@ bool canWriteR2000Document(DrawingData document) {
       }
       continue;
     }
-    if (block.isAnonymous || block.isXref) return false;
+    if (block.isXref) return false;
+    // Anonymous blocks hold pre-rendered dimension/hatch graphics. The writer
+    // emits the owning DIMENSION and lets CAD regenerate that geometry, so the
+    // block itself is not written and its contents need no representability
+    // check. An INSERT that targets one is still rejected below.
+    if (block.isAnonymous) continue;
     for (final entity in document.entitiesOf(block.name)) {
       if (!_supports(entity)) return false;
     }
@@ -120,9 +126,13 @@ Uint8List writeR2000Document(DrawingData document) {
   final items = <R2000WriteItem>[
     for (final entity in entities) ?_item(entity, document),
   ];
+  bool writesBlock(BlockRecord block) =>
+      block.name != document.modelSpaceBlockName &&
+      !block.isLayoutBlock &&
+      !block.isAnonymous;
   final blocks = <String, List<R2000WriteItem>>{
     for (final block in document.blocks.values)
-      if (block.name != document.modelSpaceBlockName && !block.isLayoutBlock)
+      if (writesBlock(block))
         block.name: [
           for (final entity in document.entitiesOf(block.name))
             ?_item(entity, document),
@@ -130,7 +140,7 @@ Uint8List writeR2000Document(DrawingData document) {
   };
   final basePoints = <String, (double, double)>{
     for (final block in document.blocks.values)
-      if (block.name != document.modelSpaceBlockName && !block.isLayoutBlock)
+      if (writesBlock(block))
         block.name: (block.basePoint.x, block.basePoint.y),
   };
   final paperItems = <R2000WriteItem>[
