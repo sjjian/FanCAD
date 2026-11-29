@@ -320,6 +320,103 @@ void main() {
     expect(maxX(slanted), greaterThan(maxX(upright)));
   });
 
+  group('mirrored styles', () {
+    const upright = TextStyleDef(name: 'WIDE', fontFamily: 'wide.shx');
+    const flipped = TextStyleDef(
+      name: 'MIRROR',
+      fontFamily: 'wide.shx',
+      backwards: true,
+      upsideDown: true,
+    );
+    const position = Vec2(10, 20);
+
+    EmitContext context() =>
+        drawing(textStyles: const [upright, flipped]).emitContext(
+          tolerance: 0.1,
+          shxFonts: ShxFontTable({'wide': _wideFont()}),
+        );
+
+    ({double minX, double maxX, double minY, double maxY}) bounds(
+      PolylineSink sink,
+    ) {
+      var minX = double.infinity, maxX = -double.infinity;
+      var minY = double.infinity, maxY = -double.infinity;
+      for (final xy in sink.polylines) {
+        for (var i = 0; i + 1 < xy.length; i += 2) {
+          if (xy[i] < minX) minX = xy[i];
+          if (xy[i] > maxX) maxX = xy[i];
+          if (xy[i + 1] < minY) minY = xy[i + 1];
+          if (xy[i + 1] > maxY) maxY = xy[i + 1];
+        }
+      }
+      return (minX: minX, maxX: maxX, minY: minY, maxY: maxY);
+    }
+
+    test('a stroked run flips about its insertion point', () {
+      final plain = PolylineSink();
+      const TextEntity(
+        id: 1,
+        position: position,
+        content: 'A',
+        height: 10,
+        styleName: 'WIDE',
+      ).emit(context(), plain);
+      final moved = PolylineSink();
+      const TextEntity(
+        id: 1,
+        position: position,
+        content: 'A',
+        height: 10,
+        styleName: 'MIRROR',
+      ).emit(context(), moved);
+
+      final before = bounds(plain);
+      final after = bounds(moved);
+      expect(before.minX, closeTo(10, 1e-9));
+      expect(before.maxX, closeTo(30, 1e-9));
+      expect(before.minY, closeTo(20, 1e-9));
+      expect(before.maxY, closeTo(30, 1e-9));
+      // The same glyph, mirrored through the insertion point.
+      expect(after.minX, closeTo(-10, 1e-9));
+      expect(after.maxX, closeTo(10, 1e-9));
+      expect(after.minY, closeTo(10, 1e-9));
+      expect(after.maxY, closeTo(20, 1e-9));
+    });
+
+    test('a mirrored run with a missing glyph stays on the TTF path', () {
+      final document = drawing(
+        textStyles: const [
+          TextStyleDef(
+            name: 'CHINA',
+            fontFamily: 'wide.shx',
+            bigFontFamily: 'big.shx',
+            backwards: true,
+          ),
+        ],
+      );
+      final sink = PolylineSink();
+      const TextEntity(
+        id: 1,
+        position: Vec2.zero(),
+        content: 'A開',
+        height: 10,
+        styleName: 'CHINA',
+      ).emit(
+        document.emitContext(
+          tolerance: 0.1,
+          shxFonts: ShxFontTable({'wide': _wideFont(), 'big': _bigFont()}),
+        ),
+        sink,
+      );
+
+      // Strokes and a TTF slice mirror around different pivots, so the rare
+      // combination keeps the whole run on the fallback face.
+      expect(sink.polylines, isEmpty);
+      expect(sink.texts.single.text, 'A開');
+      expect(sink.texts.single.backwards, isTrue);
+    });
+  });
+
   test('a stroked run draws its underline rule', () {
     final document = drawing(textStyles: const [_wide]);
     final context = document.emitContext(

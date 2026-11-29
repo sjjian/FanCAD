@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:chinese_codec/chinese_codec.dart' show big5, gbk;
+
 import '../../geometry/vector.dart';
 import 'entity.dart';
 import 'text_alignment.dart';
@@ -824,6 +826,57 @@ class _Stack {
   }
 }
 
+/// Repairs an MTEXT `\f` font name that was written in a legacy code page.
+///
+/// Some CAD writers store the family as code-page bytes even inside the
+/// UTF-16 MTEXT string, so the reader sees `·s²Ó©úÅé` where the drawing meant
+/// 新細明體. Only a name made of high bytes is a candidate: an ASCII name and a
+/// name that is already Unicode pass through, and a decode that does not
+/// produce ideographs keeps the recorded name.
+///
+/// GBK is tried first because a GBK family name often has a valid but wrong
+/// Big5 reading, while Big5 bytes are frequently rejected by GBK outright.
+String decodeLegacyFontName(String raw) {
+  if (raw.isEmpty) return raw;
+  final bytes = <int>[];
+  for (final rune in raw.runes) {
+    // Above Latin-1 the string already is a decoded family name.
+    if (rune > 0xFF) return raw;
+    bytes.add(rune);
+  }
+  if (!bytes.any((byte) => byte >= 0x80)) return raw;
+  for (final page in const [gbk, big5]) {
+    try {
+      final decoded = page.decode(bytes);
+      if (_looksLikeCjkFamily(decoded)) return decoded;
+    } catch (_) {
+      // Not this code page; try the next one.
+    }
+  }
+  return raw;
+}
+
+/// A decoded name counts only when it reads as a family: ideographs, with
+/// ASCII and fullwidth punctuation allowed for `@宋体` and `Arial (中文)`.
+bool _looksLikeCjkFamily(String name) {
+  var hasIdeograph = false;
+  for (final rune in name.runes) {
+    if (_isIdeograph(rune)) {
+      hasIdeograph = true;
+      continue;
+    }
+    if (rune < 0x80) continue;
+    if (rune >= 0xFF00 && rune <= 0xFF65) continue;
+    return false;
+  }
+  return hasIdeograph;
+}
+
+bool _isIdeograph(int rune) =>
+    (rune >= 0x3400 && rune <= 0x9FFF) ||
+    (rune >= 0xF900 && rune <= 0xFAFF) ||
+    (rune >= 0x20000 && rune <= 0x2FA1F);
+
 class _Style {
   _Style({
     this.height,
@@ -918,7 +971,7 @@ class _Style {
         return copy(
           bold: rest.contains('|b1') || rest.contains('|B1'),
           italic: rest.contains('|i1') || rest.contains('|I1'),
-          font: name,
+          font: decodeLegacyFontName(name),
         );
       case 'H':
       case 'h':

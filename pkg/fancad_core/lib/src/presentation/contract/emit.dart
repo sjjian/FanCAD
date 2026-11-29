@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -206,9 +207,13 @@ void emitStyledText({
   final stroke = main == null
       ? null
       : ShxStrokeText.resolve(main: main, big: big);
+  final mirrored = def.backwards || def.upsideDown;
   // The TTF slice must name the main face, not the `main,big` pair.
   final emittedOverride = override.main.isEmpty ? null : override.main;
-  if (stroke != null) {
+  // A mirrored run cannot mix faces: the TTF painter mirrors a slice around its
+  // own origin, while the strokes mirror around the insertion point. That rare
+  // combination keeps the whole run on the fallback face instead.
+  if (stroke != null && (!mirrored || stroke.canStroke(text))) {
     final segments = stroke.segments(text);
     if (segments.any((segment) => segment.stroke)) {
       final styleHeight = height > 0 ? height : def.height;
@@ -233,6 +238,14 @@ void emitStyledText({
           ? origin
           : origin + Vec2(dx, dy).rotated(rotation);
       final skew = obliqueAngle + def.obliqueAngle;
+      final mirror = mirrored
+          ? _mirrorAbout(
+              origin,
+              rotation,
+              backwards: def.backwards,
+              upsideDown: def.upsideDown,
+            )
+          : null;
       var cursor = 0.0;
       for (final segment in segments) {
         final segmentOrigin = cursor == 0
@@ -251,8 +264,9 @@ void emitStyledText({
             if (stroke.length < 2) continue;
             final xy = Float64List(stroke.length * 2);
             for (var i = 0; i < stroke.length; i++) {
-              xy[i * 2] = stroke[i].x;
-              xy[i * 2 + 1] = stroke[i].y;
+              final point = mirror == null ? stroke[i] : mirror(stroke[i]);
+              xy[i * 2] = point.x;
+              xy[i * 2 + 1] = point.y;
             }
             sink.polyline(context.applyBuffer(xy), style);
           }
@@ -298,6 +312,7 @@ void emitStyledText({
           underline: underline,
           overline: overline,
           strike: strike,
+          transform: mirror,
         );
       }
       return;
@@ -359,6 +374,30 @@ double _baselineOffset(TextAnchor anchor, TextVAlign vAlign, double height) =>
       },
     };
 
+/// Mirrors a laid-out point about [pivot] in the run's own frame.
+///
+/// The TTF painter applies `backwards` and `upsideDown` around the insertion
+/// point; a stroke run has to do the same or a mirrored STYLE keeps drawing
+/// upright glyphs.
+Vec2 Function(Vec2) _mirrorAbout(
+  Vec2 pivot,
+  double rotation, {
+  required bool backwards,
+  required bool upsideDown,
+}) {
+  final cos = math.cos(rotation);
+  final sin = math.sin(rotation);
+  return (point) {
+    final dx = point.x - pivot.x;
+    final dy = point.y - pivot.y;
+    var x = dx * cos + dy * sin;
+    var y = -dx * sin + dy * cos;
+    if (backwards) x = -x;
+    if (upsideDown) y = -y;
+    return Vec2(pivot.x + x * cos - y * sin, pivot.y + x * sin + y * cos);
+  };
+}
+
 /// Underline, overline and strike-out across a stroked run.
 ///
 /// The TTF painter draws these from the paragraph metrics; a stroke run has to
@@ -374,10 +413,15 @@ void _emitTextRules({
   required bool underline,
   required bool overline,
   required bool strike,
+  Vec2 Function(Vec2 point)? transform,
 }) {
   void rule(double offset) {
-    final from = baseline + Vec2(0, offset).rotated(rotation);
-    final to = baseline + Vec2(width, offset).rotated(rotation);
+    var from = baseline + Vec2(0, offset).rotated(rotation);
+    var to = baseline + Vec2(width, offset).rotated(rotation);
+    if (transform != null) {
+      from = transform(from);
+      to = transform(to);
+    }
     sink.polyline(
       context.applyBuffer(Float64List.fromList([from.x, from.y, to.x, to.y])),
       style,

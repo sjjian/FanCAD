@@ -110,6 +110,44 @@ class DrawingFontMap {
       },
       'microsoft yahei' || '微软雅黑' || 'msyh' => 'Microsoft YaHei',
       'pingfang' || 'pingfang sc' => 'PingFang SC',
+      // MTEXT `\f` names are repaired from the legacy code page, so a
+      // Traditional drawing arrives here as 新細明體 rather than mojibake.
+      // Map the common families so the run uses the face the drawing meant.
+      '新細明體' ||
+      '細明體' ||
+      '新细明体' ||
+      '细明体' ||
+      'pmingliu' ||
+      'mingliu' => switch (defaultTargetPlatform) {
+        TargetPlatform.macOS || TargetPlatform.iOS => 'Songti TC',
+        TargetPlatform.windows => 'PMingLiU',
+        _ => 'Noto Serif CJK TC',
+      },
+      '標楷體' ||
+      '标楷体' ||
+      'dfkai-sb' ||
+      'kaiti' ||
+      '楷体' ||
+      '楷體' => switch (defaultTargetPlatform) {
+        TargetPlatform.macOS || TargetPlatform.iOS => 'Kaiti TC',
+        TargetPlatform.windows => 'DFKai-SB',
+        _ => 'Noto Serif CJK TC',
+      },
+      '微軟正黑體' ||
+      '微软正黑体' ||
+      'microsoft jhenghei' ||
+      'msjh' => switch (defaultTargetPlatform) {
+        TargetPlatform.macOS || TargetPlatform.iOS => 'PingFang TC',
+        TargetPlatform.windows => 'Microsoft JhengHei',
+        _ => 'Noto Sans CJK TC',
+      },
+      '仿宋' ||
+      'fangsong' ||
+      'fangsong_gb2312' => switch (defaultTargetPlatform) {
+        TargetPlatform.macOS || TargetPlatform.iOS => 'STFangsong',
+        TargetPlatform.windows => 'FangSong',
+        _ => 'Noto Serif CJK SC',
+      },
       _ => _isShx(stem) ? null : stem,
     };
   }

@@ -403,8 +403,12 @@ abstract class TextStyleDef with _$TextStyleDef {
 
   static const TextStyleDef standard = TextStyleDef(name: 'Standard');
 
-  /// SHX styles stroke through the emit context's font table when that face
-  /// is loaded; otherwise the renderer substitutes a TTF face.
+  /// A hint that this family is meant to be a shape font.
+  ///
+  /// Rendering does not gate on this: the emitter asks the loaded table for
+  /// the family, so a drawing that records `romand` without an extension still
+  /// strokes. This stays for preload and missing-font reporting, where a name
+  /// that looks like a shape font is worth resolving and warning about.
   bool get isShxFont =>
       fontFamily.toLowerCase().endsWith('.shx') ||
       const {

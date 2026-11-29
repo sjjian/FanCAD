@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fancad_core/src/core.dart';
 import 'package:test/test.dart';
 
@@ -442,6 +444,45 @@ void main() {
       final scaled = text.transformed(const Mat3.scaling(2, 2));
       expect(scaled.height, 5);
       expect(scaled.attachment, 3);
+    });
+  });
+
+  group('legacy \\f family names', () {
+    List<MTextRun> runsFor(String rawName) => const MTextLayout().layout(
+      MTextEntity(
+        id: 1,
+        position: Vec2.zero(),
+        content: '\\f$rawName|b0;H/S Tube',
+        height: 2.5,
+      ),
+    );
+
+    test('a Big5 family name is decoded', () {
+      // The bytes a CAD writer stored for 新細明體 inside the UTF-16 string.
+      final raw = latin1.decode([
+        0xB7,
+        0x73,
+        0xB2,
+        0xD3,
+        0xA9,
+        0xFA,
+        0xC5,
+        0xE9,
+      ]);
+      expect(runsFor(raw).single.font, '新細明體');
+    });
+
+    test('a GBK family name is decoded', () {
+      final raw = latin1.decode([0xCB, 0xCE, 0xCC, 0xE5]);
+      expect(runsFor(raw).single.font, '宋体');
+    });
+
+    test('an ASCII or already-decoded name is left alone', () {
+      expect(runsFor('Arial').single.font, 'Arial');
+      expect(runsFor('新細明體').single.font, '新細明體');
+      // A decode with no ideograph is not a family, so it keeps the bytes.
+      final noise = latin1.decode([0xA1, 0xA1]);
+      expect(runsFor(noise).single.font, noise);
     });
   });
 }
