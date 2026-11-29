@@ -5,6 +5,8 @@ import 'package:fancad_core/src/io/dwg/aci_palette.dart';
 import 'package:fancad_core/src/io/dwg/dwg_document.dart';
 import 'package:fancad_core/src/io/dwg/dwg_reader.dart';
 import 'package:fancad_core/src/io/dwg/writer/cad_document_writer.dart';
+import 'package:fancad_core/src/io/dwg/writer/r2000_header_writer.dart';
+import 'package:fancad_core/src/io/dwg/writer/r2000_writer.dart';
 import 'package:fancad_core/src/io/dwg/writer/template_layout.dart';
 import 'package:fancad_test/fancad_test.dart';
 import 'package:test/test.dart';
@@ -637,30 +639,37 @@ void main() {
       expect(canWriteR2000Document(document), isFalse);
     });
 
-    test('folds the drawing linetype scale into the entity scale', () {
-      final document = drawing(
-        entities: const [
-          LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
-        ],
-      )..setHeaderVariable(r'$LTSCALE', '20');
+    test('writes drawing header settings that are numeric', () {
+      final document =
+          drawing(
+              entities: const [
+                LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+              ],
+            )
+            ..setHeaderVariable(r'$LTSCALE', '20')
+            ..setHeaderVariable(r'$TEXTSIZE', '0.5');
       expect(canWriteR2000Document(document), isTrue);
       final parsed = DwgReader.readBytes(writeR2000Document(document));
-      expect(parsed.entities.single.lineTypeScale, 20);
+      expect(parsed.headerVariables['LTSCALE'], 20);
+      expect(parsed.headerVariables['TEXTSIZE'], 0.5);
+      expect(parsed.entities.single.lineTypeScale, 1);
     });
 
-    test('patches point display and insertion units into the header', () {
+    test('re-encodes the header for custom drawing settings', () {
       final document =
           drawing(entities: const [PointEntity(id: 0, position: Vec2(1, 2))])
             ..setHeaderVariable(r'$PDMODE', '3')
             ..setHeaderVariable(r'$PDSIZE', '2.5')
-            ..setHeaderVariable(r'$INSUNITS', '6');
+            ..setHeaderVariable(r'$INSUNITS', '6')
+            ..setHeaderVariable(r'$CELTSCALE', '0.5');
       expect(canWriteR2000Document(document), isTrue);
       final parsed = DwgReader.readBytes(writeR2000Document(document));
       final header = parsed.headerVariables;
       expect(header['PDMODE'], 3);
       expect(header['PDSIZE'], 2.5);
       expect(header['INSUNITS'], 6);
-      // Fields after the widened values must still decode.
+      expect(header['CELTSCALE'], 0.5);
+      // Fields after the changed values must still decode.
       expect(header['LTSCALE'], 1.0);
       expect(header['TEXTSIZE'], 0.2);
       expect(header['DIMASZ'], 0.18);
@@ -668,11 +677,23 @@ void main() {
       expect(reopened.headerVariables[r'$PDMODE'], '3');
       expect(reopened.headerVariables[r'$PDSIZE'], '2.5');
       expect(reopened.headerVariables[r'$INSUNITS'], '6');
+      expect(reopened.headerVariables[r'$CELTSCALE'], '0.5');
     });
 
-    test('rejects header settings the template cannot store', () {
-      final celt = drawing()..setHeaderVariable(r'$CELTSCALE', '20');
-      expect(canWriteR2000Document(celt), isFalse);
+    test('re-encoding the template header preserves every variable', () {
+      final template = const R2000Writer().writeEmptyTemplate();
+      final before = DwgReader.readBytes(template).headerVariables;
+      final after = DwgReader.readBytes(
+        writeR2000HeaderSection(template, before),
+      ).headerVariables;
+      expect(after, before);
+    });
+
+    test('rejects invalid header settings', () {
+      final mode = drawing()..setHeaderVariable(r'$PDMODE', '70000');
+      expect(canWriteR2000Document(mode), isFalse);
+      final size = drawing()..setHeaderVariable(r'$PDSIZE', 'not-a-number');
+      expect(canWriteR2000Document(size), isFalse);
       final same = drawing()..setHeaderVariable(r'$LTSCALE', '1');
       expect(canWriteR2000Document(same), isTrue);
     });

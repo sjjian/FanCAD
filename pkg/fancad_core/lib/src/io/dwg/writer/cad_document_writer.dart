@@ -8,7 +8,7 @@ import '../aci_palette.dart';
 import '../acis_sab.dart';
 import '../dwg_reader.dart';
 import 'r2000_appender.dart';
-import 'r2000_header_patch.dart';
+import 'r2000_header_writer.dart';
 import 'r2000_writer.dart';
 
 /// Converts a [DrawingData] into the subset the R2000 writer can encode.
@@ -19,27 +19,24 @@ import 'r2000_writer.dart';
 /// to another format instead of silently dropping geometry.
 bool canWriteR2000Document(DrawingData document) {
   final modelSpace = document.modelSpaceBlockName;
-  // The R2000 writer copies the template's header section. PDMODE, PDSIZE and
-  // INSUNITS are patched in place; CELTSCALE cannot be widened without moving
-  // the classes section, so a custom value still falls back to DXF.
-  for (final name in const ['CELTSCALE']) {
-    final wanted = document.headerVariables['\$$name'];
-    if (wanted == null) continue;
-    final current = _templateHeaderVariables()[name];
-    final a = double.tryParse(wanted);
-    final b = current is num ? current.toDouble() : null;
-    if (a == null || b == null || (a - b).abs() > 1e-9) return false;
-  }
+  // The header section is re-encoded from the template's values, so these
+  // settings can change without the fixed template's bit widths.
   for (final name in const ['PDMODE', 'INSUNITS']) {
     final raw = document.headerVariables['\$$name'];
     if (raw == null) continue;
     final value = int.tryParse(raw);
     if (value == null || value < 0 || value > 0xffff) return false;
   }
-  final pointSize = document.headerVariables[r'$PDSIZE'];
-  if (pointSize != null) {
-    final value = double.tryParse(pointSize);
+  for (final name in const ['PDSIZE', 'CELTSCALE']) {
+    final raw = document.headerVariables['\$$name'];
+    if (raw == null) continue;
+    final value = double.tryParse(raw);
     if (value == null || !value.isFinite) return false;
+  }
+  final lineTypeScale = document.headerVariables[r'$LTSCALE'];
+  if (lineTypeScale != null) {
+    final value = double.tryParse(lineTypeScale);
+    if (value == null || !value.isFinite || value <= 0) return false;
   }
   // The template carries one paper-space tab. A viewport is written as a
   // real VIEWPORT entity, but a second layout would have nowhere to go.
@@ -131,34 +128,24 @@ Map<String, Object?> _templateHeaderVariables() =>
 /// Call [canWriteR2000Document] first; the writer skips entities it cannot
 /// represent.
 Uint8List writeR2000Document(DrawingData document) {
-  // The template's $LTSCALE is 1. Fold a different drawing scale into each
-  // entity's linetype scale instead of rejecting the save. The stored entities
-  // then dash at the same spacing as the original, even though the header
-  // variable itself stays at the template value.
-  final templateScale = _templateHeaderVariables()['LTSCALE'];
-  final wantedScale = double.tryParse(
-    document.headerVariables['\$LTSCALE'] ?? '',
-  );
-  final lineTypeScale =
-      wantedScale != null && wantedScale > 0 && templateScale is num
-      ? wantedScale / templateScale.toDouble()
-      : 1.0;
   final baseTemplate = const R2000Writer().writeEmptyTemplate();
-  final template =
-      patchR2000HeaderVariables(
-        baseTemplate,
-        current: _templateHeaderVariables(),
-        pointMode: int.tryParse(document.headerVariables[r'$PDMODE'] ?? ''),
-        pointSize: double.tryParse(document.headerVariables[r'$PDSIZE'] ?? ''),
-        insertionUnits: int.tryParse(
-          document.headerVariables[r'$INSUNITS'] ?? '',
-        ),
-      ) ??
-      baseTemplate;
+  // Start from the template's header and apply every numeric setting the
+  // document carries. The header section is re-encoded, so values no longer
+  // have to fit the template's original bit widths.
+  final headerValues = <String, Object?>{..._templateHeaderVariables()};
+  for (final entry in document.headerVariables.entries) {
+    if (!entry.key.startsWith(r'$')) continue;
+    final name = entry.key.substring(1);
+    final current = headerValues[name];
+    if (current is! num) continue;
+    final value = double.tryParse(entry.value);
+    if (value == null || !value.isFinite) continue;
+    headerValues[name] = value;
+  }
+  final template = writeR2000HeaderSection(baseTemplate, headerValues);
   final entities = document.entitiesOf(document.modelSpaceBlockName);
   final items = <R2000WriteItem>[
-    for (final entity in entities)
-      ?_item(entity, document, lineTypeScale: lineTypeScale),
+    for (final entity in entities) ?_item(entity, document),
   ];
   bool writesBlock(BlockRecord block) =>
       block.name != document.modelSpaceBlockName &&
@@ -169,7 +156,7 @@ Uint8List writeR2000Document(DrawingData document) {
       if (writesBlock(block))
         block.name: [
           for (final entity in document.entitiesOf(block.name))
-            ?_item(entity, document, lineTypeScale: lineTypeScale),
+            ?_item(entity, document),
         ],
   };
   final basePoints = <String, (double, double)>{
@@ -183,7 +170,7 @@ Uint8List writeR2000Document(DrawingData document) {
           block.name != document.modelSpaceBlockName &&
           block.entityIds.isNotEmpty)
         for (final entity in document.entitiesOf(block.name))
-          ?_item(entity, document, lineTypeScale: lineTypeScale),
+          ?_item(entity, document),
   ];
   // Each layout window becomes a VIEWPORT in the paper-space block. The
   // template only has one paper tab, which canWrite has already enforced.
@@ -340,11 +327,7 @@ bool _supports(CadEntity entity) => switch (entity) {
   _ => false,
 };
 
-R2000WriteItem? _item(
-  CadEntity entity,
-  DrawingData document, {
-  double lineTypeScale = 1,
-}) {
+R2000WriteItem? _item(CadEntity entity, DrawingData document) {
   final item = switch (entity) {
     LineEntity() => R2000WriteItem.line(
       entity.start.x,
@@ -555,7 +538,7 @@ R2000WriteItem? _item(
         visible: props.visible,
         lineWeight: _lineWeight(props.lineWeight),
         lineType: props.lineType,
-        lineTypeScale: props.lineTypeScale * lineTypeScale,
+        lineTypeScale: props.lineTypeScale,
         textStyle: entity is TextLike
             ? entity.styleName
             : entity is ShapeEntity
