@@ -1181,6 +1181,26 @@ DwgDrawing _withUniqueBlockNames(DwgDrawing drawing) {
 
 /// Installs named groups and multiline styles kept as decoded objects.
 void _installObjects(DrawingData document, DwgDrawing drawing) {
+  // A PLOTSETTINGS object has no name of its own. Any dictionary that
+  // references it supplies the name, and nested page-setup dictionaries (for
+  // example AcPublish_PlotSettingsOverride) are as valid as ACAD_PLOTSETTINGS.
+  final plotSettingsNames = <int, String>{};
+  for (final object in drawing.otherObjects.values) {
+    if (object.typeName != 'DICTIONARY') continue;
+    final items = object.values['items'];
+    if (items is! Map) continue;
+    for (final entry in items.entries) {
+      if (entry.key is String &&
+          entry.value is int &&
+          drawing.otherObjects[entry.value]?.typeName == 'PLOTSETTINGS') {
+        plotSettingsNames.putIfAbsent(
+          entry.value as int,
+          () => entry.key as String,
+        );
+      }
+    }
+  }
+
   for (final object in drawing.otherObjects.values) {
     switch (object.typeName) {
       case 'GROUP':
@@ -1199,6 +1219,62 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
             unnamed: (object.values['unnamed'] as num?)?.toInt() ?? 0,
             selectable: (object.values['selectable'] as num?)?.toInt() ?? 1,
             entityIds: ids,
+          ),
+        );
+      case 'PLOTSETTINGS':
+        final name = plotSettingsNames[object.handle];
+        if (name == null || name.isEmpty) continue;
+        final values = object.values;
+        double number(String key) => (values[key] as num?)?.toDouble() ?? 0;
+        int integer(String key) => (values[key] as num?)?.toInt() ?? 0;
+        List<double> pair(String key) {
+          final raw = values[key];
+          if (raw is List && raw.length >= 2) {
+            return [
+              (raw[0] as num?)?.toDouble() ?? 0,
+              (raw[1] as num?)?.toDouble() ?? 0,
+            ];
+          }
+          return const [0, 0];
+        }
+
+        final origin = pair('plot_origin');
+        final windowLowerLeft = pair('plot_window_ll');
+        final windowUpperRight = pair('plot_window_ur');
+        final paperImageOrigin = pair('paper_image_origin');
+        document.putPlotSettings(
+          PlotSettingsDef(
+            name: name,
+            printerCfgFile: values['printer_cfg_file'] as String? ?? '',
+            paperSize: values['paper_size'] as String? ?? '',
+            plotFlags: integer('plot_flags'),
+            leftMargin: number('left_margin'),
+            bottomMargin: number('bottom_margin'),
+            rightMargin: number('right_margin'),
+            topMargin: number('top_margin'),
+            paperWidth: number('paper_width'),
+            paperHeight: number('paper_height'),
+            canonicalMediaName: values['canonical_media_name'] as String? ?? '',
+            plotOriginX: origin[0],
+            plotOriginY: origin[1],
+            plotPaperUnit: integer('plot_paper_unit'),
+            plotRotationMode: integer('plot_rotation_mode'),
+            plotType: integer('plot_type'),
+            plotWindowLowerLeftX: windowLowerLeft[0],
+            plotWindowLowerLeftY: windowLowerLeft[1],
+            plotWindowUpperRightX: windowUpperRight[0],
+            plotWindowUpperRightY: windowUpperRight[1],
+            plotViewName: values['plotview_name'] as String? ?? '',
+            paperUnits: number('paper_units'),
+            drawingUnits: number('drawing_units'),
+            stylesheet: values['stylesheet'] as String? ?? '',
+            stdScaleType: integer('std_scale_type'),
+            stdScaleFactor: number('std_scale_factor'),
+            paperImageOriginX: paperImageOrigin[0],
+            paperImageOriginY: paperImageOrigin[1],
+            shadeplotType: integer('shadeplot_type'),
+            shadeplotResolutionLevel: integer('shadeplot_reslevel'),
+            shadeplotCustomDpi: integer('shadeplot_customdpi'),
           ),
         );
       case 'MLINESTYLE':

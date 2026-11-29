@@ -552,6 +552,63 @@ void main() {
       expect(style.lines.last.offset, -0.5);
     });
 
+    test('writes named plot settings', () {
+      final document = drawing();
+      document.addEntity(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+      );
+      document.putPlotSettings(
+        const PlotSettingsDef(
+          name: 'A3 Landscape',
+          printerCfgFile: 'DWG To PDF.pc3',
+          paperSize: 'ISO_A3',
+          plotFlags: 16,
+          leftMargin: 5,
+          bottomMargin: 10,
+          rightMargin: 5,
+          topMargin: 10,
+          paperWidth: 420,
+          paperHeight: 297,
+          canonicalMediaName: 'ISO_A3_(420.00_x_297.00_MM)',
+          plotPaperUnit: 1,
+          plotRotationMode: 2,
+          plotType: 3,
+          plotWindowLowerLeftX: 1,
+          plotWindowLowerLeftY: 2,
+          plotWindowUpperRightX: 400,
+          plotWindowUpperRightY: 280,
+          paperUnits: 1,
+          drawingUnits: 1000,
+          stylesheet: 'acad.ctb',
+          stdScaleType: 5,
+          stdScaleFactor: 0.5,
+          paperImageOriginX: 4,
+          paperImageOriginY: 6,
+        ),
+      );
+
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final settings = dwgToDocument(parsed).plotSettings['A3 Landscape'];
+      expect(settings, isNotNull);
+      expect(settings!.printerCfgFile, 'DWG To PDF.pc3');
+      expect(settings.paperSize, 'ISO_A3');
+      expect(settings.plotFlags, 16);
+      expect(settings.leftMargin, 5);
+      expect(settings.bottomMargin, 10);
+      expect(settings.paperWidth, 420);
+      expect(settings.paperHeight, 297);
+      expect(settings.plotPaperUnit, 1);
+      expect(settings.plotRotationMode, 2);
+      expect(settings.plotType, 3);
+      expect(settings.plotWindowUpperRightX, 400);
+      expect(settings.drawingUnits, 1000);
+      expect(settings.stylesheet, 'acad.ctb');
+      expect(settings.stdScaleType, 5);
+      expect(settings.stdScaleFactor, 0.5);
+      expect(settings.paperImageOriginY, 6);
+    });
+
     test('writes multiple paper layouts with their own blocks', () {
       final document =
           drawing(

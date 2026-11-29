@@ -249,6 +249,7 @@ Uint8List writeR2000Document(DrawingData document) {
   int? layoutDictionary;
   int? groupDictionary;
   int? mlineStyleDictionary;
+  int? plotSettingsDictionary;
   for (final object in templateDrawing.otherObjects.values) {
     if (object.typeName != 'DICTIONARY') continue;
     final items = object.values['items'];
@@ -260,6 +261,9 @@ Uint8List writeR2000Document(DrawingData document) {
     }
     if (items['ACAD_MLINESTYLE'] is int) {
       mlineStyleDictionary = items['ACAD_MLINESTYLE'] as int;
+    }
+    if (items['ACAD_PLOTSETTINGS'] is int) {
+      plotSettingsDictionary = items['ACAD_PLOTSETTINGS'] as int;
     }
     break;
   }
@@ -356,9 +360,11 @@ Uint8List writeR2000Document(DrawingData document) {
     rootDictionary: rootDictionary,
     groupDictionary: groupDictionary,
     mlineStyleDictionary: mlineStyleDictionary,
+    plotSettingsDictionary: plotSettingsDictionary,
     groups: document.groups,
     mlineStyles: document.mlineStyles,
     templateMlineStyles: templateMlineStyles,
+    plotSettings: document.plotSettings,
     layerColors: colors,
     layerFlags: flags,
     layerLineTypes: layerLineTypes,

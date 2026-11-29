@@ -48,6 +48,7 @@ class DrawingData {
   final Map<String, DimStyleDef> _dimStyles = {};
   final Map<String, CadGroup> _groups = {};
   final Map<String, MlineStyleDef> _mlineStyles = {};
+  final Map<String, PlotSettingsDef> _plotSettings = {};
   final Map<String, BlockRecord> _blocks = {};
   final List<Layout> _layouts = [];
   final Map<String, String> _headerVariables = {};
@@ -70,6 +71,8 @@ class DrawingData {
   Map<String, DimStyleDef> get dimStyles => Map.unmodifiable(_dimStyles);
   Map<String, CadGroup> get groups => Map.unmodifiable(_groups);
   Map<String, MlineStyleDef> get mlineStyles => Map.unmodifiable(_mlineStyles);
+  Map<String, PlotSettingsDef> get plotSettings =>
+      Map.unmodifiable(_plotSettings);
   Map<String, BlockRecord> get blocks => Map.unmodifiable(_blocks);
   List<Layout> get layouts => List.unmodifiable(_layouts);
   Map<String, String> get headerVariables => Map.unmodifiable(_headerVariables);
@@ -82,6 +85,7 @@ class DrawingData {
   Map<String, DimStyleDef> get dimStyleMap => _dimStyles;
   Map<String, CadGroup> get groupMap => _groups;
   Map<String, MlineStyleDef> get mlineStyleMap => _mlineStyles;
+  Map<String, PlotSettingsDef> get plotSettingsMap => _plotSettings;
   Map<String, BlockRecord> get blockMap => _blocks;
   List<Layout> get layoutList => _layouts;
   Map<String, String> get headerMap => _headerVariables;
@@ -282,6 +286,13 @@ class DrawingData {
   }
 
   MlineStyleDef? removeMlineStyle(String name) => _mlineStyles.remove(name);
+
+  void putPlotSettings(PlotSettingsDef settings) {
+    _plotSettings[settings.name] = settings;
+  }
+
+  PlotSettingsDef? removePlotSettings(String name) =>
+      _plotSettings.remove(name);
 
   void putBlock(BlockRecord block) {
     _blocks[block.name] = block;

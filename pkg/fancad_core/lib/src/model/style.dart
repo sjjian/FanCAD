@@ -541,3 +541,81 @@ class MlineStyleDef {
   @override
   String toString() => 'MlineStyleDef($name)';
 }
+
+/// A named page setup stored in the ACAD_PLOTSETTINGS dictionary.
+///
+/// The DWG object itself has no name; the dictionary key supplies it. Every
+/// field except the shade-plot trio is part of the R2000 `AcDbPlotSettings`
+/// record. Later files also carry shade-plot settings, which are retained for
+/// reading even though the R2000 writer cannot emit them.
+@immutable
+class PlotSettingsDef {
+  const PlotSettingsDef({
+    required this.name,
+    this.printerCfgFile = '',
+    this.paperSize = '',
+    this.plotFlags = 0,
+    this.leftMargin = 0,
+    this.bottomMargin = 0,
+    this.rightMargin = 0,
+    this.topMargin = 0,
+    this.paperWidth = 0,
+    this.paperHeight = 0,
+    this.canonicalMediaName = '',
+    this.plotOriginX = 0,
+    this.plotOriginY = 0,
+    this.plotPaperUnit = 0,
+    this.plotRotationMode = 0,
+    this.plotType = 0,
+    this.plotWindowLowerLeftX = 0,
+    this.plotWindowLowerLeftY = 0,
+    this.plotWindowUpperRightX = 0,
+    this.plotWindowUpperRightY = 0,
+    this.plotViewName = '',
+    this.paperUnits = 0,
+    this.drawingUnits = 0,
+    this.stylesheet = '',
+    this.stdScaleType = 0,
+    this.stdScaleFactor = 0,
+    this.paperImageOriginX = 0,
+    this.paperImageOriginY = 0,
+    this.shadeplotType = 0,
+    this.shadeplotResolutionLevel = 0,
+    this.shadeplotCustomDpi = 0,
+  });
+
+  final String name;
+  final String printerCfgFile;
+  final String paperSize;
+  final int plotFlags;
+  final double leftMargin;
+  final double bottomMargin;
+  final double rightMargin;
+  final double topMargin;
+  final double paperWidth;
+  final double paperHeight;
+  final String canonicalMediaName;
+  final double plotOriginX;
+  final double plotOriginY;
+  final int plotPaperUnit;
+  final int plotRotationMode;
+  final int plotType;
+  final double plotWindowLowerLeftX;
+  final double plotWindowLowerLeftY;
+  final double plotWindowUpperRightX;
+  final double plotWindowUpperRightY;
+  final String plotViewName;
+  final double paperUnits;
+  final double drawingUnits;
+  final String stylesheet;
+  final int stdScaleType;
+  final double stdScaleFactor;
+  final double paperImageOriginX;
+  final double paperImageOriginY;
+  final int shadeplotType;
+  final int shadeplotResolutionLevel;
+  final int shadeplotCustomDpi;
+
+  @override
+  String toString() => 'PlotSettingsDef($name)';
+}

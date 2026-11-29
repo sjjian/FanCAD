@@ -16,6 +16,7 @@ import 'r2000_layout.dart';
 import 'r2000_ltype.dart';
 import 'r2000_mlinestyle.dart';
 import 'r2000_object.dart';
+import 'r2000_plotsettings.dart';
 import 'r2000_style.dart';
 import 'r2000_writer.dart';
 import 'template_layout.dart';
@@ -631,9 +632,11 @@ final class R2000Appender {
     int? rootDictionary,
     int? groupDictionary,
     int? mlineStyleDictionary,
+    int? plotSettingsDictionary,
     Map<String, CadGroup> groups = const {},
     Map<String, MlineStyleDef> mlineStyles = const {},
     Map<String, int> templateMlineStyles = const {},
+    Map<String, PlotSettingsDef> plotSettings = const {},
     String? layer,
     Map<String, int> layerColors = const {},
     Map<String, int> layerFlags = const {},
@@ -727,9 +730,11 @@ final class R2000Appender {
     var imageDefClass = 0;
     var mleaderClass = 0;
     var wipeoutClass = 0;
+    var plotSettingsClass = 0;
     Uint8List? newClasses;
     var newClassesSize = 0;
-    if (imagePaths.isNotEmpty || hasMleader || hasWipeout) {
+    final hasPlotSettings = plotSettings.isNotEmpty;
+    if (imagePaths.isNotEmpty || hasMleader || hasWipeout || hasPlotSettings) {
       final section = layout.sections.firstWhere(
         (entry) => entry.number == 1,
         orElse: () => const R2000SectionRef(number: 1, address: 0, size: 0),
@@ -740,6 +745,7 @@ final class R2000Appender {
       imageDefClass = table.numberNamed('IMAGEDEF') ?? 0;
       mleaderClass = table.numberNamed('MULTILEADER') ?? 0;
       wipeoutClass = table.numberNamed('WIPEOUT') ?? 0;
+      plotSettingsClass = table.numberNamed('PLOTSETTINGS') ?? 0;
       // Only consume class numbers for classes that are actually emitted.
       // R2000 class numbering must stay dense from 500: the reference decoder derives the
       // expected count from the highest class number.
@@ -789,6 +795,17 @@ final class R2000Appender {
             cppName: 'AcDbWipeout',
             dxfName: 'WIPEOUT',
             itemClassId: 498,
+          ),
+        );
+      }
+      if (hasPlotSettings && plotSettingsClass == 0) {
+        plotSettingsClass = nextClass++;
+        additions.add(
+          R2000ClassDef(
+            number: plotSettingsClass,
+            cppName: 'AcDbPlotSettings',
+            dxfName: 'PLOTSETTINGS',
+            itemClassId: 499,
           ),
         );
       }
@@ -1360,6 +1377,38 @@ final class R2000Appender {
       appendedHandles.add(mlineStyleDictionary);
     }
 
+    final plotSettingHandles = <String, int>{};
+    if (plotSettingsClass != 0) {
+      for (final entry in plotSettings.entries) {
+        final handle = nextHandle++;
+        plotSettingHandles[entry.key] = handle;
+        appended.add(
+          encodePlotSettingsObject(
+            type: plotSettingsClass,
+            handle: handle,
+            owner: plotSettingsDictionary ?? 0,
+            reactor: plotSettingsDictionary ?? 0,
+            settings: entry.value,
+          ),
+        );
+        appendedHandles.add(handle);
+      }
+    }
+    if (plotSettingsDictionary != null &&
+        rootDictionary != null &&
+        plotSettings.isNotEmpty &&
+        plotSettingsClass != 0) {
+      final encoded = encodeDictionary(
+        handle: plotSettingsDictionary,
+        owner: rootDictionary,
+        reactor: rootDictionary,
+        items: plotSettingHandles,
+      );
+      replacements[plotSettingsDictionary] = encoded;
+      appended.add(encoded);
+      appendedHandles.add(plotSettingsDictionary);
+    }
+
     if ((blockPlans.isNotEmpty ||
             paperBlockPlans.any((plan) => !plan.reuseHeader)) &&
         layout.blockControl != 0) {
@@ -1554,6 +1603,11 @@ final class R2000Appender {
         addEntry(handle, offsetOf(handle));
       }
       for (final handle in mlineStyleHandles.values) {
+        if (!templateHandles.contains(handle)) {
+          addEntry(handle, offsetOf(handle));
+        }
+      }
+      for (final handle in plotSettingHandles.values) {
         if (!templateHandles.contains(handle)) {
           addEntry(handle, offsetOf(handle));
         }

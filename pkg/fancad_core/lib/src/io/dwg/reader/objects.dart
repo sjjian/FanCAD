@@ -1522,6 +1522,72 @@ extension on DwgReader {
           'selectable': selectable,
           'groups': members,
         };
+      case 'PLOTSETTINGS':
+        final printerCfgFile = _text(br);
+        final paperSize = _text(br);
+        final plotFlags = _signedShort(br.bs());
+        final leftMargin = br.bd();
+        final bottomMargin = br.bd();
+        final rightMargin = br.bd();
+        final topMargin = br.bd();
+        final paperWidth = br.bd();
+        final paperHeight = br.bd();
+        final canonicalMediaName = _text(br);
+        final plotOriginX = br.bd();
+        final plotOriginY = br.bd();
+        final plotPaperUnit = br.bs();
+        final plotRotationMode = br.bs();
+        final plotType = br.bs();
+        final plotWindowLowerLeftX = br.bd();
+        final plotWindowLowerLeftY = br.bd();
+        final plotWindowUpperRightX = br.bd();
+        final plotWindowUpperRightY = br.bd();
+        // R2004+ keeps the named view as a handle instead of a string.
+        final plotViewName = _version < 2004 ? _text(br) : '';
+        final paperUnits = br.bd();
+        final drawingUnits = br.bd();
+        final stylesheet = _text(br);
+        final stdScaleType = br.bs();
+        final stdScaleFactor = br.bd();
+        final paperImageOriginX = br.bd();
+        final paperImageOriginY = br.bd();
+        var shadeplotType = 0;
+        var shadeplotResolutionLevel = 0;
+        var shadeplotCustomDpi = 0;
+        if (_version >= 2004) {
+          shadeplotType = br.bs();
+          shadeplotResolutionLevel = br.bs();
+          shadeplotCustomDpi = br.bs();
+        }
+        if (!br.ok) return null;
+        values = {
+          'printer_cfg_file': printerCfgFile,
+          'paper_size': paperSize,
+          'plot_flags': plotFlags,
+          'left_margin': leftMargin,
+          'bottom_margin': bottomMargin,
+          'right_margin': rightMargin,
+          'top_margin': topMargin,
+          'paper_width': paperWidth,
+          'paper_height': paperHeight,
+          'canonical_media_name': canonicalMediaName,
+          'plot_origin': [plotOriginX, plotOriginY],
+          'plot_paper_unit': plotPaperUnit,
+          'plot_rotation_mode': plotRotationMode,
+          'plot_type': plotType,
+          'plot_window_ll': [plotWindowLowerLeftX, plotWindowLowerLeftY],
+          'plot_window_ur': [plotWindowUpperRightX, plotWindowUpperRightY],
+          'plotview_name': plotViewName,
+          'paper_units': paperUnits,
+          'drawing_units': drawingUnits,
+          'stylesheet': stylesheet,
+          'std_scale_type': stdScaleType,
+          'std_scale_factor': stdScaleFactor,
+          'paper_image_origin': [paperImageOriginX, paperImageOriginY],
+          'shadeplot_type': shadeplotType,
+          'shadeplot_reslevel': shadeplotResolutionLevel,
+          'shadeplot_customdpi': shadeplotCustomDpi,
+        };
       default:
         return null;
     }
