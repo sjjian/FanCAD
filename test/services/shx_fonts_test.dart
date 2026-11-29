@@ -3,8 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:fancad/models/fonts.dart';
+import 'package:fancad/services/providers.dart';
 import 'package:fancad/services/shx_fonts.dart';
+import 'package:fancad/storage/settings.dart';
 import 'package:fancad_test/fancad_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -178,6 +181,60 @@ void main() {
       );
 
       expect(found, [gstar.path]);
+    });
+  });
+
+  group('ShxFontsNotifier', () {
+    ProviderContainer containerFor(Directory root) {
+      final store = SettingsStore.inMemory({
+        SettingsKeys.shxFontDirectories: [root.path],
+        SettingsKeys.detectShxFonts: false,
+      });
+      return ProviderContainer(
+        overrides: [settingsProvider.overrideWithValue(store)],
+      );
+    }
+
+    test('an unchanged search path does not bump the revision', () async {
+      final root = tempDir(prefix: 'fancad-shx-reload');
+      File(p.join(root.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
+      final container = containerFor(root);
+      addTearDown(container.dispose);
+      final notifier = container.read(shxFontsNotifierProvider.notifier);
+
+      final first = await notifier.reload(
+        drawingPath: '',
+        requiredMain: const ['txt.shx'],
+        requiredBig: const [],
+      );
+      final second = await notifier.reload(
+        drawingPath: '',
+        requiredMain: const ['txt.shx'],
+        requiredBig: const [],
+      );
+
+      expect(first.loadedFamilies, 1);
+      expect(second.revision, first.revision);
+    });
+
+    test('a face that parses empty is reported missing', () async {
+      final root = tempDir(prefix: 'fancad-shx-empty');
+      File(p.join(root.path, 'txt.shx')).writeAsBytesSync([1, 2, 3, 4]);
+      final container = containerFor(root);
+      addTearDown(container.dispose);
+
+      final status = await container
+          .read(shxFontsNotifierProvider.notifier)
+          .reload(
+            drawingPath: '',
+            requiredMain: const ['txt.shx'],
+            requiredBig: const ['big.shx'],
+          );
+
+      // The scan indexes both names, but only a parsed face can draw.
+      expect(status.loadedFamilies, 1);
+      expect(status.missingMainFonts, ['txt.shx']);
+      expect(status.missingBigFonts, ['big.shx']);
     });
   });
 }

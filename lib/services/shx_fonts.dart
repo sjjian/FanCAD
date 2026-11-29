@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:io';
 
 import 'package:fancad_core/fancad_core.dart';
@@ -33,7 +32,11 @@ class ShxFontScan {
   final List<ShxFontDirectoryModel> directories;
   final ShxFontTable table;
   final List<String> families;
-  final List<String> warnings;
+
+  /// Warnings raised by this scan, including the ones a lazy face raises when
+  /// it is read by `preload`. Kept per scan so a warning from the previous
+  /// drawing does not resurface in the settings page.
+  final Set<String> warnings;
 
   int get loadedFamilies => families.length;
 }
@@ -55,14 +58,18 @@ class ShxFontCatalog {
   static const int maxFilesPerDirectory = 20000;
 
   /// Parsed faces kept between reloads. The table itself memoizes per scan.
-  static const int maxParsedFonts = 64;
+  ///
+  /// A CAD install ships about 80 faces, and a sheet set can use most of them;
+  /// a smaller cap made the catalog re-read and re-parse a face it had just
+  /// dropped.
+  static const int maxParsedFonts = 96;
 
   final Map<String, String> environment;
   final Map<String, _CachedShxFont> _cache = {};
-  final LinkedHashSet<String> _warnings = LinkedHashSet<String>();
 
   /// Indexes every folder in [roots], first folder winning a family.
   Future<ShxFontScan> scan(List<ShxFontDirectoryModel> roots) async {
+    final warnings = <String>{};
     final byFamily = <String, String>{};
     final directories = <ShxFontDirectoryModel>[];
     for (final root in roots) {
@@ -83,7 +90,7 @@ class ShxFontCatalog {
           if (!name.toLowerCase().endsWith('.shx')) continue;
           count += 1;
           if (count > maxFilesPerDirectory) {
-            _warnings.add(
+            warnings.add(
               '${root.path}: only the first $maxFilesPerDirectory entries were read.',
             );
             break;
@@ -110,19 +117,19 @@ class ShxFontCatalog {
 
     final loaders = <String, ShxFont? Function()>{};
     byFamily.forEach((family, path) {
-      loaders[family] = () => _fontAt(path);
+      loaders[family] = () => _fontAt(path, warnings);
     });
     final families = byFamily.keys.toList()..sort();
     return ShxFontScan(
       directories: directories,
       table: ShxFontTable.lazy(loaders),
       families: families,
-      warnings: _warnings.toList(),
+      warnings: warnings,
     );
   }
 
   /// Drops a parsed face whose file changed since it was read.
-  ShxFont? _fontAt(String path) {
+  ShxFont? _fontAt(String path, Set<String> warnings) {
     FileStat? stat;
     try {
       stat = File(path).statSync();
@@ -134,10 +141,14 @@ class ShxFontCatalog {
         stat != null &&
         cached.modified == stat.modified &&
         cached.size == stat.size) {
+      // Re-insert so eviction drops the least recently used face.
+      _cache
+        ..remove(path)
+        ..[path] = cached;
       return cached.font;
     }
     if (stat != null && stat.size > maxFontBytes) {
-      _warnings.add('${p.basename(path)} is too large to be a font.');
+      warnings.add('${p.basename(path)} is too large to be a font.');
       return null;
     }
     ShxFont? font;
@@ -426,9 +437,10 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
     scan.table.preload([..._requiredMain, ..._requiredBig]);
     _table = scan.table;
 
-    final loaded = {for (final family in scan.families) family};
-    bool missing(String family) =>
-        !loaded.contains(ShxFontTable.normalizeFamily(family));
+    // A file on disk is not a face the renderer can use: it may be empty,
+    // truncated or too large. Preload has parsed the STYLE faces already, so
+    // asking the table is the accurate test and costs no extra read.
+    bool missing(String family) => scan.table.lookup(family) == null;
 
     state = ShxFontsModel(
       revision: state.revision + 1,
@@ -443,7 +455,7 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
         for (final family in _requiredBig)
           if (missing(family)) family,
       ],
-      warnings: scan.warnings,
+      warnings: scan.warnings.toList(),
       scanning: false,
       drawingPath: _drawingPath,
     );

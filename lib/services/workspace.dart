@@ -1670,6 +1670,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (_disposed) return;
     final tab = _hosts.isEmpty ? null : active;
     final required = _requiredShxFamilies(tab);
+    final before = ref.read(shxFontsNotifierProvider).revision;
     final status = await ref
         .read(shxFontsNotifierProvider.notifier)
         .reload(
@@ -1678,8 +1679,13 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
           requiredBig: required.big,
         );
     if (_disposed) return;
-    for (final host in _hosts.values) {
-      host.invalidateAll();
+    // The notifier skips the rescan when the search path did not change, and
+    // switching tabs hits that path often. Dropping every tab's geometry cache
+    // for an unchanged table is wasted work, so only a new scan invalidates.
+    if (status.revision != before) {
+      for (final host in _hosts.values) {
+        host.invalidateAll();
+      }
     }
     _reportMissingShx(status);
   }
