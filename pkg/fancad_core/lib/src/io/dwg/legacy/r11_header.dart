@@ -1,0 +1,141 @@
+import 'dart:typed_data';
+
+/// The fixed header of an R11/R12 (AC1009) DWG.
+///
+/// Pre-R13 files are not the R13+ object-map format. They start with this
+/// header, a table of section headers and a run of entities rather than a
+/// handle-addressed object stream. This type only reads the framing; the
+/// entity and table decoders build on it.
+class R11Header {
+  R11Header._({
+    required this.magic,
+    required this.maintRelease,
+    required this.zeroOneOrThree,
+    required this.numEntitySections,
+    required this.sections,
+    required this.numHeaderVars,
+    required this.dwgVersion,
+    required this.entitiesStart,
+    required this.entitiesEnd,
+    required this.blocksStart,
+    required this.blocksSize,
+    required this.extrasStart,
+    required this.extrasSize,
+    required this.tables,
+  });
+
+  /// `AC1009`.
+  final String magic;
+  final int maintRelease;
+  final int zeroOneOrThree;
+  final int numEntitySections;
+  final int sections;
+  final int numHeaderVars;
+  final int dwgVersion;
+  final int entitiesStart;
+  final int entitiesEnd;
+  final int blocksStart;
+  final int blocksSize;
+  final int extrasStart;
+  final int extrasSize;
+
+  /// BLOCK, LAYER, STYLE, LTYPE, VIEW in file order.
+  final List<R11SectionHeader> tables;
+
+  static const int _headerStart = 0x0b;
+  static const int _tablesStart = 0x2c;
+
+  static bool supports(Uint8List data) =>
+      data.length >= _tablesStart &&
+      String.fromCharCodes(data.sublist(0, 6)) == 'AC1009';
+
+  factory R11Header.parse(Uint8List data) {
+    if (!supports(data)) {
+      throw const FormatException('not an R11/R12 (AC1009) DWG');
+    }
+    final bytes = ByteData.sublistView(data);
+    final numEntitySections = bytes.getUint16(0x0d, Endian.little);
+    final sections = bytes.getUint16(0x0f, Endian.little);
+    final numHeaderVars = bytes.getUint16(0x11, Endian.little);
+    var blocksSize = bytes.getUint32(0x20, Endian.little);
+    var extrasSize = bytes.getUint32(0x28, Endian.little);
+    // LibreDWG masks the high bits some writers leave in these sizes.
+    if (blocksSize > 0xffffff) blocksSize &= 0xffffff;
+    if (extrasSize > 0xffffff) extrasSize &= 0xffffff;
+    final tables = <R11SectionHeader>[];
+    for (var i = 0; i < 5; i++) {
+      final at = _tablesStart + i * 10;
+      if (at + 10 > data.length) break;
+      tables.add(R11SectionHeader(
+        name: const ['BLOCK', 'LAYER', 'STYLE', 'LTYPE', 'VIEW'][i],
+        size: bytes.getUint16(at, Endian.little),
+        number: bytes.getInt16(at + 2, Endian.little),
+        flags: bytes.getUint16(at + 4, Endian.little),
+        address: bytes.getUint32(at + 6, Endian.little),
+      ));
+    }
+    return R11Header._(
+      magic: String.fromCharCodes(data.sublist(0, 6)),
+      maintRelease: data[_headerStart],
+      zeroOneOrThree: data[_headerStart + 1],
+      numEntitySections: numEntitySections,
+      sections: sections,
+      numHeaderVars: numHeaderVars,
+      dwgVersion: data[0x13],
+      entitiesStart: bytes.getUint32(0x14, Endian.little),
+      entitiesEnd: bytes.getUint32(0x18, Endian.little),
+      blocksStart: bytes.getUint32(0x1c, Endian.little),
+      blocksSize: blocksSize,
+      extrasStart: bytes.getUint32(0x24, Endian.little),
+      extrasSize: extrasSize,
+      tables: tables,
+    );
+  }
+
+  /// First byte after the fixed header and table headers; the header
+  /// variables begin here.
+  int get headerVariablesStart =>
+      _tablesStart + tables.length * 10;
+
+  Map<String, Object?> toJson() => {
+    'version': magic,
+    'maint_rel_version': maintRelease,
+    'zero_one_or_three': zeroOneOrThree,
+    'numentity_sections': numEntitySections,
+    'sections': sections,
+    'numheader_vars': numHeaderVars,
+    'dwg_version': dwgVersion,
+    'entities_start': entitiesStart,
+    'entities_end': entitiesEnd,
+    'blocks_start': blocksStart,
+    'blocks_size': blocksSize,
+    'extras_start': extrasStart,
+    'extras_size': extrasSize,
+    'tables': [for (final table in tables) table.toJson()],
+  };
+}
+
+/// One pointer-table header in an R11/R12 file.
+class R11SectionHeader {
+  const R11SectionHeader({
+    required this.name,
+    required this.size,
+    required this.number,
+    required this.flags,
+    required this.address,
+  });
+
+  final String name;
+  final int size;
+  final int number;
+  final int flags;
+  final int address;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'size': size,
+    'number': number,
+    'flags': flags,
+    'address': address,
+  };
+}
