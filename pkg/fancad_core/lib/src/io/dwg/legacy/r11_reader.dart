@@ -1,0 +1,1144 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../model.dart';
+import 'r11_header.dart';
+import 'r11_tables.dart';
+
+/// Reads an R11/R12 (AC1009) drawing into the shared [DwgDrawing] model.
+///
+/// Pre-R13 files do not have the R13+ object map. Entities live in a flat
+/// run between `entities_start` and `entities_end` (and again inside the
+/// block section), each framed as:
+///
+///     type RC, flag_r11 RC, size RS, layer RS, opts_r11 RS, data, CRC RS
+///
+/// `size` counts the whole record including the trailing CRC, so the walker
+/// can skip types it does not decode without losing alignment. The five
+/// pointer tables and the fixed header are decoded by [R11Header] and
+/// [R11Tables]; this class maps their records onto synthetic handles because
+/// AC1009 has no persistent handles.
+final class R11Reader {
+  R11Reader._(this._data, this._header, this._tables);
+
+  final Uint8List _data;
+  final R11Header _header;
+  final R11Tables _tables;
+
+  final Map<int, DwgLayer> _layers = {};
+  final Map<int, DwgBlock> _blocks = {};
+  final Map<int, DwgStyle> _styles = {};
+  final Map<int, DwgLinetype> _linetypes = {};
+  final Map<int, DwgEntity> _otherObjects = {};
+  final Map<int, int> _counts = {};
+  var _nextHandle = 1;
+  final Map<String, int> _layerIndexToHandle = {};
+  final Map<String, int> _blockNameToHandle = {};
+  final Map<String, int> _styleIndexToHandle = {};
+  final Map<String, int> _ltypeIndexToHandle = {};
+
+  /// Synthetic block handles for the implicit model and paper spaces.
+  static const _modelSpaceHandle = 0x7f000001;
+  static const _paperSpaceHandle = 0x7f000002;
+
+  static DwgDrawing read(Uint8List data) {
+    final header = R11Header.parse(data);
+    final tables = R11Tables.parse(data, header);
+    return R11Reader._(data, header, tables)._decode();
+  }
+
+  DwgDrawing _decode() {
+    _readTables();
+    final entities = <DwgEntity>[];
+    _readEntitySection(
+      entities,
+      _header.entitiesStart,
+      _header.entitiesEnd,
+      blockMode: false,
+    );
+    final blocksStart = _header.blocksStart;
+    final blocksEnd = blocksStart + _header.blocksSize;
+    if (blocksEnd > blocksStart && blocksEnd <= _data.length) {
+      _readEntitySection(entities, blocksStart, blocksEnd, blockMode: true);
+    }
+    return DwgDrawing(
+      version: 11,
+      objectCount: entities.length + _otherObjects.length,
+      entities: List.unmodifiable(entities),
+      counts: Map.unmodifiable(_counts),
+      layers: Map.unmodifiable(_layers),
+      blocks: Map.unmodifiable(_blocks),
+      imageDefs: const {},
+      styles: Map.unmodifiable(_styles),
+      linetypes: Map.unmodifiable(_linetypes),
+      otherObjects: Map.unmodifiable(_otherObjects),
+    );
+  }
+
+  void _readTables() {
+    var index = 0;
+    for (final record in _tables.byTable('LAYER')) {
+      final handle = ++index;
+      final raw = (record.values['color'] as int? ?? 7) & 0xff;
+      // The low byte is a signed ACI; a negative index marks the layer off.
+      final signed = raw >= 128 ? raw - 256 : raw;
+      final flag = record.flag;
+      _layers[handle] = DwgLayer(
+        handle: handle,
+        name: record.name,
+        colorIndex: signed.abs().clamp(1, 255),
+        // Re-pack the pre-R13 bits into the R2000 flag layout the model uses.
+        flags: (flag & 1) | ((flag & 4) << 1) | (signed < 0 ? 2 : 0),
+        ltypeHandle: (record.values['ltype_index'] as int? ?? 0) + 1,
+      );
+      _layerIndexToHandle[record.name] = handle;
+    }
+    index = 0;
+    for (final record in _tables.byTable('STYLE')) {
+      final handle = ++index;
+      _styles[handle] = DwgStyle(
+        handle: handle,
+        name: record.name,
+        flags: record.flag,
+        textSize: (record.values['text_size'] as num?)?.toDouble() ?? 0,
+        widthFactor: (record.values['width_factor'] as num?)?.toDouble() ?? 1,
+        obliqueAngle: (record.values['oblique_angle'] as num?)?.toDouble() ?? 0,
+        generation: record.values['generation'] as int? ?? 0,
+        lastHeight: (record.values['last_height'] as num?)?.toDouble() ?? 0,
+        fontFile: record.values['font_file'] as String? ?? '',
+        bigFontFile: record.values['bigfont_file'] as String? ?? '',
+      );
+      _styleIndexToHandle[record.name] = handle;
+    }
+    index = 0;
+    for (final record in _tables.byTable('LTYPE')) {
+      final handle = ++index;
+      final count = record.values['num_dashes'] as int? ?? 0;
+      final all = (record.values['dashes'] as List?) ?? const <double>[];
+      _linetypes[handle] = DwgLinetype(
+        handle: handle,
+        name: record.name,
+        flags: record.flag,
+        description: record.values['description'] as String? ?? '',
+        patternLength:
+            (record.values['pattern_length'] as num?)?.toDouble() ?? 0,
+        alignment: record.values['alignment'] as int? ?? 0,
+        dashes: [
+          for (var i = 0; i < count && i < all.length; i++) all[i] as double,
+        ],
+      );
+      _ltypeIndexToHandle[record.name] = handle;
+    }
+    // The pointer table does not contain the implicit model/paper spaces; the
+    // R13+ reader exposes them as ordinary block records, so synthesise them.
+    _blocks[_modelSpaceHandle] = const DwgBlock(
+      handle: _modelSpaceHandle,
+      name: '*MODEL_SPACE',
+      baseX: 0,
+      baseY: 0,
+    );
+    _blocks[_paperSpaceHandle] = const DwgBlock(
+      handle: _paperSpaceHandle,
+      name: '*PAPER_SPACE',
+      baseX: 0,
+      baseY: 0,
+    );
+    index = 0;
+    for (final record in _tables.byTable('BLOCK')) {
+      final handle = ++index;
+      _blocks[handle] = DwgBlock(
+        handle: handle,
+        name: record.name,
+        baseX: 0,
+        baseY: 0,
+      );
+      _blockNameToHandle[record.name] = handle;
+    }
+  }
+
+  void _readEntitySection(
+    List<DwgEntity> entities,
+    int start,
+    int end, {
+    required bool blockMode,
+  }) {
+    var at = start;
+    int? currentBlock;
+    int? sequenceOwner;
+    var sequenceKind = 0; // 0 none, 1 polyline, 2 insert attributes
+    while (at + 8 <= end && at + 8 <= _data.length) {
+      final declaredSize = _u16(at + 2);
+      if (declaredSize < 8) break;
+      final recordEnd = at + declaredSize;
+      if (recordEnd > end || recordEnd > _data.length) break;
+      final rawType = _data[at];
+      final fixedType = rawType & 0x7f;
+      final deleted = (rawType & 0x80) != 0;
+      final flag = _data[at + 1];
+      final layerIndex = _u16(at + 4);
+      final opts = _u16(at + 6);
+      final reader = _ByteReader(_data, at + 8, recordEnd - 2);
+      if (fixedType == _typeBlock) {
+        final parsed = _readBlock(reader, opts);
+        if (parsed != null) {
+          final handle =
+              _blockNameToHandle[parsed.name] ?? _findBlock(parsed.name);
+          if (handle != null) {
+            currentBlock = handle;
+            final existing = _blocks[handle];
+            if (existing != null) {
+              _blocks[handle] = DwgBlock(
+                handle: handle,
+                name: existing.name,
+                baseX: parsed.baseX,
+                baseY: parsed.baseY,
+              );
+            }
+          }
+        }
+        at = recordEnd;
+        continue;
+      }
+      if (fixedType == _typeEndblk) {
+        currentBlock = null;
+        sequenceOwner = null;
+        sequenceKind = 0;
+        at = recordEnd;
+        continue;
+      }
+      if (fixedType == _typeSeqend) {
+        sequenceOwner = null;
+        sequenceKind = 0;
+        at = recordEnd;
+        continue;
+      }
+      if (!deleted) {
+        try {
+          final handle = _nextHandle++;
+          final decoded = _decodeEntity(
+            reader,
+            fixedType,
+            flag,
+            opts,
+            layerIndex,
+            handle,
+            blockMode ? (currentBlock ?? 0) : 0,
+            blockMode,
+          );
+          if (decoded != null) {
+            var entity = decoded;
+            if (fixedType == _typeVertex &&
+                sequenceKind == 1 &&
+                sequenceOwner != null) {
+              entity = _reowner(entity, sequenceOwner);
+            } else if (fixedType == _typeAttrib &&
+                sequenceKind == 2 &&
+                sequenceOwner != null) {
+              entity = _reowner(entity, sequenceOwner);
+            }
+            entities.add(entity);
+            _counts[entity.type] = (_counts[entity.type] ?? 0) + 1;
+            if (fixedType == _typePolyline) {
+              sequenceOwner = handle;
+              sequenceKind = 1;
+            } else if (fixedType == _typeInsert && (flag & 0x80) != 0) {
+              sequenceOwner = handle;
+              sequenceKind = 2;
+            }
+          }
+        } on _SkipEntity {
+          // The record framing is intact even when its payload is not
+          // decoded; continue at `recordEnd`.
+        } on RangeError {
+          // Same for a payload that reads past its declared bounds.
+        }
+      }
+      at = recordEnd;
+    }
+  }
+
+  int? _findBlock(String name) {
+    for (final entry in _blocks.entries) {
+      if (entry.value.name == name) return entry.key;
+    }
+    return null;
+  }
+
+  DwgEntity _reowner(DwgEntity entity, int owner) => DwgEntity(
+    handle: entity.handle,
+    type: entity.type,
+    typeName: entity.typeName,
+    values: entity.values,
+    text: entity.text,
+    tag: entity.tag,
+    prompt: entity.prompt,
+    attribFlags: entity.attribFlags,
+    layerHandle: entity.layerHandle,
+    ltypeHandle: entity.ltypeHandle,
+    ltypeFlags: entity.ltypeFlags,
+    lineTypeScale: entity.lineTypeScale,
+    lineWeight: entity.lineWeight,
+    colorIndex: entity.colorIndex,
+    colorRgb: entity.colorRgb,
+    alpha: entity.alpha,
+    alphaType: entity.alphaType,
+    visible: entity.visible,
+    entmode: entity.entmode,
+    ownerHandle: owner,
+    blockHandle: entity.blockHandle,
+    textStyleHandle: entity.textStyleHandle,
+  );
+
+  // R11/R12 entity type numbers (`Dwg_Object_Type_r11`).
+  static const _typeLine = 1;
+  static const _typePoint = 2;
+  static const _typeCircle = 3;
+  static const _typeShape = 4;
+  static const _typeText = 7;
+  static const _typeArc = 8;
+  static const _typeTrace = 9;
+  static const _typeSolid = 11;
+  static const _typeBlock = 12;
+  static const _typeEndblk = 13;
+  static const _typeInsert = 14;
+  static const _typeAttdef = 15;
+  static const _typeAttrib = 16;
+  static const _typeSeqend = 17;
+  static const _typePolyline = 19;
+  static const _typeVertex = 20;
+  static const _type3dLine = 21;
+  static const _type3dFace = 22;
+  static const _typeDimension = 23;
+  static const _typeViewport = 24;
+
+  static const _typeLineR13 = 0x13;
+  static const _typePointR13 = 0x1b;
+  static const _typeCircleR13 = 0x12;
+  static const _typeArcR13 = 0x11;
+  static const _typeTextR13 = 0x01;
+  static const _typeTraceR13 = 0x20;
+  static const _typeSolidR13 = 0x1f;
+  static const _typeInsertR13 = 0x07;
+  static const _typeMinsertR13 = 0x08;
+  static const _typeAttdefR13 = 0x03;
+  static const _typeAttribR13 = 0x02;
+  static const _typeShapeR13 = 0x21;
+  static const _typePolyline2dR13 = 0x0f;
+  static const _typePolyline3dR13 = 0x10;
+  static const _typePolylinePfaceR13 = 0x1d;
+  static const _typePolylineMeshR13 = 0x1e;
+  static const _typeVertex2dR13 = 0x0a;
+  static const _typeVertex3dR13 = 0x0b;
+  static const _typeVertexPfaceR13 = 0x0d;
+  static const _typeVertexMeshR13 = 0x0c;
+  static const _type3dFaceR13 = 0x1c;
+  static const _typeViewportR13 = 0x22;
+  static const _typeDimOrdinateR13 = 0x14;
+  static const _typeDimLinearR13 = 0x15;
+  static const _typeDimAlignedR13 = 0x16;
+  static const _typeDimAng3ptR13 = 0x17;
+  static const _typeDimAng2lnR13 = 0x18;
+  static const _typeDimRadiusR13 = 0x19;
+  static const _typeDimDiameterR13 = 0x1a;
+
+  DwgEntity? _decodeEntity(
+    _ByteReader r,
+    int fixedType,
+    int flag,
+    int opts,
+    int layerIndex,
+    int handle,
+    int blockHandle,
+    bool inBlock,
+  ) {
+    // A pspace flag wins even inside a block definition, matching the
+    // reference decoder's common entity data.
+    final entmode = (flag & 0x40) != 0 ? 1 : (inBlock ? 0 : 2);
+    var colorIndex = 256;
+    var ltypeIndex = -1;
+    var elevation = 0.0;
+    var extra = 0;
+    if ((flag & 0x40) != 0) extra = r.u8();
+    if ((extra & 2) != 0) {
+      // Pre-R13 stores a single EED block: RS length followed by that many
+      // bytes of extended entity data.
+      final eedSize = r.u16();
+      r.skip(eedSize);
+    }
+    if ((flag & 1) != 0) colorIndex = r.u8();
+    if ((flag & 2) != 0) ltypeIndex = r.u16();
+    final skipElevation =
+        fixedType == _typeLine ||
+        fixedType == _typePoint ||
+        fixedType == _type3dFace ||
+        fixedType == _type3dLine;
+    if ((flag & 4) != 0 && !skipElevation) elevation = r.f64();
+    if ((flag & 8) != 0) r.f64(); // thickness
+    if ((flag & 32) != 0) r.skip(r.u8()); // embedded handle
+    if ((extra & 4) != 0) r.u16(); // viewport handle
+
+    final layerHandle = layerIndex + 1;
+    final ltypeHandle = ltypeIndex >= 0 ? ltypeIndex + 1 : 0;
+    final ltypeFlags = ltypeIndex >= 0 ? 3 : 0;
+    int textStyleHandle = 0;
+    var typeCode = 0;
+    var typeName = '';
+    List<double> values;
+    var text = '';
+    var tag = '';
+    var prompt = '';
+    var attribFlags = 0;
+    var blockRef = 0;
+
+    switch (fixedType) {
+      case _typeLine:
+        typeCode = _typeLineR13;
+        typeName = 'LINE';
+        values = _readLine(r, flag);
+      case _type3dLine:
+        typeCode = _typeLineR13;
+        typeName = '3DLINE';
+        values = _read3dLine(r, flag);
+      case _typePoint:
+        typeCode = _typePointR13;
+        typeName = 'POINT';
+        values = _readPoint(r, flag, opts, elevation);
+      case _typeCircle:
+        typeCode = _typeCircleR13;
+        typeName = 'CIRCLE';
+        values = _readCircle(r, opts, elevation);
+      case _typeArc:
+        typeCode = _typeArcR13;
+        typeName = 'ARC';
+        values = _readArc(r, opts, elevation);
+      case _typeText:
+        typeCode = _typeTextR13;
+        typeName = 'TEXT';
+        final parsed = _readTextLike(r, opts, elevation);
+        values = parsed.values;
+        text = parsed.text;
+        textStyleHandle = parsed.styleHandle;
+      case _typeAttrib:
+        typeCode = _typeAttribR13;
+        typeName = 'ATTRIB';
+        final parsed = _readAttrib(r, opts, elevation);
+        values = parsed.values;
+        text = parsed.text;
+        tag = parsed.tag;
+        attribFlags = parsed.flags;
+        textStyleHandle = parsed.styleHandle;
+      case _typeAttdef:
+        typeCode = _typeAttdefR13;
+        typeName = 'ATTDEF';
+        final parsed = _readAttdef(r, opts, elevation);
+        values = parsed.values;
+        text = parsed.text;
+        tag = parsed.tag;
+        prompt = parsed.prompt;
+        attribFlags = parsed.flags;
+        textStyleHandle = parsed.styleHandle;
+      case _typeInsert:
+        final parsed = _readInsert(r, opts, elevation);
+        values = parsed.values;
+        blockRef = parsed.blockIndex + 1;
+        typeCode = parsed.isArray ? _typeMinsertR13 : _typeInsertR13;
+        typeName = parsed.isArray ? 'MINSERT' : 'INSERT';
+      case _typeSolid:
+        typeCode = _typeSolidR13;
+        typeName = 'SOLID';
+        values = _readCorners(r, opts, elevation, threeD: false);
+      case _typeTrace:
+        typeCode = _typeTraceR13;
+        typeName = 'TRACE';
+        values = _readCorners(r, opts, elevation, threeD: true);
+      case _typeShape:
+        typeCode = _typeShapeR13;
+        typeName = 'SHAPE';
+        values = _readShape(r, opts);
+      case _typePolyline:
+        final parsed = _readPolyline(r, opts);
+        values = parsed.values;
+        typeCode = parsed.r13Type;
+        typeName = parsed.name;
+      case _typeVertex:
+        final parsed = _readVertex(r, opts, elevation);
+        values = parsed.values;
+        typeCode = parsed.r13Type;
+        typeName = parsed.name;
+      case _type3dFace:
+        typeCode = _type3dFaceR13;
+        typeName = '3DFACE';
+        values = _read3dFace(r, flag);
+      case _typeViewport:
+        typeCode = _typeViewportR13;
+        typeName = 'VIEWPORT';
+        values = _readViewport(r);
+      case _typeDimension:
+        final parsed = _readDimension(r, opts);
+        values = parsed.values;
+        text = parsed.userText;
+        blockRef = parsed.blockIndex + 1;
+        typeCode = parsed.r13Type;
+        typeName = parsed.name;
+      default:
+        throw const _SkipEntity();
+    }
+
+    return DwgEntity(
+      handle: handle,
+      type: typeCode,
+      typeName: typeName,
+      values: values,
+      text: text,
+      tag: tag,
+      prompt: prompt,
+      attribFlags: attribFlags,
+      layerHandle: layerHandle,
+      ltypeHandle: ltypeHandle,
+      ltypeFlags: ltypeFlags,
+      colorIndex: colorIndex.clamp(0, 256),
+      entmode: entmode,
+      ownerHandle: inBlock ? blockHandle : 0,
+      blockHandle: blockRef,
+      textStyleHandle: textStyleHandle,
+      visible: true,
+    );
+  }
+
+  List<double> _readLine(_ByteReader r, int flag) {
+    if ((flag & 4) == 0) {
+      final x1 = r.f64(), y1 = r.f64(), z1 = r.f64();
+      final x2 = r.f64(), y2 = r.f64(), z2 = r.f64();
+      return [x1, y1, z1, x2, y2, z2];
+    }
+    final x1 = r.f64(), y1 = r.f64();
+    final x2 = r.f64(), y2 = r.f64();
+    return [x1, y1, 0, x2, y2, 0];
+  }
+
+  List<double> _read3dLine(_ByteReader r, int flag) {
+    if ((flag & 4) == 0) {
+      final x1 = r.f64(), y1 = r.f64(), z1 = r.f64();
+      final x2 = r.f64(), y2 = r.f64(), z2 = r.f64();
+      return [x1, y1, z1, x2, y2, z2];
+    }
+    final x1 = r.f64(), y1 = r.f64();
+    final x2 = r.f64(), y2 = r.f64();
+    return [x1, y1, 0, x2, y2, 0];
+  }
+
+  List<double> _readPoint(_ByteReader r, int flag, int opts, double elevation) {
+    final x = r.f64();
+    final y = r.f64();
+    final z = (flag & 4) == 0 ? r.f64() : elevation;
+    if ((opts & 1) != 0) r.skip(24); // extrusion
+    final angle = (opts & 2) != 0 ? r.f64() : 0.0;
+    return [x, y, z, angle];
+  }
+
+  List<double> _readCircle(_ByteReader r, int opts, double elevation) {
+    final x = r.f64();
+    final y = r.f64();
+    final radius = r.f64();
+    if ((opts & 1) != 0) r.skip(24); // extrusion
+    final z = (opts & 2) != 0 ? r.f64() : 0.0;
+    return [x, y, z, radius];
+  }
+
+  List<double> _readArc(_ByteReader r, int opts, double elevation) {
+    final x = r.f64();
+    final y = r.f64();
+    final radius = r.f64();
+    final start = r.f64();
+    final end = r.f64();
+    if ((opts & 1) != 0) r.skip(24); // extrusion
+    final z = (opts & 2) != 0 ? r.f64() : 0.0;
+    return [x, y, z, radius, start, end];
+  }
+
+  _TextLike _readTextLike(_ByteReader r, int opts, double elevation) {
+    final x = r.f64();
+    final y = r.f64();
+    final height = r.f64();
+    final text = r.text();
+    final rotation = (opts & 1) != 0 ? r.f64() : 0.0;
+    final width = (opts & 2) != 0 ? r.f64() : 1.0;
+    final oblique = (opts & 4) != 0 ? r.f64() : 0.0;
+    final style = (opts & 8) != 0 ? r.u8() : 0;
+    final generation = (opts & 16) != 0 ? r.u8() : 0;
+    final hAlign = (opts & 32) != 0 ? r.u8() : 0;
+    var ax = x;
+    var ay = y;
+    if ((opts & 64) != 0) {
+      ax = r.f64();
+      ay = r.f64();
+    }
+    if ((opts & 128) != 0) r.skip(24); // extrusion
+    final vAlign = (opts & 256) != 0 ? r.u8() : 0;
+    return _TextLike(
+      values: [
+        x,
+        y,
+        height,
+        rotation,
+        width,
+        oblique,
+        hAlign.toDouble(),
+        vAlign.toDouble(),
+        generation.toDouble(),
+        ax,
+        ay,
+      ],
+      text: text,
+      styleHandle: style + 1,
+    );
+  }
+
+  _TextLike _readAttrib(_ByteReader r, int opts, double elevation) {
+    final x = r.f64();
+    final y = r.f64();
+    final height = r.f64();
+    final text = r.text();
+    final tag = r.text();
+    final flags = r.u8();
+    final rotation = (opts & 2) != 0 ? r.f64() : 0.0;
+    final width = (opts & 4) != 0 ? r.f64() : 1.0;
+    final oblique = (opts & 8) != 0 ? r.f64() : 0.0;
+    final style = (opts & 16) != 0 ? r.u8() : 0;
+    final generation = (opts & 32) != 0 ? r.u8() : 0;
+    final hAlign = (opts & 64) != 0 ? r.u8() : 0;
+    var ax = x;
+    var ay = y;
+    if ((opts & 128) != 0) {
+      ax = r.f64();
+      ay = r.f64();
+    }
+    if ((opts & 0x100) != 0) r.skip(24); // extrusion
+    final vAlign = (opts & 0x200) != 0 ? r.u8() : 0;
+    return _TextLike(
+      values: [
+        x,
+        y,
+        height,
+        rotation,
+        width,
+        oblique,
+        hAlign.toDouble(),
+        vAlign.toDouble(),
+        generation.toDouble(),
+        ax,
+        ay,
+      ],
+      text: text,
+      tag: tag,
+      flags: flags,
+      styleHandle: style + 1,
+    );
+  }
+
+  _TextLike _readAttdef(_ByteReader r, int opts, double elevation) {
+    final x = r.f64();
+    final y = r.f64();
+    final height = r.f64();
+    final text = r.text();
+    final prompt = r.text();
+    final tag = r.text();
+    final flags = r.u8();
+    final rotation = (opts & 2) != 0 ? r.f64() : 0.0;
+    final width = (opts & 4) != 0 ? r.f64() : 1.0;
+    final oblique = (opts & 8) != 0 ? r.f64() : 0.0;
+    final style = (opts & 16) != 0 ? r.u8() : 0;
+    final generation = (opts & 32) != 0 ? r.u8() : 0;
+    final hAlign = (opts & 64) != 0 ? r.u8() : 0;
+    var ax = x;
+    var ay = y;
+    if ((opts & 128) != 0) {
+      ax = r.f64();
+      ay = r.f64();
+    }
+    if ((opts & 0x100) != 0) r.skip(24); // extrusion
+    final vAlign = (opts & 0x200) != 0 ? r.u8() : 0;
+    return _TextLike(
+      values: [
+        x,
+        y,
+        height,
+        rotation,
+        width,
+        oblique,
+        hAlign.toDouble(),
+        vAlign.toDouble(),
+        generation.toDouble(),
+        ax,
+        ay,
+      ],
+      text: text,
+      tag: tag,
+      prompt: prompt,
+      flags: flags,
+      styleHandle: style + 1,
+    );
+  }
+
+  _Insert _readInsert(_ByteReader r, int opts, double elevation) {
+    final blockIndex = r.u16();
+    final x = r.f64();
+    final y = r.f64();
+    final sx = (opts & 1) != 0 ? r.f64() : 1.0;
+    final sy = (opts & 2) != 0 ? r.f64() : 1.0;
+    final rotation = (opts & 4) != 0 ? r.f64() : 0.0;
+    final sz = (opts & 8) != 0 ? r.f64() : 1.0;
+    final numCols = (opts & 16) != 0 ? r.u16() : 1;
+    final numRows = (opts & 32) != 0 ? r.u16() : 1;
+    final colSpacing = (opts & 64) != 0 ? r.f64() : 0.0;
+    final rowSpacing = (opts & 128) != 0 ? r.f64() : 0.0;
+    if ((opts & 256) != 0) r.skip(24); // extrusion
+    return _Insert(
+      values: [
+        x,
+        y,
+        elevation,
+        sx,
+        sy,
+        sz,
+        rotation,
+        numCols.toDouble(),
+        numRows.toDouble(),
+        colSpacing,
+        rowSpacing,
+      ],
+      blockIndex: blockIndex,
+      isArray: (opts & 0x1e0) != 0,
+    );
+  }
+
+  List<double> _readCorners(
+    _ByteReader r,
+    int opts,
+    double elevation, {
+    required bool threeD,
+  }) {
+    final corners = <double>[];
+    for (var i = 0; i < 4; i++) {
+      final x = r.f64();
+      final y = r.f64();
+      if (threeD) {
+        corners
+          ..add(x)
+          ..add(y)
+          ..add(elevation);
+      } else {
+        corners
+          ..add(x)
+          ..add(y);
+      }
+    }
+    if ((opts & 1) != 0) r.skip(24); // extrusion
+    if ((opts & 2) != 0) r.f64(); // explicit elevation
+    return corners;
+  }
+
+  List<double> _readShape(_ByteReader r, int opts) {
+    final x = r.f64();
+    final y = r.f64();
+    final scale = r.f64();
+    final shapeId = r.u8();
+    final rotation = (opts & 1) != 0 ? r.f64() : 0.0;
+    if ((opts & 2) != 0) r.u8(); // shape style index
+    final width = (opts & 4) != 0 ? r.f64() : 1.0;
+    final oblique = (opts & 8) != 0 ? r.f64() : 0.0;
+    return [x, y, scale, shapeId.toDouble(), rotation, width, oblique];
+  }
+
+  _Polyline _readPolyline(_ByteReader r, int opts) {
+    var flag = 0;
+    if ((opts & 1) != 0) flag = r.u8();
+    if ((opts & 2) != 0) r.f64(); // start width
+    if ((opts & 4) != 0) r.f64(); // end width
+    if ((opts & 8) != 0) r.skip(24); // extrusion
+    if ((opts & 16) != 0) r.u16(); // num_m_verts
+    if ((opts & 32) != 0) r.u16(); // num_n_verts
+    if ((opts & 0x100) != 0) r.u16(); // curve type
+    if ((opts & 0x8000) != 0) r.skip(r.remaining);
+    if ((flag & 64) != 0) {
+      return _Polyline(
+        values: [flag.toDouble()],
+        r13Type: _typePolylinePfaceR13,
+        name: 'POLYLINE_PFACE',
+      );
+    }
+    if ((flag & 16) != 0) {
+      return _Polyline(
+        values: [flag.toDouble()],
+        r13Type: _typePolylineMeshR13,
+        name: 'POLYLINE_MESH',
+      );
+    }
+    if ((flag & 8) != 0) {
+      return _Polyline(
+        values: [flag.toDouble()],
+        r13Type: _typePolyline3dR13,
+        name: 'POLYLINE_3D',
+      );
+    }
+    return _Polyline(
+      values: [flag.toDouble()],
+      r13Type: _typePolyline2dR13,
+      name: 'POLYLINE_2D',
+    );
+  }
+
+  _Vertex _readVertex(_ByteReader r, int opts, double elevation) {
+    final x = r.f64();
+    final y = r.f64();
+    final startWidth = (opts & 1) != 0 ? r.f64() : 0.0;
+    final endWidth = (opts & 2) != 0 ? r.f64() : 0.0;
+    final bulge = (opts & 4) != 0 ? r.f64() : 0.0;
+    final flag = (opts & 8) != 0 ? r.u8() : 0;
+    final tangent = (opts & 16) != 0 ? r.f64() : 0.0;
+    if ((flag & 128) != 0) {
+      return _Vertex(
+        values: [
+          flag.toDouble(),
+          x,
+          y,
+          elevation,
+          startWidth,
+          endWidth,
+          bulge,
+          tangent,
+        ],
+        r13Type: _typeVertexPfaceR13,
+        name: 'VERTEX_PFACE',
+      );
+    }
+    if ((flag & 64) != 0) {
+      return _Vertex(
+        values: [
+          flag.toDouble(),
+          x,
+          y,
+          elevation,
+          startWidth,
+          endWidth,
+          bulge,
+          tangent,
+        ],
+        r13Type: _typeVertexMeshR13,
+        name: 'VERTEX_MESH',
+      );
+    }
+    if ((flag & 32) != 0) {
+      return _Vertex(
+        values: [
+          flag.toDouble(),
+          x,
+          y,
+          elevation,
+          startWidth,
+          endWidth,
+          bulge,
+          tangent,
+        ],
+        r13Type: _typeVertex3dR13,
+        name: 'VERTEX_3D',
+      );
+    }
+    return _Vertex(
+      values: [
+        flag.toDouble(),
+        x,
+        y,
+        elevation,
+        startWidth,
+        endWidth,
+        bulge,
+        tangent,
+      ],
+      r13Type: _typeVertex2dR13,
+      name: 'VERTEX_2D',
+    );
+  }
+
+  List<double> _read3dFace(_ByteReader r, int flag) {
+    final values = <double>[];
+    if ((flag & 4) != 0) {
+      for (var i = 0; i < 4; i++) {
+        values
+          ..add(r.f64())
+          ..add(r.f64())
+          ..add(0);
+      }
+    } else {
+      for (var i = 0; i < 4; i++) {
+        values
+          ..add(r.f64())
+          ..add(r.f64())
+          ..add(r.f64());
+      }
+    }
+    if (r.remaining >= 2) r.u16(); // invisible edge flags
+    return values;
+  }
+
+  List<double> _readViewport(_ByteReader r) {
+    final x = r.f64();
+    final y = r.f64();
+    final z = r.f64();
+    final width = r.f64();
+    final height = r.f64();
+    final id = r.u16();
+    return [x, y, z, width, height, id.toDouble()];
+  }
+
+  _Dimension _readDimension(_ByteReader r, int opts) {
+    final blockIndex = r.u16();
+    final defX = r.f64();
+    final defY = r.f64();
+    r.f64(); // def_pt.z
+    final tx = r.f64();
+    final ty = r.f64();
+    if ((opts & 1) != 0) r.skip(16); // clone insertion point
+    final flag = (opts & 2) != 0 ? r.u8() : 0;
+    final userText = (opts & 4) != 0 ? r.text() : '';
+    final family = flag & 7;
+    final points = <double>[];
+    void add(double x, double y) {
+      points
+        ..add(x)
+        ..add(y);
+    }
+
+    void read3(void Function(double x, double y) add) {
+      final x = r.f64();
+      final y = r.f64();
+      r.f64(); // z
+      add(x, y);
+    }
+
+    switch (family) {
+      case 1: // aligned
+      case 0: // linear
+        if ((opts & 8) != 0) read3(add);
+        if ((opts & 16) != 0) read3(add);
+        add(defX, defY);
+        if (family == 0 && (opts & 0x200) != 0) r.f64(); // oblique
+        if ((opts & 0x100) != 0) r.f64(); // dimension rotation / oblique
+        if ((opts & 0x400) != 0) r.f64(); // text rotation
+      case 2: // two-line angular
+        if ((opts & 8) != 0) read3(add); // xline1start
+        if ((opts & 16) != 0) read3(add); // xline1end
+        if ((opts & 32) != 0) read3(add); // xline2start
+        add(defX, defY);
+        if ((opts & 64) != 0) r.skip(16); // xline2end
+        if ((opts & 0x400) != 0) r.f64(); // text rotation
+      case 5: // three-point angular
+        if ((opts & 8) != 0) read3(add); // xline1
+        if ((opts & 16) != 0) read3(add); // xline2
+        add(defX, defY);
+        if ((opts & 32) != 0) read3(add); // center
+        if ((opts & 64) != 0) r.skip(16); // xline2end
+        if ((opts & 0x400) != 0) r.f64(); // text rotation
+      case 3: // diameter
+        if ((opts & 32) != 0) read3(add); // first arc point
+        add(defX, defY);
+        if ((opts & 128) != 0) r.f64(); // leader length
+        if ((opts & 0x400) != 0) r.f64(); // text rotation
+      case 4: // radius
+        add(defX, defY);
+        if ((opts & 32) != 0) read3(add); // first arc point
+        if ((opts & 128) != 0) r.f64(); // leader length
+        if ((opts & 0x400) != 0) r.f64(); // text rotation
+      case 6: // ordinate
+        add(defX, defY);
+        if ((opts & 8) != 0) read3(add); // feature location
+        if ((opts & 16) != 0) read3(add); // leader end
+        if ((opts & 0x400) != 0) r.f64(); // text rotation
+      default:
+        throw const _SkipEntity();
+    }
+    if ((opts & 0x4000) != 0) r.skip(24); // extrusion
+    if ((opts & 0x8000) != 0) r.u16(); // dimstyle index
+
+    final (r13Type, name) = switch (family) {
+      0 => (_typeDimLinearR13, 'DIMENSION_LINEAR'),
+      1 => (_typeDimAlignedR13, 'DIMENSION_ALIGNED'),
+      2 => (_typeDimAng2lnR13, 'DIMENSION_ANG2LN'),
+      3 => (_typeDimDiameterR13, 'DIMENSION_DIAMETER'),
+      4 => (_typeDimRadiusR13, 'DIMENSION_RADIUS'),
+      5 => (_typeDimAng3ptR13, 'DIMENSION_ANG3PT'),
+      _ => (_typeDimOrdinateR13, 'DIMENSION_ORDINATE'),
+    };
+    return _Dimension(
+      values: [
+        tx,
+        ty,
+        0, // act_measurement is not stored pre-R13
+        family.toDouble(),
+        0,
+        0,
+        1,
+        1,
+        1,
+        0,
+        (points.length / 2).toDouble(),
+        ...points,
+      ],
+      blockIndex: blockIndex,
+      userText: userText,
+      r13Type: r13Type,
+      name: name,
+    );
+  }
+
+  _BlockName? _readBlock(_ByteReader r, int opts) {
+    final x = r.f64();
+    final y = r.f64();
+    if ((opts & 2) != 0) r.text(); // xref path name
+    final name = (opts & 4) != 0 ? r.text() : '';
+    return _BlockName(name: name, baseX: x, baseY: y);
+  }
+
+  int _u16(int at) => _data[at] | (_data[at + 1] << 8);
+}
+
+final class _ByteReader {
+  _ByteReader(this._data, this.position, this.limit);
+
+  final Uint8List _data;
+  int position;
+  final int limit;
+
+  int get remaining => limit - position;
+
+  int u8() {
+    _check(1);
+    return _data[position++];
+  }
+
+  int u16() {
+    _check(2);
+    final value = _data[position] | (_data[position + 1] << 8);
+    position += 2;
+    return value;
+  }
+
+  double f64() {
+    _check(8);
+    final value = ByteData.sublistView(
+      _data,
+      position,
+      position + 8,
+    ).getFloat64(0, Endian.little);
+    position += 8;
+    return value;
+  }
+
+  void skip(int count) {
+    _check(count);
+    position += count;
+  }
+
+  String text() {
+    final length = u16();
+    _check(length);
+    final value = latin1.decode(
+      _data.sublist(position, position + length),
+      allowInvalid: true,
+    );
+    position += length;
+    return value;
+  }
+
+  void _check(int count) {
+    if (count < 0 || position + count > limit) {
+      throw const _SkipEntity();
+    }
+  }
+}
+
+final class _TextLike {
+  const _TextLike({
+    required this.values,
+    required this.text,
+    this.tag = '',
+    this.prompt = '',
+    this.flags = 0,
+    this.styleHandle = 0,
+  });
+
+  final List<double> values;
+  final String text;
+  final String tag;
+  final String prompt;
+  final int flags;
+  final int styleHandle;
+}
+
+final class _Insert {
+  const _Insert({
+    required this.values,
+    required this.blockIndex,
+    required this.isArray,
+  });
+
+  final List<double> values;
+  final int blockIndex;
+  final bool isArray;
+}
+
+final class _Polyline {
+  const _Polyline({
+    required this.values,
+    required this.r13Type,
+    required this.name,
+  });
+
+  final List<double> values;
+  final int r13Type;
+  final String name;
+}
+
+final class _Vertex {
+  const _Vertex({
+    required this.values,
+    required this.r13Type,
+    required this.name,
+  });
+
+  final List<double> values;
+  final int r13Type;
+  final String name;
+}
+
+final class _Dimension {
+  const _Dimension({
+    required this.values,
+    required this.blockIndex,
+    required this.userText,
+    required this.r13Type,
+    required this.name,
+  });
+
+  final List<double> values;
+  final int blockIndex;
+  final String userText;
+  final int r13Type;
+  final String name;
+}
+
+final class _BlockName {
+  const _BlockName({
+    required this.name,
+    required this.baseX,
+    required this.baseY,
+  });
+
+  final String name;
+  final double baseX;
+  final double baseY;
+}
+
+final class _SkipEntity implements Exception {
+  const _SkipEntity();
+}

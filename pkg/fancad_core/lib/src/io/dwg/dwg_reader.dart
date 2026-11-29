@@ -7,6 +7,8 @@ import 'package:meta/meta.dart';
 
 import 'aci_palette.dart';
 import 'bit_reader.dart';
+import 'legacy/r11_header.dart';
+import 'legacy/r11_reader.dart';
 import 'model.dart';
 import 'r2004_container.dart';
 import 'r2007_container.dart';
@@ -29,6 +31,10 @@ part 'reader/objects.dart';
 /// R2004/R2010+ the page and section maps, and R2007 its RS/LZ77 layout. On
 /// top of that it walks the object map, decodes common entity data, tables and
 /// the supported entity types into a [DwgDrawing].
+///
+/// R11/R12 (`AC1009`) predates that layout. Those files are handed to the
+/// separate flat-stream decoder in `legacy/r11_reader.dart`, which fills the
+/// same [DwgDrawing] so the document mapper and R2000 writer stay unchanged.
 final class DwgReader {
   DwgReader._();
 
@@ -254,11 +260,12 @@ final class DwgReader {
   static DwgDrawing readFile(String path) =>
       readBytes(File(path).readAsBytesSync());
 
-  /// True when the bytes start with an R13-R2018 version code.
+  /// True when the bytes start with a supported DWG version code.
   static bool supportsBytes(Uint8List data) {
     if (data.length < 6) return false;
     final magic = String.fromCharCodes(data.sublist(0, 6));
-    return magic == 'AC1012' ||
+    return magic == 'AC1009' ||
+        magic == 'AC1012' ||
         magic == 'AC1014' ||
         magic == 'AC1015' ||
         magic == 'AC1018' ||
@@ -283,6 +290,9 @@ final class DwgReader {
   }
 
   static DwgDrawing readBytes(Uint8List data) {
+    // Pre-R13 files use a flat entity stream and fixed tables, not the R13+
+    // section/object-map layout, so they take a separate decoder.
+    if (R11Header.supports(data)) return R11Reader.read(data);
     final reader = DwgReader._().._load(data);
     return reader._read();
   }

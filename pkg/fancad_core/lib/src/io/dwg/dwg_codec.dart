@@ -8,7 +8,7 @@ import 'writer/cad_document_writer.dart';
 
 /// Reads and writes DWG without any replaceable backend.
 ///
-/// The reader supports R13-R2018. The writer emits R2000 and reports whether a
+/// The reader supports R11-R2018. The writer emits R2000 and reports whether a
 /// document is representable, so `DrawingFileService` can choose DXF instead.
 final class DwgCodec {
   const DwgCodec();
@@ -27,11 +27,16 @@ final class DwgCodec {
     final drawing = DwgReader.readFile(path);
     final document = dwgToDocument(drawing);
     watch.stop();
+    final legacy = drawing.version < 13;
     final diagnostics = <String>[
       if (drawing.entities.length < drawing.objectCount)
         'The Dart reader skipped objects it does not decode yet '
             '(${drawing.entities.length} of ${drawing.objectCount}).',
-      'The Dart backend reads R13-R2018 fixed types and most class types.',
+      legacy
+          ? 'The Dart backend reads R11/R12 (AC1009) drawings and saves them '
+                'as R2000.'
+          : 'The Dart backend reads R13-R2018 fixed types and most class '
+                'types.',
     ];
     return OpenedDrawing(
       document: document,
