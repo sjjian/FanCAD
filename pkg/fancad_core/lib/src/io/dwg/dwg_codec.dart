@@ -33,8 +33,7 @@ final class DwgCodec {
         'The Dart reader skipped objects it does not decode yet '
             '(${drawing.entities.length} of ${drawing.objectCount}).',
       legacy
-          ? 'The Dart backend reads R10/R11/R12 drawings and saves them '
-                'as R2000.'
+          ? 'The Dart backend reads R9-R12 drawings and saves them as R2000.'
           : 'The Dart backend reads R13-R2018 fixed types and most class '
                 'types.',
     ];

@@ -427,11 +427,14 @@ final class R11Reader {
     if ((flag & 2) != 0) {
       ltypeIndex = _header.version >= 11 ? r.u16() : r.u8();
     }
+    // Before R10 the common elevation applies to every entity type; R10 and
+    // later moved it into the 3D point fields of these four.
     final skipElevation =
-        fixedType == _typeLine ||
-        fixedType == _typePoint ||
-        fixedType == _type3dFace ||
-        fixedType == _type3dLine;
+        _header.version >= 10 &&
+        (fixedType == _typeLine ||
+            fixedType == _typePoint ||
+            fixedType == _type3dFace ||
+            fixedType == _type3dLine);
     if ((flag & 4) != 0 && !skipElevation) elevation = r.f64();
     if ((flag & 8) != 0) r.f64(); // thickness
     if ((flag & 32) != 0) r.skip(r.u8()); // embedded handle
@@ -458,7 +461,7 @@ final class R11Reader {
       case _type3dLine:
         typeCode = _typeLineR13;
         typeName = '3DLINE';
-        values = _read3dLine(r, flag);
+        values = _read3dLine(r, flag, opts);
       case _typePoint:
         typeCode = _typePointR13;
         typeName = 'POINT';
@@ -528,7 +531,7 @@ final class R11Reader {
       case _type3dFace:
         typeCode = _type3dFaceR13;
         typeName = '3DFACE';
-        values = _read3dFace(r, flag);
+        values = _read3dFace(r, flag, opts);
       case _typeViewport:
         typeCode = _typeViewportR13;
         typeName = 'VIEWPORT';
@@ -566,31 +569,36 @@ final class R11Reader {
   }
 
   List<double> _readLine(_ByteReader r, int flag) {
-    if ((flag & 4) == 0) {
-      final x1 = r.f64(), y1 = r.f64(), z1 = r.f64();
-      final x2 = r.f64(), y2 = r.f64(), z2 = r.f64();
-      return [x1, y1, z1, x2, y2, z2];
+    // R9 and older store both endpoints as plain 2D points.
+    if (_header.version < 10 || (flag & 4) != 0) {
+      final x1 = r.f64(), y1 = r.f64();
+      final x2 = r.f64(), y2 = r.f64();
+      return [x1, y1, 0, x2, y2, 0];
     }
-    final x1 = r.f64(), y1 = r.f64();
-    final x2 = r.f64(), y2 = r.f64();
-    return [x1, y1, 0, x2, y2, 0];
+    final x1 = r.f64(), y1 = r.f64(), z1 = r.f64();
+    final x2 = r.f64(), y2 = r.f64(), z2 = r.f64();
+    return [x1, y1, z1, x2, y2, z2];
   }
 
-  List<double> _read3dLine(_ByteReader r, int flag) {
-    if ((flag & 4) == 0) {
-      final x1 = r.f64(), y1 = r.f64(), z1 = r.f64();
-      final x2 = r.f64(), y2 = r.f64(), z2 = r.f64();
+  List<double> _read3dLine(_ByteReader r, int flag, int opts) {
+    // R9 selects each endpoint's Z with an opts bit; R10+ uses the elevation
+    // flag for the pair.
+    if (_header.version < 10) {
+      final x1 = r.f64(), y1 = r.f64();
+      final z1 = (opts & 1) != 0 ? r.f64() : 0.0;
+      final x2 = r.f64(), y2 = r.f64();
+      final z2 = (opts & 2) != 0 ? r.f64() : 0.0;
       return [x1, y1, z1, x2, y2, z2];
     }
-    final x1 = r.f64(), y1 = r.f64();
-    final x2 = r.f64(), y2 = r.f64();
-    return [x1, y1, 0, x2, y2, 0];
+    return _readLine(r, flag);
   }
 
   List<double> _readPoint(_ByteReader r, int flag, int opts, double elevation) {
     final x = r.f64();
     final y = r.f64();
-    final z = (flag & 4) == 0 ? r.f64() : elevation;
+    // The Z field only exists from R10, and only when the common elevation
+    // flag is clear.
+    final z = _header.version >= 10 && (flag & 4) == 0 ? r.f64() : elevation;
     if ((opts & 1) != 0) r.skip(24); // extrusion
     final angle = (opts & 2) != 0 ? r.f64() : 0.0;
     return [x, y, z, angle];
@@ -920,9 +928,17 @@ final class R11Reader {
     );
   }
 
-  List<double> _read3dFace(_ByteReader r, int flag) {
+  List<double> _read3dFace(_ByteReader r, int flag, int opts) {
     final values = <double>[];
-    if ((flag & 4) != 0) {
+    if (_header.version < 10) {
+      // R9 picks each corner's Z with its own opts bit.
+      for (var i = 0; i < 4; i++) {
+        values
+          ..add(r.f64())
+          ..add(r.f64())
+          ..add((opts & (1 << i)) != 0 ? r.f64() : 0.0);
+      }
+    } else if ((flag & 4) != 0) {
       for (var i = 0; i < 4; i++) {
         values
           ..add(r.f64())
@@ -955,7 +971,8 @@ final class R11Reader {
     final blockIndex = r.u16();
     final defX = r.f64();
     final defY = r.f64();
-    r.f64(); // def_pt.z
+    // R9 and older store the definition point as 2RD.
+    if (_header.version >= 10) r.f64(); // def_pt.z
     final tx = r.f64();
     final ty = r.f64();
     if ((opts & 1) != 0) r.skip(16); // clone insertion point
@@ -972,7 +989,7 @@ final class R11Reader {
     void read3(void Function(double x, double y) add) {
       final x = r.f64();
       final y = r.f64();
-      r.f64(); // z
+      if (_header.version >= 10) r.f64(); // z
       add(x, y);
     }
 
