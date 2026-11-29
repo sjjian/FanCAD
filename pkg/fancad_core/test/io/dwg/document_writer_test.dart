@@ -634,6 +634,115 @@ void main() {
       expect(reopened.dictionaryVars['HIDETEXT']!.value, '1');
     });
 
+    test('writes materials', () {
+      final document = drawing();
+      document.addEntity(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+      );
+      document.putMaterial(
+        const CadMaterialDef(
+          name: 'Brass',
+          description: 'Brass',
+          ambientColor: CadMaterialColor(flag: 1, factor: 0.5, rgb: 0x00ff00),
+          diffuseColor: CadMaterialColor(flag: 1, factor: 0.8, rgb: 0x123456),
+          specularMap: CadMaterialMap(
+            blendFactor: 0.25,
+            projection: 3,
+            tiling: 2,
+            autoTransform: 2,
+            source: 1,
+            filename: 'spec.png',
+          ),
+          refractionMap: CadMaterialMap(
+            source: 2,
+            texture: CadMaterialTexture(
+              mode: 2,
+              genProcType: 3,
+              realValue: 0.75,
+            ),
+          ),
+          specularGlossFactor: 0.7,
+          opacityPercent: 0.9,
+          refractionIndex: 1.5,
+        ),
+      );
+
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final reopened = dwgToDocument(parsed);
+      final material = reopened.materials['Brass'];
+      expect(material, isNotNull);
+      expect(material!.description, 'Brass');
+      expect(material.ambientColor.flag, 1);
+      expect(material.ambientColor.factor, 0.5);
+      expect(material.ambientColor.rgb, 0x00ff00);
+      expect(material.diffuseColor.rgb, 0x123456);
+      expect(material.specularMap.blendFactor, 0.25);
+      expect(material.specularMap.projection, 3);
+      expect(material.specularMap.filename, 'spec.png');
+      expect(material.refractionMap.source, 2);
+      expect(material.refractionMap.texture!.genProcType, 3);
+      expect(material.refractionMap.texture!.realValue, 0.75);
+      expect(material.specularGlossFactor, 0.7);
+      expect(material.opacityPercent, 0.9);
+      expect(material.refractionIndex, 1.5);
+      expect(
+        material.diffuseMap.transformMatrix,
+        CadMaterialMap.identityMatrix,
+      );
+    });
+
+    test('writes visual styles', () {
+      final document = drawing();
+      document.addEntity(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+      );
+      document.putVisualStyle(
+        const CadVisualStyle(
+          name: '2dWireframe',
+          description: '2d Wireframe',
+          styleType: 3,
+          faceLightingModel: 2,
+          faceLightingQuality: 1,
+          faceColorMode: 1,
+          faceOpacity: 1,
+          faceSpecular: 5,
+          faceMonoColor: CadColor.indexed(7),
+          faceModifier: 2,
+          edgeModel: 1,
+          edgeStyle: 1,
+          edgeObscuredColor: CadColor.indexed(257),
+          edgeObscuredLineType: 1,
+          edgeModifier: 8,
+          edgeWidth: 1,
+          edgeOverhang: 6,
+          edgeJitter: 2,
+          edgeSilhouetteWidth: 5,
+          edgeHaloGap: 0,
+          displaySettings: 13,
+          displayBrightness: 0,
+          displayShadowType: 0,
+          internalOnly: true,
+        ),
+      );
+
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final reopened = dwgToDocument(parsed);
+      final style = reopened.visualStyles['2dWireframe'];
+      expect(style, isNotNull);
+      expect(style!.description, '2d Wireframe');
+      expect(style.styleType, 3);
+      expect(style.faceSpecular, 5);
+      expect(style.faceMonoColor.value, 7);
+      expect(style.edgeObscuredColor.value, 257);
+      expect(style.edgeObscuredLineType, 1);
+      expect(style.edgeWidth, 1);
+      expect(style.edgeOverhang, 6);
+      expect(style.displaySettings, 13);
+      expect(style.internalOnly, isTrue);
+    });
+
     test('writes multiline leader styles', () {
       final document = drawing();
       document.addEntity(

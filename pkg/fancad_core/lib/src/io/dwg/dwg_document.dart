@@ -1187,6 +1187,7 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
   final plotSettingsNames = _dictionaryNames(drawing, 'PLOTSETTINGS');
   final dictionaryVarNames = _dictionaryNames(drawing, 'DICTIONARYVAR');
   final mleaderStyleNames = _dictionaryNames(drawing, 'MLEADERSTYLE');
+  final visualStyleNames = _dictionaryNames(drawing, 'VISUALSTYLE');
 
   for (final object in drawing.otherObjects.values) {
     switch (object.typeName) {
@@ -1294,6 +1295,137 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
             isChanged: boolean('is_changed'),
             isAnnotative: boolean('is_annotative'),
             breakSize: number('break_size'),
+          ),
+        );
+      case 'VISUALSTYLE':
+        final name = visualStyleNames[object.handle];
+        if (name == null || name.isEmpty) continue;
+        final values = object.values;
+        int integer(String key) => (values[key] as num?)?.toInt() ?? 0;
+        double number(String key) => (values[key] as num?)?.toDouble() ?? 0;
+        bool boolean(String key) => (values[key] as num?)?.toInt() == 1;
+        document.putVisualStyle(
+          CadVisualStyle(
+            name: name,
+            description: values['description'] as String? ?? '',
+            styleType: integer('style_type'),
+            faceLightingModel: integer('face_lighting_model'),
+            faceLightingQuality: integer('face_lighting_quality'),
+            faceColorMode: integer('face_color_mode'),
+            faceOpacity: number('face_opacity'),
+            faceSpecular: number('face_specular'),
+            faceMonoColor: _objectColor(values['face_mono_color']),
+            faceModifier: integer('face_modifier'),
+            edgeModel: integer('edge_model'),
+            edgeStyle: integer('edge_style'),
+            edgeIntersectionColor: _objectColor(
+              values['edge_intersection_color'],
+            ),
+            edgeObscuredColor: _objectColor(values['edge_obscured_color']),
+            edgeObscuredLineType: integer('edge_obscured_ltype'),
+            edgeCreaseAngle: number('edge_crease_angle'),
+            edgeModifier: integer('edge_modifier'),
+            edgeColor: _objectColor(values['edge_color']),
+            edgeOpacity: number('edge_opacity'),
+            edgeWidth: integer('edge_width'),
+            edgeOverhang: integer('edge_overhang'),
+            edgeJitter: integer('edge_jitter'),
+            edgeSilhouetteColor: _objectColor(values['edge_silhouette_color']),
+            edgeSilhouetteWidth: integer('edge_silhouette_width'),
+            edgeHaloGap: integer('edge_halo_gap'),
+            edgeIsolines: integer('edge_isolines'),
+            edgeDoHidePrecision: boolean('edge_do_hide_precision'),
+            edgeStyleApply: integer('edge_style_apply'),
+            edgeIntersectionLineType: integer('edge_intersection_ltype'),
+            displaySettings: integer('display_settings'),
+            displayBrightness: integer('display_brightness_bl'),
+            displayShadowType: integer('display_shadow_type'),
+            internalOnly: boolean('internal_only'),
+          ),
+        );
+      case 'MATERIAL':
+        final name = object.values['name'];
+        if (name is! String || name.isEmpty) continue;
+        final values = object.values;
+        int integer(String key) => (values[key] as num?)?.toInt() ?? 0;
+        double number(String key, [double fallback = 0]) =>
+            (values[key] as num?)?.toDouble() ?? fallback;
+        CadMaterialColor color(String prefix) => CadMaterialColor(
+          flag: integer('$prefix.flag'),
+          factor: number('$prefix.factor', 1),
+          rgb: integer('$prefix.rgb'),
+        );
+        CadMaterialTexture texture(String prefix, [String name = '']) {
+          final children = <CadMaterialTexture>[];
+          var index = 0;
+          while (values.containsKey(
+            '$prefix.gentextures[$index].genprocname',
+          )) {
+            final child = '$prefix.gentextures[$index]';
+            children.add(
+              texture(child, values['$child.genprocname'] as String? ?? ''),
+            );
+            index++;
+          }
+          return CadMaterialTexture(
+            name: name,
+            mode: integer('$prefix.texturemode'),
+            color1: color('$prefix.color1'),
+            color2: color('$prefix.color2'),
+            genProcType: integer('$prefix.genproctype'),
+            boolValue: (values['$prefix.genprocvalbool'] as num?)?.toInt() == 1,
+            intValue: integer('$prefix.genprocvalint'),
+            realValue: number('$prefix.genprocvalreal'),
+            colorValue: _objectColor(values['$prefix.genprocvalcolor']),
+            textValue: values['$prefix.genprocvaltext'] as String? ?? '',
+            children: children,
+            tableEnd: (values['$prefix.genproctableend'] as num?)?.toInt() == 1,
+          );
+        }
+
+        CadMaterialMap map(String prefix) {
+          final raw = values['$prefix.transmatrix'];
+          final matrix = <double>[...CadMaterialMap.identityMatrix];
+          if (raw is List) {
+            for (var i = 0; i < 16 && i < raw.length; i++) {
+              matrix[i] = (raw[i] as num?)?.toDouble() ?? matrix[i];
+            }
+          }
+          final source = integer('$prefix.source');
+          return CadMaterialMap(
+            blendFactor: number('$prefix.blendfactor', 1),
+            projection: number('$prefix.projection', 2).toInt(),
+            tiling: number('$prefix.tiling', 1).toInt(),
+            autoTransform: number('$prefix.autotransform', 1).toInt(),
+            transformMatrix: matrix,
+            source: source,
+            filename: values['$prefix.filename'] as String? ?? '',
+            texture: source == 2 ? texture(prefix) : null,
+          );
+        }
+
+        document.putMaterial(
+          CadMaterialDef(
+            name: name,
+            description: values['description'] as String? ?? '',
+            ambientColor: color('ambient_color'),
+            diffuseColor: color('diffuse_color'),
+            specularColor: color('specular_color'),
+            diffuseMap: map('diffusemap'),
+            specularMap: map('specularmap'),
+            reflectionMap: map('reflectionmap'),
+            opacityMap: map('opacitymap'),
+            bumpMap: map('bumpmap'),
+            refractionMap: map('refractionmap'),
+            specularGlossFactor: number('specular_gloss_factor', 0.5),
+            opacityPercent: number('opacity_percent', 1),
+            refractionIndex: number('refraction_index', 1),
+            translucence: number('translucence'),
+            selfIllumination: number('self_illumination'),
+            reflectivity: number('reflectivity'),
+            illuminationModel: integer('illumination_model'),
+            channelFlags: integer('channel_flags'),
+            mode: integer('mode'),
           ),
         );
       case 'SCALE':
@@ -1460,7 +1592,8 @@ CadColor _objectColor(Object? raw) {
 CadColor _indexedColor(int index) => switch (index) {
   0 => const CadColor.byBlock(),
   256 => const CadColor.byLayer(),
-  _ => CadColor.indexed(index.clamp(1, 255)),
+  _ when index < 0 => const CadColor.byBlock(),
+  _ => CadColor.indexed(index),
 };
 
 /// A point just inside a hatch boundary ring, used for nesting tests.

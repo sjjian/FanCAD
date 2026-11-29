@@ -15,12 +15,14 @@ import 'r2000_group.dart';
 import 'r2000_layer.dart';
 import 'r2000_layout.dart';
 import 'r2000_ltype.dart';
+import 'r2000_material.dart';
 import 'r2000_mleaderstyle.dart';
 import 'r2000_mlinestyle.dart';
 import 'r2000_object.dart';
 import 'r2000_plotsettings.dart';
 import 'r2000_scale.dart';
 import 'r2000_style.dart';
+import 'r2000_visualstyle.dart';
 import 'r2000_writer.dart';
 import 'template_layout.dart';
 
@@ -648,6 +650,8 @@ final class R2000Appender {
     int? scaleDictionary,
     int? variableDictionary,
     int? mleaderStyleDictionary,
+    int? visualStyleDictionary,
+    int? materialDictionary,
     Map<String, CadGroup> groups = const {},
     Map<String, MlineStyleDef> mlineStyles = const {},
     Map<String, int> templateMlineStyles = const {},
@@ -655,6 +659,8 @@ final class R2000Appender {
     Map<String, CadScale> scales = const {},
     Map<String, CadDictionaryVar> dictionaryVars = const {},
     Map<String, MLeaderStyleDef> mleaderStyles = const {},
+    Map<String, CadVisualStyle> visualStyles = const {},
+    Map<String, CadMaterialDef> materials = const {},
     Map<String, int> templateRootItems = const {},
     String? layer,
     Map<String, int> layerColors = const {},
@@ -753,19 +759,25 @@ final class R2000Appender {
     var scaleClass = 0;
     var dictionaryVarClass = 0;
     var mleaderStyleClass = 0;
+    var visualStyleClass = 0;
+    var materialClass = 0;
     Uint8List? newClasses;
     var newClassesSize = 0;
     final hasPlotSettings = plotSettings.isNotEmpty;
     final hasScales = scales.isNotEmpty;
     final hasDictionaryVars = dictionaryVars.isNotEmpty;
     final hasMleaderStyles = mleaderStyles.isNotEmpty;
+    final hasVisualStyles = visualStyles.isNotEmpty;
+    final hasMaterials = materials.isNotEmpty;
     if (imagePaths.isNotEmpty ||
         hasMleader ||
         hasWipeout ||
         hasPlotSettings ||
         hasScales ||
         hasDictionaryVars ||
-        hasMleaderStyles) {
+        hasMleaderStyles ||
+        hasVisualStyles ||
+        hasMaterials) {
       final section = layout.sections.firstWhere(
         (entry) => entry.number == 1,
         orElse: () => const R2000SectionRef(number: 1, address: 0, size: 0),
@@ -780,6 +792,8 @@ final class R2000Appender {
       scaleClass = table.numberNamed('SCALE') ?? 0;
       dictionaryVarClass = table.numberNamed('DICTIONARYVAR') ?? 0;
       mleaderStyleClass = table.numberNamed('MLEADERSTYLE') ?? 0;
+      visualStyleClass = table.numberNamed('VISUALSTYLE') ?? 0;
+      materialClass = table.numberNamed('MATERIAL') ?? 0;
       // Only consume class numbers for classes that are actually emitted.
       // R2000 class numbering must stay dense from 500: the reference decoder derives the
       // expected count from the highest class number.
@@ -875,6 +889,30 @@ final class R2000Appender {
             appName: 'ACDB_MLEADERSTYLE_CLASS',
             cppName: 'AcDbMLeaderStyle',
             dxfName: 'MLEADERSTYLE',
+            itemClassId: 499,
+          ),
+        );
+      }
+      if (hasVisualStyles && visualStyleClass == 0) {
+        visualStyleClass = nextClass++;
+        additions.add(
+          R2000ClassDef(
+            number: visualStyleClass,
+            appName: 'ObjectDBX Classes',
+            cppName: 'AcDbVisualStyle',
+            dxfName: 'VISUALSTYLE',
+            itemClassId: 499,
+          ),
+        );
+      }
+      if (hasMaterials && materialClass == 0) {
+        materialClass = nextClass++;
+        additions.add(
+          R2000ClassDef(
+            number: materialClass,
+            appName: 'ObjectDBX Classes',
+            cppName: 'AcDbMaterial',
+            dxfName: 'MATERIAL',
             itemClassId: 499,
           ),
         );
@@ -1608,6 +1646,86 @@ final class R2000Appender {
       appendedHandles.add(dictionary);
     }
 
+    final visualStyleHandles = <String, int>{};
+    if (visualStyleClass != 0 && visualStyles.isNotEmpty) {
+      final dictionary = visualStyleDictionary ?? nextHandle++;
+      if (visualStyleDictionary == null) {
+        newDictionaryHandles.add(dictionary);
+      }
+      if (rootItems['ACAD_VISUALSTYLE'] != dictionary) {
+        rootItems['ACAD_VISUALSTYLE'] = dictionary;
+        rootItemsChanged = true;
+      }
+      for (final style in visualStyles.values) {
+        final handle = nextHandle++;
+        visualStyleHandles[style.name] = handle;
+        appended.add(
+          encodeVisualStyleObject(
+            type: visualStyleClass,
+            handle: handle,
+            owner: dictionary,
+            reactor: dictionary,
+            style: style,
+          ),
+        );
+        appendedHandles.add(handle);
+      }
+      final encoded = encodeDictionary(
+        handle: dictionary,
+        owner: rootDictionary ?? 0,
+        reactor: rootDictionary ?? 0,
+        items: {
+          for (final entry in visualStyles.values)
+            entry.name: visualStyleHandles[entry.name]!,
+        },
+      );
+      if (visualStyleDictionary != null) {
+        replacements[visualStyleDictionary] = encoded;
+      }
+      appended.add(encoded);
+      appendedHandles.add(dictionary);
+    }
+
+    final materialHandles = <String, int>{};
+    if (materialClass != 0 && materials.isNotEmpty) {
+      final dictionary = materialDictionary ?? nextHandle++;
+      if (materialDictionary == null) {
+        newDictionaryHandles.add(dictionary);
+      }
+      if (rootItems['ACAD_MATERIAL'] != dictionary) {
+        rootItems['ACAD_MATERIAL'] = dictionary;
+        rootItemsChanged = true;
+      }
+      for (final material in materials.values) {
+        final handle = nextHandle++;
+        materialHandles[material.name] = handle;
+        appended.add(
+          encodeMaterialObject(
+            type: materialClass,
+            handle: handle,
+            owner: dictionary,
+            reactor: dictionary,
+            material: material,
+          ),
+        );
+        appendedHandles.add(handle);
+      }
+      final encoded = encodeDictionary(
+        handle: dictionary,
+        owner: rootDictionary ?? 0,
+        reactor: rootDictionary ?? 0,
+        items: {
+          for (final entry in materials.values)
+            entry.name: materialHandles[entry.name]!,
+        },
+      );
+      if (materialDictionary != null) {
+        replacements[materialDictionary] = encoded;
+      }
+      appended.add(encoded);
+      appendedHandles.add(dictionary);
+    }
+
     if (rootItemsChanged && rootDictionary != null) {
       final encoded = encodeDictionary(
         handle: rootDictionary,
@@ -1841,6 +1959,12 @@ final class R2000Appender {
         addEntry(handle, offsetOf(handle));
       }
       for (final handle in mleaderStyleHandles.values) {
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final handle in visualStyleHandles.values) {
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final handle in materialHandles.values) {
         addEntry(handle, offsetOf(handle));
       }
       for (final handle in newDictionaryHandles) {

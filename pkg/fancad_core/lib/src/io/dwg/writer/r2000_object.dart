@@ -71,9 +71,12 @@ void writeTv(DwgBitWriter data, String value) {
 }
 
 /// R2000 CMC: the ACI index only. True colours are approximated by the caller.
+///
+/// Values above 255 are preserved: visual styles use sentinels such as 257,
+/// and the wire value is a BS rather than a byte.
 void writeObjectCmc(DwgBitWriter data, CadColor color) {
   final index = switch (color.kind) {
-    ColorKind.indexed => color.value.clamp(0, 255),
+    ColorKind.indexed => color.value & 0xffff,
     ColorKind.byBlock => 0,
     ColorKind.byLayer => 256,
     ColorKind.trueColor => 256,

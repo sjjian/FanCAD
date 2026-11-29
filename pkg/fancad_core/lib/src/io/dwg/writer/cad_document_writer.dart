@@ -253,6 +253,8 @@ Uint8List writeR2000Document(DrawingData document) {
   int? scaleDictionary;
   int? variableDictionary;
   int? mleaderStyleDictionary;
+  int? materialDictionary;
+  int? visualStyleDictionary;
   final templateRootItems = <String, int>{};
   for (final object in templateDrawing.otherObjects.values) {
     if (object.typeName != 'DICTIONARY') continue;
@@ -277,6 +279,12 @@ Uint8List writeR2000Document(DrawingData document) {
     }
     if (items['ACAD_MLEADERSTYLE'] is int) {
       mleaderStyleDictionary = items['ACAD_MLEADERSTYLE'] as int;
+    }
+    if (items['ACAD_VISUALSTYLE'] is int) {
+      visualStyleDictionary = items['ACAD_VISUALSTYLE'] as int;
+    }
+    if (items['ACAD_MATERIAL'] is int) {
+      materialDictionary = items['ACAD_MATERIAL'] as int;
     }
     for (final entry in items.entries) {
       if (entry.key is String && entry.value is int) {
@@ -382,6 +390,8 @@ Uint8List writeR2000Document(DrawingData document) {
     scaleDictionary: scaleDictionary,
     variableDictionary: variableDictionary,
     mleaderStyleDictionary: mleaderStyleDictionary,
+    visualStyleDictionary: visualStyleDictionary,
+    materialDictionary: materialDictionary,
     groups: document.groups,
     mlineStyles: document.mlineStyles,
     templateMlineStyles: templateMlineStyles,
@@ -389,6 +399,8 @@ Uint8List writeR2000Document(DrawingData document) {
     scales: document.scales,
     dictionaryVars: document.dictionaryVars,
     mleaderStyles: document.mleaderStyles,
+    visualStyles: document.visualStyles,
+    materials: document.materials,
     templateRootItems: templateRootItems,
     layerColors: colors,
     layerFlags: flags,

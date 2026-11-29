@@ -765,3 +765,250 @@ class MLeaderStyleDef {
   @override
   String toString() => 'MLeaderStyleDef($name)';
 }
+
+/// A named visual style stored in the ACAD_VISUALSTYLE dictionary.
+///
+/// The R2000 record carries the pre-2010 field set: face, edge and display
+/// settings without the later per-field "override" bytes.
+@immutable
+class CadVisualStyle {
+  const CadVisualStyle({
+    required this.name,
+    this.description = '',
+    this.styleType = 0,
+    this.faceLightingModel = 2,
+    this.faceLightingQuality = 1,
+    this.faceColorMode = 1,
+    this.faceOpacity = 0,
+    this.faceSpecular = 30,
+    this.faceMonoColor = const CadColor.indexed(7),
+    this.faceModifier = 2,
+    this.edgeModel = 0,
+    this.edgeStyle = 0,
+    this.edgeIntersectionColor = const CadColor.indexed(7),
+    this.edgeObscuredColor = const CadColor.byLayer(),
+    this.edgeObscuredLineType = 1,
+    this.edgeCreaseAngle = 1,
+    this.edgeModifier = 8,
+    this.edgeColor = const CadColor.indexed(7),
+    this.edgeOpacity = 1,
+    this.edgeWidth = 1,
+    this.edgeOverhang = 6,
+    this.edgeJitter = 2,
+    this.edgeSilhouetteColor = const CadColor.indexed(7),
+    this.edgeSilhouetteWidth = 5,
+    this.edgeHaloGap = 0,
+    this.edgeIsolines = 0,
+    this.edgeDoHidePrecision = false,
+    this.edgeStyleApply = 0,
+    this.edgeIntersectionLineType = 1,
+    this.displaySettings = 13,
+    this.displayBrightness = 0,
+    this.displayShadowType = 0,
+    this.internalOnly = true,
+  });
+
+  final String name;
+  final String description;
+  final int styleType;
+  final int faceLightingModel;
+  final int faceLightingQuality;
+  final int faceColorMode;
+  final double faceOpacity;
+  final double faceSpecular;
+  final CadColor faceMonoColor;
+  final int faceModifier;
+  final int edgeModel;
+  final int edgeStyle;
+  final CadColor edgeIntersectionColor;
+  final CadColor edgeObscuredColor;
+  final int edgeObscuredLineType;
+  final double edgeCreaseAngle;
+  final int edgeModifier;
+  final CadColor edgeColor;
+  final double edgeOpacity;
+  final int edgeWidth;
+  final int edgeOverhang;
+  final int edgeJitter;
+  final CadColor edgeSilhouetteColor;
+  final int edgeSilhouetteWidth;
+  final int edgeHaloGap;
+  final int edgeIsolines;
+  final bool edgeDoHidePrecision;
+  final int edgeStyleApply;
+  final int edgeIntersectionLineType;
+  final int displaySettings;
+  final int displayBrightness;
+  final int displayShadowType;
+  final bool internalOnly;
+
+  @override
+  String toString() => 'CadVisualStyle($name)';
+}
+
+/// One colour channel of a material.
+@immutable
+class CadMaterialColor {
+  const CadMaterialColor({this.flag = 0, this.factor = 1, this.rgb = 0});
+
+  /// 0 uses the current colour, 1 overrides it with [rgb].
+  final int flag;
+  final double factor;
+  final int rgb;
+
+  static const value = CadMaterialColor();
+
+  @override
+  String toString() => 'CadMaterialColor($flag, $factor, $rgb)';
+}
+
+/// A procedural texture attached to a material map.
+@immutable
+class CadMaterialTexture {
+  const CadMaterialTexture({
+    this.name = '',
+    this.mode = 0,
+    this.color1 = CadMaterialColor.value,
+    this.color2 = CadMaterialColor.value,
+    this.genProcType = 0,
+    this.boolValue = false,
+    this.intValue = 0,
+    this.realValue = 0,
+    this.colorValue = const CadColor.indexed(7),
+    this.textValue = '',
+    this.children = const [],
+    this.tableEnd = false,
+  });
+
+  /// The parent's `genprocname` when this texture is nested.
+  final String name;
+
+  /// 0 wood, 1 marble, 2 generic.
+  final int mode;
+  final CadMaterialColor color1;
+  final CadMaterialColor color2;
+
+  /// Generic texture value type: 1 bool, 2 int, 3 real, 4 colour, 5 text,
+  /// 6 nested texture list.
+  final int genProcType;
+  final bool boolValue;
+  final int intValue;
+  final double realValue;
+  final CadColor colorValue;
+  final String textValue;
+  final List<CadMaterialTexture> children;
+  final bool tableEnd;
+
+  @override
+  String toString() => 'CadMaterialTexture($name, mode $mode)';
+}
+
+/// One texture map channel of a material.
+@immutable
+class CadMaterialMap {
+  const CadMaterialMap({
+    this.blendFactor = 1,
+    this.projection = 2,
+    this.tiling = 1,
+    this.autoTransform = 1,
+    this.transformMatrix = identityMatrix,
+    this.source = 1,
+    this.filename = '',
+    this.texture,
+  });
+
+  static const identityMatrix = <double>[
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+  ];
+
+  final double blendFactor;
+
+  /// 0 inherit, 1 planar, 2 box, 3 cylinder, 4 sphere.
+  final int projection;
+
+  /// 0 inherit, 1 tile, 2 crop, 3 clamp, 4 mirror.
+  final int tiling;
+
+  /// 1 none, 2 scale to current, 4 with current block transform.
+  final int autoTransform;
+
+  /// 16 values in row-major order.
+  final List<double> transformMatrix;
+
+  /// 0 scene, 1 file, 2 procedural.
+  final int source;
+  final String filename;
+  final CadMaterialTexture? texture;
+
+  @override
+  String toString() => 'CadMaterialMap(source $source)';
+}
+
+/// A named material stored in the ACAD_MATERIAL dictionary.
+///
+/// Fields added in R2007 and later are retained on read but cannot be written
+/// back into an R2000 file.
+@immutable
+class CadMaterialDef {
+  const CadMaterialDef({
+    required this.name,
+    this.description = '',
+    this.ambientColor = CadMaterialColor.value,
+    this.diffuseColor = CadMaterialColor.value,
+    this.specularColor = CadMaterialColor.value,
+    this.diffuseMap = const CadMaterialMap(),
+    this.specularMap = const CadMaterialMap(),
+    this.reflectionMap = const CadMaterialMap(),
+    this.opacityMap = const CadMaterialMap(),
+    this.bumpMap = const CadMaterialMap(),
+    this.refractionMap = const CadMaterialMap(source: 0),
+    this.specularGlossFactor = 0.5,
+    this.opacityPercent = 1,
+    this.refractionIndex = 1,
+    this.translucence = 0,
+    this.selfIllumination = 0,
+    this.reflectivity = 0,
+    this.illuminationModel = 0,
+    this.channelFlags = 0,
+    this.mode = 0,
+  });
+
+  final String name;
+  final String description;
+  final CadMaterialColor ambientColor;
+  final CadMaterialColor diffuseColor;
+  final CadMaterialColor specularColor;
+  final CadMaterialMap diffuseMap;
+  final CadMaterialMap specularMap;
+  final CadMaterialMap reflectionMap;
+  final CadMaterialMap opacityMap;
+  final CadMaterialMap bumpMap;
+  final CadMaterialMap refractionMap;
+  final double specularGlossFactor;
+  final double opacityPercent;
+  final double refractionIndex;
+  final double translucence;
+  final double selfIllumination;
+  final double reflectivity;
+  final int illuminationModel;
+  final int channelFlags;
+  final int mode;
+
+  @override
+  String toString() => 'CadMaterialDef($name)';
+}
