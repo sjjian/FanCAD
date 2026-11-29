@@ -619,3 +619,46 @@ class PlotSettingsDef {
   @override
   String toString() => 'PlotSettingsDef($name)';
 }
+
+/// One entry in the ACAD_SCALELIST dictionary.
+@immutable
+class CadScale {
+  const CadScale({
+    required this.name,
+    this.flag = 0,
+    this.paperUnits = 1,
+    this.drawingUnits = 1,
+    this.isUnitScale = false,
+  });
+
+  final String name;
+  final int flag;
+  final double paperUnits;
+  final double drawingUnits;
+  final bool isUnitScale;
+
+  static const CadScale oneToOne = CadScale(name: '1:1', isUnitScale: true);
+
+  @override
+  String toString() => 'CadScale($name)';
+}
+
+/// One entry in the AcDbVariableDictionary.
+///
+/// [schema] is the raw discriminator byte from the DWG record; it is 0 for
+/// every string-valued variable in practice.
+@immutable
+class CadDictionaryVar {
+  const CadDictionaryVar({
+    required this.name,
+    required this.value,
+    this.schema = 0,
+  });
+
+  final String name;
+  final String value;
+  final int schema;
+
+  @override
+  String toString() => 'CadDictionaryVar($name)';
+}

@@ -9,6 +9,7 @@ import 'r2000_block.dart';
 import 'r2000_classes.dart';
 import 'r2000_container.dart';
 import 'r2000_dictionary.dart';
+import 'r2000_dictionaryvar.dart';
 import 'r2000_dimstyle.dart';
 import 'r2000_group.dart';
 import 'r2000_layer.dart';
@@ -17,6 +18,7 @@ import 'r2000_ltype.dart';
 import 'r2000_mlinestyle.dart';
 import 'r2000_object.dart';
 import 'r2000_plotsettings.dart';
+import 'r2000_scale.dart';
 import 'r2000_style.dart';
 import 'r2000_writer.dart';
 import 'template_layout.dart';
@@ -633,10 +635,15 @@ final class R2000Appender {
     int? groupDictionary,
     int? mlineStyleDictionary,
     int? plotSettingsDictionary,
+    int? scaleDictionary,
+    int? variableDictionary,
     Map<String, CadGroup> groups = const {},
     Map<String, MlineStyleDef> mlineStyles = const {},
     Map<String, int> templateMlineStyles = const {},
     Map<String, PlotSettingsDef> plotSettings = const {},
+    Map<String, CadScale> scales = const {},
+    Map<String, CadDictionaryVar> dictionaryVars = const {},
+    Map<String, int> templateRootItems = const {},
     String? layer,
     Map<String, int> layerColors = const {},
     Map<String, int> layerFlags = const {},
@@ -731,10 +738,19 @@ final class R2000Appender {
     var mleaderClass = 0;
     var wipeoutClass = 0;
     var plotSettingsClass = 0;
+    var scaleClass = 0;
+    var dictionaryVarClass = 0;
     Uint8List? newClasses;
     var newClassesSize = 0;
     final hasPlotSettings = plotSettings.isNotEmpty;
-    if (imagePaths.isNotEmpty || hasMleader || hasWipeout || hasPlotSettings) {
+    final hasScales = scales.isNotEmpty;
+    final hasDictionaryVars = dictionaryVars.isNotEmpty;
+    if (imagePaths.isNotEmpty ||
+        hasMleader ||
+        hasWipeout ||
+        hasPlotSettings ||
+        hasScales ||
+        hasDictionaryVars) {
       final section = layout.sections.firstWhere(
         (entry) => entry.number == 1,
         orElse: () => const R2000SectionRef(number: 1, address: 0, size: 0),
@@ -746,6 +762,8 @@ final class R2000Appender {
       mleaderClass = table.numberNamed('MULTILEADER') ?? 0;
       wipeoutClass = table.numberNamed('WIPEOUT') ?? 0;
       plotSettingsClass = table.numberNamed('PLOTSETTINGS') ?? 0;
+      scaleClass = table.numberNamed('SCALE') ?? 0;
+      dictionaryVarClass = table.numberNamed('DICTIONARYVAR') ?? 0;
       // Only consume class numbers for classes that are actually emitted.
       // R2000 class numbering must stay dense from 500: the reference decoder derives the
       // expected count from the highest class number.
@@ -805,6 +823,30 @@ final class R2000Appender {
             number: plotSettingsClass,
             cppName: 'AcDbPlotSettings',
             dxfName: 'PLOTSETTINGS',
+            itemClassId: 499,
+          ),
+        );
+      }
+      if (hasScales && scaleClass == 0) {
+        scaleClass = nextClass++;
+        additions.add(
+          R2000ClassDef(
+            number: scaleClass,
+            appName: 'ObjectDBX Classes',
+            cppName: 'AcDbScale',
+            dxfName: 'SCALE',
+            itemClassId: 499,
+          ),
+        );
+      }
+      if (hasDictionaryVars && dictionaryVarClass == 0) {
+        dictionaryVarClass = nextClass++;
+        additions.add(
+          R2000ClassDef(
+            number: dictionaryVarClass,
+            appName: 'ObjectDBX Classes',
+            cppName: 'AcDbDictionaryVar',
+            dxfName: 'DICTIONARYVAR',
             itemClassId: 499,
           ),
         );
@@ -1409,6 +1451,91 @@ final class R2000Appender {
       appendedHandles.add(plotSettingsDictionary);
     }
 
+    final rootItems = <String, int>{...templateRootItems};
+    var rootItemsChanged = false;
+    final newDictionaryHandles = <int>[];
+
+    final scaleHandles = <String, int>{};
+    if (scaleClass != 0 && scales.isNotEmpty) {
+      final dictionary = scaleDictionary ?? nextHandle++;
+      if (scaleDictionary == null) newDictionaryHandles.add(dictionary);
+      if (rootItems['ACAD_SCALELIST'] != dictionary) {
+        rootItems['ACAD_SCALELIST'] = dictionary;
+        rootItemsChanged = true;
+      }
+      for (final scale in scales.values) {
+        final handle = nextHandle++;
+        scaleHandles[scale.name] = handle;
+        appended.add(
+          encodeScaleObject(
+            type: scaleClass,
+            handle: handle,
+            owner: dictionary,
+            reactor: dictionary,
+            scale: scale,
+          ),
+        );
+        appendedHandles.add(handle);
+      }
+      final encoded = encodeDictionary(
+        handle: dictionary,
+        owner: rootDictionary ?? 0,
+        reactor: rootDictionary ?? 0,
+        items: scaleHandles,
+      );
+      if (scaleDictionary != null) replacements[scaleDictionary] = encoded;
+      appended.add(encoded);
+      appendedHandles.add(dictionary);
+    }
+
+    final dictionaryVarHandles = <String, int>{};
+    if (dictionaryVarClass != 0 && dictionaryVars.isNotEmpty) {
+      final dictionary = variableDictionary ?? nextHandle++;
+      if (variableDictionary == null) newDictionaryHandles.add(dictionary);
+      if (rootItems['AcDbVariableDictionary'] != dictionary) {
+        rootItems['AcDbVariableDictionary'] = dictionary;
+        rootItemsChanged = true;
+      }
+      for (final variable in dictionaryVars.values) {
+        final handle = nextHandle++;
+        dictionaryVarHandles[variable.name] = handle;
+        appended.add(
+          encodeDictionaryVarObject(
+            type: dictionaryVarClass,
+            handle: handle,
+            owner: dictionary,
+            reactor: dictionary,
+            variable: variable,
+          ),
+        );
+        appendedHandles.add(handle);
+      }
+      final encoded = encodeDictionary(
+        handle: dictionary,
+        owner: rootDictionary ?? 0,
+        reactor: rootDictionary ?? 0,
+        items: dictionaryVarHandles,
+      );
+      if (variableDictionary != null) {
+        replacements[variableDictionary] = encoded;
+      }
+      appended.add(encoded);
+      appendedHandles.add(dictionary);
+    }
+
+    if (rootItemsChanged && rootDictionary != null) {
+      final encoded = encodeDictionary(
+        handle: rootDictionary,
+        owner: 0,
+        reactor: 0,
+        reactorCount: 0,
+        items: rootItems,
+      );
+      replacements[rootDictionary] = encoded;
+      appended.add(encoded);
+      appendedHandles.add(rootDictionary);
+    }
+
     if ((blockPlans.isNotEmpty ||
             paperBlockPlans.any((plan) => !plan.reuseHeader)) &&
         layout.blockControl != 0) {
@@ -1526,41 +1653,51 @@ final class R2000Appender {
     Uint8List buildHandles(int Function(int handle) offsetOf) {
       const maxPageSize = 2040;
       final pages = <Uint8List>[];
-      var entries = DwgBitWriter();
-      var prevHandle = 0;
-      var prevOffset = 0;
+      final rows = <(int, int)>[];
 
-      void flushPage() {
-        if (entries.bitLength == 0) return;
-        final entryBytes = entries.finish();
-        final pageSize = 2 + entryBytes.length;
-        final page = Uint8List(pageSize + 2);
-        page[0] = (pageSize >> 8) & 0xff;
-        page[1] = pageSize & 0xff;
-        page.setRange(2, 2 + entryBytes.length, entryBytes);
-        // Handles pages store their CRC-16 in big-endian order.
-        final pageCrc = dwgCrc16(0xc0c1, page, 0, pageSize);
-        page[pageSize] = (pageCrc >> 8) & 0xff;
-        page[pageSize + 1] = pageCrc & 0xff;
-        pages.add(page);
-        entries = DwgBitWriter();
-        prevHandle = 0;
-        prevOffset = 0;
-      }
+      void addEntry(int handle, int offset) => rows.add((handle, offset));
 
-      void addEntry(int handle, int offset) {
-        var entry = DwgBitWriter();
-        entry.umc(handle - prevHandle);
-        entry.mc(offset - prevOffset);
-        if (entries.bitLength + entry.bitLength > (maxPageSize - 2) * 8) {
-          flushPage();
-          entry = DwgBitWriter();
-          entry.umc(handle);
-          entry.mc(offset);
+      // Handle deltas are unsigned, so entries must reach the writer in
+      // ascending handle order no matter which table allocated them first.
+      void writePages() {
+        rows.sort((a, b) => a.$1.compareTo(b.$1));
+        var entries = DwgBitWriter();
+        var prevHandle = 0;
+        var prevOffset = 0;
+
+        void flushPage() {
+          if (entries.bitLength == 0) return;
+          final entryBytes = entries.finish();
+          final pageSize = 2 + entryBytes.length;
+          final page = Uint8List(pageSize + 2);
+          page[0] = (pageSize >> 8) & 0xff;
+          page[1] = pageSize & 0xff;
+          page.setRange(2, 2 + entryBytes.length, entryBytes);
+          // Handles pages store their CRC-16 in big-endian order.
+          final pageCrc = dwgCrc16(0xc0c1, page, 0, pageSize);
+          page[pageSize] = (pageCrc >> 8) & 0xff;
+          page[pageSize + 1] = pageCrc & 0xff;
+          pages.add(page);
+          entries = DwgBitWriter();
+          prevHandle = 0;
+          prevOffset = 0;
         }
-        entries.append(entry);
-        prevHandle = handle;
-        prevOffset = offset;
+
+        for (final row in rows) {
+          var entry = DwgBitWriter();
+          entry.umc(row.$1 - prevHandle);
+          entry.mc(row.$2 - prevOffset);
+          if (entries.bitLength + entry.bitLength > (maxPageSize - 2) * 8) {
+            flushPage();
+            entry = DwgBitWriter();
+            entry.umc(row.$1);
+            entry.mc(row.$2);
+          }
+          entries.append(entry);
+          prevHandle = row.$1;
+          prevOffset = row.$2;
+        }
+        flushPage();
       }
 
       for (final object in layout.objects) {
@@ -1612,6 +1749,15 @@ final class R2000Appender {
           addEntry(handle, offsetOf(handle));
         }
       }
+      for (final handle in scaleHandles.values) {
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final handle in dictionaryVarHandles.values) {
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final handle in newDictionaryHandles) {
+        addEntry(handle, offsetOf(handle));
+      }
       for (final path in imagePaths) {
         final handle = imageDefHandles[path]!;
         addEntry(handle, offsetOf(handle));
@@ -1647,7 +1793,7 @@ final class R2000Appender {
         addEntry(plan.end, offsetOf(plan.end));
       }
 
-      flushPage();
+      writePages();
       final handles = Uint8List(
         pages.fold<int>(0, (total, page) => total + page.length),
       );

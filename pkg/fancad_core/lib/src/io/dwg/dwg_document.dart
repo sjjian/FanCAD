@@ -1201,6 +1201,24 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
     }
   }
 
+  // DICTIONARYVAR objects also name themselves only through a dictionary.
+  final dictionaryVarNames = <int, String>{};
+  for (final object in drawing.otherObjects.values) {
+    if (object.typeName != 'DICTIONARY') continue;
+    final items = object.values['items'];
+    if (items is! Map) continue;
+    for (final entry in items.entries) {
+      if (entry.key is String &&
+          entry.value is int &&
+          drawing.otherObjects[entry.value]?.typeName == 'DICTIONARYVAR') {
+        dictionaryVarNames.putIfAbsent(
+          entry.value as int,
+          () => entry.key as String,
+        );
+      }
+    }
+  }
+
   for (final object in drawing.otherObjects.values) {
     switch (object.typeName) {
       case 'GROUP':
@@ -1219,6 +1237,29 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
             unnamed: (object.values['unnamed'] as num?)?.toInt() ?? 0,
             selectable: (object.values['selectable'] as num?)?.toInt() ?? 1,
             entityIds: ids,
+          ),
+        );
+      case 'SCALE':
+        final name = object.values['name'];
+        if (name is! String || name.isEmpty) continue;
+        document.putScale(
+          CadScale(
+            name: name,
+            flag: (object.values['flag'] as num?)?.toInt() ?? 0,
+            paperUnits: (object.values['paper_units'] as num?)?.toDouble() ?? 1,
+            drawingUnits:
+                (object.values['drawing_units'] as num?)?.toDouble() ?? 1,
+            isUnitScale: (object.values['is_unit_scale'] as num?)?.toInt() == 1,
+          ),
+        );
+      case 'DICTIONARYVAR':
+        final name = dictionaryVarNames[object.handle];
+        if (name == null || name.isEmpty) continue;
+        document.putDictionaryVar(
+          CadDictionaryVar(
+            name: name,
+            value: object.values['strvalue'] as String? ?? '',
+            schema: (object.values['schema'] as num?)?.toInt() ?? 0,
           ),
         );
       case 'PLOTSETTINGS':

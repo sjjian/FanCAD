@@ -11,12 +11,13 @@ Uint8List encodeDictionary({
   required Map<String, int> items,
   int cloning = 1,
   int isHardOwner = 0,
+  int reactorCount = 1,
 }) {
   final data = DwgBitWriter();
   final bitsizePos = beginObject(data, 0x2a);
   data.h(handle);
   data.bs(0); // EED
-  data.bl(1); // reactors
+  data.bl(reactorCount); // reactors
 
   data.bl(items.length);
   data.bs(cloning);
@@ -27,7 +28,7 @@ Uint8List encodeDictionary({
   endObjectData(data, bitsizePos);
 
   data.h(owner, code: 4);
-  data.h(reactor, code: 4);
+  if (reactorCount > 0) data.h(reactor, code: 4);
   data.h(0, code: 3); // xdic
   for (final value in items.values) {
     data.h(value, code: 2);

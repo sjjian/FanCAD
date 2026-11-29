@@ -250,6 +250,9 @@ Uint8List writeR2000Document(DrawingData document) {
   int? groupDictionary;
   int? mlineStyleDictionary;
   int? plotSettingsDictionary;
+  int? scaleDictionary;
+  int? variableDictionary;
+  final templateRootItems = <String, int>{};
   for (final object in templateDrawing.otherObjects.values) {
     if (object.typeName != 'DICTIONARY') continue;
     final items = object.values['items'];
@@ -264,6 +267,17 @@ Uint8List writeR2000Document(DrawingData document) {
     }
     if (items['ACAD_PLOTSETTINGS'] is int) {
       plotSettingsDictionary = items['ACAD_PLOTSETTINGS'] as int;
+    }
+    if (items['ACAD_SCALELIST'] is int) {
+      scaleDictionary = items['ACAD_SCALELIST'] as int;
+    }
+    if (items['AcDbVariableDictionary'] is int) {
+      variableDictionary = items['AcDbVariableDictionary'] as int;
+    }
+    for (final entry in items.entries) {
+      if (entry.key is String && entry.value is int) {
+        templateRootItems[entry.key as String] = entry.value as int;
+      }
     }
     break;
   }
@@ -361,10 +375,15 @@ Uint8List writeR2000Document(DrawingData document) {
     groupDictionary: groupDictionary,
     mlineStyleDictionary: mlineStyleDictionary,
     plotSettingsDictionary: plotSettingsDictionary,
+    scaleDictionary: scaleDictionary,
+    variableDictionary: variableDictionary,
     groups: document.groups,
     mlineStyles: document.mlineStyles,
     templateMlineStyles: templateMlineStyles,
     plotSettings: document.plotSettings,
+    scales: document.scales,
+    dictionaryVars: document.dictionaryVars,
+    templateRootItems: templateRootItems,
     layerColors: colors,
     layerFlags: flags,
     layerLineTypes: layerLineTypes,

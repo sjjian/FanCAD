@@ -609,6 +609,31 @@ void main() {
       expect(settings.paperImageOriginY, 6);
     });
 
+    test('writes scales and dictionary variables', () {
+      final document = drawing();
+      document.addEntity(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+      );
+      document.putScale(
+        const CadScale(name: '1:2', paperUnits: 1, drawingUnits: 2),
+      );
+      document.putScale(const CadScale(name: '1:1', isUnitScale: true));
+      document.putDictionaryVar(
+        const CadDictionaryVar(name: 'CANNOSCALE', value: '1:2'),
+      );
+      document.putDictionaryVar(
+        const CadDictionaryVar(name: 'HIDETEXT', value: '1'),
+      );
+
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final reopened = dwgToDocument(parsed);
+      expect(reopened.scales['1:2']!.drawingUnits, 2);
+      expect(reopened.scales['1:1']!.isUnitScale, isTrue);
+      expect(reopened.dictionaryVars['CANNOSCALE']!.value, '1:2');
+      expect(reopened.dictionaryVars['HIDETEXT']!.value, '1');
+    });
+
     test('writes multiple paper layouts with their own blocks', () {
       final document =
           drawing(

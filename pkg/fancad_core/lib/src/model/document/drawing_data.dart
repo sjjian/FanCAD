@@ -49,6 +49,8 @@ class DrawingData {
   final Map<String, CadGroup> _groups = {};
   final Map<String, MlineStyleDef> _mlineStyles = {};
   final Map<String, PlotSettingsDef> _plotSettings = {};
+  final Map<String, CadScale> _scales = {};
+  final Map<String, CadDictionaryVar> _dictionaryVars = {};
   final Map<String, BlockRecord> _blocks = {};
   final List<Layout> _layouts = [];
   final Map<String, String> _headerVariables = {};
@@ -73,6 +75,9 @@ class DrawingData {
   Map<String, MlineStyleDef> get mlineStyles => Map.unmodifiable(_mlineStyles);
   Map<String, PlotSettingsDef> get plotSettings =>
       Map.unmodifiable(_plotSettings);
+  Map<String, CadScale> get scales => Map.unmodifiable(_scales);
+  Map<String, CadDictionaryVar> get dictionaryVars =>
+      Map.unmodifiable(_dictionaryVars);
   Map<String, BlockRecord> get blocks => Map.unmodifiable(_blocks);
   List<Layout> get layouts => List.unmodifiable(_layouts);
   Map<String, String> get headerVariables => Map.unmodifiable(_headerVariables);
@@ -86,6 +91,8 @@ class DrawingData {
   Map<String, CadGroup> get groupMap => _groups;
   Map<String, MlineStyleDef> get mlineStyleMap => _mlineStyles;
   Map<String, PlotSettingsDef> get plotSettingsMap => _plotSettings;
+  Map<String, CadScale> get scaleMap => _scales;
+  Map<String, CadDictionaryVar> get dictionaryVarMap => _dictionaryVars;
   Map<String, BlockRecord> get blockMap => _blocks;
   List<Layout> get layoutList => _layouts;
   Map<String, String> get headerMap => _headerVariables;
@@ -293,6 +300,19 @@ class DrawingData {
 
   PlotSettingsDef? removePlotSettings(String name) =>
       _plotSettings.remove(name);
+
+  void putScale(CadScale scale) {
+    _scales[scale.name] = scale;
+  }
+
+  CadScale? removeScale(String name) => _scales.remove(name);
+
+  void putDictionaryVar(CadDictionaryVar variable) {
+    _dictionaryVars[variable.name] = variable;
+  }
+
+  CadDictionaryVar? removeDictionaryVar(String name) =>
+      _dictionaryVars.remove(name);
 
   void putBlock(BlockRecord block) {
     _blocks[block.name] = block;
