@@ -32,6 +32,7 @@ final class R11Reader {
   final Map<int, DwgLinetype> _linetypes = {};
   final Map<int, DwgEntity> _otherObjects = {};
   final Map<int, int> _counts = {};
+  Map<String, Object?> _headerVariables = const {};
   var _nextHandle = 1;
   final Map<String, int> _layerIndexToHandle = {};
   final Map<String, int> _blockNameToHandle = {};
@@ -51,6 +52,7 @@ final class R11Reader {
   DwgDrawing _decode() {
     _readTables();
     if (_header.version == 1) return _decodeR14();
+    _readHeaderVariables();
     final entities = <DwgEntity>[];
     // LibreDWG reads the extras section last, so records reached through a
     // JUMP are decoded in place (to keep ownership) but emitted at the end.
@@ -102,6 +104,7 @@ final class R11Reader {
       imageDefs: const {},
       styles: Map.unmodifiable(_styles),
       linetypes: Map.unmodifiable(_linetypes),
+      headerVariables: Map.unmodifiable(_headerVariables),
       otherObjects: Map.unmodifiable(_otherObjects),
     );
   }
@@ -182,6 +185,7 @@ final class R11Reader {
       imageDefs: const {},
       styles: Map.unmodifiable(_styles),
       linetypes: Map.unmodifiable(_linetypes),
+      headerVariables: Map.unmodifiable(_headerVariables),
       otherObjects: const {},
     );
   }
@@ -367,6 +371,109 @@ final class R11Reader {
         baseY: 0,
       );
       _blockNameToHandle[record.name] = handle;
+    }
+  }
+
+  /// Reads the leading header variables shared by R2.x-R12.
+  ///
+  /// Only the prefix up to `CLAYER` is needed: it carries the drawing limits,
+  /// the model extents, the view, the scale settings and the current layer.
+  /// The long, version-dependent tail (dimension and plotting settings) is not
+  /// consumed because it has no effect on the document model yet.
+  void _readHeaderVariables() {
+    var at = _header.headerVariablesStart;
+    final bytes = ByteData.sublistView(_data);
+    bool fits(int count) => at + count <= _data.length;
+    List<double> p3() {
+      if (!fits(24)) throw const _SkipEntity();
+      final values = [
+        bytes.getFloat64(at, Endian.little),
+        bytes.getFloat64(at + 8, Endian.little),
+        bytes.getFloat64(at + 16, Endian.little),
+      ];
+      at += 24;
+      return values;
+    }
+
+    List<double> p2() {
+      if (!fits(16)) throw const _SkipEntity();
+      final values = [
+        bytes.getFloat64(at, Endian.little),
+        bytes.getFloat64(at + 8, Endian.little),
+      ];
+      at += 16;
+      return values;
+    }
+
+    double rd() {
+      if (!fits(8)) throw const _SkipEntity();
+      final value = bytes.getFloat64(at, Endian.little);
+      at += 8;
+      return value;
+    }
+
+    int rs() {
+      if (!fits(2)) throw const _SkipEntity();
+      final value = bytes.getUint16(at, Endian.little);
+      at += 2;
+      return value;
+    }
+
+    try {
+      final insbase = p3();
+      // One RS follows INSBASE: PLINEGEN from R10, numentities before it.
+      at += 2;
+      final extmin = p3();
+      final extmax = p3();
+      final limmin = p2();
+      final limmax = p2();
+      final viewCenter = p3();
+      final viewSize = rd();
+      final snapMode = rs();
+      final snapUnit = p2();
+      final snapBase = p2();
+      final snapAngle = rd();
+      rs(); // SNAPSTYLE
+      rs(); // SNAPISOPAIR
+      final gridMode = rs();
+      final gridUnit = p2();
+      final orthoMode = rs();
+      final regenMode = rs();
+      final fillMode = rs();
+      final qtextMode = rs();
+      rs(); // DRAGMODE
+      final ltscale = rd();
+      final textSize = rd();
+      final traceWidth = rd();
+      final currentLayer = rs();
+      _headerVariables = {
+        'INSBASE': insbase,
+        'EXTMIN': extmin,
+        'EXTMAX': extmax,
+        'LIMMIN': limmin,
+        'LIMMAX': limmax,
+        'VIEWCTR': viewCenter,
+        'VIEWSIZE': viewSize,
+        'SNAPMODE': snapMode,
+        'SNAPUNIT': snapUnit,
+        'SNAPBASE': snapBase,
+        'SNAPANG': snapAngle,
+        'GRIDMODE': gridMode,
+        'GRIDUNIT': gridUnit,
+        'ORTHOMODE': orthoMode,
+        'REGENMODE': regenMode,
+        'FILLMODE': fillMode,
+        'QTEXTMODE': qtextMode,
+        'LTSCALE': ltscale,
+        'TEXTSIZE': textSize,
+        'TRACEWID': traceWidth,
+        // The synthetic layer handles are index+1.
+        'CLAYER': [8, currentLayer + 1],
+      };
+    } on _SkipEntity {
+      // A truncated header keeps the drawing usable with default settings.
+    } on RangeError {
+      // Same.
     }
   }
 

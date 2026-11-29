@@ -91,6 +91,47 @@ Uint8List _r14File() {
   return data;
 }
 
+/// An AC1009 file with the leading header variables and one LINE at 0x200.
+Uint8List _headerFile() {
+  final data = Uint8List(0x240);
+  data.setRange(0, 6, 'AC1009'.codeUnits);
+  final bytes = ByteData.sublistView(data);
+  data[0x0b] = 0;
+  data[0x0c] = 1;
+  bytes.setUint16(0x0d, 3, Endian.little);
+  bytes.setUint16(0x0f, 5, Endian.little);
+  bytes.setUint16(0x11, 205, Endian.little);
+  bytes.setUint32(0x14, 0x200, Endian.little); // entities_start
+  bytes.setUint32(0x18, 0x200 + 58, Endian.little); // entities_end
+  // LAYER table with one record.
+  bytes.setUint16(0x2c + 10, 41, Endian.little);
+  bytes.setInt16(0x2c + 12, 1, Endian.little);
+  bytes.setUint32(0x2c + 16, 0x1c0, Endian.little);
+  data[0x1c0] = 0;
+  data[0x1c1] = '0'.codeUnitAt(0);
+  bytes.setInt16(0x1c0 + 33, -1, Endian.little);
+  bytes.setUint16(0x1c0 + 35, 7, Endian.little);
+  // Header variables.
+  const extmin = 0x78;
+  const extmax = 0x90;
+  const ltscale = 0x132;
+  const textsize = 0x13a;
+  for (var i = 0; i < 3; i++) {
+    bytes.setFloat64(extmin + i * 8, i + 1.0, Endian.little);
+    bytes.setFloat64(extmax + i * 8, i + 4.0, Endian.little);
+  }
+  bytes.setFloat64(ltscale, 2.5, Endian.little);
+  bytes.setFloat64(textsize, 0.3, Endian.little);
+  // Entity at 0x200.
+  data[0x200] = 1;
+  bytes.setUint16(0x202, 58, Endian.little);
+  const doubles = [2.0, 3.0, 4.0, 3.0, 4.0, 5.0];
+  for (var i = 0; i < doubles.length; i++) {
+    bytes.setFloat64(0x208 + i * 8, doubles[i], Endian.little);
+  }
+  return data;
+}
+
 void main() {
   test('the R11 reader decodes a LINE and maps its layer index', () {
     final drawing = R11Reader.read(_file());
@@ -124,6 +165,17 @@ void main() {
     expect(line.values, [2.0, 3.0, 4.0, 3.0, 4.0, 5.0]);
     expect(drawing.layers.values.single.colorIndex, 7);
     expect(drawing.layerOf(line)?.name, '0');
+  });
+
+  test('reads the leading header variables and the current layer', () {
+    final drawing = R11Reader.read(_headerFile());
+    final header = drawing.headerVariables;
+    expect(header['EXTMIN'], [1.0, 2.0, 3.0]);
+    expect(header['EXTMAX'], [4.0, 5.0, 6.0]);
+    expect(header['LTSCALE'], 2.5);
+    expect(header['TEXTSIZE'], 0.3);
+    expect(header['CLAYER'], [8, 1]);
+    expect(drawing.entities.single.typeName, 'LINE');
   });
 
   test('AC1.40 reads the RS-typed entity stream without record sizes', () {
