@@ -14,6 +14,9 @@ class DrawingFontMap {
   );
   static final _capRatios = <String, double>{};
 
+  /// Cap height as a fraction of the em size when the face cannot be measured.
+  static const double nominalCapRatio = 0.72;
+
   static bool containsCjk(String text) => _cjk.hasMatch(text);
 
   String resolve({
@@ -21,8 +24,13 @@ class DrawingFontMap {
     required String bigFont,
     required String text,
   }) {
-    final wantsCjk = bigFont.isNotEmpty || containsCjk(text);
-    if (wantsCjk) return cjkFamily;
+    // A style's big font is its CJK companion, not a replacement for the
+    // Latin face. Taking the CJK face for every run of a style that has one
+    // made a Latin run paint wider than the width MTEXT measured while
+    // wrapping (that width comes from the Latin face), so the line ran past
+    // its rectangle and its own continuation runs overlapped it. Only text
+    // that really has CJK glyphs uses the CJK face.
+    if (containsCjk(text)) return cjkFamily;
     final mapped = familyFromName(styleFont);
     if (mapped != null) return mapped;
     if (_isShx(styleFont)) return latinFallback;
@@ -42,9 +50,14 @@ class DrawingFontMap {
     final paragraph = builder.build()
       ..layout(const ui.ParagraphConstraints(width: 1000));
     final boxes = paragraph.getBoxesForRange(0, 1);
-    if (boxes.isEmpty) return 0.72;
+    if (boxes.isEmpty) return nominalCapRatio;
     final ratio = (boxes.first.bottom - boxes.first.top) / em;
-    if (!ratio.isFinite || ratio < 0.4 || ratio > 1.2) return 0.72;
+    // The engine reports the line box on some backends rather than the ink of
+    // `H`. A line box is wider than 1 em and cannot size text: using it drew
+    // every Latin label at about two thirds of its CAD height, which also kept
+    // lines that GstarCAD wraps inside their rectangle on one long run here.
+    // A cap height never exceeds the em, so a larger ratio is a line box.
+    if (!ratio.isFinite || ratio < 0.4 || ratio > 1.02) return nominalCapRatio;
     return ratio;
   }
 
@@ -62,10 +75,16 @@ class DrawingFontMap {
 
   /// Arial.ttf, 宋体, times → a system family the shaper already knows.
   String? familyFromName(String raw) {
-    final stem = raw
+    final trimmed = raw.trim();
+    // Any `.shx` is a stroke font: the shaper has no face for it, and the
+    // stem is not a family name. Returning `isocp` for `isocp.shx` painted
+    // the run with the engine's last-resort face while MTEXT measured the
+    // wrap with the Latin fallback, so the two widths disagreed.
+    if (trimmed.toLowerCase().endsWith('.shx')) return null;
+    final stem = trimmed
         .split(RegExp(r'[/\\]'))
         .last
-        .replaceAll(RegExp(r'\.(ttf|otf|ttc|shx)$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\.(ttf|otf|ttc)$', caseSensitive: false), '')
         .trim();
     if (stem.isEmpty) return null;
     final key = stem.toLowerCase();

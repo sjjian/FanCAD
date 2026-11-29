@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:fancad_core/fancad_core.dart';
 
+import 'drawing_font.dart';
 import 'palette.dart';
 import 'viewport.dart';
 import 'world_scene.dart';
@@ -401,9 +402,11 @@ class _SvgSink implements _PlotSink {
   @override
   void text(TextGeometry geometry, ResolvedStyle style) {
     final origin = geometry.origin;
+    final family = _vectorFamily(geometry);
     _body.writeln(
       '<text x="${origin.x}" y="${-origin.y}" fill="${_css(style)}" '
-      'font-size="${geometry.height}" '
+      'font-size="${_vectorFontSize(geometry)}" '
+      'font-family="${_escape(family)}" '
       'transform="rotate(${geometry.rotation * 180 / 3.141592653589793} '
       '${origin.x} ${-origin.y})">'
       '${_escape(geometry.text)}</text>',
@@ -509,7 +512,8 @@ class _SvgSink implements _PlotSink {
   static String _escape(String text) => text
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;');
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;');
 }
 
 /// Minimal PDF 1.4: one page, Helvetica, stroked and filled paths.
@@ -629,7 +633,7 @@ class _PdfSink implements _PlotSink {
     final origin = geometry.origin;
     final rgb = _plotRgb(style);
     _ops.writeln('BT');
-    _ops.writeln('/F1 ${_pdfNum(geometry.height)} Tf');
+    _ops.writeln('/F1 ${_pdfNum(_vectorFontSize(geometry))} Tf');
     _ops.writeln('${rgb[0]} ${rgb[1]} ${rgb[2]} rg');
     if (geometry.rotation.abs() < 1e-12) {
       _ops.writeln('1 0 0 1 ${_pdfNum(origin.x)} ${_pdfNum(origin.y)} Tm');
@@ -792,6 +796,28 @@ String _pdfEscape(String text) {
   }
   return buffer.toString();
 }
+
+/// Face the live canvas would use for [geometry].
+///
+/// The vector writers only reach a TTF run when the SHX font is not loaded,
+/// so they resolve the same fallback the painter does.
+const _vectorFonts = DrawingFontMap();
+
+String _vectorFamily(TextGeometry geometry) => _vectorFonts.resolve(
+  styleFont: geometry.fontFamily,
+  bigFont: geometry.bigFontFamily,
+  text: geometry.text,
+);
+
+/// Em size that draws [geometry] at its CAD cap height.
+///
+/// `TextGeometry.height` is a cap height, while the layout spaced the runs
+/// with [ParagraphCache], which sizes a paragraph by the same cap ratio.
+/// Writing the cap height as the font size (the old behaviour) drew the text
+/// smaller than the advance between runs, so text and its next run drifted
+/// apart once the cap ratio was corrected.
+double _vectorFontSize(TextGeometry geometry) =>
+    geometry.height / _vectorFonts.capRatioOf(_vectorFamily(geometry));
 
 Uint8List _pdfBytes({
   required double pageWidth,
