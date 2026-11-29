@@ -13,7 +13,7 @@ import 'viewport.dart';
 
 /// Everything drawn on top of the drawing: selection, grips, previews, snaps.
 ///
-/// Kept separate from [RenderScene] because it changes on every mouse move
+/// Kept separate from the drawing scene because it changes on every mouse move
 /// while the drawing underneath does not. Two layers, two repaint rates.
 @immutable
 class OverlayModel {

@@ -23,7 +23,6 @@ export 'src/picking.dart' show GripHit, LayoutSpace, PickHit, Picker;
 export 'src/plot_image.dart'
     show plotImageLongEdge, plotPixelSize, renderPlotPng;
 export 'src/plotter.dart';
-export 'src/render_scene.dart' show RenderScene;
 export 'src/select_tool.dart';
 export 'src/snap.dart';
 export 'src/tessellation_cache.dart' show TessellationCache;

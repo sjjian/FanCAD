@@ -9,21 +9,21 @@ import 'batch.dart';
 import 'block_cache.dart';
 import 'device_space.dart';
 import 'drawing_font.dart';
+import 'line_aligner.dart';
 import 'palette.dart';
 import 'picking.dart';
 import 'polyline_simplify.dart';
-import 'render_scene.dart';
-import 'scene_painter.dart';
 import 'tessellation_cache.dart';
 import 'text_atlas.dart';
 import 'text_cache.dart';
+import 'text_painter.dart';
 import 'viewport.dart';
 
 /// A retained display list in drawing coordinates.
 ///
-/// Unlike [RenderScene], nothing here is projected to the screen. The camera is
-/// applied once per frame by [WorldScenePainter], so a pan or a zoom never has
-/// to rebuild the geometry and never runs out of coverage on the way out.
+/// Nothing here is projected to the screen. The camera is applied once per
+/// frame by [WorldScenePainter], so a pan or a zoom never has to rebuild the
+/// geometry and never reveals a border the list does not hold.
 class WorldScene {
   WorldScene({
     required this.viewport,
@@ -33,14 +33,18 @@ class WorldScene {
     required this.segmentCount,
     required this.buildTime,
     required this.bounds,
-    required this.toleranceBucket,
-    required this.extentBucket,
+    required this.spaceName,
     this.previewDetail = WorldSceneBuilder.previewDetail,
   });
 
   /// Camera the scene was flattened for. Curves and collapse decisions follow
   /// its tolerance; position does not.
   final CadViewport viewport;
+
+  /// Block whose entities this list holds: the layout's block, or the one being
+  /// edited. A list for another space must not be painted, even while its
+  /// replacement is still being flattened.
+  final String spaceName;
 
   /// Local origin subtracted from every vertex, so Float32 buffers keep their
   /// precision on drawings whose coordinates are in the hundred-thousands.
@@ -51,22 +55,14 @@ class WorldScene {
   final int segmentCount;
   final Duration buildTime;
   final Bounds2 bounds;
-  final int toleranceBucket;
-  final int extentBucket;
 
   /// The [WorldSceneBuilder.previewDetail] the scene was flattened with.
   /// Comparing it keeps a scene retained across a hot reload from masking a
   /// change to the level-of-detail policy.
   final double previewDetail;
 
-  int get drawCallCount {
-    var total = 0;
-    for (final pass in passes) {
-      total += pass.drawCallCount;
-    }
-    return total;
-  }
-
+  /// Flattened batches and items across every draw-order pass, for tests and
+  /// callers that do not care which pass they came from.
   List<WorldLineBatch> get lineBatches => [
     for (final pass in passes) ...pass.lineBatches,
   ];
@@ -80,25 +76,6 @@ class WorldScene {
   List<WorldImageItem> get images => [
     for (final pass in passes) ...pass.images,
   ];
-
-  Bounds2 get localBounds => Bounds2(
-    bounds.minX - origin.x,
-    bounds.minY - origin.y,
-    bounds.maxX - origin.x,
-    bounds.maxY - origin.y,
-  );
-
-  /// A stats record for the status bar; no screen batches are attached.
-  RenderScene statsFor(CadViewport camera) => RenderScene(
-    viewport: camera,
-    passes: const [],
-    entityCount: entityCount,
-    segmentCount: segmentCount,
-    culledCount: 0,
-    buildTime: buildTime,
-    coverage: bounds,
-    drawCalls: drawCallCount,
-  );
 }
 
 /// One drawing-order bucket of a [WorldScene].
@@ -118,13 +95,6 @@ class WorldPass {
   final List<WorldLineBatch> lineBatches;
   final List<WorldPointBatch> pointBatches;
   final List<WorldTextItem> texts;
-
-  int get drawCallCount =>
-      images.length +
-      fillBatches.length +
-      lineBatches.length +
-      pointBatches.length +
-      texts.length;
 }
 
 @immutable
@@ -396,17 +366,26 @@ class WorldPointBatch {
 
 @immutable
 class WorldFillKey {
-  const WorldFillKey({required this.color, required this.order});
+  const WorldFillKey({required this.color, required this.order, this.clip});
 
   final ui.Color color;
   final int order;
 
-  @override
-  bool operator ==(Object other) =>
-      other is WorldFillKey && other.color == color && other.order == order;
+  /// Clip rectangle this fill was emitted under, in drawing coordinates.
+  ///
+  /// Batches with different clips stay separate so the vector writer can wrap
+  /// each group in its own `clipPath`.
+  final Bounds2? clip;
 
   @override
-  int get hashCode => Object.hash(color, order);
+  bool operator ==(Object other) =>
+      other is WorldFillKey &&
+      other.color == color &&
+      other.order == order &&
+      other.clip == clip;
+
+  @override
+  int get hashCode => Object.hash(color, order, clip);
 }
 
 class WorldFillBatch {
@@ -414,12 +393,13 @@ class WorldFillBatch {
 
   final WorldFillKey key;
   final ui.Path path = ui.Path()..fillType = ui.PathFillType.evenOdd;
+  final List<Float64List> rings = [];
   Bounds2 bounds = const Bounds2.empty();
   int ringCount = 0;
 
   bool get isEmpty => ringCount == 0;
 
-  void addRing(Float64List local) {
+  void addRing(Float64List local, {required bool keepRings}) {
     final count = local.length ~/ 2;
     if (count < 3) return;
     bounds = bounds.union(Bounds2.fromXY(local));
@@ -428,6 +408,7 @@ class WorldFillBatch {
       path.lineTo(local[i * 2], local[i * 2 + 1]);
     }
     path.close();
+    if (keepRings) rings.add(Float64List.fromList(local));
     ringCount++;
   }
 }
@@ -440,6 +421,7 @@ class WorldTextItem {
     required this.fontFamily,
     required this.order,
     required this.bounds,
+    this.clip,
   });
 
   final TextGeometry geometry;
@@ -447,14 +429,24 @@ class WorldTextItem {
   final String fontFamily;
   final int order;
   final Bounds2 bounds;
+
+  /// Clip rectangle for vector output, in drawing coordinates.
+  final Bounds2? clip;
 }
 
 @immutable
 class WorldImageItem {
-  const WorldImageItem({required this.geometry, required this.order});
+  const WorldImageItem({
+    required this.geometry,
+    required this.order,
+    this.clip,
+  });
 
   final ImageGeometry geometry;
   final int order;
+
+  /// Clip rectangle for vector output, in drawing coordinates.
+  final Bounds2? clip;
 }
 
 /// Collects world-space primitives and merges them by render state.
@@ -467,6 +459,7 @@ class WorldSink implements GeometrySink {
     this.lineTypes = const {},
     this.globalLineTypeScale = 1,
     this.simplifyPixels = 0.15,
+    this.keepFillRings = false,
   }) : pixels = reference.pixels;
 
   final Vec2 origin;
@@ -478,6 +471,10 @@ class WorldSink implements GeometrySink {
   final Map<String, List<double>> lineTypes;
   final double globalLineTypeScale;
   final PixelSpace pixels;
+
+  /// Retains fill rings for a vector writer; the live canvas only needs the
+  /// [ui.Path] it draws every frame.
+  final bool keepFillRings;
 
   Bounds2? worldClip;
   int drawOrder = 0;
@@ -657,21 +654,19 @@ class WorldSink implements GeometrySink {
     if (xy.length < 6) return;
     final clip = worldClip;
     if (clip != null) {
-      var inside = false;
-      for (var i = 0; i + 1 < xy.length; i += 2) {
-        if (clip.containsPoint(xy[i], xy[i + 1])) {
-          inside = true;
-          break;
-        }
-      }
-      if (!inside) return;
+      final box = Bounds2.fromXY(xy);
+      if (box.isNotEmpty && !box.intersects(clip)) return;
     }
-    final key = WorldFillKey(color: _colorFor(style), order: drawOrder);
+    final key = WorldFillKey(
+      color: _colorFor(style),
+      order: drawOrder,
+      clip: clip,
+    );
     final batch = fillBatches.putIfAbsent(key, () => WorldFillBatch(key));
-    batch.addRing(_local(_simplifiedRing(xy)));
+    batch.addRing(_local(_simplifiedRing(xy)), keepRings: keepFillRings);
     for (final hole in holes) {
       if (hole.length >= 6) {
-        batch.addRing(_local(_simplifiedRing(hole)));
+        batch.addRing(_local(_simplifiedRing(hole)), keepRings: keepFillRings);
       }
     }
   }
@@ -699,8 +694,8 @@ class WorldSink implements GeometrySink {
   void text(TextGeometry geometry, ResolvedStyle style) {
     if (geometry.text.isEmpty) return;
     final clip = worldClip;
-    if (clip != null &&
-        !clip.containsPoint(geometry.origin.x, geometry.origin.y)) {
+    final bounds = geometry.estimatedBounds();
+    if (clip != null && bounds.isNotEmpty && !bounds.intersects(clip)) {
       return;
     }
     final family = fonts.resolve(
@@ -714,18 +709,46 @@ class WorldSink implements GeometrySink {
         color: _colorFor(style),
         fontFamily: family,
         order: drawOrder,
-        bounds: geometry.estimatedBounds(),
+        bounds: bounds,
+        clip: clip,
       ),
     );
   }
 
   @override
   void image(ImageGeometry geometry, ResolvedStyle style) {
-    images.add(WorldImageItem(geometry: geometry, order: drawOrder));
+    final clip = worldClip;
+    final bounds = Bounds2.fromPoints([
+      geometry.origin,
+      geometry.origin + geometry.uVector,
+      geometry.origin + geometry.uVector + geometry.vVector,
+      geometry.origin + geometry.vVector,
+    ]);
+    if (clip != null && bounds.isNotEmpty && !bounds.intersects(clip)) {
+      return;
+    }
+    images.add(
+      WorldImageItem(geometry: geometry, order: drawOrder, clip: clip),
+    );
   }
 }
 
-/// Builds a [WorldScene] for the whole active layout.
+/// What a scene is being built for.
+///
+/// The same retained list feeds the live canvas, a raster plot and a vector
+/// plot. Only two policies genuinely differ: a vector writer needs the fill
+/// rings it cannot recover from a [ui.Path], and it draws its own viewport
+/// frames instead of taking them from the scene.
+enum SceneMode {
+  interactive,
+  raster,
+  vector;
+
+  bool get addViewportFrames => this != SceneMode.vector;
+  bool get keepFillRings => this == SceneMode.vector;
+}
+
+/// Builds a [WorldScene] for one layout, or for a plot window inside it.
 ///
 /// The scene is flattened at [reference]'s tolerance and collapse size. Its
 /// geometry is in drawing coordinates, so the camera never changes what is in
@@ -734,17 +757,28 @@ class WorldSceneBuilder {
   WorldSceneBuilder({
     required this.palette,
     this.cache,
+    ParagraphCache? paragraphs,
     this.fonts = const DrawingFontMap(),
     this.shxFonts = const ShxFontTable(),
     this.useBlockCache = true,
     this.simplifyPixels = 0.15,
-  });
+    this.mode = SceneMode.interactive,
+  }) : paragraphs = paragraphs ?? ParagraphCache();
 
   final AciPalette palette;
   final TessellationCache? cache;
+
+  /// Lays out MTEXT columns from real advances, so this flatten wraps a note
+  /// the way the plotted picture does. Without it a wrapped note breaks its
+  /// lines at a different place on screen than in an export.
+  final ParagraphCache paragraphs;
+
   final DrawingFontMap fonts;
   final ShxFontTable shxFonts;
   final double simplifyPixels;
+
+  /// Output policy for this build. See [SceneMode].
+  final SceneMode mode;
 
   /// Share flattened block definitions between INSERT instances.
   ///
@@ -759,15 +793,10 @@ class WorldSceneBuilder {
 
   static const double minimumPixelSize = 1.5;
 
-  /// Above this many objects the whole-drawing retained scene starts to cost
-  /// more than the camera-baked path. Tiling is the next step; until then the
-  /// renderer falls back to the existing cache for very large files.
-  static const int maxRetainedEntities = 100000;
-
   /// Flatten the retained scene this many times finer than the camera asks.
   /// A zoom-in in flight then still has real curves and small details instead
-  /// of points, and the exact build only has to correct the level of detail
-  /// once the camera settles.
+  /// of points, and the rebuild only has to correct the level of detail once
+  /// the camera settles.
   static const double previewDetail = 4;
 
   /// A build stays usable while the camera is within this factor of the scale
@@ -775,24 +804,43 @@ class WorldSceneBuilder {
   /// zooming in further would expose the coarser curve tessellation.
   static const double maxZoomOut = 0.5;
 
-  static double detailTolerance(CadViewport viewport) =>
-      viewport.tolerance / previewDetail;
+  static double detailTolerance(
+    CadViewport viewport, [
+    double detail = previewDetail,
+  ]) => viewport.tolerance / detail;
 
-  static double detailMinExtent(CadViewport viewport) =>
-      viewport.pixelsToWorld(minimumPixelSize) / previewDetail;
+  static double detailMinExtent(
+    CadViewport viewport, [
+    double detail = previewDetail,
+  ]) => viewport.pixelsToWorld(minimumPixelSize) / detail;
 
-  static int toleranceBucketFor(CadViewport viewport) =>
-      TessellationCache.toleranceBucket(detailTolerance(viewport));
+  /// Bounds of a layout when a caller did not hand in a plot window.
+  ///
+  /// A paper layout must use its sheet, not the model extents: those two are
+  /// unrelated, and using the model extents can miss every paper entity and
+  /// viewport on a large drawing.
+  static Bounds2 _defaultBounds(CadDocument document, Layout layout) {
+    if (layout.isModelSpace) return document.extents;
+    final width = layout.paperWidth > 0 ? layout.paperWidth : 297.0;
+    final height = layout.paperHeight > 0 ? layout.paperHeight : 210.0;
+    return Bounds2(0, 0, width, height);
+  }
 
-  static int extentBucketFor(CadViewport viewport) =>
-      TessellationCache.extentBucket(detailMinExtent(viewport));
-
+  /// Flattens the whole layout, keeping the extra detail a moving camera needs.
+  ///
+  /// [detail] above one buys a scene that stays usable through a zoom-in; a
+  /// one-shot plot passes 1 so it only pays for the resolution it will show.
+  /// [buildBounds] limits the entities walked, which an export needs because
+  /// its frame is usually much smaller than the drawing.
   WorldScene? build(
     CadDocument document,
     CadViewport reference, {
     Set<String>? onlyLayers,
     Set<int>? hiddenIds,
     bool plotLayers = false,
+    double detail = previewDetail,
+    Bounds2? buildBounds,
+    Layout? layout,
   }) {
     final job = begin(
       document,
@@ -800,6 +848,9 @@ class WorldSceneBuilder {
       onlyLayers: onlyLayers,
       hiddenIds: hiddenIds,
       plotLayers: plotLayers,
+      detail: detail,
+      buildBounds: buildBounds,
+      layout: layout,
     );
     if (job == null) return null;
     WorldScene? scene;
@@ -820,14 +871,21 @@ class WorldSceneBuilder {
     Set<String>? onlyLayers,
     Set<int>? hiddenIds,
     bool plotLayers = false,
+    double detail = previewDetail,
+    Bounds2? buildBounds,
+    Layout? layout,
   }) {
     if (!reference.isUsable) return null;
-    if (document.entityCount > maxRetainedEntities) return null;
-    final extents = document.extents;
+    final targetLayout = layout ?? document.activeLayout;
+    final extents =
+        buildBounds ??
+        (document.isEditingBlock
+            ? document.extents
+            : _defaultBounds(document, targetLayout));
     if (extents.isEmpty || !extents.isFinite) return null;
 
-    final tolerance = detailTolerance(reference);
-    final minExtent = detailMinExtent(reference);
+    final tolerance = detailTolerance(reference, detail);
+    final minExtent = detailMinExtent(reference, detail);
     final sink = WorldSink(
       origin: extents.center,
       reference: reference,
@@ -840,20 +898,24 @@ class WorldSceneBuilder {
       globalLineTypeScale:
           double.tryParse(document.headerVariables[r'$LTSCALE'] ?? '') ?? 1,
       simplifyPixels: simplifyPixels,
+      keepFillRings: mode.keepFillRings,
     );
     if (!identical(_blockCache?.document, document) || !useBlockCache) {
       _blockCache = useBlockCache ? BlockDisplayCache(document) : null;
     }
     final blocks = _blockCache;
+    final measureWidth = textMeasureOf(paragraphs, fonts);
     final spaces =
         Picker.spacesUnder(
               document,
               extents,
               tolerance: tolerance,
               minExtent: minExtent,
+              measureWidth: measureWidth,
               shxFonts: shxFonts,
-              query: null,
+              query: buildBounds,
               pixelsPerUnit: 0,
+              layout: targetLayout,
             )
             .map(
               (space) => LayoutSpace(
@@ -874,11 +936,14 @@ class WorldSceneBuilder {
       sink: sink,
       extents: extents,
       tolerance: tolerance,
-      minExtent: minExtent,
       spaces: spaces,
       onlyLayers: onlyLayers,
       hiddenIds: hiddenIds,
       plotLayers: plotLayers,
+      detail: detail,
+      buildBounds: buildBounds,
+      layout: targetLayout,
+      addViewportFrames: mode.addViewportFrames,
     );
   }
 
@@ -920,7 +985,7 @@ class WorldSceneBuilder {
   }
 }
 
-/// A resumable whole-drawing flatten.
+/// A resumable scene flatten.
 ///
 /// Each [step] processes entities until its budget runs out. The sink is kept
 /// alive between calls, so callers can spread a several-hundred-millisecond
@@ -933,33 +998,56 @@ class WorldSceneBuildJob {
     required WorldSink sink,
     required Bounds2 extents,
     required double tolerance,
-    required double minExtent,
     required List<LayoutSpace> spaces,
     required Set<String>? onlyLayers,
     required Set<int>? hiddenIds,
     required bool plotLayers,
-  }) : _builder = builder,
+    required double detail,
+    Bounds2? buildBounds,
+    required Layout layout,
+    required bool addViewportFrames,
+  }) : version = document.version,
+       _spaceName = document.isEditingBlock
+           ? document.currentBlockName
+           : layout.blockName,
+       _builder = builder,
        _reference = reference,
        _sink = sink,
        _extents = extents,
-       _minExtent = minExtent,
        _bucket = TessellationCache.toleranceBucket(tolerance),
        _spaces = spaces,
        _onlyLayers = onlyLayers,
        _hiddenIds = hiddenIds,
-       _plotLayers = plotLayers;
+       _plotLayers = plotLayers,
+       _detail = detail,
+       _buildBounds = buildBounds,
+       _layout = layout,
+       _addViewportFrames = addViewportFrames;
 
   final WorldSceneBuilder _builder;
   final CadDocument document;
+
+  /// [CadDocument.version] when the flatten started. The document is mutable,
+  /// so reading it later would always match the current one; a job whose
+  /// version no longer matches is flattening an outdated snapshot.
+  final int version;
+
+  /// Space the job started in. Read at finish, [CadDocument.currentBlockName]
+  /// could name a layout the list does not hold.
+  final String _spaceName;
+
   final CadViewport _reference;
   final WorldSink _sink;
   final Bounds2 _extents;
-  final double _minExtent;
   final int _bucket;
   final List<LayoutSpace> _spaces;
   final Set<String>? _onlyLayers;
   final Set<int>? _hiddenIds;
   final bool _plotLayers;
+  final double _detail;
+  final Bounds2? _buildBounds;
+  final Layout _layout;
+  final bool _addViewportFrames;
 
   Duration _cpu = Duration.zero;
   int _spaceIndex = 0;
@@ -973,9 +1061,15 @@ class WorldSceneBuildJob {
   int _indexAt = 0;
   WorldScene? _result;
 
-  bool get isDone => _result != null;
-
   CadViewport get reference => _reference;
+
+  /// The layer, plot and hidden-entity inputs the job was started with.
+  ///
+  /// The renderer compares these with the current target before handing the
+  /// job another slice: a list built for other inputs is not progress.
+  Set<String>? get onlyLayers => _onlyLayers;
+  Set<int>? get hiddenIds => _hiddenIds;
+  bool get plotLayers => _plotLayers;
 
   /// Advances the build for at most [budget], returning the scene when done.
   WorldScene? step(Duration budget) {
@@ -986,8 +1080,19 @@ class WorldSceneBuildJob {
       final space = _spaces[_spaceIndex];
       if (!_spaceStarted) {
         _previousClip = _sink.worldClip;
-        _sink.worldClip = space.paperClip;
-        _entities = document.entitiesOf(space.blockName);
+        _sink.worldClip = space.paperClip ?? _buildBounds;
+        // A paper viewport shows a window of another block, so ask that
+        // block's index for the window instead of walking every model entity
+        // once per viewport. The layout's own space is in draw order and is
+        // walked whole; an export with a build window asks the index for that
+        // window, so it does not pay for the whole drawing.
+        _entities = space.paperClip == null && _buildBounds == null
+            ? document.entitiesOf(space.blockName)
+            : [
+                for (final id
+                    in document.indexFor(space.blockName).search(space.query))
+                  ?document.entity(id),
+              ];
         _entityIndex = 0;
         _spaceStarted = true;
       }
@@ -1005,11 +1110,12 @@ class WorldSceneBuildJob {
 
     if (!_framesAdded) {
       _framesAdded = true;
-      final layout = document.activeLayout;
-      if (!document.isEditingBlock &&
-          !layout.isModelSpace &&
-          layout.viewports.isNotEmpty) {
-        for (final window in layout.viewports) {
+      if (_addViewportFrames &&
+          !document.isEditingBlock &&
+          !_layout.isModelSpace &&
+          _layout.viewports.isNotEmpty) {
+        for (final window in _layout.viewports) {
+          if (!window.isOn) continue;
           _sink.polyline(
             Float64List.fromList([
               window.paperBounds.minX,
@@ -1046,9 +1152,8 @@ class WorldSceneBuildJob {
       segmentCount: _sink.segmentCount,
       buildTime: _cpu,
       bounds: _extents,
-      toleranceBucket: _bucket,
-      extentBucket: TessellationCache.extentBucket(_minExtent),
-      previewDetail: WorldSceneBuilder.previewDetail,
+      spaceName: _spaceName,
+      previewDetail: _detail,
     );
     return _result;
   }
@@ -1056,7 +1161,9 @@ class WorldSceneBuildJob {
   void _emit(LayoutSpace space, CadEntity entity) {
     if (!entity.props.visible) return;
     if (_plotLayers) {
-      if (_onlyLayers != null && !_onlyLayers.contains(entity.props.layer)) {
+      if (_onlyLayers != null) {
+        if (!_onlyLayers.contains(entity.props.layer)) return;
+      } else if (!document.isLayerPlottable(entity.props.layer)) {
         return;
       }
     } else {
@@ -1107,21 +1214,14 @@ class _AtlasPlacement {
 
 /// Paints a [WorldScene] under any camera, with no scene rebuild.
 class WorldScenePainter {
-  WorldScenePainter({
-    required ParagraphCache paragraphs,
-    ScenePainter? textPainter,
-    TextAtlas? textAtlas,
-  }) : _textPainter = textPainter ?? ScenePainter(paragraphs: paragraphs),
-       _textAtlas =
-           textAtlas ??
-           TextAtlas(
-             paragraphs: paragraphs,
-             fallbackFamily:
-                 textPainter?.fontFamily ??
-                 const DrawingFontMap().latinFallback,
-           );
+  WorldScenePainter({required ParagraphCache paragraphs})
+    : _textPainter = TextRunPainter(paragraphs: paragraphs),
+      _textAtlas = TextAtlas(
+        paragraphs: paragraphs,
+        fallbackFamily: const DrawingFontMap().latinFallback,
+      );
 
-  final ScenePainter _textPainter;
+  final TextRunPainter _textPainter;
   final TextAtlas _textAtlas;
 
   final ui.Paint _fillPaint = ui.Paint()
@@ -1140,6 +1240,12 @@ class WorldScenePainter {
   final ui.Paint _atlasPaint = ui.Paint()
     ..isAntiAlias = true
     ..filterQuality = ui.FilterQuality.low;
+
+  /// Alignment decisions survive one plot frame to the next, as they did in
+  /// the projected builder. A one-shot export starts fresh; a test that sweeps
+  /// a zoom uses one painter to keep the hysteresis meaningful.
+  final LineAligner _aligner = LineAligner();
+  final BatchScratch _plotScratch = BatchScratch();
 
   /// Called when the atlas has more runs to render. The drawing layer should
   /// schedule one more frame; one page per frame keeps the warm-up off the
@@ -1170,6 +1276,8 @@ class WorldScenePainter {
     CadViewport viewport, {
     double textPixels = minimumEmittedTextPixels,
     int maxTextDraws = 500,
+    bool alignToPixels = false,
+    bool exactText = false,
   }) {
     if (!viewport.isUsable) return;
     lastDrawnSegments = 0;
@@ -1188,16 +1296,112 @@ class WorldScenePainter {
       viewport.visibleBounds.maxY - scene.origin.y,
     );
 
+    if (alignToPixels) {
+      _paintAligned(canvas, scene, viewport, pixels, dpr, localVisible);
+    } else {
+      final fillPaint = _fillPaint;
+      final linePaint = _linePaint;
+      final pointPaint = _pointPaint;
+
+      canvas.save();
+      _applyWorldTransform(canvas, pixels, dpr, scene.origin);
+
+      for (final pass in scene.passes) {
+        for (final item in pass.images) {
+          _paintImage(canvas, item.geometry, pixels);
+        }
+        for (final batch in pass.fillBatches) {
+          if (!batch.bounds.intersects(localVisible)) continue;
+          fillPaint.color = batch.key.color;
+          canvas.drawPath(batch.path, fillPaint);
+        }
+        for (final batch in pass.lineBatches) {
+          if (!batch.bounds.intersects(localVisible)) continue;
+          final screenWidth = _screenLineWidth(
+            batch.key.lineWeight,
+            viewport,
+            pixels,
+          );
+          linePaint
+            ..color = batch.key.color
+            ..strokeWidth =
+                (screenWidth <= 0 ? 1.0 : screenWidth) / pixels.scale;
+          final dash = batch.pattern;
+          final useDashes =
+              dash != null &&
+              batch.dashed.isNotEmpty &&
+              _dashesVisible(dash, viewport, pixels);
+          _paintLineBatch(
+            canvas,
+            batch,
+            localVisible,
+            linePaint,
+            useDashes: useDashes,
+          );
+        }
+        for (final batch in pass.pointBatches) {
+          if (!batch.bounds.intersects(localVisible)) continue;
+          final base = _screenLineWidth(batch.key.lineWeight, viewport, pixels);
+          final width = (base <= 0 ? 1.0 : base) + pixels.fromLogical(2);
+          pointPaint
+            ..color = batch.key.color
+            ..strokeWidth = width / pixels.scale;
+          canvas.drawRawPoints(
+            ui.PointMode.points,
+            batch.points.view,
+            pointPaint,
+          );
+        }
+      }
+
+      canvas.restore();
+    }
+    lastDrawnSegments = _drawnSegments;
+    lastLineDrawCalls = _lineDrawCalls;
+    _paintTexts(
+      canvas,
+      scene,
+      viewport,
+      pixels,
+      textPixels,
+      maxTextDraws,
+      exactText,
+    );
+  }
+
+  static void _applyWorldTransform(
+    ui.Canvas canvas,
+    PixelSpace pixels,
+    double dpr,
+    Vec2 origin,
+  ) {
+    canvas.scale(1 / dpr);
+    canvas.translate(pixels.xOf(origin.x), pixels.yOf(origin.y));
+    canvas.scale(pixels.scale, -pixels.scale);
+  }
+
+  /// Draws a one-shot plot with pixel-grid alignment and overlap removal.
+  ///
+  /// The retained scene stays in drawing coordinates so a live camera can pan
+  /// and zoom it, but a plot is a single frame: projecting it here lets the
+  /// same aligned, de-duplicated linework the old projected builder produced
+  /// go out without a second scene builder.
+  void _paintAligned(
+    ui.Canvas canvas,
+    WorldScene scene,
+    CadViewport viewport,
+    PixelSpace pixels,
+    double dpr,
+    Bounds2 localVisible,
+  ) {
+    final aligned = _alignForPlot(scene, viewport, pixels, localVisible);
+
     final fillPaint = _fillPaint;
     final linePaint = _linePaint;
     final pointPaint = _pointPaint;
-
-    canvas.save();
-    canvas.scale(1 / dpr);
-    canvas.translate(pixels.xOf(scene.origin.x), pixels.yOf(scene.origin.y));
-    canvas.scale(pixels.scale, -pixels.scale);
-
     for (final pass in scene.passes) {
+      canvas.save();
+      _applyWorldTransform(canvas, pixels, dpr, scene.origin);
       for (final item in pass.images) {
         _paintImage(canvas, item.geometry, pixels);
       }
@@ -1206,8 +1410,13 @@ class WorldScenePainter {
         fillPaint.color = batch.key.color;
         canvas.drawPath(batch.path, fillPaint);
       }
+      canvas.restore();
+
+      canvas.save();
+      canvas.scale(1 / dpr);
       for (final batch in pass.lineBatches) {
-        if (!batch.bounds.intersects(localVisible)) continue;
+        final projected = aligned.lines[batch];
+        if (projected == null) continue;
         final screenWidth = _screenLineWidth(
           batch.key.lineWeight,
           viewport,
@@ -1215,39 +1424,161 @@ class WorldScenePainter {
         );
         linePaint
           ..color = batch.key.color
-          ..strokeWidth = (screenWidth <= 0 ? 1.0 : screenWidth) / pixels.scale;
+          ..strokeWidth = screenWidth <= 0 ? 1.0 : screenWidth;
+        _drawnSegments += projected.segmentCount;
+        _lineDrawCalls++;
+        canvas.drawRawPoints(
+          ui.PointMode.lines,
+          projected.vertices.view,
+          linePaint,
+        );
+      }
+      for (final batch in pass.pointBatches) {
+        final projected = aligned.points[batch];
+        if (projected == null) continue;
+        final base = _screenLineWidth(batch.key.lineWeight, viewport, pixels);
+        pointPaint
+          ..color = batch.key.color
+          ..strokeWidth = (base <= 0 ? 1.0 : base) + pixels.fromLogical(2);
+        canvas.drawRawPoints(
+          ui.PointMode.points,
+          projected.vertices.view,
+          pointPaint,
+        );
+      }
+      canvas.restore();
+    }
+  }
+
+  /// Projects, aligns and de-duplicates the linework for one plot frame.
+  ///
+  /// Kept separable so a test can count the aligned rows without rasterising a
+  /// picture, and so the drawing path and the parity tests share one
+  /// implementation.
+  ({
+    Map<WorldLineBatch, LineBatch> lines,
+    Map<WorldPointBatch, PointBatch> points,
+  })
+  _alignForPlot(
+    WorldScene scene,
+    CadViewport viewport,
+    PixelSpace pixels,
+    Bounds2 localVisible,
+  ) {
+    final lineBatches = <WorldLineBatch, LineBatch>{};
+    final pointBatches = <WorldPointBatch, PointBatch>{};
+    final lines = <LineBatch>[];
+    final points = <PointBatch>[];
+
+    for (final pass in scene.passes) {
+      for (final batch in pass.lineBatches) {
+        if (!batch.bounds.intersects(localVisible)) continue;
+        final screenWidth = _screenLineWidth(
+          batch.key.lineWeight,
+          viewport,
+          pixels,
+        );
         final dash = batch.pattern;
         final useDashes =
             dash != null &&
             batch.dashed.isNotEmpty &&
             _dashesVisible(dash, viewport, pixels);
-        _paintLineBatch(
-          canvas,
+        final projected = _projectLineBatch(
           batch,
-          localVisible,
-          linePaint,
+          scene.origin,
+          pixels,
+          screenWidth,
           useDashes: useDashes,
         );
+        if (projected == null || projected.isEmpty) continue;
+        lineBatches[batch] = projected;
+        lines.add(projected);
       }
       for (final batch in pass.pointBatches) {
         if (!batch.bounds.intersects(localVisible)) continue;
-        final base = _screenLineWidth(batch.key.lineWeight, viewport, pixels);
-        final width = (base <= 0 ? 1.0 : base) + pixels.fromLogical(2);
-        pointPaint
-          ..color = batch.key.color
-          ..strokeWidth = width / pixels.scale;
-        canvas.drawRawPoints(
-          ui.PointMode.points,
-          batch.points.view,
-          pointPaint,
-        );
+        final projected = _projectPointBatch(batch, scene.origin, pixels);
+        if (projected.isEmpty) continue;
+        pointBatches[batch] = projected;
+        points.add(projected);
       }
     }
 
-    canvas.restore();
-    lastDrawnSegments = _drawnSegments;
-    lastLineDrawCalls = _lineDrawCalls;
-    _paintTexts(canvas, scene, viewport, pixels, textPixels, maxTextDraws);
+    _aligner.align(lines: lines, points: points, pixels: pixels);
+    for (final batch in lines) {
+      batch.removeOverlaps(_plotScratch);
+    }
+    return (lines: lineBatches, points: pointBatches);
+  }
+
+  /// Aligned line batches for tests that count pixel rows.
+  @visibleForTesting
+  List<LineBatch> alignLinesForTest(WorldScene scene, CadViewport viewport) {
+    if (!viewport.isUsable) return const [];
+    final pixels = viewport.pixels;
+    final localVisible = Bounds2(
+      viewport.visibleBounds.minX - scene.origin.x,
+      viewport.visibleBounds.minY - scene.origin.y,
+      viewport.visibleBounds.maxX - scene.origin.x,
+      viewport.visibleBounds.maxY - scene.origin.y,
+    );
+    return _alignForPlot(
+      scene,
+      viewport,
+      pixels,
+      localVisible,
+    ).lines.values.toList(growable: false);
+  }
+
+  static LineBatch? _projectLineBatch(
+    WorldLineBatch batch,
+    Vec2 origin,
+    PixelSpace pixels,
+    double screenWidth, {
+    required bool useDashes,
+  }) {
+    final source = useDashes ? batch.dashed : batch.solid;
+    if (source.isEmpty) return null;
+    final projected = LineBatch(
+      BatchKey(
+        batch.key.color,
+        screenWidth <= 0 ? 0 : screenWidth,
+        order: batch.key.order,
+      ),
+    );
+    final xy = source.view;
+    final originX = pixels.xOf(origin.x);
+    final originY = pixels.yOf(origin.y);
+    final scale = pixels.scale;
+    for (var i = 0; i + 3 < xy.length; i += 4) {
+      projected.vertices.add4(
+        originX + xy[i] * scale,
+        originY - xy[i + 1] * scale,
+        originX + xy[i + 2] * scale,
+        originY - xy[i + 3] * scale,
+      );
+    }
+    return projected.isEmpty ? null : projected;
+  }
+
+  static PointBatch _projectPointBatch(
+    WorldPointBatch batch,
+    Vec2 origin,
+    PixelSpace pixels,
+  ) {
+    final projected = PointBatch(
+      BatchKey(batch.key.color, 0, order: batch.key.order),
+    );
+    final xy = batch.points.view;
+    final originX = pixels.xOf(origin.x);
+    final originY = pixels.yOf(origin.y);
+    final scale = pixels.scale;
+    for (var i = 0; i + 1 < xy.length; i += 2) {
+      projected.vertices.add2(
+        originX + xy[i] * scale,
+        originY - xy[i + 1] * scale,
+      );
+    }
+    return projected;
   }
 
   /// Draws one line batch, using its world-space grid when the camera sees
@@ -1318,6 +1649,7 @@ class WorldScenePainter {
     PixelSpace pixels,
     double textPixels,
     int maxTextDraws,
+    bool exactText,
   ) {
     final visible = viewport.visibleBounds;
     final items = _textItems..clear();
@@ -1389,7 +1721,7 @@ class WorldScenePainter {
         order: item.order,
       );
       TextAtlasSprite? sprite;
-      if (_atlasEligible(text)) {
+      if (!exactText && _atlasEligible(text)) {
         final allowCreate =
             settled &&
             watch.elapsedMicroseconds < atlasLayoutBudget.inMicroseconds &&
@@ -1428,10 +1760,12 @@ class WorldScenePainter {
       }
     }
     if (items.isNotEmpty) {
-      _textPainter.paint(
-        canvas,
-        RenderScene.single(viewport: viewport, texts: items),
-      );
+      canvas.save();
+      canvas.scale(1 / dpr);
+      for (final item in items) {
+        _textPainter.paint(canvas, item, dpr, exactText: exactText);
+      }
+      canvas.restore();
     }
     _paintAtlas(canvas, dpr);
     if (_textAtlas.hasPendingWork) onNeedsPaint?.call();

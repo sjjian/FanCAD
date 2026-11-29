@@ -321,7 +321,10 @@ void main() {
       scale: 0.1,
       size: Size(200, 200),
     );
-    SceneBuilder(palette: AciPalette.dark, cache: cache).build(document, view);
+    WorldSceneBuilder(
+      palette: AciPalette.dark,
+      cache: cache,
+    ).build(document, view, detail: 1);
     cache.resetStatistics();
 
     final picker = Picker(cache: cache);

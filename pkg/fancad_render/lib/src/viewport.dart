@@ -111,21 +111,12 @@ class CadViewport {
     );
   }
 
-  /// The visible area grown by [factor], used to keep geometry just off screen
-  /// in the batch so that a small pan does not force a rebuild.
-  Bounds2 paddedBounds([double factor = 0.25]) {
-    final box = visibleBounds;
-    if (box.isEmpty) return box;
-    return box.inflated(math.max(box.width, box.height) * factor);
-  }
-
   /// This camera with its screen origin on a whole physical pixel.
   ///
-  /// Alignment is decided in this space, so a pan becomes a whole-pixel
-  /// translation and cannot undo it: the recorded picture stays valid and a
-  /// hairline cannot drift off the pixel centre it was aligned to. The camera
-  /// moves by at most half a physical pixel — a quarter of a logical pixel on
-  /// a Retina display — and the operation is idempotent.
+  /// Every frame places geometry from this space, so a fractional origin would
+  /// put a hairline between pixel centres and let it drift from frame to frame.
+  /// The camera moves by at most half a physical pixel — a quarter of a logical
+  /// pixel on a Retina display — and the operation is idempotent.
   ///
   /// Applied to every camera the controller hands out, so hit-testing, snap
   /// and the raster all agree on where a drawing point is.

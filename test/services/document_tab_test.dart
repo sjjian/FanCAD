@@ -1,6 +1,5 @@
 import 'package:fancad/fancad.dart';
 import 'package:fancad_core/fancad_core.dart';
-import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -102,10 +101,6 @@ void main() {
     });
     expect(tab.selection.add(tab.document.entities.first.id), isTrue);
     expect(ticks, greaterThan(0));
-
-    final scene = RenderScene.empty(tab.viewport.viewport);
-    tab.noteScene(scene);
-    expect(tab.lastScene, same(scene));
 
     ticks = 0;
     final dropped = <DocumentChange>[];

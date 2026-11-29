@@ -28,8 +28,8 @@ class ViewportController extends ChangeNotifier {
   /// Used only to re-lock the camera to the pixel grid after a splitter drag:
   /// the camera itself is the controller's business, and a resize shifts it by
   /// sub-pixel amounts that should not be rounded back in on every event. How
-  /// long a moving camera may keep the renderer on its recording is decided by
-  /// the renderer, from the same duration.
+  /// long the renderer treats a zoom as still moving is decided by the renderer,
+  /// from the same duration.
   static const Duration settleDelay = cameraSettleDelay;
 
   CadViewport _viewport;

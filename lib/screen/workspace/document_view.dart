@@ -694,7 +694,6 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
                   ? AciPalette.light
                   : (tokens.isDark ? AciPalette.dark : AciPalette.light),
               showGrid: plotting ? false : showGrid,
-              onSceneBuilt: tab.noteScene,
               onContextMenu: assistantBusy ? null : _openContextMenu,
               onDoubleClick: assistantBusy ? null : _onDoubleClick,
               onlyLayers: export == null

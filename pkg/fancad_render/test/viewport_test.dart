@@ -133,7 +133,6 @@ void main() {
         );
         expect(empty.isUsable, isFalse);
         expect(empty.visibleBounds.isEmpty, isTrue);
-        expect(empty.paddedBounds().isEmpty, isTrue);
 
         final unfit = CadViewport.fit(const Bounds2(0, 0, 10, 10), Size.zero);
         expect(unfit.scale, 1);

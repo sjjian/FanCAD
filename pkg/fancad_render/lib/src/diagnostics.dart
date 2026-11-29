@@ -5,6 +5,7 @@
 class RenderDiagnostics {
   const RenderDiagnostics({
     required this.retained,
+    required this.builds,
     required this.sceneBuildTime,
     required this.entityCount,
     required this.segmentCount,
@@ -18,8 +19,14 @@ class RenderDiagnostics {
     required this.textAtlasRuns,
   });
 
-  /// Whether model space currently has a retained world scene.
+  /// Whether the layout currently has a retained display list. Every space
+  /// goes through it, so this is false only before the first build lands or
+  /// for an empty drawing.
   final bool retained;
+
+  /// Flattens finished since this renderer was created: one per edit, layer or
+  /// detail change, plus the attempt that found an empty layout.
+  final int builds;
 
   /// Time spent flattening the retained scene on the CPU.
   final Duration sceneBuildTime;
@@ -45,6 +52,7 @@ class RenderDiagnostics {
 
   Map<String, Object?> toJson() => {
     'retained': retained,
+    'builds': builds,
     'sceneBuildMs': sceneBuildTime.inMicroseconds / 1000,
     'entities': entityCount,
     'segments': segmentCount,

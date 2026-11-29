@@ -249,6 +249,27 @@ class ParagraphCache {
   }
 }
 
+/// Advance width of a run at [height], used to wrap a MTEXT column.
+typedef TextMeasure = double Function(String text, double height);
+
+/// The advance-width callback every text-flattening path measures a column
+/// with.
+///
+/// MTEXT wraps to its box using these widths. The retained list, the scene
+/// builder and hit testing each flatten the same entity, so if one of them
+/// measures and another falls back to the rough per-character estimate in
+/// `MTextLayout`, the same note breaks its lines differently depending on who
+/// is drawing it — on screen and in an exported picture alike. The face is
+/// resolved exactly the way the scene painter resolves a run that carries no
+/// font override.
+TextMeasure textMeasureOf(ParagraphCache paragraphs, DrawingFontMap fonts) {
+  return (text, height) => paragraphs.measureWidth(
+    text,
+    height: height,
+    fontFamily: fonts.resolve(styleFont: 'txt', bigFont: '', text: text),
+  );
+}
+
 class _Key {
   const _Key(
     this.text,

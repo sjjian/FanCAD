@@ -6,9 +6,9 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/painting.dart';
 
 import 'palette.dart';
-import 'scene_builder.dart';
-import 'scene_painter.dart';
+import 'text_cache.dart';
 import 'viewport.dart';
+import 'world_scene.dart';
 
 /// Long edge of a raster plot, in pixels.
 const int plotImageLongEdge = 2048;
@@ -25,16 +25,29 @@ Future<Uint8List> renderPlotPng({
   ShxFontTable shxFonts = const ShxFontTable(),
   int longEdge = plotImageLongEdge,
   Color? canvas,
+  Layout? layout,
 }) async {
   final size = plotPixelSize(frame, longEdge);
   final viewport = CadViewport.fit(frame, size, margin: 0, devicePixelRatio: 1);
   final palette = canvas == null
       ? AciPalette.light
       : AciPalette(background: canvas);
-  final scene = SceneBuilder(
-    palette: palette,
-    shxFonts: shxFonts,
-  ).build(document, viewport, onlyLayers: layers, plotLayers: true);
+  final paragraphs = ParagraphCache();
+  final scene =
+      WorldSceneBuilder(
+        palette: palette,
+        shxFonts: shxFonts,
+        paragraphs: paragraphs,
+        mode: SceneMode.raster,
+      ).build(
+        document,
+        viewport,
+        onlyLayers: layers,
+        plotLayers: true,
+        detail: 1,
+        buildBounds: viewport.visibleBounds,
+        layout: layout,
+      );
   final recorder = ui.PictureRecorder();
   final output = Canvas(recorder);
   final bounds = Offset.zero & size;
@@ -42,7 +55,24 @@ Future<Uint8List> renderPlotPng({
     ..drawRect(bounds, Paint()..color = palette.background)
     ..save()
     ..clipRect(bounds);
-  ScenePainter().paint(output, scene, exactText: true);
+  if (scene != null) {
+    final painter = WorldScenePainter(paragraphs: paragraphs);
+    try {
+      // A plot is one shot: no quick-text boxes and no cap on the labels the
+      // way a moving camera caps them.
+      painter.paint(
+        output,
+        scene,
+        viewport,
+        textPixels: 0,
+        maxTextDraws: 1 << 30,
+        alignToPixels: true,
+        exactText: true,
+      );
+    } finally {
+      painter.dispose();
+    }
+  }
   output.restore();
   final picture = recorder.endRecording();
   final image = await picture.toImage(size.width.round(), size.height.round());

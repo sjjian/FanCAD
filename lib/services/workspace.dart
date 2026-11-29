@@ -84,6 +84,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       // One engine serves every tab, so resolve the cache at call time: the
       // key is an entity id and another drawing's geometry must never reply.
       cacheProvider: () => activeDrawing?.renderer.tessellation,
+      measureProvider: () => activeDrawing?.renderer.textMeasure,
     );
     final fileCommands =
         ref.read(workspaceFileCommandsOverrideProvider)?.call(this) ??
@@ -1892,8 +1893,8 @@ class DocumentTabNotifier extends _$DocumentTabNotifier implements Listenable {
   bool _tornDown = false;
 
   /// Drawing, tessellation and hit testing for this tab. Kept here rather than
-  /// on the canvas widget so swapping the widget does not throw the recording
-  /// away, and so picking can replay what was drawn.
+  /// on the canvas widget so swapping the widget does not throw the flattened
+  /// list away, and so picking can replay what was drawn.
   final CanvasRenderer renderer = CanvasRenderer();
   final FrameTimingTracker frameTiming = FrameTimingTracker();
   final _TabTicks _ticks = _TabTicks();
@@ -1909,14 +1910,12 @@ class DocumentTabNotifier extends _$DocumentTabNotifier implements Listenable {
   StreamSubscription<DocumentChange>? _changeSubscription;
   StreamSubscription<Set<int>>? _selectionSubscription;
 
-  /// Set by the workbench so a document change can drop the right cached geometry.
+  /// Set by the workbench so a document change can drop the right cached
+  /// geometry.
   ///
-  /// Picture recordings live on the renderer; this hook is how a session change
-  /// reaches it without the tab holding a widget State.
+  /// The flattened list lives on the renderer; this hook is how a session
+  /// change reaches it without the tab holding a widget State.
   void Function(DocumentChange change)? onGeometryInvalidated;
-
-  /// The most recent scene, for the canvas zoom readout's draw-call tooltip.
-  RenderScene? lastScene;
 
   /// Paper layout and viewport left by VPMAX so VPMIN can restore the sheet.
   String? maximizedLayoutName;
@@ -2052,10 +2051,6 @@ class DocumentTabNotifier extends _$DocumentTabNotifier implements Listenable {
     }
     _unbound = update(_unbound);
     _tick();
-  }
-
-  void noteScene(RenderScene scene) {
-    lastScene = scene;
   }
 
   /// Records that the document has been written to [path].

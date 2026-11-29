@@ -288,7 +288,7 @@ void main() {
     expect(pdf, contains('Tm'));
   });
 
-  test('a live viewport clips model ink and frames the paper window', () {
+  test('a live viewport frames the paper window', () {
     final document = modelWithInk();
     document.addLayout(
       const Layout(
@@ -319,10 +319,15 @@ void main() {
     expect(svg, contains('clip-path'));
     expect(svg, contains('rotate(-90'));
     expect(svg, contains('scale('));
+    expect(
+      svg,
+      contains('<rect x="10.0" y="-90.0" width="110.0" height="80.0"'),
+    );
 
     final pdf = String.fromCharCodes(
       const Plotter().toPdf(document, layout: layout),
     );
+    expect(pdf, startsWith('%PDF-'));
     expect(pdf, contains('W n'));
     expect(pdf, contains('Q'));
   });
@@ -445,7 +450,7 @@ void main() {
     // 420 mm × 297 mm in points (72/25.4).
     expect(text, contains('1190.55'));
     expect(text, contains('841.88'));
-    expect(text, contains('W n'));
+    expect(text, contains('\nS\n'));
   });
 
   test('a 90 degree plot swaps the PDF page', () {
@@ -539,7 +544,7 @@ void main() {
     expect(svg, contains('scale(10.0)'));
   });
 
-  test('a paper viewport plot clips model geometry in SVG', () {
+  test('a paper viewport plot pre-clips model geometry in SVG', () {
     final document = CadDocument();
     document.addLayout(
       const Layout(
@@ -560,17 +565,19 @@ void main() {
     document.setActiveLayout('A3');
     document.addEntity(
       const LineEntity(id: 0, start: Vec2(-100, 0), end: Vec2(400, 0)),
+      blockName: document.modelSpaceBlockName,
     );
 
     final svg = const Plotter().toSvg(document);
-    expect(svg, contains('<clipPath id="vp1">'));
+    // The retained scene clips the model line to the paper viewport before
+    // the vector writer sees it, so there is no clipPath wrapper any more.
+    expect(svg, isNot(contains('clipPath')));
+    expect(svg, contains('M 20.0 -87.5 L 200.0 -87.5'));
+    expect(svg, isNot(contains('M 0.0 -0.0 L 400.0')));
     expect(
       svg,
-      contains('<rect x="20.0" y="-160.0" width="180.0" height="140.0"/>'),
+      contains('<rect x="20.0" y="-160.0" width="180.0" height="140.0"'),
     );
-    expect(svg, contains('clip-path="url(#vp1)"'));
-    expect(svg, contains('</g>'));
-    expect(svg, contains('<path'));
   });
 
   test('a plot of a line is a well-formed SVG', () {

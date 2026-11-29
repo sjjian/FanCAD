@@ -42,10 +42,25 @@ void main() {
       ),
     );
 
+  List<LineBatch> alignedLines(
+    WorldScenePainter painter,
+    CadDocument document,
+    CadViewport viewport,
+  ) {
+    final scene = WorldSceneBuilder(
+      palette: AciPalette.dark,
+    ).build(document, viewport, detail: 1)!;
+    return painter.alignLinesForTest(scene, viewport);
+  }
+
   /// The number of distinct pixel rows the linework was aligned onto.
-  int rowCount(RenderScene scene) {
+  int rowCount(
+    WorldScenePainter painter,
+    CadDocument document,
+    CadViewport viewport,
+  ) {
     final rows = <double>{};
-    for (final batch in scene.lineBatches) {
+    for (final batch in alignedLines(painter, document, viewport)) {
       final xy = batch.vertices.view;
       for (var i = 1; i < xy.length; i += 2) {
         rows.add(xy[i]);
@@ -60,16 +75,15 @@ void main() {
     // it. Crossing it is one honest change of answer; anything beyond that is
     // the decision wobbling, which is what the blink was.
     final document = parallels(0.7);
-    final builder = SceneBuilder(palette: AciPalette.dark);
+    final painter = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(painter.dispose);
 
     var changes = 0;
     var previous = -1;
     const steps = 200;
     for (var step = 0; step <= steps; step++) {
       final scale = 1.0 + 2.0 * step / steps;
-      final count = rowCount(
-        builder.build(document, window(scale).pixelLocked()),
-      );
+      final count = rowCount(painter, document, window(scale).pixelLocked());
       expect(count, inInclusiveRange(1, 2));
       if (previous != -1 && count != previous) changes++;
       previous = count;
@@ -81,19 +95,17 @@ void main() {
   test('a pan sweep never changes the row count', () {
     // A pan cannot change an alignment at all: the camera is locked to whole
     // physical pixels, so every projected coordinate moves by a whole pixel
-    // and every gap is unchanged. This is the property the picture cache is
-    // built on.
+    // and every gap is unchanged.
     final document = parallels(0.7);
-    final builder = SceneBuilder(palette: AciPalette.dark);
-    final baseline = rowCount(
-      builder.build(document, window(1.6).pixelLocked()),
-    );
+    final painter = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(painter.dispose);
+    final baseline = rowCount(painter, document, window(1.6).pixelLocked());
 
     for (var step = 0; step < 60; step++) {
       final drifted = window(
         1.6,
       ).panned(Offset(step * 0.37, step * -0.19)).pixelLocked();
-      expect(rowCount(builder.build(document, drifted)), baseline);
+      expect(rowCount(painter, document, drifted), baseline);
     }
   });
 
@@ -104,24 +116,27 @@ void main() {
     // and forth cannot make the pair change its mind.
     final document = parallels(1.2);
 
-    final zoomingIn = SceneBuilder(palette: AciPalette.dark);
-    zoomingIn.build(document, window(0.4).pixelLocked());
-    expect(rowCount(zoomingIn.build(document, window(1).pixelLocked())), 1);
+    final zoomingIn = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(zoomingIn.dispose);
+    alignedLines(zoomingIn, document, window(0.4).pixelLocked());
+    expect(rowCount(zoomingIn, document, window(1).pixelLocked()), 1);
 
-    final zoomingOut = SceneBuilder(palette: AciPalette.dark);
-    zoomingOut.build(document, window(2).pixelLocked());
-    expect(rowCount(zoomingOut.build(document, window(1).pixelLocked())), 2);
+    final zoomingOut = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(zoomingOut.dispose);
+    alignedLines(zoomingOut, document, window(2).pixelLocked());
+    expect(rowCount(zoomingOut, document, window(1).pixelLocked()), 2);
   });
 
   test('a clear gap and a clear overlap ignore the previous answer', () {
     final document = parallels(1.2);
-    final builder = SceneBuilder(palette: AciPalette.dark);
+    final painter = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(painter.dispose);
 
     // 0.24 px: below the merge threshold whatever came before.
-    expect(rowCount(builder.build(document, window(0.2).pixelLocked())), 1);
+    expect(rowCount(painter, document, window(0.2).pixelLocked()), 1);
     // 6 px: above the split threshold whatever came before.
-    expect(rowCount(builder.build(document, window(5).pixelLocked())), 2);
-    expect(rowCount(builder.build(document, window(0.2).pixelLocked())), 1);
+    expect(rowCount(painter, document, window(5).pixelLocked()), 2);
+    expect(rowCount(painter, document, window(0.2).pixelLocked()), 1);
   });
 
   test('parallels that do not overlap are never merged', () {
@@ -144,11 +159,10 @@ void main() {
           end: Vec2(20, -0.1),
         ),
       );
-    final scene = SceneBuilder(
-      palette: AciPalette.dark,
-    ).build(document, window(1).pixelLocked());
+    final painter = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(painter.dispose);
 
-    expect(rowCount(scene), 2);
+    expect(rowCount(painter, document, window(1).pixelLocked()), 2);
   });
 
   test('the device ratio decides how fine a gap can be resolved', () {
@@ -156,23 +170,11 @@ void main() {
     // display, so a pair that has to collapse at ratio 1 stays two rows at
     // ratio 2. Aligning in logical pixels threw that resolution away.
     final document = parallels(0.7);
+    final painter = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(painter.dispose);
 
-    expect(
-      rowCount(
-        SceneBuilder(
-          palette: AciPalette.dark,
-        ).build(document, window(1).pixelLocked()),
-      ),
-      1,
-    );
-    expect(
-      rowCount(
-        SceneBuilder(
-          palette: AciPalette.dark,
-        ).build(document, window(1, dpr: 2).pixelLocked()),
-      ),
-      2,
-    );
+    expect(rowCount(painter, document, window(1).pixelLocked()), 1);
+    expect(rowCount(painter, document, window(1, dpr: 2).pixelLocked()), 2);
   });
 
   test('a ladder of close parallels stays a band', () {
@@ -195,18 +197,18 @@ void main() {
       );
     }
 
-    final scene = SceneBuilder(palette: AciPalette.dark).build(
-      document,
-      CadViewport(
-        center: Vec2(0, count / 2),
-        scale: gap,
-        size: const Size(200, 200),
-        devicePixelRatio: 1,
-      ).pixelLocked(),
-    );
+    final view = CadViewport(
+      center: Vec2(0, count / 2),
+      scale: gap,
+      size: const Size(200, 200),
+      devicePixelRatio: 1,
+    ).pixelLocked();
+    final painter = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(painter.dispose);
+    final lines = alignedLines(painter, document, view);
 
     final rows = <double>{};
-    for (final batch in scene.lineBatches) {
+    for (final batch in lines) {
       final xy = batch.vertices.view;
       for (var i = 1; i < xy.length; i += 2) {
         rows.add(xy[i]);
@@ -233,10 +235,12 @@ void main() {
           end: Vec2(20, 0),
         ),
       );
-    final scene = SceneBuilder(
-      palette: AciPalette.dark,
-    ).build(document, window(1).pixelLocked());
+    final painter = WorldScenePainter(paragraphs: ParagraphCache());
+    addTearDown(painter.dispose);
 
-    expect(rowCount(scene), greaterThan(1));
+    expect(
+      rowCount(painter, document, window(1).pixelLocked()),
+      greaterThan(1),
+    );
   });
 }

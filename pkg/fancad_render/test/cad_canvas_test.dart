@@ -16,7 +16,7 @@ void main() {
 
   Future<Offset> pumpCanvas(
     WidgetTester tester, {
-    void Function(RenderScene scene)? onSceneBuilt,
+    CanvasRenderer? renderer,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -26,7 +26,7 @@ void main() {
           child: CadCanvas(
             document: CadDocument(),
             controller: controller,
-            onSceneBuilt: onSceneBuilt,
+            renderer: renderer,
           ),
         ),
       ),
@@ -38,10 +38,11 @@ void main() {
   }
 
   testWidgets('a mouse-wheel notch zooms about the cursor', (tester) async {
-    var builds = 0;
-    final location = await pumpCanvas(tester, onSceneBuilt: (_) => builds++);
+    final renderer = CanvasRenderer();
+    addTearDown(renderer.dispose);
+    final location = await pumpCanvas(tester, renderer: renderer);
     final before = controller.viewport.scale;
-    final firstFrameBuilds = builds;
+    final firstFrameBuilds = renderer.diagnostics.builds;
 
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     await tester.sendEventToBinding(pointer.hover(location));
@@ -50,13 +51,11 @@ void main() {
 
     expect(controller.viewport.scale, greaterThan(before));
 
-    // The retained scene paints the notch and the settled camera; no exact
-    // scene is rebuilt at the end of the gesture.
-    expect(builds, firstFrameBuilds);
+    // The retained list paints the notch and the settled camera without being
+    // rebuilt.
+    expect(renderer.diagnostics.builds, firstFrameBuilds);
     await tester.pump(CanvasRenderer.settleDelay);
-    // An empty drawing has no retained scene, so the fallback exact build is
-    // allowed here; the retained-scene behaviour is covered by its own test.
-    expect(builds, greaterThanOrEqualTo(firstFrameBuilds));
+    expect(renderer.diagnostics.builds, firstFrameBuilds);
   });
 
   testWidgets('a trackpad pinch zooms about the cursor', (tester) async {
@@ -375,13 +374,14 @@ void main() {
   });
 
   testWidgets(
-    'the first paint reports a scene so the status bar is not empty',
+    'the first paint reports a build so the status bar is not empty',
     (tester) async {
-      RenderScene? scene;
-      await pumpCanvas(tester, onSceneBuilt: (built) => scene = built);
+      final renderer = CanvasRenderer();
+      addTearDown(renderer.dispose);
+      await pumpCanvas(tester, renderer: renderer);
       await tester.pump();
-      expect(scene, isNotNull);
-      expect(scene!.entityCount, 0);
+      expect(renderer.diagnostics.builds, greaterThan(0));
+      expect(renderer.diagnostics.entityCount, 0);
     },
   );
 
@@ -426,7 +426,8 @@ void main() {
     'a leftover document version rebuilds the scene without a resize',
     (tester) async {
       final document = CadDocument();
-      final scenes = <RenderScene>[];
+      final renderer = CanvasRenderer();
+      addTearDown(renderer.dispose);
       Widget canvas() => MaterialApp(
         home: SizedBox(
           width: 800,
@@ -434,7 +435,7 @@ void main() {
           child: CadCanvas(
             document: document,
             controller: controller,
-            onSceneBuilt: scenes.add,
+            renderer: renderer,
           ),
         ),
       );
@@ -442,9 +443,9 @@ void main() {
       await tester.pumpWidget(canvas());
       await tester.pump();
       expect(controller.viewport.size, const Size(800, 600));
-      expect(scenes, isNotEmpty);
-      expect(scenes.last.entityCount, 0);
-      final builtBefore = scenes.length;
+      expect(renderer.diagnostics.builds, greaterThan(0));
+      expect(renderer.diagnostics.entityCount, 0);
+      final builtBefore = renderer.diagnostics.builds;
 
       final session = DocumentSession(id: 't', document: document);
       addTearDown(session.dispose);
@@ -455,8 +456,8 @@ void main() {
       await tester.pumpWidget(canvas());
       await tester.pump();
       expect(controller.viewport.size, const Size(800, 600));
-      expect(scenes.length, greaterThan(builtBefore));
-      expect(scenes.last.entityCount, 1);
+      expect(renderer.diagnostics.builds, greaterThan(builtBefore));
+      expect(renderer.diagnostics.entityCount, 1);
     },
   );
 
@@ -565,7 +566,8 @@ void main() {
   testWidgets(
     'applyDocumentChange rebuilds a leftover scene without a resize',
     (tester) async {
-      final scenes = <RenderScene>[];
+      final renderer = CanvasRenderer();
+      addTearDown(renderer.dispose);
       await tester.pumpWidget(
         MaterialApp(
           home: SizedBox(
@@ -574,22 +576,22 @@ void main() {
             child: CadCanvas(
               document: CadDocument(),
               controller: controller,
-              onSceneBuilt: scenes.add,
+              renderer: renderer,
             ),
           ),
         ),
       );
       await tester.pump();
       expect(controller.viewport.size, const Size(800, 600));
-      expect(scenes, isNotEmpty);
-      final builtBefore = scenes.length;
+      final builtBefore = renderer.diagnostics.builds;
+      expect(builtBefore, greaterThan(0));
 
       tester
           .state<CadCanvasState>(find.byType(CadCanvas))
           .applyDocumentChange(const DocumentChange(tablesChanged: true));
       await tester.pump();
       expect(controller.viewport.size, const Size(800, 600));
-      expect(scenes.length, greaterThan(builtBefore));
+      expect(renderer.diagnostics.builds, greaterThan(builtBefore));
     },
   );
 
@@ -639,9 +641,9 @@ void main() {
       ),
     );
     await tester.pump();
-    // The retained world scene rebuilds after the same version bump and may
-    // warm fresh entries for the exact frame, but no pre-bump flattening may
-    // be reused. A miss on every circle is the direct check.
+    // The retained list rebuilds after the same version bump and may warm
+    // fresh entries for the new frame, but no pre-bump flattening may be
+    // reused. A miss on every circle is the direct check.
     expect(cache.misses, greaterThan(0));
   });
 

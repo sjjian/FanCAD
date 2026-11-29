@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 
 import 'picking.dart';
 import 'tessellation_cache.dart';
+import 'text_cache.dart';
 import 'viewport.dart';
 
 /// The object snap modes a user can turn on, matching AutoCAD's OSMODE bits in
@@ -202,6 +203,7 @@ class SnapEngine {
     this.aperturePixels = 12,
     this.trackingAperturePixels = 6,
     this.cacheProvider,
+    this.measureProvider,
   });
 
   Set<SnapMode> modes;
@@ -232,6 +234,14 @@ class SnapEngine {
   /// curves, and without this they re-flatten every nearby entity on every
   /// mouse move — the most expensive part of snapping a spline or a REGION.
   final TessellationCache? Function()? cacheProvider;
+
+  /// Advance width for MTEXT wrapping, from the same tab [cacheProvider]
+  /// answers for.
+  ///
+  /// Snapping flattens nearby notes and records the result in that shared
+  /// tessellation cache. Measuring them differently from the canvas would store
+  /// a differently wrapped column, and the painter would replay it.
+  final TextMeasure? Function()? measureProvider;
 
   /// Resolves [cursor] against the drawing.
   ///
@@ -349,6 +359,7 @@ class SnapEngine {
       document,
       aperture,
       tolerance: tolerance,
+      measureWidth: measureProvider?.call(),
     )) {
       final toPaper = space.context.transform.isIdentity
           ? null

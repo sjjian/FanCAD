@@ -9,7 +9,6 @@ import 'canvas_renderer.dart';
 import 'device_space.dart';
 import 'overlay.dart';
 import 'palette.dart';
-import 'render_scene.dart';
 import 'viewport.dart';
 import 'viewport_controller.dart';
 
@@ -47,11 +46,11 @@ abstract class CanvasInputHandler {
 /// The drawing viewport.
 ///
 /// Two painted layers with different repaint rates. The lower one holds the
-/// drawing: a pan or an in-flight zoom replays the last recording, and a
-/// settled camera rebuilds and realigns. The upper one holds selection, grips
-/// and previews and repaints on every mouse move. Keeping them apart is what
-/// makes a rubber-band line over a 200,000 entity drawing cost the same as
-/// over an empty one.
+/// drawing: the flattened world list is painted under the current camera every
+/// frame, and only a document, layer or level-of-detail change rebuilds it. The
+/// upper one holds selection, grips and previews and repaints on every mouse
+/// move. Keeping them apart is what makes a rubber-band line over a 200,000
+/// entity drawing cost the same as over an empty one.
 class CadCanvas extends StatefulWidget {
   const CadCanvas({
     required this.document,
@@ -63,7 +62,6 @@ class CadCanvas extends StatefulWidget {
     this.palette,
     this.overlayTheme = const OverlayTheme(),
     this.background = const Color(0xFF1B1D21),
-    this.onSceneBuilt,
     this.onContextMenu,
     this.onDoubleClick,
     this.showGrid = true,
@@ -90,14 +88,6 @@ class CadCanvas extends StatefulWidget {
   final AciPalette? palette;
   final OverlayTheme overlayTheme;
   final Color background;
-
-  /// Called after a scene is built, for the status bar's frame statistics.
-  ///
-  /// Not on every frame: a pan or a zoom in flight replays the last recording
-  /// without building anything, so the statistics hold the settled camera's
-  /// numbers until the camera settles again. That is the honest reading —
-  /// during a gesture there is no build to report.
-  final void Function(RenderScene scene)? onSceneBuilt;
 
   /// A right-click that did not become a pan. The shell owns the menu.
   final void Function(Offset localPosition)? onContextMenu;
@@ -189,8 +179,7 @@ class CadCanvasState extends State<CadCanvas> {
     _palette = widget.palette ?? AciPalette(background: widget.background);
     _renderer
       ..bindAppearance(palette: _palette, shxFonts: widget.shxFonts)
-      ..onNeedsPaint = _requestPaint
-      ..onSceneBuilt = widget.onSceneBuilt;
+      ..onNeedsPaint = _requestPaint;
     _overlayPainter = OverlayPainter(
       theme: widget.overlayTheme.withCanvas(widget.background),
       cache: _renderer.tessellation,
@@ -223,8 +212,7 @@ class CadCanvasState extends State<CadCanvas> {
       if (_ownsRenderer) _renderer.dispose();
       _renderer
         ..cancelSettle()
-        ..onNeedsPaint = null
-        ..onSceneBuilt = null;
+        ..onNeedsPaint = null;
       _adoptRenderer();
       _paintEpoch++;
       _seenVersion = -1;
@@ -269,8 +257,7 @@ class CadCanvasState extends State<CadCanvas> {
     widget.controller.removeListener(_onViewportChanged);
     _renderer
       ..cancelSettle()
-      ..onNeedsPaint = null
-      ..onSceneBuilt = null;
+      ..onNeedsPaint = null;
     if (_ownsRenderer) _renderer.dispose();
     _renderer.paragraphs.clear();
     super.dispose();
@@ -341,6 +328,8 @@ class CadCanvasState extends State<CadCanvas> {
         ...change.added,
       ]);
     }
+    // The retained list keeps painting while its replacement is built: it is a
+    // complete picture, and the renderer starts the rebuild on the next frame.
     _renderer.invalidate();
     _paintEpoch++;
   }
@@ -715,7 +704,7 @@ class _DrawingLayerPainter extends CustomPainter {
   final CanvasRenderer renderer;
 
   /// Content plus camera, as a terminal value. The renderer decides whether
-  /// the frame is a replay or a rebuild.
+  /// the frame paints the list it already has or rebuilds it.
   final RenderTarget target;
 
   /// Captured rather than read from [target.document], so that a change is

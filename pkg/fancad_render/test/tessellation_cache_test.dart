@@ -94,7 +94,7 @@ void main() {
       );
     }
     final cache = TessellationCache();
-    final builder = SceneBuilder(palette: AciPalette.dark, cache: cache);
+    final builder = WorldSceneBuilder(palette: AciPalette.dark, cache: cache);
     final view = CadViewport.fit(document.extents, size);
 
     builder.build(document, view);
@@ -110,7 +110,7 @@ void main() {
   test('straight geometry is not cached', () {
     const size = Size(1000, 800);
     final cache = TessellationCache();
-    final builder = SceneBuilder(palette: AciPalette.dark, cache: cache);
+    final builder = WorldSceneBuilder(palette: AciPalette.dark, cache: cache);
     final document = CadDocument();
     for (var i = 0; i < 100; i++) {
       document.addEntity(
@@ -131,7 +131,7 @@ void main() {
             .id,
     ];
     final cache = TessellationCache();
-    final builder = SceneBuilder(palette: AciPalette.dark, cache: cache);
+    final builder = WorldSceneBuilder(palette: AciPalette.dark, cache: cache);
     final view = CadViewport.fit(document.extents, size);
     builder.build(document, view);
     final before = cache.entryCount;
@@ -150,7 +150,7 @@ void main() {
     }
     // A budget far too small for the whole drawing.
     final cache = TessellationCache(budget: 2000);
-    SceneBuilder(
+    WorldSceneBuilder(
       palette: AciPalette.dark,
       cache: cache,
     ).build(document, CadViewport.fit(document.extents, size));

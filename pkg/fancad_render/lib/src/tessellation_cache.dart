@@ -177,10 +177,10 @@ class TeeSink implements GeometrySink {
 /// collapse size.
 ///
 /// Flattening a spline or walking a nested block is far more expensive than
-/// drawing the result. A pan never comes through here: it replays a recorded
-/// picture. This cache pays off on a settled rebuild, and on hover / pick /
-/// selection outlines that re-emit the same entities the drawing already
-/// flattened.
+/// drawing the result. A pan never comes through here: the retained list is
+/// painted under the new camera without being rebuilt. This cache pays off on
+/// an edit or level-of-detail rebuild, and on hover / pick / selection outlines
+/// that re-emit the same entities the drawing already flattened.
 ///
 /// Two decisions keep the cache from becoming a memory leak. Tolerance and
 /// [EmitContext.minExtent] are bucketed to powers of two, so a continuous zoom

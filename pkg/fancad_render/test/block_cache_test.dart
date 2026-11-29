@@ -35,35 +35,6 @@ void main() {
     expect(builder.blockCache!.hits, 1);
   });
 
-  test('the exact scene builder shares a block definition too', () {
-    final document = CadDocument();
-    document.addEntity(
-      const LineEntity(id: 1, start: Vec2.zero(), end: Vec2(8, 0)),
-      blockName: 'TICK',
-    );
-    document
-      ..putBlock(const BlockRecord(name: 'TICK', entityIds: [1]))
-      ..addEntity(
-        const InsertEntity(id: 2, blockName: 'TICK', position: Vec2(100, 100)),
-      )
-      ..addEntity(
-        const InsertEntity(id: 3, blockName: 'TICK', position: Vec2(200, 100)),
-      );
-    final builder = SceneBuilder(palette: AciPalette.dark);
-    final scene = builder.build(
-      document,
-      const CadViewport(
-        center: Vec2(150, 100),
-        scale: 2,
-        size: ui.Size(400, 200),
-      ),
-    );
-
-    expect(scene.segmentCount, 2);
-    expect(builder.blockCache!.misses, 1);
-    expect(builder.blockCache!.hits, 1);
-  });
-
   test('a block insert is not copied into the per-entity cache', () {
     final document = CadDocument();
     document.addEntity(

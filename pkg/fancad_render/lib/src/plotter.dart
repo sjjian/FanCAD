@@ -1,8 +1,13 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:fancad_core/fancad_core.dart';
+
+import 'palette.dart';
+import 'viewport.dart';
+import 'world_scene.dart';
 
 /// Renders a layout to a print file.
 ///
@@ -22,7 +27,7 @@ class Plotter {
   }) {
     final sink = _SvgSink(strokeWidth: strokeWidth);
     return sink.finish(
-      _paint(
+      _paintScene(
         document,
         sink,
         layout: layout,
@@ -34,7 +39,7 @@ class Plotter {
   }
 
   /// Vector PDF of the active (or given) layout. Paper size is the MediaBox;
-  /// viewports are clipped with a path, matching the SVG `clipPath`.
+  /// viewports are pre-clipped to their paper window, matching the SVG.
   Uint8List toPdf(
     CadDocument document, {
     Layout? layout,
@@ -45,7 +50,7 @@ class Plotter {
   }) {
     final sink = _PdfSink(strokeWidth: strokeWidth);
     return sink.finish(
-      _paint(
+      _paintScene(
         document,
         sink,
         layout: layout,
@@ -77,7 +82,7 @@ class Plotter {
     return box;
   }
 
-  Bounds2 _paint(
+  Bounds2 _paintScene(
     CadDocument document,
     _PlotSink sink, {
     Layout? layout,
@@ -94,46 +99,38 @@ class Plotter {
       sink.plotOffsetY = target.plotOffsetY;
     }
     final padded = frame(document, layout: target, window: window);
-    final context = document.emitContext(
-      tolerance: padded.diagonal / 2000,
-      clip: padded,
-      shxFonts: shxFonts,
-    );
+    final buildBox = padded.width <= 1e-9 || padded.height <= 1e-9
+        ? padded.inflated(1)
+        : padded;
 
-    if (target.isModelSpace) {
-      // Plot the layout, not a block definition opened for editing.
-      for (final entity in document.entitiesOf(target.blockName)) {
-        if (!entity.props.visible) continue;
-        if (!_plotLayer(document, entity.props.layer, layers)) continue;
-        entity.emit(context, sink);
-      }
-    } else {
-      for (final entity in document.entitiesOf(target.blockName)) {
-        if (!entity.props.visible) continue;
-        if (!_plotLayer(document, entity.props.layer, layers)) continue;
-        entity.emit(context, sink);
-      }
-      for (final viewport in target.viewports) {
-        if (!viewport.isOn) continue;
-        sink.clipTo(viewport.paperBounds);
-        final transformed = context.descend(
-          viewport.modelToPaper(),
-          ResolvedStyle.fallback,
+    // The vector writer shares the retained scene with the canvas and PNG. A
+    // half-pixel chord at the plot scale keeps curves as smooth as the old
+    // projected builder; no simplification keeps the vector geometry exact.
+    final tolerance = buildBox.diagonal / 2000;
+    final scale = 0.5 / (tolerance <= 0 ? 1e-9 : tolerance);
+    final reference = CadViewport(
+      center: buildBox.center,
+      scale: scale,
+      size: ui.Size(buildBox.width * scale, buildBox.height * scale),
+    );
+    final scene =
+        WorldSceneBuilder(
+          palette: AciPalette.light,
+          shxFonts: shxFonts,
+          simplifyPixels: 0,
+          mode: SceneMode.vector,
+        ).build(
+          document,
+          reference,
+          onlyLayers: layers,
+          plotLayers: true,
+          detail: 1,
+          buildBounds: buildBox,
+          layout: target,
         );
-        for (final id
-            in document
-                .indexFor(document.modelSpaceBlockName)
-                .search(viewport.modelWindow)) {
-          final entity = document.entity(id);
-          if (entity == null || !entity.props.visible) continue;
-          if (!_plotLayer(document, entity.props.layer, layers)) continue;
-          if (viewport.hidesLayer(entity.props.layer)) continue;
-          entity.emit(transformed, sink);
-        }
-        sink.clipTo(null);
-        sink.frame(viewport.paperBounds);
-      }
-    }
+
+    if (scene != null) _emitScene(sink, scene, target);
+
     if (target.hasCustomPlotPlacement) {
       final cw = padded.width <= 1e-12 ? 1.0 : padded.width;
       final ch = padded.height <= 1e-12 ? 1.0 : padded.height;
@@ -146,6 +143,95 @@ class Plotter {
       sink.plotScale = scale;
     }
     return padded;
+  }
+
+  void _emitScene(_PlotSink sink, WorldScene scene, Layout target) {
+    final origin = scene.origin;
+    void clipped(Bounds2? clip, void Function() draw) {
+      if (clip == null) {
+        draw();
+        return;
+      }
+      sink.beginClip(clip);
+      draw();
+      sink.endClip();
+    }
+
+    for (final pass in scene.passes) {
+      for (final image in pass.images) {
+        clipped(
+          image.clip,
+          () => sink.image(image.geometry, ResolvedStyle.fallback),
+        );
+      }
+      for (final fill in pass.fillBatches) {
+        if (fill.rings.isEmpty) continue;
+        final rings = [
+          for (final ring in fill.rings) _offsetRing(ring, origin),
+        ];
+        clipped(fill.key.clip, () {
+          sink.fill(
+            rings.first,
+            _styleForColor(fill.key.color),
+            holes: rings.skip(1).toList(growable: false),
+          );
+        });
+      }
+      for (final line in pass.lineBatches) {
+        final buffer = line.pattern != null && line.dashed.isNotEmpty
+            ? line.dashed
+            : line.solid;
+        if (buffer.isEmpty) continue;
+        sink.lineSegments(
+          _offsetSegments(buffer.view, origin),
+          _styleForColor(line.key.color),
+        );
+      }
+      for (final point in pass.pointBatches) {
+        final style = _styleForColor(point.key.color);
+        final xy = point.points.view;
+        for (var i = 0; i + 1 < xy.length; i += 2) {
+          sink.point(xy[i] + origin.x, xy[i + 1] + origin.y, style);
+        }
+      }
+      for (final text in pass.texts) {
+        clipped(
+          text.clip,
+          () => sink.text(text.geometry, _styleForColor(text.color)),
+        );
+      }
+    }
+    if (!target.isModelSpace) {
+      for (final viewport in target.viewports) {
+        if (!viewport.isOn) continue;
+        sink.frame(viewport.paperBounds);
+      }
+    }
+  }
+
+  static ResolvedStyle _styleForColor(ui.Color color) => ResolvedStyle(
+    layer: '0',
+    color: CadColor.rgb(color.toARGB32() & 0xFFFFFF),
+    lineType: 'Continuous',
+    lineWeight: 0,
+  );
+
+  static Float64List _offsetSegments(Float32List xy, Vec2 origin) {
+    final out = Float64List(xy.length);
+    for (var i = 0; i < xy.length; i += 2) {
+      out[i] = xy[i] + origin.x;
+      out[i + 1] = xy[i + 1] + origin.y;
+    }
+    return out;
+  }
+
+  static Float64List _offsetRing(Float64List xy, Vec2 origin) {
+    final out = Float64List(xy.length);
+    for (var i = 0; i < xy.length; i += 2) {
+      out[i] = xy[i] + origin.x;
+      out[i + 1] = xy[i + 1] + origin.y;
+    }
+    return out;
   }
 }
 
@@ -163,13 +249,6 @@ Bounds2? selectionPlotWindow(CadDocument document, Iterable<int> ids) {
   return box;
 }
 
-/// [layers] replaces the printable-layer test for this plot. A null set keeps
-/// that test. An entity's own visibility is unchanged either way.
-bool _plotLayer(CadDocument document, String layer, Set<String>? layers) {
-  if (layers != null) return layers.contains(layer);
-  return document.isLayerPlottable(layer);
-}
-
 abstract class _PlotSink implements GeometrySink {
   abstract int plotRotation;
   abstract double plotScale;
@@ -177,8 +256,16 @@ abstract class _PlotSink implements GeometrySink {
   abstract double plotOffsetY;
   abstract double? sheetWidth;
   abstract double? sheetHeight;
-  void clipTo(Bounds2? box);
   void frame(Bounds2 box);
+
+  /// Starts a clip group for the next primitives.
+  void beginClip(Bounds2 box);
+
+  /// Ends the current clip group.
+  void endClip();
+
+  /// One path containing every segment in [xy], interleaved as x0 y0 x1 y1.
+  void lineSegments(Float64List xy, ResolvedStyle style);
 }
 
 class _SvgSink implements _PlotSink {
@@ -203,12 +290,7 @@ class _SvgSink implements _PlotSink {
   var _clipIndex = 0;
 
   @override
-  void clipTo(Bounds2? box) {
-    if (_clipOpen) {
-      _body.writeln('</g>');
-      _clipOpen = false;
-    }
-    if (box == null) return;
+  void beginClip(Bounds2 box) {
     _clipIndex++;
     final id = 'vp$_clipIndex';
     _defs.writeln(
@@ -219,6 +301,13 @@ class _SvgSink implements _PlotSink {
     );
     _body.writeln('<g clip-path="url(#$id)">');
     _clipOpen = true;
+  }
+
+  @override
+  void endClip() {
+    if (!_clipOpen) return;
+    _body.writeln('</g>');
+    _clipOpen = false;
   }
 
   @override
@@ -243,6 +332,21 @@ class _SvgSink implements _PlotSink {
   void point(double x, double y, ResolvedStyle style) {
     _body.writeln(
       '<circle cx="$x" cy="${-y}" r="${strokeWidth * 2}" fill="${_css(style)}"/>',
+    );
+  }
+
+  @override
+  void lineSegments(Float64List xy, ResolvedStyle style) {
+    if (xy.length < 4) return;
+    final color = _css(style);
+    final buffer = StringBuffer();
+    for (var i = 0; i + 3 < xy.length; i += 4) {
+      if (i > 0) buffer.write(' ');
+      buffer.write('M ${xy[i]} ${-xy[i + 1]} L ${xy[i + 2]} ${-xy[i + 3]}');
+    }
+    _body.writeln(
+      '<path d="$buffer" fill="none" stroke="$color" '
+      'stroke-width="$strokeWidth"/>',
     );
   }
 
@@ -315,10 +419,7 @@ class _SvgSink implements _PlotSink {
   }
 
   String finish(Bounds2 box) {
-    if (_clipOpen) {
-      _body.writeln('</g>');
-      _clipOpen = false;
-    }
+    endClip();
     final useSheet = sheetWidth != null && sheetHeight != null;
     final width = useSheet ? sheetWidth! : (box.width == 0 ? 297.0 : box.width);
     final height = useSheet
@@ -407,12 +508,7 @@ class _PdfSink implements _PlotSink {
   var _clipped = false;
 
   @override
-  void clipTo(Bounds2? box) {
-    if (_clipped) {
-      _ops.writeln('Q');
-      _clipped = false;
-    }
-    if (box == null) return;
+  void beginClip(Bounds2 box) {
     _ops.writeln('q');
     _path(
       Float64List.fromList([
@@ -429,6 +525,13 @@ class _PdfSink implements _PlotSink {
     );
     _ops.writeln('W n');
     _clipped = true;
+  }
+
+  @override
+  void endClip() {
+    if (!_clipped) return;
+    _ops.writeln('Q');
+    _clipped = false;
   }
 
   @override
@@ -467,6 +570,17 @@ class _PdfSink implements _PlotSink {
       '${_pdfNum(x - r)} ${_pdfNum(y - r)} ${_pdfNum(r * 2)} ${_pdfNum(r * 2)} re',
     );
     _ops.writeln('f');
+  }
+
+  @override
+  void lineSegments(Float64List xy, ResolvedStyle style) {
+    if (xy.length < 4) return;
+    _stroke(style);
+    for (var i = 0; i + 3 < xy.length; i += 4) {
+      _ops.writeln('${_pdfNum(xy[i])} ${_pdfNum(xy[i + 1])} m');
+      _ops.writeln('${_pdfNum(xy[i + 2])} ${_pdfNum(xy[i + 3])} l');
+    }
+    _ops.writeln('S');
   }
 
   @override
@@ -547,10 +661,7 @@ class _PdfSink implements _PlotSink {
   }
 
   Uint8List finish(Bounds2 box) {
-    if (_clipped) {
-      _ops.writeln('Q');
-      _clipped = false;
-    }
+    endClip();
     const mmToPt = 72.0 / 25.4;
     final useSheet = sheetWidth != null && sheetHeight != null;
     final width = useSheet ? sheetWidth! : (box.width == 0 ? 297.0 : box.width);

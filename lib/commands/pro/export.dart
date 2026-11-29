@@ -321,6 +321,7 @@ Future<Uint8List> readPlotPng({
     layers: layers ?? defaultPlotLayers(document),
     shxFonts: shxFonts,
     canvas: canvas,
+    layout: layout,
   );
 }
 

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:fancad_core/fancad_core.dart';
 
 import 'tessellation_cache.dart';
+import 'text_cache.dart';
 import 'viewport.dart';
 
 /// One entity found under the cursor.
@@ -60,6 +61,7 @@ class Picker {
     this.pickRadiusPixels = 6,
     this.cache,
     this.shxFonts = const ShxFontTable(),
+    this.measureWidth,
   });
 
   /// The aperture, in pixels. Six is roughly what AutoCAD uses and what a
@@ -72,6 +74,11 @@ class Picker {
 
   /// Parsed SHX faces used when the tessellation cache misses.
   final ShxFontTable shxFonts;
+
+  /// Advance width for MTEXT wrapping, from the same cache the drawing layer
+  /// measures with. A wrapped column breaks its lines where the painter drew
+  /// them, so a click lands on the line it looks like it is on.
+  final TextMeasure? measureWidth;
 
   /// The entity nearest [world], or null when nothing is within the aperture.
   PickHit? pickTopmost(
@@ -108,6 +115,7 @@ class Picker {
       document,
       aperture,
       tolerance: tolerance,
+      measureWidth: measureWidth,
       shxFonts: shxFonts,
     )) {
       for (final id in document.indexFor(space.blockName).search(space.query)) {
@@ -170,6 +178,7 @@ class Picker {
       document,
       window,
       tolerance: tolerance,
+      measureWidth: measureWidth,
       shxFonts: shxFonts,
     )) {
       for (final id in document.indexFor(space.blockName).search(space.query)) {
@@ -243,10 +252,15 @@ class Picker {
     ShxFontTable shxFonts = const ShxFontTable(),
     double pixelsPerUnit = 0,
     Bounds2? query,
+    Layout? layout,
   }) sync* {
+    final target = layout ?? document.activeLayout;
+    final blockName = document.isEditingBlock
+        ? document.currentBlockName
+        : target.blockName;
     if (document.isEditingBlock) {
       yield LayoutSpace(
-        blockName: document.currentBlockName,
+        blockName: blockName,
         query: paperBox,
         context: document.emitContext(
           tolerance: tolerance,
@@ -261,7 +275,7 @@ class Picker {
       return;
     }
     yield LayoutSpace(
-      blockName: document.currentBlockName,
+      blockName: blockName,
       query: paperBox,
       context: document.emitContext(
         tolerance: tolerance,
@@ -273,9 +287,8 @@ class Picker {
         query: query,
       ),
     );
-    final layout = document.activeLayout;
-    if (layout.isModelSpace) return;
-    for (final viewport in layout.viewports) {
+    if (target.isModelSpace) return;
+    for (final viewport in target.viewports) {
       if (!viewport.isOn) continue;
       if (!viewport.paperBounds.intersects(paperBox)) continue;
       final inverse = viewport.paperToModel();
