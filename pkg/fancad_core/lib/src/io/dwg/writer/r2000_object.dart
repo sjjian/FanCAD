@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../model/style.dart';
 import 'bit_writer.dart';
 import 'dwg_crc.dart';
 
@@ -67,4 +68,15 @@ void writeTv(DwgBitWriter data, String value) {
   for (final byte in bytes) {
     data.rc(byte);
   }
+}
+
+/// R2000 CMC: the ACI index only. True colours are approximated by the caller.
+void writeObjectCmc(DwgBitWriter data, CadColor color) {
+  final index = switch (color.kind) {
+    ColorKind.indexed => color.value.clamp(0, 255),
+    ColorKind.byBlock => 0,
+    ColorKind.byLayer => 256,
+    ColorKind.trueColor => 256,
+  };
+  data.bs(index);
 }

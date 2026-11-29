@@ -15,6 +15,7 @@ import 'r2000_group.dart';
 import 'r2000_layer.dart';
 import 'r2000_layout.dart';
 import 'r2000_ltype.dart';
+import 'r2000_mleaderstyle.dart';
 import 'r2000_mlinestyle.dart';
 import 'r2000_object.dart';
 import 'r2000_plotsettings.dart';
@@ -104,6 +105,7 @@ final class R2000WriteItem {
     this.lineType = 'ByLayer',
     this.textStyle = 'Standard',
     this.dimStyle = 'Standard',
+    this.mleaderStyle = 'Standard',
     this.columnCount = 1,
     this.rowCount = 1,
     this.columnSpacing = 0,
@@ -123,6 +125,7 @@ final class R2000WriteItem {
     lineTypeScale: lineTypeScale,
     textStyle: textStyle,
     dimStyle: dimStyle,
+    mleaderStyle: mleaderStyle,
   );
 
   R2000WriteItem withAppearance({
@@ -134,6 +137,7 @@ final class R2000WriteItem {
     double? lineTypeScale,
     String? textStyle,
     String? dimStyle,
+    String? mleaderStyle,
   }) => R2000WriteItem(
     kind,
     values,
@@ -156,6 +160,7 @@ final class R2000WriteItem {
     lineType: lineType ?? this.lineType,
     textStyle: textStyle ?? this.textStyle,
     dimStyle: dimStyle ?? this.dimStyle,
+    mleaderStyle: mleaderStyle ?? this.mleaderStyle,
     columnCount: columnCount,
     rowCount: rowCount,
     columnSpacing: columnSpacing,
@@ -452,11 +457,13 @@ final class R2000WriteItem {
     double textHeight = 2.5,
     double textRotation = 0,
     int attachment = 1,
+    String style = 'Standard',
   }) => R2000WriteItem(
     R2000Kind.mleader,
     [textX, textY, textHeight, textRotation, attachment.toDouble()],
     text: content,
     paths: paths,
+    mleaderStyle: style,
   );
 
   factory R2000WriteItem.wipeout(
@@ -531,6 +538,9 @@ final class R2000WriteItem {
 
   /// A named dimension style, or `Standard`.
   final String dimStyle;
+
+  /// A named multiline-leader style, or `Standard`.
+  final String mleaderStyle;
 
   /// Rectangular array for MINSERT; 1/1 means a plain INSERT.
   final int columnCount;
@@ -637,12 +647,14 @@ final class R2000Appender {
     int? plotSettingsDictionary,
     int? scaleDictionary,
     int? variableDictionary,
+    int? mleaderStyleDictionary,
     Map<String, CadGroup> groups = const {},
     Map<String, MlineStyleDef> mlineStyles = const {},
     Map<String, int> templateMlineStyles = const {},
     Map<String, PlotSettingsDef> plotSettings = const {},
     Map<String, CadScale> scales = const {},
     Map<String, CadDictionaryVar> dictionaryVars = const {},
+    Map<String, MLeaderStyleDef> mleaderStyles = const {},
     Map<String, int> templateRootItems = const {},
     String? layer,
     Map<String, int> layerColors = const {},
@@ -740,17 +752,20 @@ final class R2000Appender {
     var plotSettingsClass = 0;
     var scaleClass = 0;
     var dictionaryVarClass = 0;
+    var mleaderStyleClass = 0;
     Uint8List? newClasses;
     var newClassesSize = 0;
     final hasPlotSettings = plotSettings.isNotEmpty;
     final hasScales = scales.isNotEmpty;
     final hasDictionaryVars = dictionaryVars.isNotEmpty;
+    final hasMleaderStyles = mleaderStyles.isNotEmpty;
     if (imagePaths.isNotEmpty ||
         hasMleader ||
         hasWipeout ||
         hasPlotSettings ||
         hasScales ||
-        hasDictionaryVars) {
+        hasDictionaryVars ||
+        hasMleaderStyles) {
       final section = layout.sections.firstWhere(
         (entry) => entry.number == 1,
         orElse: () => const R2000SectionRef(number: 1, address: 0, size: 0),
@@ -764,6 +779,7 @@ final class R2000Appender {
       plotSettingsClass = table.numberNamed('PLOTSETTINGS') ?? 0;
       scaleClass = table.numberNamed('SCALE') ?? 0;
       dictionaryVarClass = table.numberNamed('DICTIONARYVAR') ?? 0;
+      mleaderStyleClass = table.numberNamed('MLEADERSTYLE') ?? 0;
       // Only consume class numbers for classes that are actually emitted.
       // R2000 class numbering must stay dense from 500: the reference decoder derives the
       // expected count from the highest class number.
@@ -847,6 +863,18 @@ final class R2000Appender {
             appName: 'ObjectDBX Classes',
             cppName: 'AcDbDictionaryVar',
             dxfName: 'DICTIONARYVAR',
+            itemClassId: 499,
+          ),
+        );
+      }
+      if (hasMleaderStyles && mleaderStyleClass == 0) {
+        mleaderStyleClass = nextClass++;
+        additions.add(
+          R2000ClassDef(
+            number: mleaderStyleClass,
+            appName: 'ACDB_MLEADERSTYLE_CLASS',
+            cppName: 'AcDbMLeaderStyle',
+            dxfName: 'MLEADERSTYLE',
             itemClassId: 499,
           ),
         );
@@ -952,6 +980,19 @@ final class R2000Appender {
       nextHandle = planned.next;
     }
     final imageDefHandles = <String, int>{};
+    final mleaderStyleHandles = <String, int>{};
+    final newDictionaryHandles = <int>[];
+    int? mleaderStyleDictionaryHandle;
+    if (mleaderStyleClass != 0 && mleaderStyles.isNotEmpty) {
+      final dictionary = mleaderStyleDictionary ?? nextHandle++;
+      mleaderStyleDictionaryHandle = dictionary;
+      if (mleaderStyleDictionary == null) {
+        newDictionaryHandles.add(dictionary);
+      }
+      for (final style in mleaderStyles.values) {
+        mleaderStyleHandles[style.name.toUpperCase()] = nextHandle++;
+      }
+    }
     for (final path in imagePaths) {
       imageDefHandles[path] = nextHandle++;
     }
@@ -1055,6 +1096,7 @@ final class R2000Appender {
         lineTypeHandles: lineTypeHandles,
         textStyleHandles: textStyleHandles,
         dimStyleHandles: dimStyleHandles,
+        mleaderStyleHandles: mleaderStyleHandles,
         layerHandles: layerHandles,
       );
     }
@@ -1453,7 +1495,6 @@ final class R2000Appender {
 
     final rootItems = <String, int>{...templateRootItems};
     var rootItemsChanged = false;
-    final newDictionaryHandles = <int>[];
 
     final scaleHandles = <String, int>{};
     if (scaleClass != 0 && scales.isNotEmpty) {
@@ -1518,6 +1559,50 @@ final class R2000Appender {
       );
       if (variableDictionary != null) {
         replacements[variableDictionary] = encoded;
+      }
+      appended.add(encoded);
+      appendedHandles.add(dictionary);
+    }
+
+    if (mleaderStyleClass != 0 && mleaderStyles.isNotEmpty) {
+      final dictionary = mleaderStyleDictionaryHandle!;
+      if (rootItems['ACAD_MLEADERSTYLE'] != dictionary) {
+        rootItems['ACAD_MLEADERSTYLE'] = dictionary;
+        rootItemsChanged = true;
+      }
+      for (final style in mleaderStyles.values) {
+        final handle = mleaderStyleHandles[style.name.toUpperCase()]!;
+        appended.add(
+          encodeMLeaderStyleObject(
+            type: mleaderStyleClass,
+            handle: handle,
+            owner: dictionary,
+            reactor: dictionary,
+            style: style,
+            lineTypeHandle:
+                lineTypeHandles[style.lineType.toUpperCase()] ??
+                lineTypeHandles['CONTINUOUS'] ??
+                0,
+            arrowHeadHandle: blockHandles[style.arrowHeadName] ?? 0,
+            textStyleHandle:
+                textStyleHandles[style.textStyle.toUpperCase()] ??
+                layout.standardTextStyle,
+            blockHandle: blockHandles[style.blockName] ?? 0,
+          ),
+        );
+        appendedHandles.add(handle);
+      }
+      final encoded = encodeDictionary(
+        handle: dictionary,
+        owner: rootDictionary ?? 0,
+        reactor: rootDictionary ?? 0,
+        items: {
+          for (final entry in mleaderStyles.values)
+            entry.name: mleaderStyleHandles[entry.name.toUpperCase()]!,
+        },
+      );
+      if (mleaderStyleDictionary != null) {
+        replacements[mleaderStyleDictionary] = encoded;
       }
       appended.add(encoded);
       appendedHandles.add(dictionary);
@@ -1755,6 +1840,9 @@ final class R2000Appender {
       for (final handle in dictionaryVarHandles.values) {
         addEntry(handle, offsetOf(handle));
       }
+      for (final handle in mleaderStyleHandles.values) {
+        addEntry(handle, offsetOf(handle));
+      }
       for (final handle in newDictionaryHandles) {
         addEntry(handle, offsetOf(handle));
       }
@@ -1923,6 +2011,7 @@ final class R2000Appender {
     Map<String, int> lineTypeHandles = const {},
     Map<String, int> textStyleHandles = const {},
     Map<String, int> dimStyleHandles = const {},
+    Map<String, int> mleaderStyleHandles = const {},
     Map<String, int> layerHandles = const {},
   }) {
     appended.add(
@@ -1948,6 +2037,7 @@ final class R2000Appender {
         lineTypeHandles: lineTypeHandles,
         textStyleHandles: textStyleHandles,
         dimStyleHandles: dimStyleHandles,
+        mleaderStyleHandles: mleaderStyleHandles,
         layerHandles: layerHandles,
       ),
     );
@@ -2018,6 +2108,7 @@ final class R2000Appender {
     Map<String, int> lineTypeHandles = const {},
     Map<String, int> textStyleHandles = const {},
     Map<String, int> dimStyleHandles = const {},
+    Map<String, int> mleaderStyleHandles = const {},
     Map<String, int> layerHandles = const {},
   }) {
     final upperLineType = item.lineType.toUpperCase();
@@ -2379,7 +2470,10 @@ final class R2000Appender {
     if (item.kind == R2000Kind.mleader) {
       // Context text style, then the object-level handles in field order.
       handles.h(layout.standardTextStyle, code: 5); // ctx.content.txt.style
-      handles.h(0, code: 5); // mleaderstyle
+      handles.h(
+        mleaderStyleHandles[item.mleaderStyle.toUpperCase()] ?? 0,
+        code: 5,
+      ); // mleaderstyle
       handles.h(0, code: 5); // line_ltype
       handles.h(0, code: 5); // arrow_handle
       handles.h(layout.standardTextStyle, code: 5); // text_style

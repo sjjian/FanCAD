@@ -662,3 +662,106 @@ class CadDictionaryVar {
   @override
   String toString() => 'CadDictionaryVar($name)';
 }
+
+/// A named multiline-leader style stored in the ACAD_MLEADERSTYLE dictionary.
+///
+/// The DWG object carries no name of its own; the dictionary key supplies it.
+/// Fields introduced after R2000 (attach direction, text-extended) are omitted
+/// because the R2000 writer cannot emit them.
+@immutable
+class MLeaderStyleDef {
+  const MLeaderStyleDef({
+    required this.name,
+    this.contentType = 2,
+    this.mleaderOrder = 1,
+    this.leaderOrder = 0,
+    this.maxPoints = 2,
+    this.firstSegmentAngle = 0,
+    this.secondSegmentAngle = 0,
+    this.leaderType = 0,
+    this.lineColor = const CadColor.byLayer(),
+    this.lineType = 'ByBlock',
+    this.lineWeight = -2,
+    this.hasLanding = true,
+    this.landingGap = 0.09,
+    this.hasDogleg = true,
+    this.landingDistance = 0.36,
+    this.description = 'Standard',
+    this.arrowHeadName = '',
+    this.arrowHeadSize = 0.18,
+    this.textDefault = '',
+    this.textStyle = 'Standard',
+    this.attachLeft = 1,
+    this.attachRight = 1,
+    this.textAngleType = 1,
+    this.textAlignType = 0,
+    this.textColor = const CadColor.byLayer(),
+    this.textHeight = 0.18,
+    this.hasTextFrame = false,
+    this.textAlwaysLeft = false,
+    this.alignSpace = 0.18,
+    this.blockName = '',
+    this.blockColor = const CadColor.byLayer(),
+    this.blockScaleX = 1,
+    this.blockScaleY = 1,
+    this.blockScaleZ = 1,
+    this.useBlockScale = true,
+    this.blockRotation = 0,
+    this.useBlockRotation = true,
+    this.blockConnection = 0,
+    this.scale = 1,
+    this.isChanged = false,
+    this.isAnnotative = false,
+    this.breakSize = 0.125,
+  });
+
+  final String name;
+  final int contentType;
+  final int mleaderOrder;
+  final int leaderOrder;
+  final int maxPoints;
+  final double firstSegmentAngle;
+  final double secondSegmentAngle;
+  final int leaderType;
+  final CadColor lineColor;
+  final String lineType;
+  final int lineWeight;
+  final bool hasLanding;
+  final double landingGap;
+  final bool hasDogleg;
+  final double landingDistance;
+  final String description;
+
+  /// Block name for a custom arrow head; empty keeps the built-in arrow.
+  final String arrowHeadName;
+  final double arrowHeadSize;
+  final String textDefault;
+  final String textStyle;
+  final int attachLeft;
+  final int attachRight;
+  final int textAngleType;
+  final int textAlignType;
+  final CadColor textColor;
+  final double textHeight;
+  final bool hasTextFrame;
+  final bool textAlwaysLeft;
+  final double alignSpace;
+
+  /// Block name used when the leader content is a block; empty means MTEXT.
+  final String blockName;
+  final CadColor blockColor;
+  final double blockScaleX;
+  final double blockScaleY;
+  final double blockScaleZ;
+  final bool useBlockScale;
+  final double blockRotation;
+  final bool useBlockRotation;
+  final int blockConnection;
+  final double scale;
+  final bool isChanged;
+  final bool isAnnotative;
+  final double breakSize;
+
+  @override
+  String toString() => 'MLeaderStyleDef($name)';
+}

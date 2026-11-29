@@ -252,6 +252,7 @@ Uint8List writeR2000Document(DrawingData document) {
   int? plotSettingsDictionary;
   int? scaleDictionary;
   int? variableDictionary;
+  int? mleaderStyleDictionary;
   final templateRootItems = <String, int>{};
   for (final object in templateDrawing.otherObjects.values) {
     if (object.typeName != 'DICTIONARY') continue;
@@ -273,6 +274,9 @@ Uint8List writeR2000Document(DrawingData document) {
     }
     if (items['AcDbVariableDictionary'] is int) {
       variableDictionary = items['AcDbVariableDictionary'] as int;
+    }
+    if (items['ACAD_MLEADERSTYLE'] is int) {
+      mleaderStyleDictionary = items['ACAD_MLEADERSTYLE'] as int;
     }
     for (final entry in items.entries) {
       if (entry.key is String && entry.value is int) {
@@ -377,12 +381,14 @@ Uint8List writeR2000Document(DrawingData document) {
     plotSettingsDictionary: plotSettingsDictionary,
     scaleDictionary: scaleDictionary,
     variableDictionary: variableDictionary,
+    mleaderStyleDictionary: mleaderStyleDictionary,
     groups: document.groups,
     mlineStyles: document.mlineStyles,
     templateMlineStyles: templateMlineStyles,
     plotSettings: document.plotSettings,
     scales: document.scales,
     dictionaryVars: document.dictionaryVars,
+    mleaderStyles: document.mleaderStyles,
     templateRootItems: templateRootItems,
     layerColors: colors,
     layerFlags: flags,
@@ -545,6 +551,7 @@ R2000WriteItem? _item(CadEntity entity, DrawingData document) {
       textHeight: entity.textHeight,
       textRotation: entity.textRotation,
       attachment: entity.attachment,
+      style: entity.styleName,
     ),
     RegionEntity() => R2000WriteItem.region(
       _regionSat(entity)!,

@@ -51,6 +51,7 @@ class DrawingData {
   final Map<String, PlotSettingsDef> _plotSettings = {};
   final Map<String, CadScale> _scales = {};
   final Map<String, CadDictionaryVar> _dictionaryVars = {};
+  final Map<String, MLeaderStyleDef> _mleaderStyles = {};
   final Map<String, BlockRecord> _blocks = {};
   final List<Layout> _layouts = [];
   final Map<String, String> _headerVariables = {};
@@ -78,6 +79,8 @@ class DrawingData {
   Map<String, CadScale> get scales => Map.unmodifiable(_scales);
   Map<String, CadDictionaryVar> get dictionaryVars =>
       Map.unmodifiable(_dictionaryVars);
+  Map<String, MLeaderStyleDef> get mleaderStyles =>
+      Map.unmodifiable(_mleaderStyles);
   Map<String, BlockRecord> get blocks => Map.unmodifiable(_blocks);
   List<Layout> get layouts => List.unmodifiable(_layouts);
   Map<String, String> get headerVariables => Map.unmodifiable(_headerVariables);
@@ -93,6 +96,7 @@ class DrawingData {
   Map<String, PlotSettingsDef> get plotSettingsMap => _plotSettings;
   Map<String, CadScale> get scaleMap => _scales;
   Map<String, CadDictionaryVar> get dictionaryVarMap => _dictionaryVars;
+  Map<String, MLeaderStyleDef> get mleaderStyleMap => _mleaderStyles;
   Map<String, BlockRecord> get blockMap => _blocks;
   List<Layout> get layoutList => _layouts;
   Map<String, String> get headerMap => _headerVariables;
@@ -313,6 +317,13 @@ class DrawingData {
 
   CadDictionaryVar? removeDictionaryVar(String name) =>
       _dictionaryVars.remove(name);
+
+  void putMLeaderStyle(MLeaderStyleDef style) {
+    _mleaderStyles[style.name] = style;
+  }
+
+  MLeaderStyleDef? removeMLeaderStyle(String name) =>
+      _mleaderStyles.remove(name);
 
   void putBlock(BlockRecord block) {
     _blocks[block.name] = block;

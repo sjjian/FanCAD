@@ -634,6 +634,48 @@ void main() {
       expect(reopened.dictionaryVars['HIDETEXT']!.value, '1');
     });
 
+    test('writes multiline leader styles', () {
+      final document = drawing();
+      document.addEntity(
+        MLeaderEntity(
+          id: 0,
+          vertices: Float64List.fromList([0, 0, 10, 10, 20, 10]),
+          content: 'Callout',
+          textPosition: const Vec2(20, 10),
+          styleName: 'Wide',
+        ),
+      );
+      document.putMLeaderStyle(
+        const MLeaderStyleDef(
+          name: 'Wide',
+          description: 'Wide style',
+          landingGap: 0.2,
+          landingDistance: 0.5,
+          hasLanding: false,
+          lineWeight: -1,
+          textHeight: 0.25,
+          blockScaleX: 2,
+          arrowHeadSize: 0.3,
+        ),
+      );
+
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final reopened = dwgToDocument(parsed);
+      final style = reopened.mleaderStyles['Wide'];
+      expect(style, isNotNull);
+      expect(style!.description, 'Wide style');
+      expect(style.landingGap, 0.2);
+      expect(style.landingDistance, 0.5);
+      expect(style.hasLanding, isFalse);
+      expect(style.lineWeight, -1);
+      expect(style.textHeight, 0.25);
+      expect(style.blockScaleX, 2);
+      expect(style.arrowHeadSize, 0.3);
+      expect(style.lineType.toUpperCase(), 'BYBLOCK');
+      expect(reopened.entities.whereType<MLeaderEntity>(), hasLength(1));
+    });
+
     test('writes multiple paper layouts with their own blocks', () {
       final document =
           drawing(

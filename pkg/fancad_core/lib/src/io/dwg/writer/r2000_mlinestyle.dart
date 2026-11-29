@@ -25,13 +25,13 @@ Uint8List encodeMlineStyleObject({
   writeTv(data, style.name);
   writeTv(data, style.description);
   data.bs(style.flag);
-  _cmc(data, style.fillColor);
+  writeObjectCmc(data, style.fillColor);
   data.bd(style.startAngle);
   data.bd(style.endAngle);
   data.rc(style.lines.length);
   for (final line in style.lines) {
     data.bd(line.offset);
-    _cmc(data, line.color);
+    writeObjectCmc(data, line.color);
     // R2000 stores an index, not a handle. ByLayer keeps the default.
     data.bs(32767);
   }
@@ -41,14 +41,4 @@ Uint8List encodeMlineStyleObject({
   data.h(reactor, code: 4);
   data.h(0, code: 3); // xdic
   return finishObject(data);
-}
-
-void _cmc(DwgBitWriter data, CadColor color) {
-  final index = switch (color.kind) {
-    ColorKind.indexed => color.value.clamp(0, 255),
-    ColorKind.byBlock => 0,
-    ColorKind.byLayer => 256,
-    ColorKind.trueColor => 256,
-  };
-  data.bs(index);
 }

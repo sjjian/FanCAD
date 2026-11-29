@@ -1181,43 +1181,12 @@ DwgDrawing _withUniqueBlockNames(DwgDrawing drawing) {
 
 /// Installs named groups and multiline styles kept as decoded objects.
 void _installObjects(DrawingData document, DwgDrawing drawing) {
-  // A PLOTSETTINGS object has no name of its own. Any dictionary that
-  // references it supplies the name, and nested page-setup dictionaries (for
-  // example AcPublish_PlotSettingsOverride) are as valid as ACAD_PLOTSETTINGS.
-  final plotSettingsNames = <int, String>{};
-  for (final object in drawing.otherObjects.values) {
-    if (object.typeName != 'DICTIONARY') continue;
-    final items = object.values['items'];
-    if (items is! Map) continue;
-    for (final entry in items.entries) {
-      if (entry.key is String &&
-          entry.value is int &&
-          drawing.otherObjects[entry.value]?.typeName == 'PLOTSETTINGS') {
-        plotSettingsNames.putIfAbsent(
-          entry.value as int,
-          () => entry.key as String,
-        );
-      }
-    }
-  }
-
-  // DICTIONARYVAR objects also name themselves only through a dictionary.
-  final dictionaryVarNames = <int, String>{};
-  for (final object in drawing.otherObjects.values) {
-    if (object.typeName != 'DICTIONARY') continue;
-    final items = object.values['items'];
-    if (items is! Map) continue;
-    for (final entry in items.entries) {
-      if (entry.key is String &&
-          entry.value is int &&
-          drawing.otherObjects[entry.value]?.typeName == 'DICTIONARYVAR') {
-        dictionaryVarNames.putIfAbsent(
-          entry.value as int,
-          () => entry.key as String,
-        );
-      }
-    }
-  }
+  // These objects have no name of their own. Any dictionary that references
+  // one supplies the name, and nested dictionaries (for example
+  // AcPublish_PlotSettingsOverride) are as valid as the root entry.
+  final plotSettingsNames = _dictionaryNames(drawing, 'PLOTSETTINGS');
+  final dictionaryVarNames = _dictionaryNames(drawing, 'DICTIONARYVAR');
+  final mleaderStyleNames = _dictionaryNames(drawing, 'MLEADERSTYLE');
 
   for (final object in drawing.otherObjects.values) {
     switch (object.typeName) {
@@ -1237,6 +1206,94 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
             unnamed: (object.values['unnamed'] as num?)?.toInt() ?? 0,
             selectable: (object.values['selectable'] as num?)?.toInt() ?? 1,
             entityIds: ids,
+          ),
+        );
+      case 'MLEADERSTYLE':
+        final name = mleaderStyleNames[object.handle];
+        if (name == null || name.isEmpty) continue;
+        final values = object.values;
+        double number(String key) => (values[key] as num?)?.toDouble() ?? 0;
+        int integer(String key) => (values[key] as num?)?.toInt() ?? 0;
+        bool boolean(String key) {
+          final raw = values[key];
+          if (raw is bool) return raw;
+          return (raw as num?)?.toInt() == 1;
+        }
+        final blockScale = values['block_scale'];
+        document.putMLeaderStyle(
+          MLeaderStyleDef(
+            name: name,
+            contentType: integer('content_type'),
+            mleaderOrder: integer('mleader_order'),
+            leaderOrder: integer('leader_order'),
+            maxPoints: integer('max_points'),
+            firstSegmentAngle: number('first_seg_angle'),
+            secondSegmentAngle: number('second_seg_angle'),
+            leaderType: integer('type'),
+            lineColor: _objectColor(values['line_color']),
+            lineType:
+                _referencedName(
+                  drawing.linetypes,
+                  values['line_type'],
+                  (entry) => entry.name,
+                ) ??
+                'ByBlock',
+            lineWeight: integer('linewt'),
+            hasLanding: boolean('has_landing'),
+            landingGap: number('landing_gap'),
+            hasDogleg: boolean('has_dogleg'),
+            landingDistance: number('landing_dist'),
+            description: values['description'] as String? ?? 'Standard',
+            arrowHeadName:
+                _referencedName(
+                  drawing.blocks,
+                  values['arrow_head'],
+                  (entry) => entry.name,
+                ) ??
+                '',
+            arrowHeadSize: number('arrow_head_size'),
+            textDefault: values['text_default'] as String? ?? '',
+            textStyle:
+                _referencedName(
+                  drawing.styles,
+                  values['text_style'],
+                  (entry) => entry.name,
+                ) ??
+                'Standard',
+            attachLeft: integer('attach_left'),
+            attachRight: integer('attach_right'),
+            textAngleType: integer('text_angle_type'),
+            textAlignType: integer('text_align_type'),
+            textColor: _objectColor(values['text_color']),
+            textHeight: number('text_height'),
+            hasTextFrame: boolean('has_text_frame'),
+            textAlwaysLeft: boolean('text_always_left'),
+            alignSpace: number('align_space'),
+            blockName:
+                _referencedName(
+                  drawing.blocks,
+                  values['block'],
+                  (entry) => entry.name,
+                ) ??
+                '',
+            blockColor: _objectColor(values['block_color']),
+            blockScaleX: blockScale is List && blockScale.isNotEmpty
+                ? (blockScale[0] as num?)?.toDouble() ?? 1
+                : 1,
+            blockScaleY: blockScale is List && blockScale.length > 1
+                ? (blockScale[1] as num?)?.toDouble() ?? 1
+                : 1,
+            blockScaleZ: blockScale is List && blockScale.length > 2
+                ? (blockScale[2] as num?)?.toDouble() ?? 1
+                : 1,
+            useBlockScale: boolean('use_block_scale'),
+            blockRotation: number('block_rotation'),
+            useBlockRotation: boolean('use_block_rotation'),
+            blockConnection: integer('block_connection'),
+            scale: number('scale'),
+            isChanged: boolean('is_changed'),
+            isAnnotative: boolean('is_annotative'),
+            breakSize: number('break_size'),
           ),
         );
       case 'SCALE':
@@ -1357,6 +1414,33 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
         );
     }
   }
+}
+
+Map<int, String> _dictionaryNames(DwgDrawing drawing, String typeName) {
+  final names = <int, String>{};
+  for (final object in drawing.otherObjects.values) {
+    if (object.typeName != 'DICTIONARY') continue;
+    final items = object.values['items'];
+    if (items is! Map) continue;
+    for (final entry in items.entries) {
+      if (entry.key is String &&
+          entry.value is int &&
+          drawing.otherObjects[entry.value]?.typeName == typeName) {
+        names.putIfAbsent(entry.value as int, () => entry.key as String);
+      }
+    }
+  }
+  return names;
+}
+
+String? _referencedName<T>(
+  Map<int, T> table,
+  Object? raw,
+  String Function(T) nameOf,
+) {
+  if (raw is! num) return null;
+  final entry = table[raw.toInt()];
+  return entry == null ? null : nameOf(entry);
 }
 
 CadColor _objectColor(Object? raw) {
