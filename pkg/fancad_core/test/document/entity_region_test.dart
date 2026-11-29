@@ -548,6 +548,31 @@ void satReaderTest() {
     expect(geometry.bounds.width, closeTo(10, 1e-6));
   });
 
+  test('SAT reader applies the body transform record', () {
+    // AutoCAD writes the body's placement into the ACIS stream when a REGION
+    // is moved, so the matrix has to be applied or the geometry lands at the
+    // modelling origin instead of where the entity sits.
+    final sat = _satSquare(const [
+      Vec2(0, 0),
+      Vec2(10, 0),
+      Vec2(10, 10),
+      Vec2(0, 10),
+    ]).replaceFirst(
+      'End-of-ACIS-data ',
+      'transform \$-1 \$-1 1 0 0 0 1 0 0 0 1 25 -40 0 1 '
+          'no_rotate no_reflect no_shear #\n'
+          'End-of-ACIS-data ',
+    );
+    final geometry = const AcisSatReader().read(sat);
+    expect(geometry, isNotNull);
+    expect(geometry!.components, hasLength(1));
+    expect(geometry.bounds.minX, closeTo(25, 1e-6));
+    expect(geometry.bounds.minY, closeTo(-40, 1e-6));
+    expect(geometry.bounds.maxX, closeTo(35, 1e-6));
+    expect(geometry.bounds.maxY, closeTo(-30, 1e-6));
+    expect(geometry.signedArea, closeTo(100, 1e-6));
+  });
+
   test('SAT reader reverses true-flagged coedges', () {
     final geometry = const AcisSatReader().read(
       _satSquareReversed(const [

@@ -15,9 +15,11 @@ class AcisSatReader {
 
   /// Parses [sat] into components.
   ///
-  /// [transform] is the ACIS transform extracted from the original SAB
-  /// payload. It is applied once here; the SAT conversion usually keeps only
-  /// a `transform $-1 $-1 #` stub.
+  /// [transform] is an extra transform the caller wants applied on top of the
+  /// ACIS body's own `transform` record. The body record is read here, because
+  /// both the SAT text and the binary stream carry it and a planar REGION is
+  /// positioned by it: without it the geometry lands at the body's local
+  /// origin instead of the point the entity was placed at.
   RegionGeometry? read(String sat, {Mat3? transform, double tolerance = 1e-6}) {
     final records = _parse(_skipHeader(sat));
     return _fromRecords(
@@ -54,14 +56,31 @@ class AcisSatReader {
     double tolerance = 1e-6,
   }) {
     if (records.isEmpty) return null;
+    // ACIS stores a per-body placement in a `transform` record. AutoCAD writes
+    // the matrix into the body when a REGION/3DSOLID is moved, so ignoring it
+    // draws the body at its modelling origin rather than where it sits.
+    final bodyTransforms = <Mat3>[
+      for (final record in records) ?_bodyTransform(record),
+    ];
+    // One body is the norm, and its transform governs every loop whether the
+    // record precedes them or trails the body block. Multiple bodies take the
+    // last transform seen, which is how their records are nested.
+    final single = bodyTransforms.length == 1 ? bodyTransforms.first : null;
+    var current = const Mat3.identity();
     final loops = <RegionLoop>[];
     final state = _ReadState()..approximated = approximated;
     final used = <int>{};
     for (var i = 0; i < records.length; i++) {
-      if (records[i].kind != _Kind.loop) continue;
+      final record = records[i];
+      if (record.name == 'transform') {
+        current = _bodyTransform(record) ?? const Mat3.identity();
+        continue;
+      }
+      if (record.kind != _Kind.loop) continue;
       final loop = _readLoop(records, i, used, state);
       if (loop == null || loop.isEmpty) continue;
-      loops.add(loop);
+      final placement = single ?? current;
+      loops.add(placement.isIdentity ? loop : loop.transformed(placement));
     }
     if (loops.isEmpty) return null;
     final geometry = RegionGeometry.fromLoops(
@@ -70,6 +89,17 @@ class AcisSatReader {
       tolerance: tolerance,
     );
     return transform == null ? geometry : geometry.transformed(transform);
+  }
+
+  /// The affine placement in an ACIS `transform` record, or null.
+  ///
+  /// The twelve numbers are a row-major 3x3 followed by the translation; the
+  /// trailing scale and the `no_rotate …` flags do not affect the mapping.
+  static Mat3? _bodyTransform(_Record record) {
+    if (record.name != 'transform' || record.nums.length < 12) return null;
+    final n = record.nums;
+    final matrix = Mat3(n[0], n[3], n[1], n[4], n[9], n[10]);
+    return matrix.isIdentity ? null : matrix;
   }
 
   RegionLoop? _readLoop(
@@ -448,6 +478,21 @@ class AcisSatReader {
         if (actName != null) actRecord = actName;
       }
 
+      /// SAB writers store a transform matrix as one long string instead of
+      /// individual doubles, so a non-numeric token on a transform record is
+      /// split into the numbers the SAT form spells out separately.
+      void addStringToken(String value) {
+        final record = current;
+        if (record != null && record.name == 'transform') {
+          for (final part in value.trim().split(RegExp(r'\s+'))) {
+            final number = double.tryParse(part);
+            if (number != null) record.nums.add(number);
+          }
+          return;
+        }
+        addToken(value);
+      }
+
       void addNumber(double value) {
         if (current == null) {
           addToken(value.toString());
@@ -513,7 +558,7 @@ class AcisSatReader {
             at = end;
             final token = prefix.isEmpty ? value : '$prefix$value';
             prefix = '';
-            addToken(token);
+            addStringToken(token);
             break;
           case 9:
           case 18:
@@ -526,7 +571,7 @@ class AcisSatReader {
             at = end;
             final token = prefix.isEmpty ? value : '$prefix$value';
             prefix = '';
-            addToken(token);
+            addStringToken(token);
             break;
           case 10:
           case 11:
