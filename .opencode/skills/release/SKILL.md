@@ -1,6 +1,8 @@
 ---
-alwaysApply: false
+name: Release
+description: 发布 FanCAD Release：先询问版本号，跑 analyze 与全部单测，再更新 pubspec.yaml 和 changelog_latest.md，最后提交并打 tag。Use when the user mentions 发布、release、打 tag、版本号、changelog、发版。
 ---
+
 # 发布 Release
 
 按顺序做，不要跳步，不要并行改文件。
