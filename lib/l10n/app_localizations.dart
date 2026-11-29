@@ -3582,6 +3582,12 @@ abstract class AppLocalizations {
   /// **'Purge Unused Layers'**
   String get command_layer_purge;
 
+  /// command query fonts
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts'**
+  String get command_query_fonts;
+
   /// command query summary
   ///
   /// In en, this message translates to:
@@ -4649,6 +4655,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deletes layers that no object uses. Layer 0 is kept, and if the current layer is empty it is switched back to 0 before the purge.'**
   String get command_layer_purge_desc;
+
+  /// command query fonts desc
+  ///
+  /// In en, this message translates to:
+  /// **'Lists the loaded SHX faces and whether each text style resolves its main and big font. Use it when text falls back to a system font.'**
+  String get command_query_fonts_desc;
 
   /// command query summary desc
   ///

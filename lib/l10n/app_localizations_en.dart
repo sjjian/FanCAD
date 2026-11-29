@@ -1906,6 +1906,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_layer_purge => 'Purge Unused Layers';
 
   @override
+  String get command_query_fonts => 'Fonts';
+
+  @override
   String get command_query_summary => 'Drawing Summary';
 
   @override
@@ -2564,6 +2567,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get command_layer_purge_desc =>
       'Deletes layers that no object uses. Layer 0 is kept, and if the current layer is empty it is switched back to 0 before the purge.';
+
+  @override
+  String get command_query_fonts_desc =>
+      'Lists the loaded SHX faces and whether each text style resolves its main and big font. Use it when text falls back to a system font.';
 
   @override
   String get command_query_summary_desc =>

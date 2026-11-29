@@ -1879,6 +1879,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_layer_purge => '清理未用图层';
 
   @override
+  String get command_query_fonts => '字体';
+
+  @override
   String get command_query_summary => '图纸摘要';
 
   @override
@@ -2478,6 +2481,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get command_layer_purge_desc =>
       '删除没有任何对象使用的图层。图层 0 保留；若当前图层为空，先切回 0 再清理。';
+
+  @override
+  String get command_query_fonts_desc =>
+      '列出已加载的 SHX 字体，以及每个文字样式的主字体和大字体是否能解析。文字回退到系统字体时用它排查。';
 
   @override
   String get command_query_summary_desc =>

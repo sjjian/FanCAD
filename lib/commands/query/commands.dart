@@ -4,6 +4,7 @@ import 'angle.dart';
 import 'area.dart';
 import 'distance.dart';
 import 'entities.dart';
+import 'fonts.dart';
 import 'id.dart';
 import 'layers.dart';
 import 'list.dart';
@@ -33,5 +34,6 @@ class QueryCommands {
     QueryAngleCommand().toDescriptor(),
     QueryAreaCommand().toDescriptor(),
     QueryLayersCommand().toDescriptor(),
+    QueryFontsCommand().toDescriptor(),
   ];
 }

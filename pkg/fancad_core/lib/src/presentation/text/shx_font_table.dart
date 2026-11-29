@@ -28,6 +28,9 @@ class ShxFontTable {
 
   bool get isEmpty => _byFamily.isEmpty;
 
+  /// Family names this table can answer, normalized and without extension.
+  Iterable<String> get families => _byFamily.keys;
+
   /// The named face, or null when the table has no matching non-empty font.
   ShxFont? lookup(String family) {
     if (family.isEmpty || _byFamily.isEmpty) return null;
@@ -65,6 +68,9 @@ class _LazyShxFontTable extends ShxFontTable {
 
   @override
   bool get isEmpty => _loaders.isEmpty;
+
+  @override
+  Iterable<String> get families => _loaders.keys;
 
   @override
   ShxFont? lookup(String family) {

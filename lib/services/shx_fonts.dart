@@ -61,16 +61,6 @@ class ShxFontCatalog {
   final Map<String, _CachedShxFont> _cache = {};
   final LinkedHashSet<String> _warnings = LinkedHashSet<String>();
 
-  ShxFontTable _table = const ShxFontTable();
-  List<String> _families = const [];
-  List<ShxFontDirectoryModel> _directories = const [];
-
-  ShxFontTable get table => _table;
-
-  List<String> get families => _families;
-
-  List<ShxFontDirectoryModel> get directories => _directories;
-
   /// Indexes every folder in [roots], first folder winning a family.
   Future<ShxFontScan> scan(List<ShxFontDirectoryModel> roots) async {
     final byFamily = <String, String>{};
@@ -122,19 +112,14 @@ class ShxFontCatalog {
     byFamily.forEach((family, path) {
       loaders[family] = () => _fontAt(path);
     });
-    _table = ShxFontTable.lazy(loaders);
-    _families = byFamily.keys.toList()..sort();
-    _directories = directories;
+    final families = byFamily.keys.toList()..sort();
     return ShxFontScan(
       directories: directories,
-      table: _table,
-      families: _families,
+      table: ShxFontTable.lazy(loaders),
+      families: families,
       warnings: _warnings.toList(),
     );
   }
-
-  /// Reads the faces the open drawing references before the first frame.
-  void preload(Iterable<String> families) => _table.preload(families);
 
   /// Drops a parsed face whose file changed since it was read.
   ShxFont? _fontAt(String path) {
@@ -381,8 +366,9 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
   String _lastKey = '';
   int _generation = 0;
   bool _disposed = false;
+  ShxFontTable _table = const ShxFontTable();
 
-  ShxFontTable get table => _catalog.table;
+  ShxFontTable get table => _table;
 
   @override
   ShxFontsModel build() {
@@ -433,8 +419,12 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
     state = state.copyWith(scanning: true);
     final scan = await _catalog.scan(roots);
     if (_disposed) return const ShxFontsModel();
+    // A newer reload wins. The losing scan must not publish its table or
+    // families: two reloads overlap at startup (workspace build + open) and
+    // the older one could otherwise leave the canvas on an empty table.
     if (token != _generation) return state;
-    _catalog.preload([..._requiredMain, ..._requiredBig]);
+    scan.table.preload([..._requiredMain, ..._requiredBig]);
+    _table = scan.table;
 
     final loaded = {for (final family in scan.families) family};
     bool missing(String family) =>

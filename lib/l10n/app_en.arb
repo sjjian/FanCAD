@@ -2644,6 +2644,10 @@
   "@command_layer_purge": {
     "description": "command layer purge"
   },
+  "command_query_fonts": "Fonts",
+  "@command_query_fonts": {
+    "description": "command query fonts"
+  },
   "command_query_summary": "Drawing Summary",
   "@command_query_summary": {
     "description": "command query summary"
@@ -3373,6 +3377,10 @@
   "command_layer_purge_desc": "Deletes layers that no object uses. Layer 0 is kept, and if the current layer is empty it is switched back to 0 before the purge.",
   "@command_layer_purge_desc": {
     "description": "command layer purge desc"
+  },
+  "command_query_fonts_desc": "Lists the loaded SHX faces and whether each text style resolves its main and big font. Use it when text falls back to a system font.",
+  "@command_query_fonts_desc": {
+    "description": "command query fonts desc"
   },
   "command_query_summary_desc": "Returns a compact statistical summary of the drawing: extents, entity counts by type, and per-layer counts. Use this first to understand a drawing before querying its contents.",
   "@command_query_summary_desc": {
