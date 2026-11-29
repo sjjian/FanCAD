@@ -2,17 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fancad_core/fancad_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../models/fonts.dart';
-import '../models/settings.dart';
 import 'providers.dart';
 
 part 'shx_fonts.g.dart';
-
-/// Extra folders to search, separated by `;` on Windows and `:` elsewhere.
-const String shxFontsEnvPath = 'FANCAD_FONT_PATH';
 
 /// Platforms the discovery code knows about.
 ///
@@ -20,25 +17,16 @@ const String shxFontsEnvPath = 'FANCAD_FONT_PATH';
 /// macOS checkout.
 enum ShxPlatform { windows, macos, linux }
 
-/// One scan of the ordered search path.
+/// One scan of the FanCAD font library.
 class ShxFontScan {
-  const ShxFontScan({
-    required this.directories,
-    required this.table,
-    required this.families,
-    required this.warnings,
-  });
+  const ShxFontScan({required this.table, required this.warnings});
 
-  final List<ShxFontDirectoryModel> directories;
   final ShxFontTable table;
-  final List<String> families;
 
   /// Warnings raised by this scan, including the ones a lazy face raises when
   /// it is read by `preload`. Kept per scan so a warning from the previous
   /// drawing does not resurface in the settings page.
-  final Set<String> warnings;
-
-  int get loadedFamilies => families.length;
+  final Set<ShxFontWarningModel> warnings;
 }
 
 /// Builds a lazy SHX table from a list of folders.
@@ -47,9 +35,6 @@ class ShxFontScan {
 /// drawing asks for it, so a folder with hundreds of SHX files cannot stall an
 /// open, and a face that is never used costs nothing.
 class ShxFontCatalog {
-  ShxFontCatalog({Map<String, String>? environment})
-    : environment = environment ?? Platform.environment;
-
   /// Largest file the parser will read. A CAD big font is a few megabytes;
   /// anything past this is a wrong file, not a font.
   static const int maxFontBytes = 32 * 1024 * 1024;
@@ -64,25 +49,16 @@ class ShxFontCatalog {
   /// dropped.
   static const int maxParsedFonts = 96;
 
-  final Map<String, String> environment;
   final Map<String, _CachedShxFont> _cache = {};
 
   /// Indexes every folder in [roots], first folder winning a family.
-  Future<ShxFontScan> scan(List<ShxFontDirectoryModel> roots) async {
-    final warnings = <String>{};
+  Future<ShxFontScan> scan(List<String> roots) async {
+    final warnings = <ShxFontWarningModel>{};
     final byFamily = <String, String>{};
-    final directories = <ShxFontDirectoryModel>[];
     for (final root in roots) {
-      final folder = Directory(root.path);
-      final exists = folder.existsSync();
-      if (!exists) {
-        directories.add(
-          root.copyWith(status: ShxDirectoryStatus.missing, fontCount: 0),
-        );
-        continue;
-      }
+      final folder = Directory(root);
+      if (!folder.existsSync()) continue;
       var count = 0;
-      var unreadable = false;
       try {
         await for (final entity in folder.list(followLinks: true)) {
           if (entity is! File) continue;
@@ -91,7 +67,11 @@ class ShxFontCatalog {
           count += 1;
           if (count > maxFilesPerDirectory) {
             warnings.add(
-              '${root.path}: only the first $maxFilesPerDirectory entries were read.',
+              ShxFontWarningModel(
+                kind: ShxFontWarningKind.tooManyEntries,
+                path: root,
+                limit: maxFilesPerDirectory,
+              ),
             );
             break;
           }
@@ -101,35 +81,19 @@ class ShxFontCatalog {
           byFamily.putIfAbsent(family, () => entity.path);
         }
       } on FileSystemException {
-        unreadable = true;
+        // An unreadable folder contributes nothing; the rest still indexes.
       }
-      directories.add(
-        root.copyWith(
-          status: unreadable
-              ? ShxDirectoryStatus.unreadable
-              : count == 0
-              ? ShxDirectoryStatus.empty
-              : ShxDirectoryStatus.ready,
-          fontCount: count,
-        ),
-      );
     }
 
     final loaders = <String, ShxFont? Function()>{};
     byFamily.forEach((family, path) {
       loaders[family] = () => _fontAt(path, warnings);
     });
-    final families = byFamily.keys.toList()..sort();
-    return ShxFontScan(
-      directories: directories,
-      table: ShxFontTable.lazy(loaders),
-      families: families,
-      warnings: warnings,
-    );
+    return ShxFontScan(table: ShxFontTable.lazy(loaders), warnings: warnings);
   }
 
   /// Drops a parsed face whose file changed since it was read.
-  ShxFont? _fontAt(String path, Set<String> warnings) {
+  ShxFont? _fontAt(String path, Set<ShxFontWarningModel> warnings) {
     FileStat? stat;
     try {
       stat = File(path).statSync();
@@ -148,7 +112,9 @@ class ShxFontCatalog {
       return cached.font;
     }
     if (stat != null && stat.size > maxFontBytes) {
-      warnings.add('${p.basename(path)} is too large to be a font.');
+      warnings.add(
+        ShxFontWarningModel(kind: ShxFontWarningKind.tooLarge, path: path),
+      );
       return null;
     }
     ShxFont? font;
@@ -193,8 +159,7 @@ class _CachedShxFont {
 /// never offers an empty `Fonts` directory. The result is cached for the
 /// session: installing a CAD application while FanCAD runs is a restart case,
 /// and a repeated disk walk on every drawing open is not worth it.
-class ShxFontDiscovery {
-  static List<String>? _sessionCache;
+class ShxFontDiscovery {  static List<String>? _sessionCache;
 
   static void resetSessionCache() {
     _sessionCache = null;
@@ -363,6 +328,18 @@ class ShxFontDiscovery {
   }
 }
 
+/// Probes for the font folders of installed CAD applications.
+///
+/// Kept behind a provider so a widget test can name a temp folder instead of
+/// walking the real `/Applications` or `Program Files`.
+typedef ShxFontScanProbe = Future<List<String>> Function({bool refresh});
+
+@Riverpod(keepAlive: true)
+ShxFontScanProbe shxFontScanProbe(Ref ref) => ({bool refresh = false}) async {
+  if (refresh) ShxFontDiscovery.resetSessionCache();
+  return ShxFontDiscovery.installed();
+};
+
 /// Owns the SHX table the renderer and the commands read.
 ///
 /// The table lives outside Riverpod state because it is a mutable cache of
@@ -377,50 +354,42 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
   String _lastKey = '';
   int _generation = 0;
   bool _disposed = false;
-  final _scans =
-      <String, ({Future<ShxFontScan> pending, ShxFontScan? ready})>{};
+  ShxFontScan? _scanReady;
+  Future<ShxFontScan>? _scanPending;
 
-  ShxFontTable tableFor(String? drawingPath) =>
-      _scans[_drawingDirectory(drawingPath)]?.ready?.table ??
-      const ShxFontTable();
+  ShxFontTable tableFor() => _scanReady?.table ?? const ShxFontTable();
 
-  Future<ShxFontTable> loadTableFor(String? drawingPath) async =>
-      (await _scanFor(drawingPath)).table;
+  Future<ShxFontTable> loadTableFor() async => (await _scanFor()).table;
 
-  Future<ShxFontScan> _scanFor(String? drawingPath) async {
-    final directory = _drawingDirectory(drawingPath);
-    final cached = _scans.remove(directory);
-    final pending = cached?.pending ?? _scan(directory);
-    _scans[directory] = (pending: pending, ready: cached?.ready);
-    if (_scans.length > 32) {
-      final active = _drawingDirectory(_drawingPath);
-      _scans.remove(_scans.keys.firstWhere((key) => key != active));
-    }
-    try {
-      final scan = await pending;
-      if (identical(_scans[directory]?.pending, pending)) {
-        _scans[directory] = (pending: pending, ready: scan);
-      }
-      return scan;
-    } catch (_) {
-      if (identical(_scans[directory]?.pending, pending))
-        _scans.remove(directory);
-      rethrow;
-    }
+  Future<ShxFontScan> _scanFor() {
+    final ready = _scanReady;
+    if (ready != null) return Future.value(ready);
+    final pending = _scanPending;
+    if (pending != null) return pending;
+    final future = _scan();
+    _scanPending = future;
+    return future
+        .then((scan) {
+          if (identical(_scanPending, future)) {
+            _scanReady = scan;
+            _scanPending = null;
+          }
+          return scan;
+        })
+        .catchError((Object error, StackTrace stack) {
+          if (identical(_scanPending, future)) _scanPending = null;
+          Error.throwWithStackTrace(error, stack);
+        });
   }
 
-  Future<ShxFontScan> _scan(String directory) async {
-    final fonts = ref.read(appSettingsProvider).fonts.load();
+  Future<ShxFontScan> _scan() async {
+    // The settings page copies every source into <support>/fonts. That library
+    // is the only place the renderer reads.
     final support = ref.read(settingsProvider).file?.parent.path;
-    final detected = fonts.detectInstalled
-        ? await ShxFontDiscovery.installed(environment: _catalog.environment)
-        : const <String>[];
-    return _catalog.scan(_roots(fonts, detected, directory, support));
-  }
-
-  static String _drawingDirectory(String? drawingPath) {
-    final absolute = _absolute(drawingPath);
-    return absolute.isEmpty ? '' : p.dirname(absolute);
+    final roots = <String>[
+      if (support != null && support.isNotEmpty) p.join(support, 'fonts'),
+    ];
+    return _catalog.scan(roots);
   }
 
   @override
@@ -429,7 +398,7 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
     return const ShxFontsModel();
   }
 
-  /// Rebuilds the table for [drawingPath] and the settings as they are now.
+  /// Rebuilds the table for [drawingPath] from the FanCAD font library.
   ///
   /// [requiredMain] and [requiredBig] are the STYLE fonts of the open drawing.
   /// They are preloaded so the first frame does not parse a file mid-paint, and
@@ -443,31 +412,28 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
   }) async {
     if (_disposed) return const ShxFontsModel();
     if (drawingPath != null) {
-      // An empty path means "no drawing", which must drop the folder the
-      // closed drawing used to contribute.
       final trimmed = drawingPath.trim();
       _drawingPath = trimmed.isEmpty ? null : trimmed;
     }
     if (requiredMain != null) _requiredMain = [...requiredMain];
     if (requiredBig != null) _requiredBig = [...requiredBig];
 
-    final directory = _drawingDirectory(_drawingPath);
     final key = [
       _drawingPath ?? '',
       ..._requiredMain.map((name) => 'm:$name'),
       ..._requiredBig.map((name) => 'b:$name'),
     ].join('|');
-    if (!force &&
-        key == _lastKey &&
-        !state.scanning &&
-        _scans[directory]?.ready != null) {
+    if (!force && key == _lastKey && !state.scanning && _scanReady != null) {
       return state;
     }
     _lastKey = key;
     final token = ++_generation;
     state = state.copyWith(scanning: true);
-    if (force) _scans.clear();
-    final scan = await _scanFor(_drawingPath);
+    if (force) {
+      _scanReady = null;
+      _scanPending = null;
+    }
+    final scan = await _scanFor();
     if (_disposed) return const ShxFontsModel();
     // A newer reload wins. The losing scan must not publish its table or
     // families: two reloads overlap at startup (workspace build + open) and
@@ -482,9 +448,6 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
 
     state = ShxFontsModel(
       revision: state.revision + 1,
-      directories: scan.directories,
-      loadedFamilies: scan.loadedFamilies,
-      families: scan.families,
       missingMainFonts: [
         for (final family in _requiredMain)
           if (missing(family)) family,
@@ -499,57 +462,4 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
     );
     return state;
   }
-
-  /// The full search path, in priority order.
-  List<ShxFontDirectoryModel> _roots(
-    FontsModel fonts,
-    List<String> detected,
-    String directory,
-    String? support,
-  ) {
-    final roots = <ShxFontDirectoryModel>[];
-    final seen = <String>{};
-
-    void add(String? raw, ShxFontOrigin origin) {
-      final path = _absolute(raw);
-      if (path.isEmpty) return;
-      if (!seen.add(_pathKey(path))) return;
-      roots.add(ShxFontDirectoryModel(path: path, origin: origin));
-    }
-
-    if (directory.isNotEmpty) {
-      // A drawing's own fonts always beat a configured folder.
-      add(directory, ShxFontOrigin.drawing);
-      add(p.join(directory, 'fonts'), ShxFontOrigin.drawing);
-    }
-
-    final imported = support == null
-        ? null
-        : p.join(support, 'fonts', 'imported');
-    if (imported != null && Directory(imported).existsSync()) {
-      add(imported, ShxFontOrigin.imported);
-    }
-
-    for (final dir in fonts.shxDirectories) {
-      add(dir, ShxFontOrigin.user);
-    }
-    for (final dir in detected) {
-      add(dir, ShxFontOrigin.detected);
-    }
-    final separator = Platform.isWindows ? ';' : ':';
-    final extra = _catalog.environment[shxFontsEnvPath] ?? '';
-    for (final part in extra.split(separator)) {
-      add(part, ShxFontOrigin.environment);
-    }
-    return roots;
-  }
-
-  static String _absolute(String? raw) {
-    final trimmed = raw?.trim() ?? '';
-    if (trimmed.isEmpty) return '';
-    return p.normalize(p.absolute(trimmed));
-  }
-
-  static String _pathKey(String path) =>
-      Platform.isWindows || Platform.isMacOS ? path.toLowerCase() : path;
 }

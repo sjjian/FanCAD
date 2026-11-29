@@ -278,53 +278,35 @@ abstract class AppLocalizations {
   /// **'Fonts'**
   String get settings_tab_fonts;
 
-  /// settings fonts introduction
-  ///
-  /// In en, this message translates to:
-  /// **'FanCAD reads SHX fonts from these folders. Files stay on this computer; text with no matching font keeps using a system font.'**
-  String get settings_fonts_intro;
-
   /// settings font folder list
   ///
   /// In en, this message translates to:
   /// **'Font folders'**
   String get settings_fonts_directories;
 
-  /// add a SHX font folder
+  /// add every installed CAD font folder
   ///
   /// In en, this message translates to:
-  /// **'Add folder...'**
-  String get settings_fonts_add;
+  /// **'Discover installed folders'**
+  String get settings_fonts_discover;
 
-  /// import SHX font files
+  /// add one folder as a source
   ///
   /// In en, this message translates to:
-  /// **'Import .shx...'**
-  String get settings_fonts_import;
+  /// **'Choose folder...'**
+  String get settings_fonts_manual;
 
-  /// rescan font folders
+  /// discovery added nothing
   ///
   /// In en, this message translates to:
-  /// **'Rescan'**
-  String get settings_fonts_rescan;
+  /// **'No new CAD font folder found.'**
+  String get settings_fonts_discover_none;
 
-  /// remove a font folder
+  /// discovery added folders
   ///
   /// In en, this message translates to:
-  /// **'Remove'**
-  String get settings_fonts_remove;
-
-  /// raise font folder priority
-  ///
-  /// In en, this message translates to:
-  /// **'Move up'**
-  String get settings_fonts_move_up;
-
-  /// lower font folder priority
-  ///
-  /// In en, this message translates to:
-  /// **'Move down'**
-  String get settings_fonts_move_down;
+  /// **'Added {count} sources'**
+  String settings_fonts_discover_done(int count);
 
   /// no SHX folders configured
   ///
@@ -332,167 +314,101 @@ abstract class AppLocalizations {
   /// **'No font folders yet. SHX text uses a system font.'**
   String get settings_fonts_empty;
 
-  /// number of fonts in a folder
-  ///
-  /// In en, this message translates to:
-  /// **'{count} fonts'**
-  String settings_fonts_font_count(int count);
-
-  /// folder has no SHX files
-  ///
-  /// In en, this message translates to:
-  /// **'No .shx files here'**
-  String get settings_fonts_dir_empty;
-
-  /// folder is gone
-  ///
-  /// In en, this message translates to:
-  /// **'Folder not found'**
-  String get settings_fonts_dir_missing;
-
-  /// folder permission denied
-  ///
-  /// In en, this message translates to:
-  /// **'Cannot read this folder'**
-  String get settings_fonts_dir_unreadable;
-
-  /// imported font files section
-  ///
-  /// In en, this message translates to:
-  /// **'Imported fonts'**
-  String get settings_fonts_imported;
-
   /// reveal the imported font folder
   ///
   /// In en, this message translates to:
   /// **'Open folder'**
   String get settings_fonts_open_folder;
 
-  /// delete imported font files
+  /// a folder hit the file scan cap
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {limit} files in {path} were read.'**
+  String settings_fonts_warning_too_many(String path, int limit);
+
+  /// a SHX file was larger than the parser limit
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is too large to be a font and was skipped.'**
+  String settings_fonts_warning_too_large(String name);
+
+  /// select this folder as the active SHX font folder
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get settings_fonts_use;
+
+  /// label shown on the currently active SHX font folder
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get settings_fonts_in_use;
+
+  /// dialog title when a discovered folder matches missing SHX fonts
+  ///
+  /// In en, this message translates to:
+  /// **'Import matching SHX fonts?'**
+  String get settings_fonts_prompt_title;
+
+  /// dialog body listing missing SHX fonts
+  ///
+  /// In en, this message translates to:
+  /// **'This drawing is missing {fonts}. Choose a discovered font folder to import:'**
+  String settings_fonts_prompt_body(String fonts);
+
+  /// shows which missing fonts a candidate folder matches
+  ///
+  /// In en, this message translates to:
+  /// **'Matches {fonts}'**
+  String settings_fonts_prompt_matched(String fonts);
+
+  /// confirm importing the selected font folder
+  ///
+  /// In en, this message translates to:
+  /// **'Use folder'**
+  String get settings_fonts_prompt_import;
+
+  /// dismiss the missing SHX font prompt
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get settings_fonts_prompt_skip;
+
+  /// importing a discovered font folder failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import {path}: {error}'**
+  String settings_fonts_import_failed(String path, String error);
+
+  /// empty the font library and forget every folder
+  ///
+  /// In en, this message translates to:
+  /// **'Clear font library'**
+  String get settings_fonts_clear;
+
+  /// confirm dialog title for clearing fonts
+  ///
+  /// In en, this message translates to:
+  /// **'Clear SHX fonts?'**
+  String get settings_fonts_clear_title;
+
+  /// what clearing fonts does
+  ///
+  /// In en, this message translates to:
+  /// **'Clears the selected folder and empties the FanCAD font library. Discovered folders stay in the list, so you can pick one again.'**
+  String get settings_fonts_clear_body;
+
+  /// confirm clearing the font library
   ///
   /// In en, this message translates to:
   /// **'Clear'**
-  String get settings_fonts_clear_imported;
+  String get settings_fonts_clear_action;
 
-  /// section for fonts found in installed CAD apps
+  /// the font library and folder list were emptied
   ///
   /// In en, this message translates to:
-  /// **'Installed CAD fonts'**
-  String get settings_fonts_detected_title;
-
-  /// search local CAD installs for fonts
-  ///
-  /// In en, this message translates to:
-  /// **'Detect installed CAD fonts'**
-  String get settings_fonts_detect;
-
-  /// font detection in progress
-  ///
-  /// In en, this message translates to:
-  /// **'Searching...'**
-  String get settings_fonts_detecting;
-
-  /// font detection found nothing
-  ///
-  /// In en, this message translates to:
-  /// **'No CAD font folder found. Add one manually.'**
-  String get settings_fonts_detect_none;
-
-  /// explains local font detection
-  ///
-  /// In en, this message translates to:
-  /// **'Checks the font folders of GstarCAD, AutoCAD, ZWCAD and BricsCAD installed on this computer.'**
-  String get settings_fonts_detect_hint;
-
-  /// add one detected font folder
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get settings_fonts_add_one;
-
-  /// folder resolved to a Fonts child
-  ///
-  /// In en, this message translates to:
-  /// **'Added {path}'**
-  String settings_fonts_added_resolved(String path);
-
-  /// search local CAD installs automatically
-  ///
-  /// In en, this message translates to:
-  /// **'Use detected CAD fonts'**
-  String get settings_fonts_auto;
-
-  /// font status section
-  ///
-  /// In en, this message translates to:
-  /// **'Status'**
-  String get settings_fonts_status;
-
-  /// number of SHX faces found
-  ///
-  /// In en, this message translates to:
-  /// **'SHX fonts loaded: {count}'**
-  String settings_fonts_loaded(int count);
-
-  /// font scan in progress
-  ///
-  /// In en, this message translates to:
-  /// **'Scanning font folders...'**
-  String get settings_fonts_scanning;
-
-  /// SHX styles without a file
-  ///
-  /// In en, this message translates to:
-  /// **'This drawing needs {names}'**
-  String settings_fonts_missing_main(String names);
-
-  /// SHX big fonts without a file
-  ///
-  /// In en, this message translates to:
-  /// **'Missing big fonts: {names}'**
-  String settings_fonts_missing_big(String names);
-
-  /// missing SHX fallback hint
-  ///
-  /// In en, this message translates to:
-  /// **'Those runs keep using a system font.'**
-  String get settings_fonts_missing_hint;
-
-  /// read-only search path
-  ///
-  /// In en, this message translates to:
-  /// **'Search order'**
-  String get settings_fonts_search_order;
-
-  /// fonts next to the drawing
-  ///
-  /// In en, this message translates to:
-  /// **'Drawing folder'**
-  String get settings_fonts_origin_drawing;
-
-  /// font files copied into the app folder
-  ///
-  /// In en, this message translates to:
-  /// **'Imported'**
-  String get settings_fonts_origin_imported;
-
-  /// user folder
-  ///
-  /// In en, this message translates to:
-  /// **'Added'**
-  String get settings_fonts_origin_user;
-
-  /// CAD install folder
-  ///
-  /// In en, this message translates to:
-  /// **'Detected'**
-  String get settings_fonts_origin_detected;
-
-  /// FANCAD_FONT_PATH folder
-  ///
-  /// In en, this message translates to:
-  /// **'Environment'**
-  String get settings_fonts_origin_environment;
+  /// **'Font library cleared.'**
+  String get settings_fonts_cleared;
 
   /// open settings
   ///

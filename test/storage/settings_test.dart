@@ -148,29 +148,36 @@ void main() {
     store.dispose();
   });
 
-  test('font folders round-trip in order and keep the detect toggle', () {
+  test('the active font folder round-trips with the known list', () {
     final store = SettingsStore.inMemory();
     final fonts = FontsSettings(store);
 
     final defaults = fonts.load();
-    expect(defaults.shxDirectories, isEmpty);
-    expect(defaults.detectInstalled, isTrue);
+    expect(defaults.activeDirectory, isNull);
+    expect(defaults.discoveredDirectories, isEmpty);
+    expect(defaults.initialDiscoveryDone, isFalse);
 
     fonts.save(
       const FontsModel(
-        shxDirectories: ['/opt/cad/fonts', '/home/me/fonts'],
-        detectInstalled: false,
+        activeDirectory: '/opt/cad/fonts',
+        discoveredDirectories: ['/opt/cad/fonts', '/home/me/fonts'],
+        initialDiscoveryDone: true,
       ),
     );
 
-    expect(store.getStringList(SettingsKeys.shxFontDirectories), [
+    expect(store.getString(SettingsKeys.shxActiveDirectory), '/opt/cad/fonts');
+    expect(store.getStringList(SettingsKeys.shxDiscoveredDirectories), [
       '/opt/cad/fonts',
       '/home/me/fonts',
     ]);
-    expect(store.getBool(SettingsKeys.detectShxFonts), isFalse);
+    expect(store.getBool(SettingsKeys.shxInitialDiscoveryDone), isTrue);
 
     final reloaded = fonts.load();
-    expect(reloaded.shxDirectories, ['/opt/cad/fonts', '/home/me/fonts']);
-    expect(reloaded.detectInstalled, isFalse);
+    expect(reloaded.activeDirectory, '/opt/cad/fonts');
+    expect(reloaded.discoveredDirectories, [
+      '/opt/cad/fonts',
+      '/home/me/fonts',
+    ]);
+    expect(reloaded.initialDiscoveryDone, isTrue);
   });
 }

@@ -148,8 +148,9 @@ class SettingsKeys {
 
   static const String themeBrightness = 'appearance.brightness';
   static const String language = 'appearance.language';
-  static const String shxFontDirectories = 'fonts.shxDirectories';
-  static const String detectShxFonts = 'fonts.detectInstalled';
+  static const String shxActiveDirectory = 'fonts.activeDirectory';
+  static const String shxDiscoveredDirectories = 'fonts.discoveredDirectories';
+  static const String shxInitialDiscoveryDone = 'fonts.initialDiscoveryDone';
   static const String sidebarWidth = 'layout.sidebarWidth';
   static const String sidebarOpen = 'layout.sidebarOpen';
   static const String sidebarView = 'layout.sidebarView';
@@ -232,19 +233,29 @@ class FontsSettings implements FontsStore {
 
   @override
   FontsModel load() {
+    final active = _store.getString(SettingsKeys.shxActiveDirectory).trim();
     return FontsModel(
-      shxDirectories: _store.getStringList(SettingsKeys.shxFontDirectories),
-      detectInstalled: _store.getBool(
-        SettingsKeys.detectShxFonts,
-        fallback: true,
+      activeDirectory: active.isEmpty ? null : active,
+      discoveredDirectories: _store.getStringList(
+        SettingsKeys.shxDiscoveredDirectories,
+      ),
+      initialDiscoveryDone: _store.getBool(
+        SettingsKeys.shxInitialDiscoveryDone,
       ),
     );
   }
 
   @override
   void save(FontsModel value) {
-    _store.set(SettingsKeys.shxFontDirectories, value.shxDirectories);
-    _store.set(SettingsKeys.detectShxFonts, value.detectInstalled);
+    _store.set(SettingsKeys.shxActiveDirectory, value.activeDirectory);
+    _store.set(
+      SettingsKeys.shxDiscoveredDirectories,
+      value.discoveredDirectories,
+    );
+    _store.set(
+      SettingsKeys.shxInitialDiscoveryDone,
+      value.initialDiscoveryDone,
+    );
   }
 }
 

@@ -9,11 +9,13 @@ import 'package:window_manager/window_manager.dart';
 import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../models/assistant.dart';
+import '../../models/fonts.dart';
 import '../../models/layout.dart';
 import '../../models/sidebar.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
 import '../../services/command_line.dart';
+import '../../services/fonts.dart';
 import '../../services/layout.dart';
 import '../../services/workspace.dart';
 import '../assistant/ai_panel.dart';
@@ -33,6 +35,7 @@ import 'export_panel.dart';
 import 'layers_panel.dart';
 import 'layouts_panel.dart';
 import 'properties_panel.dart';
+import 'shx_font_prompt_dialog.dart';
 
 /// The drawing window.
 ///
@@ -55,6 +58,8 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
 
   StreamSubscription<String>? _panelReveals;
   StreamSubscription<PendingApproval>? _approvals;
+  StreamSubscription<ShxFontPromptModel>? _shxFontPrompts;
+  bool _promptingShxFonts = false;
   late final FanCadSplitController _sidebarSplit;
   late final FanCadSplitController _assistantSplit;
   bool _listeningForWindowClose = false;
@@ -102,6 +107,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
       ref.read(layoutNotifierProvider.notifier).reveal(panelId);
     });
     _approvals = workspace.approvals.listen(_showApproval);
+    _shxFontPrompts = workspace.shxFontPrompts.listen(_showShxFontPrompt);
     unawaited(_bindWindowClose());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _commandFocus.requestFocus();
@@ -119,6 +125,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     }
     _panelReveals?.cancel();
     _approvals?.cancel();
+    _shxFontPrompts?.cancel();
     _sidebarSplit.removeListener(_noteViewOcclusion);
     _assistantSplit.removeListener(_noteViewOcclusion);
     _sidebarSplit.dispose();
@@ -397,6 +404,34 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
       pending.approve();
     } else {
       pending.reject();
+    }
+  }
+
+  Future<void> _showShxFontPrompt(ShxFontPromptModel prompt) async {
+    if (_promptingShxFonts || !mounted || prompt.candidates.isEmpty) return;
+    // The font page can pick a folder itself; a second modal on top of the
+    // settings dialog would hide the page the user is already looking at.
+    if (settingsDialogIsOpen) return;
+    final l10n = context.l10n;
+    var selected = '';
+    _promptingShxFonts = true;
+    try {
+      final choice = await showShxFontPromptDialog(context, prompt: prompt);
+      if (choice == null || choice.trim().isEmpty || !mounted) return;
+      selected = choice;
+      await ref.read(fontsNotifierProvider.notifier).useDirectory(choice);
+      if (!mounted) return;
+      await ref.read(workspaceNotifierProvider.notifier).reloadShxFonts();
+    } catch (error) {
+      if (!mounted) return;
+      ref
+          .read(workspaceNotifierProvider.notifier)
+          .notify(
+            l10n.settings_fonts_import_failed(selected, '$error'),
+            isError: true,
+          );
+    } finally {
+      _promptingShxFonts = false;
     }
   }
 

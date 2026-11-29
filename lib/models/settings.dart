@@ -104,17 +104,18 @@ abstract class AppearanceModel with _$AppearanceModel {
   }) = _AppearanceModel;
 }
 
-/// SHX font folders the user added in settings.
+/// SHX font folders saved in settings.
 ///
-/// Order is priority: the first folder that holds a family wins. The list is
-/// absolute paths so a moved working directory cannot silently repoint it.
+/// [activeDirectory] is the one folder whose faces are copied into the FanCAD
+/// font library; [discoveredDirectories] is the list the settings page offers.
+/// Both hold absolute paths so a moved working directory cannot silently
+/// repoint them.
 @freezed
 abstract class FontsModel with _$FontsModel {
   const factory FontsModel({
-    @Default([]) List<String> shxDirectories,
-
-    /// Also search the font folders of a CAD application installed here.
-    @Default(true) bool detectInstalled,
+    String? activeDirectory,
+    @Default([]) List<String> discoveredDirectories,
+    @Default(false) bool initialDiscoveryDone,
   }) = _FontsModel;
 }
 

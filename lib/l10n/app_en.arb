@@ -120,174 +120,129 @@
   "@settings_tab_fonts": {
     "description": "settings tab for SHX fonts"
   },
-  "settings_fonts_intro": "FanCAD reads SHX fonts from these folders. Files stay on this computer; text with no matching font keeps using a system font.",
-  "@settings_fonts_intro": {
-    "description": "settings fonts introduction"
-  },
   "settings_fonts_directories": "Font folders",
   "@settings_fonts_directories": {
     "description": "settings font folder list"
   },
-  "settings_fonts_add": "Add folder...",
-  "@settings_fonts_add": {
-    "description": "add a SHX font folder"
+  "settings_fonts_discover": "Discover installed folders",
+  "@settings_fonts_discover": {
+    "description": "add every installed CAD font folder"
   },
-  "settings_fonts_import": "Import .shx...",
-  "@settings_fonts_import": {
-    "description": "import SHX font files"
+  "settings_fonts_manual": "Choose folder...",
+  "@settings_fonts_manual": {
+    "description": "add one folder as a source"
   },
-  "settings_fonts_rescan": "Rescan",
-  "@settings_fonts_rescan": {
-    "description": "rescan font folders"
+  "settings_fonts_discover_none": "No new CAD font folder found.",
+  "@settings_fonts_discover_none": {
+    "description": "discovery added nothing"
   },
-  "settings_fonts_remove": "Remove",
-  "@settings_fonts_remove": {
-    "description": "remove a font folder"
-  },
-  "settings_fonts_move_up": "Move up",
-  "@settings_fonts_move_up": {
-    "description": "raise font folder priority"
-  },
-  "settings_fonts_move_down": "Move down",
-  "@settings_fonts_move_down": {
-    "description": "lower font folder priority"
+  "settings_fonts_discover_done": "Added {count} sources",
+  "@settings_fonts_discover_done": {
+    "description": "discovery added folders",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "settings_fonts_empty": "No font folders yet. SHX text uses a system font.",
   "@settings_fonts_empty": {
     "description": "no SHX folders configured"
   },
-  "settings_fonts_font_count": "{count} fonts",
-  "@settings_fonts_font_count": {
-    "description": "number of fonts in a folder",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settings_fonts_dir_empty": "No .shx files here",
-  "@settings_fonts_dir_empty": {
-    "description": "folder has no SHX files"
-  },
-  "settings_fonts_dir_missing": "Folder not found",
-  "@settings_fonts_dir_missing": {
-    "description": "folder is gone"
-  },
-  "settings_fonts_dir_unreadable": "Cannot read this folder",
-  "@settings_fonts_dir_unreadable": {
-    "description": "folder permission denied"
-  },
-  "settings_fonts_imported": "Imported fonts",
-  "@settings_fonts_imported": {
-    "description": "imported font files section"
-  },
   "settings_fonts_open_folder": "Open folder",
   "@settings_fonts_open_folder": {
     "description": "reveal the imported font folder"
   },
-  "settings_fonts_clear_imported": "Clear",
-  "@settings_fonts_clear_imported": {
-    "description": "delete imported font files"
-  },
-  "settings_fonts_detected_title": "Installed CAD fonts",
-  "@settings_fonts_detected_title": {
-    "description": "section for fonts found in installed CAD apps"
-  },
-  "settings_fonts_detect": "Detect installed CAD fonts",
-  "@settings_fonts_detect": {
-    "description": "search local CAD installs for fonts"
-  },
-  "settings_fonts_detecting": "Searching...",
-  "@settings_fonts_detecting": {
-    "description": "font detection in progress"
-  },
-  "settings_fonts_detect_none": "No CAD font folder found. Add one manually.",
-  "@settings_fonts_detect_none": {
-    "description": "font detection found nothing"
-  },
-  "settings_fonts_detect_hint": "Checks the font folders of GstarCAD, AutoCAD, ZWCAD and BricsCAD installed on this computer.",
-  "@settings_fonts_detect_hint": {
-    "description": "explains local font detection"
-  },
-  "settings_fonts_add_one": "Add",
-  "@settings_fonts_add_one": {
-    "description": "add one detected font folder"
-  },
-  "settings_fonts_added_resolved": "Added {path}",
-  "@settings_fonts_added_resolved": {
-    "description": "folder resolved to a Fonts child",
+  "settings_fonts_warning_too_many": "Only the first {limit} files in {path} were read.",
+  "@settings_fonts_warning_too_many": {
+    "description": "a folder hit the file scan cap",
     "placeholders": {
       "path": {
         "type": "String"
-      }
-    }
-  },
-  "settings_fonts_auto": "Use detected CAD fonts",
-  "@settings_fonts_auto": {
-    "description": "search local CAD installs automatically"
-  },
-  "settings_fonts_status": "Status",
-  "@settings_fonts_status": {
-    "description": "font status section"
-  },
-  "settings_fonts_loaded": "SHX fonts loaded: {count}",
-  "@settings_fonts_loaded": {
-    "description": "number of SHX faces found",
-    "placeholders": {
-      "count": {
+      },
+      "limit": {
         "type": "int"
       }
     }
   },
-  "settings_fonts_scanning": "Scanning font folders...",
-  "@settings_fonts_scanning": {
-    "description": "font scan in progress"
-  },
-  "settings_fonts_missing_main": "This drawing needs {names}",
-  "@settings_fonts_missing_main": {
-    "description": "SHX styles without a file",
+  "settings_fonts_warning_too_large": "{name} is too large to be a font and was skipped.",
+  "@settings_fonts_warning_too_large": {
+    "description": "a SHX file was larger than the parser limit",
     "placeholders": {
-      "names": {
+      "name": {
         "type": "String"
       }
     }
   },
-  "settings_fonts_missing_big": "Missing big fonts: {names}",
-  "@settings_fonts_missing_big": {
-    "description": "SHX big fonts without a file",
+  "settings_fonts_use": "Use",
+  "@settings_fonts_use": {
+    "description": "select this folder as the active SHX font folder"
+  },
+  "settings_fonts_in_use": "In use",
+  "@settings_fonts_in_use": {
+    "description": "label shown on the currently active SHX font folder"
+  },
+  "settings_fonts_prompt_title": "Import matching SHX fonts?",
+  "@settings_fonts_prompt_title": {
+    "description": "dialog title when a discovered folder matches missing SHX fonts"
+  },
+  "settings_fonts_prompt_body": "This drawing is missing {fonts}. Choose a discovered font folder to import:",
+  "@settings_fonts_prompt_body": {
+    "description": "dialog body listing missing SHX fonts",
     "placeholders": {
-      "names": {
+      "fonts": {
         "type": "String"
       }
     }
   },
-  "settings_fonts_missing_hint": "Those runs keep using a system font.",
-  "@settings_fonts_missing_hint": {
-    "description": "missing SHX fallback hint"
+  "settings_fonts_prompt_matched": "Matches {fonts}",
+  "@settings_fonts_prompt_matched": {
+    "description": "shows which missing fonts a candidate folder matches",
+    "placeholders": {
+      "fonts": {
+        "type": "String"
+      }
+    }
   },
-  "settings_fonts_search_order": "Search order",
-  "@settings_fonts_search_order": {
-    "description": "read-only search path"
+  "settings_fonts_prompt_import": "Use folder",
+  "@settings_fonts_prompt_import": {
+    "description": "confirm importing the selected font folder"
   },
-  "settings_fonts_origin_drawing": "Drawing folder",
-  "@settings_fonts_origin_drawing": {
-    "description": "fonts next to the drawing"
+  "settings_fonts_prompt_skip": "Not now",
+  "@settings_fonts_prompt_skip": {
+    "description": "dismiss the missing SHX font prompt"
   },
-  "settings_fonts_origin_imported": "Imported",
-  "@settings_fonts_origin_imported": {
-    "description": "font files copied into the app folder"
+  "settings_fonts_import_failed": "Could not import {path}: {error}",
+  "@settings_fonts_import_failed": {
+    "description": "importing a discovered font folder failed",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
   },
-  "settings_fonts_origin_user": "Added",
-  "@settings_fonts_origin_user": {
-    "description": "user folder"
+  "settings_fonts_clear": "Clear font library",
+  "@settings_fonts_clear": {
+    "description": "empty the font library and forget every folder"
   },
-  "settings_fonts_origin_detected": "Detected",
-  "@settings_fonts_origin_detected": {
-    "description": "CAD install folder"
+  "settings_fonts_clear_title": "Clear SHX fonts?",
+  "@settings_fonts_clear_title": {
+    "description": "confirm dialog title for clearing fonts"
   },
-  "settings_fonts_origin_environment": "Environment",
-  "@settings_fonts_origin_environment": {
-    "description": "FANCAD_FONT_PATH folder"
+  "settings_fonts_clear_body": "Clears the selected folder and empties the FanCAD font library. Discovered folders stay in the list, so you can pick one again.",
+  "@settings_fonts_clear_body": {
+    "description": "what clearing fonts does"
+  },
+  "settings_fonts_clear_action": "Clear",
+  "@settings_fonts_clear_action": {
+    "description": "confirm clearing the font library"
+  },
+  "settings_fonts_cleared": "Font library cleared.",
+  "@settings_fonts_cleared": {
+    "description": "the font library and folder list were emptied"
   },
   "open_settings": "Open settings",
   "@open_settings": {
@@ -970,23 +925,40 @@
       }
     }
   },
-
-
   "render_stats_tooltip": "{segments} segments · {calls} draw calls\nBlock cache {hits} hit / {misses} miss · {entries} entries\nUI {build} ms p50 · {build95} ms p95\nRaster {raster} ms p50 · {raster95} ms p95",
   "@render_stats_tooltip": {
     "description": "render performance tooltip",
     "placeholders": {
-      "segments": {"type": "int"},
-      "calls": {"type": "int"},
-      "hits": {"type": "int"},
-      "misses": {"type": "int"},
-      "entries": {"type": "int"},
-      "build": {"type": "String"},
-      "build95": {"type": "String"},
-      "raster": {"type": "String"},
-      "raster95": {"type": "String"}
+      "segments": {
+        "type": "int"
+      },
+      "calls": {
+        "type": "int"
+      },
+      "hits": {
+        "type": "int"
+      },
+      "misses": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      },
+      "build": {
+        "type": "String"
+      },
+      "build95": {
+        "type": "String"
+      },
+      "raster": {
+        "type": "String"
+      },
+      "raster95": {
+        "type": "String"
+      }
     }
-  },  "restore_defaults": "Restore defaults",
+  },
+  "restore_defaults": "Restore defaults",
   "@restore_defaults": {
     "description": "restore defaults"
   },

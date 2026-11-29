@@ -1,531 +1,318 @@
-import 'dart:io';
+import 'dart:async';
 
-import 'package:file_selector/file_selector.dart' as picker;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../l10n/l10n.dart';
 import '../../models/fonts.dart';
+import '../../services/font_paths.dart';
 import '../../services/fonts.dart';
+import '../../services/platform_host.dart';
 import '../../services/shx_fonts.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 
-/// Settings page for SHX font folders.
+/// Settings page for the SHX font sources.
 ///
-/// The pickers are injectable so a widget test can point at a temporary folder
-/// without a platform dialog.
+/// A source is a folder on disk. Discovered and manually added folders are
+/// shown in a flat list, and the dot on a row selects the one folder that is
+/// synced into the FanCAD font library. The folder picker, the shell actions
+/// and the discovery probe come from providers, so a widget test can swap in
+/// fakes and stay off the real desktop.
 class FontsPage extends ConsumerStatefulWidget {
-  const FontsPage({super.key, this.pickDirectory, this.pickFiles, this.reveal});
-
-  final Future<String?> Function()? pickDirectory;
-  final Future<List<String>> Function()? pickFiles;
-  final Future<void> Function(String path)? reveal;
+  const FontsPage({super.key});
 
   @override
   ConsumerState<FontsPage> createState() => _FontsPageState();
 }
 
 class _FontsPageState extends ConsumerState<FontsPage> {
-  bool _detecting = false;
-  bool _showSearchOrder = false;
-  List<String>? _detected;
-  String? _notice;
   bool _busy = false;
+  String? _notice;
 
   FontsNotifier get _fonts => ref.read(fontsNotifierProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    // Opening the page is what makes the per-folder counts worth the walk;
+    // startup and a drawing open never pay for them. Deferred because the
+    // counts land on a provider, which must not change mid-build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_fonts.refreshCounts());
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final tokens = context.tokens;
-    final fonts = ref.watch(fontsNotifierProvider);
-    final status = ref.watch(shxFontsNotifierProvider);
-    ShxFontDirectoryModel? imported;
-    for (final dir in status.directories) {
-      if (dir.origin == ShxFontOrigin.imported) {
-        imported = dir;
-        break;
-      }
-    }
+    final fonts = ref.watch(
+      fontsNotifierProvider.select(
+        (s) => (
+          activeDirectory: s.activeDirectory,
+          discoveredDirectories: s.discoveredDirectories,
+        ),
+      ),
+    );
+    final status = ref.watch(
+      shxFontsNotifierProvider.select(
+        (s) => (scanning: s.scanning, warnings: s.warnings),
+      ),
+    );
+    final counts = ref.watch(
+      fontSourceCountsProvider.select((s) => s.counts),
+    );
+    final directories = _allDirectories(
+      fonts.discoveredDirectories,
+      fonts.activeDirectory,
+    );
+    final active = fonts.activeDirectory;
 
     return ListView(
       padding: const EdgeInsets.all(FanCadTokens.space4),
       children: [
-        Text(
-          l10n.settings_fonts_intro,
-          style: tokens.labelStyle.copyWith(color: tokens.textMuted),
-        ),
-        const SizedBox(height: FanCadTokens.space4),
         SettingsSection(
           title: l10n.settings_fonts_directories,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (status.scanning || _busy) ...[
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 1.6),
+                ),
+                const SizedBox(width: FanCadTokens.space1),
+              ],
+              FanCadIconButton(
+                key: const Key('fonts-discover'),
+                icon: Icons.wifi_tethering,
+                tooltip: l10n.settings_fonts_discover,
+                enabled: !_busy,
+                onPressed: _discover,
+              ),
+              FanCadIconButton(
+                key: const Key('fonts-manual'),
+                icon: Icons.add,
+                tooltip: l10n.settings_fonts_manual,
+                enabled: !_busy,
+                onPressed: _addFolder,
+              ),
+              FanCadIconButton(
+                key: const Key('fonts-clear'),
+                icon: Icons.delete_sweep_outlined,
+                tooltip: l10n.settings_fonts_clear,
+                destructive: true,
+                enabled: !_busy && active != null,
+                onPressed: _clear,
+              ),
+            ],
+          ),
           children: [
-            if (fonts.shxDirectories.isEmpty)
+            if (directories.isEmpty)
               Text(
                 l10n.settings_fonts_empty,
                 key: const Key('fonts-empty'),
                 style: tokens.labelStyle.copyWith(color: tokens.textMuted),
-              )
-            else
-              for (var i = 0; i < fonts.shxDirectories.length; i++)
-                _DirectoryRow(
-                  key: Key('fonts-dir-${fonts.shxDirectories[i]}'),
-                  path: fonts.shxDirectories[i],
-                  status: _statusOf(status, fonts.shxDirectories[i]),
-                  editable: true,
-                  onMoveUp: i == 0 ? null : () => _fonts.moveDirectory(i, -1),
-                  onMoveDown: i == fonts.shxDirectories.length - 1
-                      ? null
-                      : () => _fonts.moveDirectory(i, 1),
-                  onRemove: () =>
-                      _fonts.removeDirectory(fonts.shxDirectories[i]),
-                  removeTooltip: l10n.settings_fonts_remove,
-                  moveUpTooltip: l10n.settings_fonts_move_up,
-                  moveDownTooltip: l10n.settings_fonts_move_down,
-                ),
-            Wrap(
-              spacing: FanCadTokens.space1,
-              children: [
-                FanCadTextButton(
-                  key: const Key('fonts-add'),
-                  label: l10n.settings_fonts_add,
-                  onPressed: _addFolder,
-                  enabled: !_busy,
-                ),
-                FanCadTextButton(
-                  key: const Key('fonts-import'),
-                  label: l10n.settings_fonts_import,
-                  onPressed: _importFiles,
-                  enabled: !_busy,
-                ),
-                FanCadTextButton(
-                  key: const Key('fonts-rescan'),
-                  label: l10n.settings_fonts_rescan,
-                  onPressed: _rescan,
-                  enabled: !_busy,
-                ),
-              ],
-            ),
+              ),
+            for (final path in directories)
+              _FontSourceCard(
+                path: path,
+                active: active != null && sameFontPath(active, path),
+                count: counts[path],
+                busy: _busy,
+                onUse: () => _useSource(path),
+                onOpen: () => _reveal(path),
+              ),
             if (_notice != null)
               Text(
                 _notice!,
                 key: const Key('fonts-notice'),
                 style: tokens.labelStyle.copyWith(color: tokens.textMuted),
               ),
-          ],
-        ),
-        if (imported != null) ...[
-          const SizedBox(height: FanCadTokens.space4),
-          SettingsSection(
-            title: l10n.settings_fonts_imported,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FanCadTextButton(
-                  label: l10n.settings_fonts_open_folder,
-                  onPressed: () => _reveal(imported!.path),
-                ),
-                FanCadTextButton(
-                  key: const Key('fonts-clear-imported'),
-                  label: l10n.settings_fonts_clear_imported,
-                  onPressed: _clearImported,
-                  enabled: !_busy,
-                ),
-              ],
-            ),
-            children: [
-              _DirectoryRow(
-                path: imported.path,
-                status: imported,
-                editable: false,
-                removeTooltip: '',
-                moveUpTooltip: '',
-                moveDownTooltip: '',
-              ),
-            ],
-          ),
-        ],
-        const SizedBox(height: FanCadTokens.space4),
-        SettingsSection(
-          title: l10n.settings_fonts_detected_title,
-          children: [
-            SettingsToggle(
-              key: const Key('fonts-auto'),
-              label: l10n.settings_fonts_auto,
-              value: fonts.detectInstalled,
-              onChanged: (value) => _fonts.setDetectInstalled(value: value),
-              description: l10n.settings_fonts_detect_hint,
-            ),
-            Row(
-              children: [
-                FanCadTextButton(
-                  key: const Key('fonts-detect'),
-                  label: _detecting
-                      ? l10n.settings_fonts_detecting
-                      : l10n.settings_fonts_detect,
-                  onPressed: _detect,
-                  enabled: !_detecting,
-                ),
-              ],
-            ),
-            if (_detected != null && _detected!.isEmpty)
-              Text(
-                l10n.settings_fonts_detect_none,
-                key: const Key('fonts-detect-none'),
-                style: tokens.labelStyle.copyWith(color: tokens.textMuted),
-              ),
-            for (final path in _detected ?? const <String>[])
-              _DetectedRow(
-                key: Key('fonts-detected-$path'),
-                path: path,
-                status: _statusOf(status, path),
-                onAdd: () => _addDetected(path),
-              ),
-          ],
-        ),
-        const SizedBox(height: FanCadTokens.space4),
-        SettingsSection(
-          title: l10n.settings_fonts_status,
-          children: [
-            Text(
-              status.scanning
-                  ? l10n.settings_fonts_scanning
-                  : l10n.settings_fonts_loaded(status.loadedFamilies),
-              key: const Key('fonts-loaded'),
-              style: tokens.bodyStyle,
-            ),
-            if (status.missingMainFonts.isNotEmpty) ...[
-              Text(
-                l10n.settings_fonts_missing_main(
-                  status.missingMainFonts.join(', '),
-                ),
-                key: const Key('fonts-missing'),
-                style: tokens.labelStyle.copyWith(color: tokens.warning),
-              ),
-              Text(
-                l10n.settings_fonts_missing_hint,
-                style: tokens.labelStyle.copyWith(color: tokens.textMuted),
-              ),
-            ],
-            if (status.missingBigFonts.isNotEmpty)
-              Text(
-                l10n.settings_fonts_missing_big(
-                  status.missingBigFonts.join(', '),
-                ),
-                style: tokens.labelStyle.copyWith(color: tokens.textMuted),
-              ),
             for (final warning in status.warnings)
               Text(
-                warning,
+                shxFontWarningText(warning, l10n),
                 style: tokens.labelStyle.copyWith(color: tokens.textFaint),
               ),
-            FanCadTextButton(
-              key: const Key('fonts-search-order-toggle'),
-              label: l10n.settings_fonts_search_order,
-              onPressed: () =>
-                  setState(() => _showSearchOrder = !_showSearchOrder),
-            ),
-            if (_showSearchOrder)
-              for (final dir in status.directories)
-                _SearchOrderRow(
-                  key: Key('fonts-order-${dir.path}'),
-                  directory: dir,
-                ),
           ],
         ),
       ],
     );
   }
 
-  Future<void> _addFolder() async {
-    final l10n = context.l10n;
-    final path = await (widget.pickDirectory ?? _pickDirectory)();
-    if (path == null || path.trim().isEmpty || !mounted) return;
-    setState(() => _busy = true);
+  List<String> _allDirectories(
+    List<String> discoveredDirectories,
+    String? activeDirectory,
+  ) {
+    final result = <String>[...discoveredDirectories];
+    if (activeDirectory != null &&
+        !result.any((item) => sameFontPath(item, activeDirectory))) {
+      result.add(activeDirectory);
+    }
+    return result;
+  }
+
+  Future<void> _useSource(String path) async {
+    setState(() {
+      _busy = true;
+      _notice = null;
+    });
     try {
-      final added = await _fonts.addDirectory(path);
+      await _fonts.useDirectory(path);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addFolder() async {
+    final path = await ref.read(platformHostProvider).pickDirectory();
+    if (path == null || path.trim().isEmpty || !mounted) return;
+    setState(() {
+      _busy = true;
+      _notice = null;
+    });
+    try {
+      await _fonts.addDirectory(path);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Forgets every folder and empties the font library.
+  ///
+  /// Only after an explicit confirmation: a mis-click would drop the source
+  /// folder and every copied face, and the drawing would quietly change font.
+  Future<void> _clear() async {
+    final l10n = context.l10n;
+    final tokens = context.tokens;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.4),
+      builder: (context) => AlertDialog(
+        key: const Key('fonts-clear-dialog'),
+        title: Text(l10n.settings_fonts_clear_title),
+        content: Text(l10n.settings_fonts_clear_body),
+        actions: [
+          TextButton(
+            key: const Key('fonts-clear-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('fonts-clear-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: tokens.danger,
+              foregroundColor: tokens.accentText,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.settings_fonts_clear_action),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _notice = null;
+    });
+    try {
+      await _fonts.reset();
+      if (mounted) setState(() => _notice = l10n.settings_fonts_cleared);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _discover() async {
+    final l10n = context.l10n;
+    setState(() {
+      _busy = true;
+      _notice = null;
+    });
+    try {
+      final candidates = await _fonts.discoverCandidates(refresh: true);
+      final added = candidates.isEmpty
+          ? 0
+          : await _fonts.addDiscoveredDirectories(candidates);
       if (!mounted) return;
       setState(() {
-        final resolved = _samePath(path, added);
-        _notice = resolved ? null : l10n.settings_fonts_added_resolved(added);
-        _detected = [
-          for (final item in _detected ?? const <String>[])
-            if (!_samePath(item, added)) item,
-        ];
+        _notice = added == 0
+            ? l10n.settings_fonts_discover_none
+            : l10n.settings_fonts_discover_done(added);
       });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _importFiles() async {
-    final paths = await (widget.pickFiles ?? _pickFiles)();
-    if (paths.isEmpty || !mounted) return;
-    setState(() => _busy = true);
-    try {
-      final copied = await _fonts.importFiles(paths);
-      if (copied == 0 && mounted) {
-        setState(() => _notice = context.l10n.settings_fonts_dir_empty);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _rescan() async {
-    setState(() {
-      _busy = true;
-      _notice = null;
-    });
-    try {
-      await _fonts.reload();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _detect() async {
-    setState(() {
-      _detecting = true;
-      _detected = null;
-    });
-    try {
-      final found = await _fonts.detectInstalled();
-      if (mounted) setState(() => _detected = found);
-    } finally {
-      if (mounted) setState(() => _detecting = false);
-    }
-  }
-
-  Future<void> _addDetected(String path) async {
-    setState(() => _busy = true);
-    try {
-      await _fonts.addDirectory(path);
-      if (mounted) {
-        setState(() {
-          _detected = [
-            for (final item in _detected ?? const <String>[])
-              if (!_samePath(item, path)) item,
-          ];
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _clearImported() async {
-    final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.settings_fonts_imported),
-        content: Text(l10n.settings_fonts_clear_imported),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.settings_fonts_clear_imported),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) await _fonts.clearImported();
-  }
-
   Future<void> _reveal(String path) async {
-    final reveal = widget.reveal ?? _revealInFileManager;
-    await reveal(path);
-  }
-
-  static Future<String?> _pickDirectory() => picker.getDirectoryPath();
-
-  static Future<List<String>> _pickFiles() async {
-    const group = picker.XTypeGroup(label: 'SHX fonts', extensions: ['shx']);
-    final files = await picker.openFiles(acceptedTypeGroups: const [group]);
-    return [for (final file in files) file.path];
-  }
-
-  static Future<void> _revealInFileManager(String path) async {
-    final target = Directory(path);
-    if (!target.existsSync()) {
-      try {
-        await target.create(recursive: true);
-      } on FileSystemException {
-        return;
-      }
-    }
-    if (Platform.isMacOS) {
-      await Process.run('open', [path]);
-    } else if (Platform.isWindows) {
-      await Process.run('explorer', [path]);
-    } else {
-      await Process.run('xdg-open', [path]);
+    try {
+      await ref.read(platformHostProvider).revealDirectory(path);
+    } catch (_) {
+      // A desktop without a file-manager opener is not worth a dialog.
     }
   }
 
-  static ShxFontDirectoryModel? _statusOf(ShxFontsModel status, String path) {
-    for (final dir in status.directories) {
-      if (_samePath(dir.path, path)) return dir;
-    }
-    return null;
-  }
-
-  static bool _samePath(String a, String b) {
-    final left = p.normalize(a.trim());
-    final right = p.normalize(b.trim());
-    if (Platform.isWindows || Platform.isMacOS) {
-      return left.toLowerCase() == right.toLowerCase();
-    }
-    return left == right;
-  }
 }
 
-class _DirectoryRow extends StatelessWidget {
-  const _DirectoryRow({
-    super.key,
+class _FontSourceCard extends StatelessWidget {
+  const _FontSourceCard({
     required this.path,
-    required this.status,
-    required this.editable,
-    required this.removeTooltip,
-    required this.moveUpTooltip,
-    required this.moveDownTooltip,
-    this.onRemove,
-    this.onMoveUp,
-    this.onMoveDown,
+    required this.active,
+    required this.count,
+    required this.busy,
+    required this.onUse,
+    required this.onOpen,
   });
 
   final String path;
-  final ShxFontDirectoryModel? status;
-  final bool editable;
-  final String removeTooltip;
-  final String moveUpTooltip;
-  final String moveDownTooltip;
-  final VoidCallback? onRemove;
-  final VoidCallback? onMoveUp;
-  final VoidCallback? onMoveDown;
+  final bool active;
+  final int? count;
+  final bool busy;
+  final VoidCallback onUse;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final l10n = context.l10n;
-    final details = _statusLabel(status, l10n);
+    final title = count == null
+        ? shxFontFolderName(path)
+        : '${shxFontFolderName(path)} ($count)';
     return Container(
+      key: Key('fonts-source-$path'),
       padding: const EdgeInsets.fromLTRB(
+        FanCadTokens.space3,
+        FanCadTokens.space2,
         FanCadTokens.space1,
-        FanCadTokens.space1,
-        FanCadTokens.space1,
-        FanCadTokens.space1,
+        FanCadTokens.space2,
       ),
       decoration: BoxDecoration(
         color: tokens.surfaceRaised,
         borderRadius: BorderRadius.circular(FanCadTokens.radius),
-        border: Border.all(color: tokens.borderMuted),
+        border: Border.all(
+          color: active ? tokens.accent : tokens.borderStrong,
+        ),
       ),
       child: Row(
         children: [
-          if (editable) ...[
-            FanCadIconButton(
-              key: Key('fonts-up-$path'),
-              icon: Icons.keyboard_arrow_up,
-              iconSize: FanCadTokens.iconSmall,
-              tooltip: moveUpTooltip,
-              enabled: onMoveUp != null,
-              onPressed: onMoveUp,
-            ),
-            FanCadIconButton(
-              key: Key('fonts-down-$path'),
-              icon: Icons.keyboard_arrow_down,
-              iconSize: FanCadTokens.iconSmall,
-              tooltip: moveDownTooltip,
-              enabled: onMoveDown != null,
-              onPressed: onMoveDown,
-            ),
-          ],
-          const SizedBox(width: FanCadTokens.space1),
           Expanded(
-            child: Tooltip(
-              message: path,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _folderName(path),
-                    style: tokens.bodyStyle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    _shortPath(path),
-                    style: tokens.labelStyle.copyWith(color: tokens.textMuted),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (details != null)
-            Text(
-              details,
-              style: tokens.labelStyle.copyWith(
-                color: status?.status == ShxDirectoryStatus.ready
-                    ? tokens.textMuted
-                    : tokens.warning,
-              ),
-            ),
-          if (editable)
-            FanCadIconButton(
-              key: Key('fonts-remove-$path'),
-              icon: Icons.delete_outline,
-              iconSize: FanCadTokens.iconSmall,
-              tooltip: removeTooltip,
-              destructive: true,
-              onPressed: onRemove,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DetectedRow extends StatelessWidget {
-  const _DetectedRow({
-    super.key,
-    required this.path,
-    required this.status,
-    required this.onAdd,
-  });
-
-  final String path;
-  final ShxFontDirectoryModel? status;
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    final l10n = context.l10n;
-    final details = _statusLabel(status, l10n);
-    return Row(
-      children: [
-        Expanded(
-          child: Tooltip(
-            message: path,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  _folderName(path),
+                  title,
                   style: tokens.bodyStyle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  _shortPath(path),
+                  shxFontShortPath(path),
                   style: tokens.labelStyle.copyWith(color: tokens.textMuted),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -533,100 +320,51 @@ class _DetectedRow extends StatelessWidget {
               ],
             ),
           ),
-        ),
-        if (details != null)
-          Text(
-            details,
-            style: tokens.labelStyle.copyWith(color: tokens.textMuted),
-          ),
-        FanCadTextButton(label: l10n.settings_fonts_add_one, onPressed: onAdd),
-      ],
-    );
-  }
-}
-
-class _SearchOrderRow extends StatelessWidget {
-  const _SearchOrderRow({super.key, required this.directory});
-
-  final ShxFontDirectoryModel directory;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    final l10n = context.l10n;
-    final details = _statusLabel(directory, l10n);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 84,
-            child: Text(
-              _originLabel(directory.origin, l10n),
-              style: tokens.labelStyle.copyWith(color: tokens.textFaint),
-            ),
-          ),
-          Expanded(
-            child: Tooltip(
-              message: directory.path,
-              child: Text(
-                _shortPath(directory.path),
-                style: tokens.labelStyle.copyWith(color: tokens.textMuted),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+          const SizedBox(width: FanCadTokens.space2),
+          if (active)
+            // A dot is a status light, not an action: no hover, no tap target.
+            SizedBox(
+              key: Key('fonts-source-active-$path'),
+              width: 28,
+              height: 28,
+              child: Center(
+                child: FanCadDot(
+                  color: tokens.success,
+                  tooltip: l10n.settings_fonts_in_use,
+                ),
               ),
+            )
+          else
+            FanCadIconButton(
+              key: Key('fonts-source-use-$path'),
+              icon: Icons.radio_button_unchecked,
+              tooltip: l10n.settings_fonts_use,
+              enabled: !busy,
+              onPressed: onUse,
             ),
+          FanCadIconButton(
+            key: Key('fonts-source-open-$path'),
+            icon: Icons.folder_open_outlined,
+            tooltip: l10n.settings_fonts_open_folder,
+            onPressed: onOpen,
           ),
-          if (details != null)
-            Text(
-              details,
-              style: tokens.labelStyle.copyWith(
-                color: directory.status == ShxDirectoryStatus.ready
-                    ? tokens.textMuted
-                    : tokens.warning,
-              ),
-            ),
         ],
       ),
     );
   }
 }
 
-String? _statusLabel(ShxFontDirectoryModel? status, AppLocalizations l10n) {
-  if (status == null) return null;
-  return switch (status.status) {
-    ShxDirectoryStatus.ready => l10n.settings_fonts_font_count(
-      status.fontCount,
+/// A scan warning in the user's language.
+///
+/// Top-level so a test can check both locales without building a page.
+String shxFontWarningText(ShxFontWarningModel warning, AppLocalizations l10n) {
+  return switch (warning.kind) {
+    ShxFontWarningKind.tooManyEntries => l10n.settings_fonts_warning_too_many(
+      shxFontShortPath(warning.path),
+      warning.limit,
     ),
-    ShxDirectoryStatus.empty => l10n.settings_fonts_dir_empty,
-    ShxDirectoryStatus.missing => l10n.settings_fonts_dir_missing,
-    ShxDirectoryStatus.unreadable => l10n.settings_fonts_dir_unreadable,
+    ShxFontWarningKind.tooLarge => l10n.settings_fonts_warning_too_large(
+      p.basename(warning.path),
+    ),
   };
-}
-
-String _originLabel(ShxFontOrigin origin, AppLocalizations l10n) {
-  return switch (origin) {
-    ShxFontOrigin.drawing => l10n.settings_fonts_origin_drawing,
-    ShxFontOrigin.imported => l10n.settings_fonts_origin_imported,
-    ShxFontOrigin.user => l10n.settings_fonts_origin_user,
-    ShxFontOrigin.detected => l10n.settings_fonts_origin_detected,
-    ShxFontOrigin.environment => l10n.settings_fonts_origin_environment,
-  };
-}
-
-String _folderName(String path) {
-  final name = p.basename(path);
-  final parent = p.basename(p.dirname(path));
-  if (name.isEmpty) return path;
-  if (parent.isEmpty || parent == path) return name;
-  return '$parent/$name';
-}
-
-String _shortPath(String path) {
-  final home =
-      Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
-  if (home.isNotEmpty && path.startsWith(home)) {
-    return '~${path.substring(home.length)}';
-  }
-  return path;
 }

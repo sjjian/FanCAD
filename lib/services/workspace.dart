@@ -21,6 +21,7 @@ import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
 import 'command_line.dart';
+import 'fonts.dart';
 import 'frame_timing.dart';
 import 'layout.dart';
 import 'providers.dart';
@@ -110,8 +111,30 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       registration.dispose();
       _teardown();
     });
+    // Always listen so a font library resync invalidates every tab's text
+    // tessellation cache before the canvas repaints on the new revision.
+    ref.listen(shxFontsNotifierProvider.select((s) => s.revision), (
+      previous,
+      next,
+    ) {
+      if (previous != null && next != previous) {
+        for (final host in _hosts.values) {
+          host.invalidateAll();
+        }
+      }
+    });
     // File-backed settings only: an in-memory store must not walk the disk.
     if (ref.read(settingsProvider).file != null) {
+      ref.read(fontsNotifierProvider);
+      // Clearing the font library is the one change that should let a drawing
+      // ask again; picking a different folder changes the missing set, so it
+      // already produces a new key.
+      ref.listen(fontsNotifierProvider.select((s) => s.activeDirectory), (
+        previous,
+        next,
+      ) {
+        if (previous != null && next == null) _shxCheckedDrawings.clear();
+      });
       unawaited(Future<void>.microtask(reloadShxFonts));
     }
     return WorkspaceModel(
@@ -180,6 +203,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       StreamController<PendingApproval>.broadcast();
   final StreamController<String> _panelReveals =
       StreamController<String>.broadcast();
+  final StreamController<ShxFontPromptModel> _shxFontPrompts =
+      StreamController<ShxFontPromptModel>.broadcast();
 
   /// The interactive input of the in-flight [run], when there is one.
   InteractiveCommandInput? _activeInput;
@@ -226,6 +251,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   /// Fires when a command asks for a panel to be brought forward.
   Stream<String> get panelReveals => _panelReveals.stream;
+
+  /// Fires when an open drawing is missing SHX fonts that a discovered CAD
+  /// folder can supply.
+  Stream<ShxFontPromptModel> get shxFontPrompts => _shxFontPrompts.stream;
 
   /// Points collected by the in-flight interactive command.
   int get collectedPointCount =>
@@ -1660,27 +1689,29 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   }
 
   @override
-  ShxFontTable shxFontsFor(DocumentSession session) => ref
-      .read(shxFontsNotifierProvider.notifier)
-      .tableFor(_hosts[session.id]?.filePath);
+  ShxFontTable shxFontsFor(DocumentSession session) =>
+      ref.read(shxFontsNotifierProvider.notifier).tableFor();
 
   @override
-  Future<ShxFontTable> loadShxFontsFor(DocumentSession session) => ref
-      .read(shxFontsNotifierProvider.notifier)
-      .loadTableFor(_hosts[session.id]?.filePath);
+  Future<ShxFontTable> loadShxFontsFor(DocumentSession session) =>
+      ref.read(shxFontsNotifierProvider.notifier).loadTableFor();
 
-  /// Rescans SHX folders for the drawing that is active now.
+  /// Rescans the FanCAD font library for the drawing that is active now.
   ///
-  /// User folders, the drawing folder and installed CAD fonts all live in
-  /// [ShxFontsNotifier]; this method feeds it the drawing and the faces its
-  /// STYLE table references, then drops the text caches of every open tab.
+  /// [ShxFontsNotifier] owns the library scan; this method feeds it the drawing
+  /// and the faces its STYLE table references, then drops the text caches of
+  /// every open tab.
   ///
   /// Not called from the constructor: headless tests must not walk the disk.
   Future<void> reloadShxFonts() async {
     if (_disposed) return;
+    // A first-launch rebuild may still be copying faces; reporting them
+    // missing now would ask the user to import a folder that is already
+    // selected and about to arrive.
+    await ref.read(fontsNotifierProvider.notifier).ready;
+    if (_disposed) return;
     final tab = _hosts.isEmpty ? null : active;
     final required = _requiredShxFamilies(tab);
-    final before = ref.read(shxFontsNotifierProvider).revision;
     final status = await ref
         .read(shxFontsNotifierProvider.notifier)
         .reload(
@@ -1689,15 +1720,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
           requiredBig: required.big,
         );
     if (_disposed) return;
-    // The notifier skips the rescan when the search path did not change, and
-    // switching tabs hits that path often. Dropping every tab's geometry cache
-    // for an unchanged table is wasted work, so only a new scan invalidates.
-    if (status.revision != before) {
-      for (final host in _hosts.values) {
-        host.invalidateAll();
-      }
-    }
     _reportMissingShx(status);
+    unawaited(_maybePromptMissingShx(status));
   }
 
   /// STYLE fonts of [tab] that only an SHX face can draw.
@@ -1725,6 +1749,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   String? _missingNotice;
 
+  /// Drawings whose missing fonts were already looked up, including the ones
+  /// no discovered folder could supply. Without the negative entries a tab
+  /// switch would re-list every candidate folder.
+  final Set<String> _shxCheckedDrawings = {};
+
   /// Tells the user once per drawing why its text changed face.
   void _reportMissingShx(ShxFontsModel status) {
     if (status.missingMainFonts.isEmpty) {
@@ -1738,6 +1767,41 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       'Missing SHX fonts: ${status.missingMainFonts.join(', ')}. '
       'Add the CAD Fonts folder in Settings > Fonts.',
       level: HistoryLevel.warning,
+    );
+  }
+
+  Future<void> _maybePromptMissingShx(ShxFontsModel status) async {
+    if (_disposed || _shxFontPrompts.isClosed || !_shxFontPrompts.hasListener) {
+      return;
+    }
+    final missing = <String>[
+      ...status.missingMainFonts,
+      for (final font in status.missingBigFonts)
+        if (!status.missingMainFonts.any(
+          (item) =>
+              ShxFontTable.normalizeFamily(item) ==
+              ShxFontTable.normalizeFamily(font),
+        ))
+          font,
+    ];
+    if (missing.isEmpty) return;
+    final drawingKey = status.drawingPath ?? '';
+    final promptKey = '$drawingKey|${missing.join(',')}';
+    if (_shxCheckedDrawings.contains(promptKey)) return;
+    // The set is a per-session memory of what was already asked; dropping it
+    // wholesale is cheaper than an LRU and never loses a live prompt.
+    if (_shxCheckedDrawings.length >= 64) _shxCheckedDrawings.clear();
+    _shxCheckedDrawings.add(promptKey);
+    final candidates = await ref
+        .read(fontsNotifierProvider.notifier)
+        .matchDiscoveredForMissing(missing);
+    if (_disposed || _shxFontPrompts.isClosed || candidates.isEmpty) return;
+    _shxFontPrompts.add(
+      ShxFontPromptModel(
+        drawingPath: drawingKey,
+        missingFonts: missing,
+        candidates: candidates,
+      ),
     );
   }
 
@@ -1920,6 +1984,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     _hosts.clear();
     if (!_approvals.isClosed) _approvals.close();
     if (!_panelReveals.isClosed) _panelReveals.close();
+    if (!_shxFontPrompts.isClosed) _shxFontPrompts.close();
   }
 
   static bool _sameDrawingFile(String? existing, String incoming) {

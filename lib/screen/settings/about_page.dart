@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fancad_updater/fancad_updater.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/updates.dart';
+import '../../services/platform_host.dart';
 import '../../services/updater.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
@@ -150,12 +152,12 @@ class AboutPage extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    _SecondaryButton(
+                    SettingsSecondaryButton(
                       label: l10n.about_cancel,
                       onPressed: () => Navigator.of(context).pop(false),
                     ),
                     const SizedBox(width: FanCadTokens.space2),
-                    _PrimaryButton(
+                    SettingsPrimaryButton(
                       label: l10n.install_confirm_action,
                       onPressed: () => Navigator.of(context).pop(true),
                     ),
@@ -321,53 +323,56 @@ class _Actions extends ConsumerWidget {
       case UpdatePhase.idle:
       case UpdatePhase.reveal:
         actions.add(
-          _PrimaryButton(
+          SettingsPrimaryButton(
             label: l10n.about_check,
             onPressed: () => notifier.check(manual: true),
           ),
         );
       case UpdatePhase.upToDate:
         actions.add(
-          _SecondaryButton(
+          SettingsSecondaryButton(
             label: l10n.about_check,
             onPressed: () => notifier.check(manual: true),
           ),
         );
       case UpdatePhase.failed:
         actions.add(
-          _PrimaryButton(
+          SettingsPrimaryButton(
             label: l10n.about_retry,
             onPressed: () => notifier.check(manual: true),
           ),
         );
       case UpdatePhase.available:
         actions.add(
-          _PrimaryButton(
+          SettingsPrimaryButton(
             label: l10n.about_download,
             onPressed: notifier.download,
           ),
         );
         actions.add(
           state.isSkipped
-              ? _SecondaryButton(
+              ? SettingsSecondaryButton(
                   label: l10n.about_unskip,
                   onPressed: notifier.unskipVersion,
                 )
-              : _SecondaryButton(
+              : SettingsSecondaryButton(
                   label: l10n.about_skip,
                   onPressed: notifier.skipVersion,
                 ),
         );
       case UpdatePhase.downloading:
         actions.add(
-          _SecondaryButton(
+          SettingsSecondaryButton(
             label: l10n.about_cancel,
             onPressed: notifier.cancelDownload,
           ),
         );
       case UpdatePhase.ready:
         actions.add(
-          _PrimaryButton(label: l10n.about_install, onPressed: onInstall),
+          SettingsPrimaryButton(
+            label: l10n.about_install,
+            onPressed: onInstall,
+          ),
         );
       case UpdatePhase.checking:
       case UpdatePhase.installing:
@@ -421,17 +426,17 @@ class _ReleaseNotes extends StatelessWidget {
   }
 }
 
-class _LinkRow extends StatelessWidget {
+class _LinkRow extends ConsumerWidget {
   const _LinkRow({required this.label, required this.url});
 
   final String label;
   final String url;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tokens = context.tokens;
     return InkWell(
-      onTap: () => _openUrl(url),
+      onTap: () => unawaited(_openUrl(ref)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: FanCadTokens.space1),
         child: Row(
@@ -453,69 +458,12 @@ class _LinkRow extends StatelessWidget {
     );
   }
 
-  static Future<void> _openUrl(String url) async {
+  Future<void> _openUrl(WidgetRef ref) async {
     try {
-      if (Platform.isMacOS) {
-        await Process.start('open', [url]);
-      } else if (Platform.isWindows) {
-        await Process.start('cmd', ['/c', 'start', '', url]);
-      } else {
-        await Process.start('xdg-open', [url]);
-      }
+      await ref.read(platformHostProvider).openUrl(url);
     } catch (_) {
       // A desktop without an opener is not worth interrupting the page.
     }
-  }
-}
-
-class _PrimaryButton extends StatelessWidget {
-  const _PrimaryButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return FilledButton(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 28),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space3),
-      ),
-      onPressed: onPressed,
-      child: Text(
-        label,
-        style: context.tokens.bodyStyle.copyWith(
-          color: context.tokens.accentText,
-        ),
-      ),
-    );
-  }
-}
-
-class _SecondaryButton extends StatelessWidget {
-  const _SecondaryButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: tokens.text,
-        minimumSize: const Size(0, 28),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space3),
-        side: BorderSide(color: tokens.borderStrong),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(FanCadTokens.radiusSmall),
-        ),
-      ),
-      onPressed: onPressed,
-      child: Text(label, style: tokens.bodyStyle),
-    );
   }
 }
 

@@ -2,32 +2,53 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'fonts.freezed.dart';
 
-/// Where a searched font folder came from.
+/// A problem the scan hit while reading a folder or a face.
 ///
-/// Only [user] and [imported] are editable; the rest are shown so the user can
-/// see the whole search path instead of guessing why a face was picked up.
-enum ShxFontOrigin { drawing, imported, user, detected, environment }
-
-/// What a scan found in one folder.
-enum ShxDirectoryStatus { ready, empty, missing, unreadable }
+/// The scan records a code instead of a sentence so the settings page can show
+/// the warning in the user's language.
+enum ShxFontWarningKind { tooManyEntries, tooLarge }
 
 @freezed
-abstract class ShxFontDirectoryModel with _$ShxFontDirectoryModel {
-  const ShxFontDirectoryModel._();
-
-  const factory ShxFontDirectoryModel({
+abstract class ShxFontWarningModel with _$ShxFontWarningModel {
+  const factory ShxFontWarningModel({
+    required ShxFontWarningKind kind,
     required String path,
-    required ShxFontOrigin origin,
-    @Default(ShxDirectoryStatus.ready) ShxDirectoryStatus status,
-    @Default(0) int fontCount,
-  }) = _ShxFontDirectoryModel;
 
-  /// True when the folder lives under the application support directory.
-  bool get isManaged => origin == ShxFontOrigin.imported;
+    /// Entry cap for [ShxFontWarningKind.tooManyEntries].
+    @Default(0) int limit,
+  }) = _ShxFontWarningModel;
+}
 
-  /// True when removing it would edit the drawings or the install, not the
-  /// settings file.
-  bool get isReadOnly => origin != ShxFontOrigin.user;
+/// A discovered font folder that holds at least one face missing from the
+/// active drawing.
+@freezed
+abstract class ShxFontCandidateMatchModel with _$ShxFontCandidateMatchModel {
+  const factory ShxFontCandidateMatchModel({
+    required String path,
+    @Default([]) List<String> matchedFonts,
+  }) = _ShxFontCandidateMatchModel;
+}
+
+/// Prompt data when an open drawing is missing SHX fonts that exist in one or
+/// more discovered folders.
+@freezed
+abstract class ShxFontPromptModel with _$ShxFontPromptModel {
+  const factory ShxFontPromptModel({
+    required String drawingPath,
+    @Default([]) List<String> missingFonts,
+    @Default([]) List<ShxFontCandidateMatchModel> candidates,
+  }) = _ShxFontPromptModel;
+}
+
+/// Runtime `.shx` count for each known font folder.
+///
+/// Disk state rather than a preference, so it lives only on the notifier and
+/// is never written to `settings.json`.
+@freezed
+abstract class ShxFontCountsModel with _$ShxFontCountsModel {
+  const factory ShxFontCountsModel({
+    @Default({}) Map<String, int> counts,
+  }) = _ShxFontCountsModel;
 }
 
 /// State of the SHX lookup for the open drawings.
@@ -40,15 +61,10 @@ abstract class ShxFontsModel with _$ShxFontsModel {
 
   const factory ShxFontsModel({
     @Default(0) int revision,
-    @Default([]) List<ShxFontDirectoryModel> directories,
-    @Default(0) int loadedFamilies,
-    @Default([]) List<String> families,
     @Default([]) List<String> missingMainFonts,
     @Default([]) List<String> missingBigFonts,
-    @Default([]) List<String> warnings,
+    @Default([]) List<ShxFontWarningModel> warnings,
     @Default(false) bool scanning,
     String? drawingPath,
   }) = _ShxFontsModel;
-
-  bool get hasMissing => missingMainFonts.isNotEmpty;
 }

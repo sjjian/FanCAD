@@ -563,8 +563,7 @@ as String,
 /// @nodoc
 mixin _$FontsModel {
 
- List<String> get shxDirectories;/// Also search the font folders of a CAD application installed here.
- bool get detectInstalled;
+ String? get activeDirectory; List<String> get discoveredDirectories; bool get initialDiscoveryDone;
 /// Create a copy of FontsModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -575,16 +574,16 @@ $FontsModelCopyWith<FontsModel> get copyWith => _$FontsModelCopyWithImpl<FontsMo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FontsModel&&const DeepCollectionEquality().equals(other.shxDirectories, shxDirectories)&&(identical(other.detectInstalled, detectInstalled) || other.detectInstalled == detectInstalled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FontsModel&&(identical(other.activeDirectory, activeDirectory) || other.activeDirectory == activeDirectory)&&const DeepCollectionEquality().equals(other.discoveredDirectories, discoveredDirectories)&&(identical(other.initialDiscoveryDone, initialDiscoveryDone) || other.initialDiscoveryDone == initialDiscoveryDone));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(shxDirectories),detectInstalled);
+int get hashCode => Object.hash(runtimeType,activeDirectory,const DeepCollectionEquality().hash(discoveredDirectories),initialDiscoveryDone);
 
 @override
 String toString() {
-  return 'FontsModel(shxDirectories: $shxDirectories, detectInstalled: $detectInstalled)';
+  return 'FontsModel(activeDirectory: $activeDirectory, discoveredDirectories: $discoveredDirectories, initialDiscoveryDone: $initialDiscoveryDone)';
 }
 
 
@@ -595,7 +594,7 @@ abstract mixin class $FontsModelCopyWith<$Res>  {
   factory $FontsModelCopyWith(FontsModel value, $Res Function(FontsModel) _then) = _$FontsModelCopyWithImpl;
 @useResult
 $Res call({
- List<String> shxDirectories, bool detectInstalled
+ String? activeDirectory, List<String> discoveredDirectories, bool initialDiscoveryDone
 });
 
 
@@ -612,10 +611,11 @@ class _$FontsModelCopyWithImpl<$Res>
 
 /// Create a copy of FontsModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? shxDirectories = null,Object? detectInstalled = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? activeDirectory = freezed,Object? discoveredDirectories = null,Object? initialDiscoveryDone = null,}) {
   return _then(_self.copyWith(
-shxDirectories: null == shxDirectories ? _self.shxDirectories : shxDirectories // ignore: cast_nullable_to_non_nullable
-as List<String>,detectInstalled: null == detectInstalled ? _self.detectInstalled : detectInstalled // ignore: cast_nullable_to_non_nullable
+activeDirectory: freezed == activeDirectory ? _self.activeDirectory : activeDirectory // ignore: cast_nullable_to_non_nullable
+as String?,discoveredDirectories: null == discoveredDirectories ? _self.discoveredDirectories : discoveredDirectories // ignore: cast_nullable_to_non_nullable
+as List<String>,initialDiscoveryDone: null == initialDiscoveryDone ? _self.initialDiscoveryDone : initialDiscoveryDone // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -701,10 +701,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<String> shxDirectories,  bool detectInstalled)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? activeDirectory,  List<String> discoveredDirectories,  bool initialDiscoveryDone)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FontsModel() when $default != null:
-return $default(_that.shxDirectories,_that.detectInstalled);case _:
+return $default(_that.activeDirectory,_that.discoveredDirectories,_that.initialDiscoveryDone);case _:
   return orElse();
 
 }
@@ -722,10 +722,10 @@ return $default(_that.shxDirectories,_that.detectInstalled);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<String> shxDirectories,  bool detectInstalled)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? activeDirectory,  List<String> discoveredDirectories,  bool initialDiscoveryDone)  $default,) {final _that = this;
 switch (_that) {
 case _FontsModel():
-return $default(_that.shxDirectories,_that.detectInstalled);case _:
+return $default(_that.activeDirectory,_that.discoveredDirectories,_that.initialDiscoveryDone);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -742,10 +742,10 @@ return $default(_that.shxDirectories,_that.detectInstalled);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<String> shxDirectories,  bool detectInstalled)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? activeDirectory,  List<String> discoveredDirectories,  bool initialDiscoveryDone)?  $default,) {final _that = this;
 switch (_that) {
 case _FontsModel() when $default != null:
-return $default(_that.shxDirectories,_that.detectInstalled);case _:
+return $default(_that.activeDirectory,_that.discoveredDirectories,_that.initialDiscoveryDone);case _:
   return null;
 
 }
@@ -757,18 +757,18 @@ return $default(_that.shxDirectories,_that.detectInstalled);case _:
 
 
 class _FontsModel implements FontsModel {
-  const _FontsModel({final  List<String> shxDirectories = const [], this.detectInstalled = true}): _shxDirectories = shxDirectories;
+  const _FontsModel({this.activeDirectory, final  List<String> discoveredDirectories = const [], this.initialDiscoveryDone = false}): _discoveredDirectories = discoveredDirectories;
   
 
- final  List<String> _shxDirectories;
-@override@JsonKey() List<String> get shxDirectories {
-  if (_shxDirectories is EqualUnmodifiableListView) return _shxDirectories;
+@override final  String? activeDirectory;
+ final  List<String> _discoveredDirectories;
+@override@JsonKey() List<String> get discoveredDirectories {
+  if (_discoveredDirectories is EqualUnmodifiableListView) return _discoveredDirectories;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_shxDirectories);
+  return EqualUnmodifiableListView(_discoveredDirectories);
 }
 
-/// Also search the font folders of a CAD application installed here.
-@override@JsonKey() final  bool detectInstalled;
+@override@JsonKey() final  bool initialDiscoveryDone;
 
 /// Create a copy of FontsModel
 /// with the given fields replaced by the non-null parameter values.
@@ -780,16 +780,16 @@ _$FontsModelCopyWith<_FontsModel> get copyWith => __$FontsModelCopyWithImpl<_Fon
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FontsModel&&const DeepCollectionEquality().equals(other._shxDirectories, _shxDirectories)&&(identical(other.detectInstalled, detectInstalled) || other.detectInstalled == detectInstalled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FontsModel&&(identical(other.activeDirectory, activeDirectory) || other.activeDirectory == activeDirectory)&&const DeepCollectionEquality().equals(other._discoveredDirectories, _discoveredDirectories)&&(identical(other.initialDiscoveryDone, initialDiscoveryDone) || other.initialDiscoveryDone == initialDiscoveryDone));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_shxDirectories),detectInstalled);
+int get hashCode => Object.hash(runtimeType,activeDirectory,const DeepCollectionEquality().hash(_discoveredDirectories),initialDiscoveryDone);
 
 @override
 String toString() {
-  return 'FontsModel(shxDirectories: $shxDirectories, detectInstalled: $detectInstalled)';
+  return 'FontsModel(activeDirectory: $activeDirectory, discoveredDirectories: $discoveredDirectories, initialDiscoveryDone: $initialDiscoveryDone)';
 }
 
 
@@ -800,7 +800,7 @@ abstract mixin class _$FontsModelCopyWith<$Res> implements $FontsModelCopyWith<$
   factory _$FontsModelCopyWith(_FontsModel value, $Res Function(_FontsModel) _then) = __$FontsModelCopyWithImpl;
 @override @useResult
 $Res call({
- List<String> shxDirectories, bool detectInstalled
+ String? activeDirectory, List<String> discoveredDirectories, bool initialDiscoveryDone
 });
 
 
@@ -817,10 +817,11 @@ class __$FontsModelCopyWithImpl<$Res>
 
 /// Create a copy of FontsModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? shxDirectories = null,Object? detectInstalled = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? activeDirectory = freezed,Object? discoveredDirectories = null,Object? initialDiscoveryDone = null,}) {
   return _then(_FontsModel(
-shxDirectories: null == shxDirectories ? _self._shxDirectories : shxDirectories // ignore: cast_nullable_to_non_nullable
-as List<String>,detectInstalled: null == detectInstalled ? _self.detectInstalled : detectInstalled // ignore: cast_nullable_to_non_nullable
+activeDirectory: freezed == activeDirectory ? _self.activeDirectory : activeDirectory // ignore: cast_nullable_to_non_nullable
+as String?,discoveredDirectories: null == discoveredDirectories ? _self._discoveredDirectories : discoveredDirectories // ignore: cast_nullable_to_non_nullable
+as List<String>,initialDiscoveryDone: null == initialDiscoveryDone ? _self.initialDiscoveryDone : initialDiscoveryDone // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

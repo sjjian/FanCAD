@@ -18,7 +18,10 @@ const _settingsRouteName = 'fancad.settings';
 void Function(SettingsTab)? _switchSettingsTab;
 
 /// Whether the settings dialog is already on screen.
-@visibleForTesting
+///
+/// Also used by the workspace: a prompt that would open a second modal on top
+/// of the settings dialog is skipped, because the dialog already offers the
+/// same action.
 bool get settingsDialogIsOpen => _switchSettingsTab != null;
 
 @visibleForTesting
@@ -590,7 +593,6 @@ class _CopyableMcpUrlState extends State<_CopyableMcpUrl> {
             key: const Key('settings-mcp-copy'),
             icon: Icons.copy,
             tooltip: _copied ? l10n.copied_text(url) : l10n.click_to_copy,
-            iconSize: FanCadTokens.iconSmall,
             onPressed: () => _copy(config),
           ),
         ],
@@ -752,7 +754,6 @@ class _ModelsPageState extends ConsumerState<_ModelsPage> {
             key: const Key('settings-add-profile'),
             icon: Icons.add,
             tooltip: context.l10n.add_assistant_profile,
-            iconSize: FanCadTokens.iconSmall,
             onPressed: _addProfile,
           ),
           children: [
@@ -870,7 +871,6 @@ class _ModelProfileCard extends StatelessWidget {
                   FanCadIconButton(
                     key: Key('settings-profile-edit-${profile.id}'),
                     icon: Icons.edit_outlined,
-                    iconSize: FanCadTokens.iconSmall,
                     isActive: expanded,
                     onPressed: onEdit,
                   ),
@@ -878,7 +878,6 @@ class _ModelProfileCard extends StatelessWidget {
                     key: Key('settings-profile-test-${profile.id}'),
                     icon: Icons.wifi_tethering,
                     tooltip: l10n.settings_test_model,
-                    iconSize: FanCadTokens.iconSmall,
                     enabled: !testing,
                     onPressed: onTest,
                   ),
@@ -886,7 +885,6 @@ class _ModelProfileCard extends StatelessWidget {
                     key: Key('settings-profile-remove-${profile.id}'),
                     icon: Icons.delete_outline,
                     tooltip: l10n.remove_assistant_profile,
-                    iconSize: FanCadTokens.iconSmall,
                     destructive: true,
                     enabled: canDelete,
                     onPressed: canDelete ? onRemove : null,

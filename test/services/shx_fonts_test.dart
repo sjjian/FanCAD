@@ -1,9 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:fancad/models/fonts.dart';
+import 'package:fancad/services/fonts.dart';
 import 'package:fancad/services/providers.dart';
 import 'package:fancad/services/shx_fonts.dart';
 import 'package:fancad/storage/settings.dart';
@@ -11,8 +10,6 @@ import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-
-import '../support/workspace.dart';
 
 List<int> _u16(int value) => [value & 0xFF, (value >> 8) & 0xFF];
 
@@ -54,9 +51,6 @@ Uint8List _fontBytes(int code, String name) => _shx(
   ],
 );
 
-ShxFontDirectoryModel _root(String path) =>
-    ShxFontDirectoryModel(path: path, origin: ShxFontOrigin.user);
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -69,26 +63,22 @@ void main() {
         p.join(second.path, 'txt.shx'),
       ).writeAsBytesSync(_fontBytes(66, 'B'));
 
-      final catalog = ShxFontCatalog(environment: const {});
-      final scan = await catalog.scan([_root(first.path), _root(second.path)]);
+      final catalog = ShxFontCatalog();
+      final scan = await catalog.scan([first.path, second.path]);
 
-      expect(scan.loadedFamilies, 1);
-      expect(scan.families, ['txt']);
+      expect(scan.table.families, ['txt']);
       expect(scan.table.lookup('txt')?.glyph(65)?.name, 'A');
       expect(scan.table.lookup('txt')?.glyph(66), isNull);
     });
 
-    test('a missing folder and an empty folder are reported', () async {
+    test('a missing or empty folder contributes nothing', () async {
       final empty = tempDir(prefix: 'fancad-shx-empty');
       File(p.join(empty.path, 'notes.txt')).writeAsStringSync('not a font');
       final missing = p.join(empty.path, 'gone');
 
-      final scan = await ShxFontCatalog(
-        environment: const {},
-      ).scan([_root(empty.path), _root(missing)]);
+      final scan = await ShxFontCatalog().scan([empty.path, missing]);
 
-      expect(scan.directories[0].status, ShxDirectoryStatus.empty);
-      expect(scan.directories[1].status, ShxDirectoryStatus.missing);
+      expect(scan.table.families, isEmpty);
       expect(scan.table.isEmpty, isTrue);
     });
 
@@ -96,11 +86,9 @@ void main() {
       final dir = tempDir(prefix: 'fancad-shx-truncated');
       File(p.join(dir.path, 'txt.shx')).writeAsBytesSync(Uint8List(0));
 
-      final scan = await ShxFontCatalog(
-        environment: const {},
-      ).scan([_root(dir.path)]);
+      final scan = await ShxFontCatalog().scan([dir.path]);
 
-      expect(scan.families, ['txt']);
+      expect(scan.table.families, ['txt']);
       expect(scan.table.lookup('txt'), isNull);
     });
 
@@ -108,9 +96,9 @@ void main() {
       final dir = tempDir(prefix: 'fancad-shx-cache');
       final file = File(p.join(dir.path, 'txt.shx'))
         ..writeAsBytesSync(_fontBytes(65, 'A'));
-      final catalog = ShxFontCatalog(environment: const {});
+      final catalog = ShxFontCatalog();
 
-      final first = await catalog.scan([_root(dir.path)]);
+      final first = await catalog.scan([dir.path]);
       expect(first.table.lookup('txt')?.glyph(65)?.name, 'A');
 
       // The second face is larger on purpose: a size change is a reliable
@@ -123,33 +111,10 @@ void main() {
           ],
         ),
       );
-      final second = await catalog.scan([_root(dir.path)]);
+      final second = await catalog.scan([dir.path]);
       expect(second.table.lookup('txt')?.glyph(66)?.name, 'B');
       expect(second.table.lookup('txt')?.glyph(65), isNull);
     });
-
-    test(
-      'an environment path joins the search after the user folder',
-      () async {
-        final user = tempDir(prefix: 'fancad-shx-user');
-        final env = tempDir(prefix: 'fancad-shx-env');
-        File(
-          p.join(user.path, 'txt.shx'),
-        ).writeAsBytesSync(_fontBytes(65, 'A'));
-        File(
-          p.join(env.path, 'romans.shx'),
-        ).writeAsBytesSync(_fontBytes(82, 'R'));
-
-        final catalog = ShxFontCatalog(
-          environment: {shxFontsEnvPath: env.path},
-        );
-        final scan = await catalog.scan([_root(user.path), _root(env.path)]);
-
-        expect(scan.loadedFamilies, 2);
-        expect(scan.table.lookup('txt'), isNotNull);
-        expect(scan.table.lookup('romans'), isNotNull);
-      },
-    );
   });
 
   group('ShxFontDiscovery', () {
@@ -187,121 +152,180 @@ void main() {
     });
   });
 
-  group('ShxFontsNotifier', () {
-    ProviderContainer containerFor(Directory root) {
-      final store = SettingsStore.inMemory({
-        SettingsKeys.shxFontDirectories: [root.path],
-        SettingsKeys.detectShxFonts: false,
-      });
-      return ProviderContainer(
-        overrides: [settingsProvider.overrideWithValue(store)],
+  group('Fonts library sync', () {
+    ({ProviderContainer container, Directory support, FontsNotifier fonts})
+    libraryHost({String? active, List<String> discovered = const []}) {
+      final support = tempDir(prefix: 'fancad-font-library');
+      final settings = SettingsStore(
+        file: File(p.join(support.path, 'settings.json')),
+        initial: {
+          SettingsKeys.shxActiveDirectory: ?active,
+          SettingsKeys.shxDiscoveredDirectories: discovered,
+          SettingsKeys.shxInitialDiscoveryDone: true,
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [settingsProvider.overrideWithValue(settings)],
+      );
+      addTearDown(container.dispose);
+      return (
+        container: container,
+        support: support,
+        fonts: container.read(fontsNotifierProvider.notifier),
       );
     }
 
-    test('parallel drawing loads keep same-named SHX faces separate', () async {
-      final first = tempDir(prefix: 'fancad-shx-drawing-a');
-      final second = tempDir(prefix: 'fancad-shx-drawing-b');
+    test('copies the active folder into the library', () async {
+      final folder = tempDir(prefix: 'fancad-source-a');
+      File(p.join(folder.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
+      File(
+        p.join(folder.path, 'romans.shx'),
+      ).writeAsBytesSync(_fontBytes(82, 'R'));
+      final host = libraryHost(active: folder.path);
+
+      final copied = await host.fonts.sync();
+      final library = Directory(p.join(host.support.path, 'fonts'));
+      expect(File(p.join(library.path, 'txt.shx')).existsSync(), isTrue);
+      expect(File(p.join(library.path, 'romans.shx')).existsSync(), isTrue);
+      expect(copied, 2);
+
+      final notifier = host.container.read(shxFontsNotifierProvider.notifier);
+      await notifier.reload(
+        drawingPath: '',
+        requiredMain: const ['txt.shx', 'romans.shx'],
+      );
+      expect(notifier.tableFor().families.length, 2);
+      expect(notifier.tableFor().lookup('txt')?.glyph(65)?.name, 'A');
+    });
+
+    test('switching the source drops the old faces', () async {
+      final first = tempDir(prefix: 'fancad-source-a');
+      final second = tempDir(prefix: 'fancad-source-b');
       File(p.join(first.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
       File(
-        p.join(second.path, 'txt.shx'),
-      ).writeAsBytesSync(_fontBytes(66, 'B'));
-      final container = containerFor(first);
-      addTearDown(container.dispose);
-      final notifier = container.read(shxFontsNotifierProvider.notifier);
-      final front = p.join(first.path, 'first.dwg');
-      final back = p.join(second.path, 'second.dwg');
-      await Future.wait([
-        notifier.loadTableFor(front),
-        notifier.loadTableFor(back),
-      ]);
-      expect(notifier.tableFor(front).lookup('txt')?.glyph(65)?.name, 'A');
-      expect(notifier.tableFor(back).lookup('txt')?.glyph(66)?.name, 'B');
-      expect(notifier.tableFor(back).lookup('txt')?.glyph(65), isNull);
+        p.join(second.path, 'romans.shx'),
+      ).writeAsBytesSync(_fontBytes(82, 'R'));
+      final host = libraryHost(active: first.path);
+      await host.fonts.sync();
+      final library = Directory(p.join(host.support.path, 'fonts'));
+      expect(File(p.join(library.path, 'txt.shx')).existsSync(), isTrue);
+
+      await host.fonts.useDirectory(second.path);
+
+      expect(File(p.join(library.path, 'romans.shx')).existsSync(), isTrue);
+      expect(File(p.join(library.path, 'txt.shx')).existsSync(), isFalse);
     });
 
-    test('saving to another drawing folder refreshes its SHX table', () async {
-      final source = tempDir(prefix: 'fancad-shx-save-source');
-      final destination = tempDir(prefix: 'fancad-shx-save-destination');
-      final original = File(p.join(source.path, 'source.dxf'))
-        ..writeAsStringSync('0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n');
-      final savedPath = p.join(destination.path, 'saved.dxf');
-      File(
-        p.join(source.path, 'txt.shx'),
-      ).writeAsBytesSync(_fontBytes(65, 'A'));
-      File(
-        p.join(destination.path, 'txt.shx'),
-      ).writeAsBytesSync(_fontBytes(66, 'B'));
-      final host = Headless(
-        document: false,
-        settings: SettingsStore.inMemory({SettingsKeys.detectShxFonts: false}),
-      );
-      final tab = (await host.workspace.openFile(original.path))!;
-      await host.workspace.reloadShxFonts();
-      expect(
-        host.workspace.shxFontsFor(tab.session).lookup('txt')?.glyph(65),
-        isNotNull,
-      );
-      final refreshed = Completer<void>();
-      final listener = host.container.listen(shxFontsNotifierProvider, (
-        _,
-        status,
-      ) {
-        if (!status.scanning &&
-            status.drawingPath == tab.filePath &&
-            p.basename(status.drawingPath ?? '') == 'saved.dxf' &&
-            !refreshed.isCompleted) {
-          refreshed.complete();
-        }
-      });
-      addTearDown(listener.close);
-      expect(await host.workspace.saveTab(tab, savedPath), isNotNull);
-      await refreshed.future.timeout(const Duration(seconds: 5));
-      final ready = host.workspace.shxFontsFor(tab.session);
-      expect(ready.lookup('txt')?.glyph(66)?.name, 'B');
-      expect(ready.lookup('txt')?.glyph(65), isNull);
-      expect(await host.workspace.loadShxFontsFor(tab.session), same(ready));
-    });
-
-    test('an unchanged search path does not bump the revision', () async {
-      final root = tempDir(prefix: 'fancad-shx-reload');
+    test('an unchanged library does not bump the revision', () async {
+      final root = tempDir(prefix: 'fancad-source');
       File(p.join(root.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
-      final container = containerFor(root);
-      addTearDown(container.dispose);
-      final notifier = container.read(shxFontsNotifierProvider.notifier);
+      final host = libraryHost(active: root.path);
+      await host.fonts.sync();
+      final notifier = host.container.read(shxFontsNotifierProvider.notifier);
 
       final first = await notifier.reload(
         drawingPath: '',
         requiredMain: const ['txt.shx'],
-        requiredBig: const [],
       );
       final second = await notifier.reload(
         drawingPath: '',
         requiredMain: const ['txt.shx'],
-        requiredBig: const [],
       );
 
-      expect(first.loadedFamilies, 1);
+      expect(notifier.tableFor().families.length, 1);
       expect(second.revision, first.revision);
     });
 
     test('a face that parses empty is reported missing', () async {
-      final root = tempDir(prefix: 'fancad-shx-empty');
+      final root = tempDir(prefix: 'fancad-source-empty');
       File(p.join(root.path, 'txt.shx')).writeAsBytesSync([1, 2, 3, 4]);
-      final container = containerFor(root);
-      addTearDown(container.dispose);
+      final host = libraryHost(active: root.path);
+      await host.fonts.sync();
 
-      final status = await container
-          .read(shxFontsNotifierProvider.notifier)
-          .reload(
-            drawingPath: '',
-            requiredMain: const ['txt.shx'],
-            requiredBig: const ['big.shx'],
-          );
+      final notifier = host.container.read(shxFontsNotifierProvider.notifier);
+      final status = await notifier.reload(
+        drawingPath: '',
+        requiredMain: const ['txt.shx'],
+        requiredBig: const ['big.shx'],
+      );
 
-      // The scan indexes both names, but only a parsed face can draw.
-      expect(status.loadedFamilies, 1);
+      expect(notifier.tableFor().families.length, 1);
       expect(status.missingMainFonts, ['txt.shx']);
       expect(status.missingBigFonts, ['big.shx']);
+    });
+
+    test('source counts follow the folders', () async {
+      final first = tempDir(prefix: 'fancad-source-a');
+      final second = tempDir(prefix: 'fancad-source-b');
+      File(p.join(first.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
+      File(
+        p.join(second.path, 'romans.shx'),
+      ).writeAsBytesSync(_fontBytes(82, 'R'));
+      final host = libraryHost(
+        active: first.path,
+        discovered: [first.path, second.path],
+      );
+
+      await host.fonts.sync();
+
+      final counts = host.container.read(fontSourceCountsProvider).counts;
+      expect(counts[first.path], 1);
+      expect(counts[second.path], 1);
+    });
+
+    test('matches missing SHX fonts against discovered folders', () async {
+      final first = tempDir(prefix: 'fancad-cand-a');
+      final second = tempDir(prefix: 'fancad-cand-b');
+      File(
+        p.join(first.path, 'gbcbig.shx'),
+      ).writeAsBytesSync(_fontBytes(65, 'A'));
+      File(
+        p.join(second.path, 'gbcbig.shx'),
+      ).writeAsBytesSync(_fontBytes(65, 'A'));
+      File(
+        p.join(second.path, 'hztxt.shx'),
+      ).writeAsBytesSync(_fontBytes(66, 'B'));
+
+      final host = libraryHost();
+      await host.fonts.addDiscoveredDirectories([first.path, second.path]);
+
+      final matches = await host.fonts.matchDiscoveredForMissing([
+        'gbcbig.shx',
+        'hztxt.shx',
+        'missing.shx',
+      ]);
+
+      expect(matches.length, 2);
+      expect(matches.first.path, second.path);
+      expect(matches.first.matchedFonts, ['gbcbig.shx', 'hztxt.shx']);
+      expect(matches.last.path, first.path);
+      expect(matches.last.matchedFonts, ['gbcbig.shx']);
+    });
+
+    test('reset clears the source and the library but keeps discovered', () async {
+      final root = tempDir(prefix: 'fancad-source-reset');
+      File(p.join(root.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
+      final host = libraryHost(active: root.path);
+      await host.fonts.addDiscoveredDirectories([root.path]);
+      await host.fonts.sync();
+      final library = File(p.join(host.support.path, 'fonts', 'txt.shx'));
+      expect(library.existsSync(), isTrue);
+
+      await host.fonts.reset();
+
+      expect(host.fonts.state.activeDirectory, isNull);
+      // Discovery already ran for this machine, so the list keeps its folders.
+      expect(host.fonts.state.discoveredDirectories, contains(root.path));
+      expect(host.fonts.state.initialDiscoveryDone, isTrue);
+      expect(library.existsSync(), isFalse);
+      expect(
+        host.container.read(fontSourceCountsProvider).counts[root.path],
+        1,
+      );
+
+      final notifier = host.container.read(shxFontsNotifierProvider.notifier);
+      await notifier.reload(drawingPath: '', requiredMain: const ['txt.shx']);
+      expect(notifier.tableFor().families, isEmpty);
     });
   });
 }
