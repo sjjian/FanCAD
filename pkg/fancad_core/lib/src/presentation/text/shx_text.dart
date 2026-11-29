@@ -11,13 +11,22 @@ import 'shx_font.dart';
 class ShxStrokeText {
   const ShxStrokeText({required this.main, this.big});
 
+  /// The stroke layout a STYLE resolves to.
+  ///
+  /// A STYLE may name the CJK face itself instead of listing it as the big
+  /// font (`hztxt.shx` with no big-font column is a common DXF). The same face
+  /// then answers both ASCII and CJK, instead of sending every Chinese run to
+  /// the TTF substitute.
+  factory ShxStrokeText.resolve({required ShxFont main, ShxFont? big}) =>
+      ShxStrokeText(main: main, big: big ?? (main.isBigFont ? main : null));
+
   final ShxFont main;
   final ShxFont? big;
 
   /// True when every character has a stroke source.
   ///
-  /// A run with one unmapped character stays on the TTF path as a whole, so a
-  /// missing face can never paint a half-empty line.
+  /// A run with one unmapped character is split by [segments]: the mapped
+  /// characters stay strokes and only the unmapped slice uses the TTF face.
   bool canStroke(String text) {
     if (text.isEmpty) return false;
     for (final rune in text.runes) {
@@ -31,6 +40,32 @@ class ShxStrokeText {
     final big = this.big;
     if (big == null) return null;
     return big.glyphForRune(rune);
+  }
+
+  /// Splits [text] into stroke and fallback slices, in reading order.
+  ///
+  /// The emitter strokes a slice with the SHX faces and hands the others to
+  /// the TTF path, so one unmapped symbol no longer turns a whole Chinese note
+  /// into a system font. Adjacent characters with the same answer share a
+  /// slice, which keeps the emitted run count low.
+  List<({String text, bool stroke})> segments(String text) {
+    final out = <({String text, bool stroke})>[];
+    if (text.isEmpty) return out;
+    final buffer = StringBuffer();
+    bool? stroke;
+    for (final rune in text.runes) {
+      final hasGlyph = glyphFor(rune) != null;
+      if (stroke != null && stroke != hasGlyph) {
+        out.add((text: buffer.toString(), stroke: stroke));
+        buffer.clear();
+      }
+      stroke = hasGlyph;
+      buffer.writeCharCode(rune);
+    }
+    if (buffer.isNotEmpty) {
+      out.add((text: buffer.toString(), stroke: stroke ?? false));
+    }
+    return out;
   }
 
   double measureWidth(
@@ -57,6 +92,7 @@ class ShxStrokeText {
     required double height,
     double rotation = 0,
     double widthFactor = 1,
+    double obliqueAngle = 0,
   }) {
     final out = <List<Vec2>>[];
     if (height <= 0) return out;
@@ -76,6 +112,7 @@ class ShxStrokeText {
           height: height,
           rotation: rotation,
           widthFactor: widthFactor,
+          obliqueAngle: obliqueAngle,
         ),
       );
       cursor += _advance(font, glyph, height, widthFactor);

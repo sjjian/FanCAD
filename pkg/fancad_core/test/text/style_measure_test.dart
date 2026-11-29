@@ -87,10 +87,12 @@ void main() {
       expect(context.measureFor('NOTE')('AA', 10), closeTo(20, 1e-9));
     });
 
-    test('CJK text leaves a stroke face for the TTF measure', () {
+    test('a mixed run measures its stroke and fallback slices', () {
       final measure = _context(shxFonts: fonts).measureFor('WIDE');
+      // 開 has no glyph here, so it takes the TTF measure (one em).
       expect(measure('開', 10), closeTo(10, 1e-9));
-      expect(measure('A開', 10), closeTo(20, 1e-9));
+      // A stays on the SHX face (two em wide), 開 falls back.
+      expect(measure('A開', 10), closeTo(30, 1e-9));
     });
   });
 
@@ -133,6 +135,128 @@ void main() {
       expect(sink.polylines, isEmpty);
       expect(sink.texts.single.text, 'AAAA');
     });
+
+    test('a stroked line hangs below the attachment point', () {
+      const single = MTextEntity(
+        id: 1,
+        position: Vec2.zero(),
+        content: 'A',
+        height: 10,
+        styleName: 'WIDE',
+      );
+      final sink = PolylineSink();
+      single.emit(_context(), sink);
+      single.emit(_context(shxFonts: fonts), sink);
+
+      // The line is drawn from its top edge down to the baseline, the same box
+      // the TTF path paints into. It used to sit a full cap height higher.
+      final ys = [
+        for (final xy in sink.polylines)
+          for (var i = 1; i < xy.length; i += 2) xy[i],
+      ];
+      expect(ys.reduce((a, b) => a > b ? a : b), closeTo(0, 1e-9));
+      expect(ys.reduce((a, b) => a < b ? a : b), closeTo(-10, 1e-9));
+    });
+  });
+
+  group('mixed runs', () {
+    test('an unmapped character keeps its own slice and the rest strokes', () {
+      final document = drawing(
+        textStyles: const [
+          TextStyleDef(
+            name: 'CHINA',
+            fontFamily: 'wide.shx',
+            bigFontFamily: 'big.shx',
+          ),
+        ],
+      );
+      final context = document.emitContext(
+        tolerance: 0.1,
+        shxFonts: ShxFontTable({'wide': _wideFont(), 'big': _bigFont()}),
+        // One em per character, so the fallback slice measures 10.
+        measureWidth: (text, height) => text.length * height,
+      );
+      const entity = MTextEntity(
+        id: 1,
+        position: Vec2.zero(),
+        content: 'A開A',
+        height: 10,
+        styleName: 'CHINA',
+      );
+      final sink = PolylineSink();
+      entity.emit(context, sink);
+
+      expect(sink.polylines, isNotEmpty, reason: 'the A slices still stroke');
+      expect(sink.texts.map((text) => text.text), ['開']);
+      // A is two em wide, so the fallback slice starts 20 units in.
+      expect(sink.texts.single.origin.x, closeTo(20, 1e-9));
+      expect(
+        context.measureFor('CHINA')('A開A', 10),
+        closeTo(20 + 10 + 20, 1e-9),
+      );
+    });
+
+    test('a big font named as the main face draws CJK', () {
+      final document = drawing(
+        textStyles: const [TextStyleDef(name: 'CJK', fontFamily: 'big.shx')],
+      );
+      final context = document.emitContext(
+        tolerance: 0.1,
+        shxFonts: ShxFontTable({'big': _bigFont()}),
+      );
+      final sink = PolylineSink();
+      const TextEntity(
+        id: 1,
+        position: Vec2.zero(),
+        content: '中',
+        height: 10,
+        styleName: 'CJK',
+      ).emit(context, sink);
+
+      expect(sink.texts, isEmpty);
+      expect(sink.polylines, isNotEmpty);
+    });
+  });
+
+  test('an MTEXT \\f pair keeps its own big font', () {
+    final document = drawing(
+      textStyles: const [TextStyleDef(name: 'CHINA', fontFamily: 'none.shx')],
+    );
+    final context = document.emitContext(
+      tolerance: 0.1,
+      shxFonts: ShxFontTable({'wide': _wideFont(), 'big': _bigFont()}),
+    );
+    const entity = MTextEntity(
+      id: 1,
+      position: Vec2.zero(),
+      content: '\\fwide,big|b0;中',
+      height: 10,
+      styleName: 'CHINA',
+    );
+    final sink = PolylineSink();
+    entity.emit(context, sink);
+
+    // The override names `main,big`; a single lookup for that pair used to
+    // miss and leave the whole run on the TTF face.
+    expect(sink.texts, isEmpty);
+    expect(sink.polylines, isNotEmpty);
+    expect(
+      context.measureFor('CHINA', fontOverride: 'wide,big')('中', 10),
+      closeTo(10, 1e-9),
+    );
+  });
+
+  test('the STYLE face is skipped for a TTF override', () {
+    final context = _context(shxFonts: fonts);
+    // The WIDE style strokes; an inline `\fArial` run measures on the TTF
+    // callback, so wrapping matches what the painter will draw.
+    expect(context.measureFor('WIDE')('AA', 10), closeTo(40, 1e-9));
+    expect(
+      context.measureFor('WIDE', fontOverride: 'Arial')('AA', 10),
+      closeTo(20, 1e-9),
+    );
+    expect(context.measureRuns('WIDE')('AA', 10, 'Arial'), closeTo(20, 1e-9));
+    expect(context.measureRuns('WIDE')('AA', 10, ''), closeTo(40, 1e-9));
   });
 
   group('CJK through a big font', () {
@@ -178,5 +302,47 @@ void main() {
     expect(sink.texts, isEmpty, reason: 'the big font is loaded');
     expect(sink.polylines, isNotEmpty);
     expect(context.measureFor('CHINA')('中', 10), greaterThan(0));
+  });
+
+  test('a stroked run keeps the STYLE oblique angle', () {
+    final stroke = ShxStrokeText(main: _wideFont(), big: null);
+    final upright = stroke.layout('A', origin: Vec2.zero(), height: 10);
+    final slanted = stroke.layout(
+      'A',
+      origin: Vec2.zero(),
+      height: 10,
+      obliqueAngle: 0.3,
+    );
+    double maxX(List<List<Vec2>> lines) => [
+      for (final line in lines)
+        for (final point in line) point.x,
+    ].reduce((a, b) => a > b ? a : b);
+    expect(maxX(slanted), greaterThan(maxX(upright)));
+  });
+
+  test('a stroked run draws its underline rule', () {
+    final document = drawing(textStyles: const [_wide]);
+    final context = document.emitContext(
+      tolerance: 0.1,
+      shxFonts: ShxFontTable({'wide': _wideFont()}),
+    );
+    final plain = PolylineSink();
+    const MTextEntity(
+      id: 1,
+      position: Vec2.zero(),
+      content: 'A',
+      height: 10,
+      styleName: 'WIDE',
+    ).emit(context, plain);
+    final ruled = PolylineSink();
+    const MTextEntity(
+      id: 1,
+      position: Vec2.zero(),
+      content: '\\LA',
+      height: 10,
+      styleName: 'WIDE',
+    ).emit(context, ruled);
+
+    expect(ruled.polylines.length, plain.polylines.length + 1);
   });
 }

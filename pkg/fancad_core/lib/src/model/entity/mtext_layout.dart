@@ -73,11 +73,23 @@ class MTextRun {
 /// loses line breaks and stacking, which is why this exists as a real
 /// layout step rather than as a regex.
 class MTextLayout {
-  const MTextLayout({this.measureWidth, this.hugToAttachment = false});
+  const MTextLayout({
+    this.measureWidth,
+    this.measureWithFont,
+    this.hugToAttachment = false,
+  });
 
   /// Optional measured width of a run. When null, wrapping uses 0.6 em per
   /// character — close enough for a missing font, wrong for a real SHX.
   final double Function(String text, double height)? measureWidth;
+
+  /// Measured width of a run when the `\f` family of each fragment matters.
+  ///
+  /// An MTEXT run can override the STYLE face, and the override decides whether
+  /// the renderer strokes or falls back to TTF. Wrapping with the STYLE face
+  /// would break the line at a different place than the painter.
+  final double Function(String text, double height, String font)?
+  measureWithFont;
 
   /// MULTILEADER stores the landing as the attachment corner. Hugging MTEXT
   /// (width 0) otherwise keeps the insertion on the left of the column so
@@ -200,7 +212,7 @@ class MTextLayout {
       if (from == null || to == null) return 0;
       return (to.x - from.x).abs();
     }
-    return _textWidth(run.text, run.height) * run.widthFactor;
+    return _textWidth(run.text, run.height, run.font) * run.widthFactor;
   }
 
   List<List<_Frag>> _wrap(
@@ -327,7 +339,7 @@ class MTextLayout {
   }
 
   double _atomWidth(String text, _Style style, double height) =>
-      _textWidth(text, height) * style.widthFactor;
+      _textWidth(text, height, style.font) * style.widthFactor;
 
   ({List<MTextRun> runs, double lineHeight}) _placeLine(
     MTextEntity entity,
@@ -357,8 +369,8 @@ class MTextLayout {
       if (frag.stack != null) {
         final stack = frag.stack!;
         final partH = h * 0.7;
-        final upperW = _textWidth(stack.upper, partH);
-        final lowerW = _textWidth(stack.lower, partH);
+        final upperW = _textWidth(stack.upper, partH, frag.style.font);
+        final lowerW = _textWidth(stack.lower, partH, frag.style.font);
         final stackW = math.max(upperW, lowerW);
         final midY = top - partH * 1.05;
         runs.add(
@@ -388,7 +400,7 @@ class MTextLayout {
       }
       if (frag.text.isEmpty) continue;
       runs.add(_run(frag.style, frag.text, Vec2(x, top), h));
-      x += _textWidth(frag.text, h) * frag.style.widthFactor;
+      x += _textWidth(frag.text, h, frag.style.font) * frag.style.widthFactor;
     }
     // AutoCAD's default MTEXT line space is 5/3 of the cap height. 1.2 was
     // shorter than the TTF line box, so `\P` rows sat on top of each other.
@@ -426,17 +438,21 @@ class MTextLayout {
     return style.height ?? entityHeight;
   }
 
-  double _textWidth(String text, double height) {
+  double _textWidth(String text, double height, [String font = '']) {
     if (text.isEmpty || height <= 0) return 0;
-    return measureWidth != null
-        ? measureWidth!(text, height)
-        : text.length * height * 0.6;
+    final withFont = measureWithFont;
+    if (withFont != null) return withFont(text, height, font);
+    final plain = measureWidth;
+    return plain != null ? plain(text, height) : text.length * height * 0.6;
   }
 
   double _stackWidth(_Frag frag, double entityHeight) {
     final h = _heightOf(frag.style, entityHeight) * 0.7;
     final stack = frag.stack!;
-    return math.max(_textWidth(stack.upper, h), _textWidth(stack.lower, h));
+    return math.max(
+      _textWidth(stack.upper, h, frag.style.font),
+      _textWidth(stack.lower, h, frag.style.font),
+    );
   }
 
   List<List<_Frag>> _parse(String raw) {

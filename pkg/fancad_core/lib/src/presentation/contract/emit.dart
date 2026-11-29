@@ -194,64 +194,114 @@ void emitStyledText({
 }) {
   if (text.isEmpty) return;
   final def = context.styles.textStyle(styleName);
-  final override = fontOverride != null && fontOverride.isNotEmpty
-      ? fontOverride
-      : null;
-  final family = override ?? def.fontFamily;
-  final wantsShx = override != null
-      ? TextStyleDef(name: '', fontFamily: family).isShxFont
-      : def.isShxFont;
-  final main = wantsShx ? context.shxFonts.lookup(family) : null;
-  // A CJK run uses the STYLE's big font; a `\F` override still keeps it.
-  final big = main == null ? null : context.shxFonts.lookup(def.bigFontFamily);
-  final stroke = main == null ? null : ShxStrokeText(main: main, big: big);
-  if (stroke != null && stroke.canStroke(text)) {
-    final styleHeight = height > 0 ? height : def.height;
-    final factor = widthFactor * def.widthFactor;
-    final width = stroke.measureWidth(
-      text,
-      height: styleHeight,
-      widthFactor: factor,
-    );
-    final dx = switch (hAlign) {
-      TextHAlign.left || TextHAlign.aligned || TextHAlign.fit => 0.0,
-      TextHAlign.center || TextHAlign.middle => -width / 2,
-      TextHAlign.right => -width,
-    };
-    // MTEXT already put the box corner on [origin]; applying the TEXT
-    // baseline table here would lift the paragraph by a full line.
-    final dy = switch (anchor) {
-      TextAnchor.box => switch (vAlign) {
-        TextVAlign.middle => -styleHeight / 2,
-        TextVAlign.bottom => -styleHeight,
-        _ => 0.0,
-      },
-      TextAnchor.baseline => switch (vAlign) {
-        TextVAlign.baseline || TextVAlign.bottom => 0.0,
-        TextVAlign.middle => -styleHeight / 2,
-        TextVAlign.top => -styleHeight,
-      },
-    };
-    final start = (dx == 0 && dy == 0)
-        ? origin
-        : origin + Vec2(dx, dy).rotated(rotation);
-    final strokes = stroke.layout(
-      text,
-      origin: start,
-      height: styleHeight,
-      rotation: rotation,
-      widthFactor: factor,
-    );
-    for (final stroke in strokes) {
-      if (stroke.length < 2) continue;
-      final xy = Float64List(stroke.length * 2);
-      for (var i = 0; i < stroke.length; i++) {
-        xy[i * 2] = stroke[i].x;
-        xy[i * 2 + 1] = stroke[i].y;
+  final override = _fontOverride(fontOverride);
+  final family = override.main.isEmpty ? def.fontFamily : override.main;
+  // Look the family up rather than trusting a name heuristic: drawings record
+  // `txt`, `romans` and `romand` without an extension, and only the table
+  // knows whether a face exists. A miss keeps the TTF path.
+  final main = context.shxFonts.lookup(family);
+  // A CJK run uses the STYLE's big font; a `\F` override can name its own.
+  final bigFamily = override.big.isEmpty ? def.bigFontFamily : override.big;
+  final big = main == null ? null : context.shxFonts.lookup(bigFamily);
+  final stroke = main == null
+      ? null
+      : ShxStrokeText.resolve(main: main, big: big);
+  // The TTF slice must name the main face, not the `main,big` pair.
+  final emittedOverride = override.main.isEmpty ? null : override.main;
+  if (stroke != null) {
+    final segments = stroke.segments(text);
+    if (segments.any((segment) => segment.stroke)) {
+      final styleHeight = height > 0 ? height : def.height;
+      final factor = widthFactor * def.widthFactor;
+      var width = 0.0;
+      for (final segment in segments) {
+        width += segment.stroke
+            ? stroke.measureWidth(
+                segment.text,
+                height: styleHeight,
+                widthFactor: factor,
+              )
+            : context._ttfMeasure(segment.text, styleHeight) * factor;
       }
-      sink.polyline(context.applyBuffer(xy), style);
+      final dx = switch (hAlign) {
+        TextHAlign.left || TextHAlign.aligned || TextHAlign.fit => 0.0,
+        TextHAlign.center || TextHAlign.middle => -width / 2,
+        TextHAlign.right => -width,
+      };
+      final dy = _baselineOffset(anchor, vAlign, styleHeight);
+      final start = (dx == 0 && dy == 0)
+          ? origin
+          : origin + Vec2(dx, dy).rotated(rotation);
+      final skew = obliqueAngle + def.obliqueAngle;
+      var cursor = 0.0;
+      for (final segment in segments) {
+        final segmentOrigin = cursor == 0
+            ? start
+            : start + Vec2(cursor, 0).rotated(rotation);
+        if (segment.stroke) {
+          final strokes = stroke.layout(
+            segment.text,
+            origin: segmentOrigin,
+            height: styleHeight,
+            rotation: rotation,
+            widthFactor: factor,
+            obliqueAngle: skew,
+          );
+          for (final stroke in strokes) {
+            if (stroke.length < 2) continue;
+            final xy = Float64List(stroke.length * 2);
+            for (var i = 0; i < stroke.length; i++) {
+              xy[i * 2] = stroke[i].x;
+              xy[i * 2 + 1] = stroke[i].y;
+            }
+            sink.polyline(context.applyBuffer(xy), style);
+          }
+          cursor += stroke.measureWidth(
+            segment.text,
+            height: styleHeight,
+            widthFactor: factor,
+          );
+          continue;
+        }
+        // The few characters this face cannot stroke keep the fallback face,
+        // anchored on the same baseline the strokes use. The rules below cover
+        // the whole run, so this slice must not paint its own.
+        sink.text(
+          composeEmittedText(
+            context: context,
+            text: segment.text,
+            origin: segmentOrigin,
+            height: styleHeight,
+            rotation: rotation,
+            styleName: styleName,
+            widthFactor: widthFactor,
+            obliqueAngle: obliqueAngle,
+            tracking: tracking,
+            hAlign: TextHAlign.left,
+            vAlign: TextVAlign.baseline,
+            anchor: TextAnchor.baseline,
+            fontOverride: emittedOverride,
+          ),
+          style,
+        );
+        cursor += context._ttfMeasure(segment.text, styleHeight) * factor;
+      }
+      if (underline || overline || strike) {
+        _emitTextRules(
+          context: context,
+          sink: sink,
+          style: style,
+          baseline: start,
+          width: width,
+          height: styleHeight,
+          rotation: rotation,
+          underline: underline,
+          overline: overline,
+          strike: strike,
+        );
+      }
+      return;
     }
-    return;
   }
   sink.text(
     composeEmittedText(
@@ -267,13 +317,76 @@ void emitStyledText({
       hAlign: hAlign,
       vAlign: vAlign,
       anchor: anchor,
-      fontOverride: fontOverride,
+      fontOverride: emittedOverride,
       underline: underline,
       overline: overline,
       strike: strike,
     ),
     style,
   );
+}
+
+/// Splits an MTEXT `\f` override into its main and big font.
+///
+/// AutoCAD writes the pair as `romans,chineset`; the STYLE's big font only
+/// applies when the override does not name one itself. Treating the pair as a
+/// single file name made every such run fall back to TTF even though both
+/// faces were loaded.
+({String main, String big}) _fontOverride(String? raw) {
+  final spec = raw?.trim() ?? '';
+  if (spec.isEmpty) return (main: '', big: '');
+  final comma = spec.indexOf(',');
+  if (comma < 0) return (main: spec, big: '');
+  return (
+    main: spec.substring(0, comma).trim(),
+    big: spec.substring(comma + 1).trim(),
+  );
+}
+
+/// The offset from a run origin to the baseline the glyphs are drawn on.
+///
+/// MTextLayout hands each run the *top* edge of its line, while SHX glyphs are
+/// laid out from the baseline. Drawing from the box origin put every MTEXT one
+/// cap height too high, so the box case drops a full text height; the TEXT
+/// case keeps the DWG baseline table.
+double _baselineOffset(TextAnchor anchor, TextVAlign vAlign, double height) =>
+    switch (anchor) {
+      TextAnchor.box => -height,
+      TextAnchor.baseline => switch (vAlign) {
+        TextVAlign.baseline || TextVAlign.bottom => 0.0,
+        TextVAlign.middle => -height / 2,
+        TextVAlign.top => -height,
+      },
+    };
+
+/// Underline, overline and strike-out across a stroked run.
+///
+/// The TTF painter draws these from the paragraph metrics; a stroke run has to
+/// draw them itself or the style silently loses its rules.
+void _emitTextRules({
+  required EmitContext context,
+  required GeometrySink sink,
+  required ResolvedStyle style,
+  required Vec2 baseline,
+  required double width,
+  required double height,
+  required double rotation,
+  required bool underline,
+  required bool overline,
+  required bool strike,
+}) {
+  void rule(double offset) {
+    final from = baseline + Vec2(0, offset).rotated(rotation);
+    final to = baseline + Vec2(width, offset).rotated(rotation);
+    sink.polyline(
+      context.applyBuffer(Float64List.fromList([from.x, from.y, to.x, to.y])),
+      style,
+    );
+  }
+
+  if (underline) rule(-height * 0.1);
+  if (overline) rule(height);
+  if (strike) rule(height * 0.45);
 }
 
 /// A raster image placement in model space.
@@ -527,24 +640,59 @@ class EmitContext {
   ///
   /// * a loaded SHX face measures with its own advances;
   /// * CJK characters measure with the STYLE's big font when it is loaded;
-  /// * a run that cannot be stroked, or a style without SHX, uses the TTF
-  ///   callback unchanged.
-  double Function(String text, double height) measureFor(String styleName) {
+  /// * a character the faces cannot stroke measures with the TTF callback, so
+  ///   a mixed run wraps against the width the fallback slice will paint;
+  /// * a style without SHX uses the TTF callback unchanged.
+  double Function(String text, double height) measureFor(
+    String styleName, {
+    String? fontOverride,
+  }) {
     final def = styles.textStyle(styleName);
-    final main = def.isShxFont ? shxFonts.lookup(def.fontFamily) : null;
+    final override = _fontOverride(fontOverride);
+    final family = override.main.isEmpty ? def.fontFamily : override.main;
+    final main = shxFonts.lookup(family);
     if (main == null) return _ttfMeasure;
-    final big = shxFonts.lookup(def.bigFontFamily);
-    final stroke = ShxStrokeText(main: main, big: big);
+    final bigFamily = override.big.isEmpty ? def.bigFontFamily : override.big;
+    final big = shxFonts.lookup(bigFamily);
+    final stroke = ShxStrokeText.resolve(main: main, big: big);
     return (text, height) {
-      if (!stroke.canStroke(text)) return _ttfMeasure(text, height);
-      // The per-run width factor is applied by the layout; the style's own
-      // factor belongs to the face and must be part of the advance.
-      return stroke.measureWidth(
-        text,
-        height: height,
-        widthFactor: def.widthFactor,
-      );
+      if (text.isEmpty || height <= 0) return 0.0;
+      if (stroke.canStroke(text)) {
+        return stroke.measureWidth(
+          text,
+          height: height,
+          widthFactor: def.widthFactor,
+        );
+      }
+      // Mirror what `emitStyledText` will do: stroke what it can, measure the
+      // rest with the fallback face.
+      var width = 0.0;
+      for (final segment in stroke.segments(text)) {
+        width += segment.stroke
+            ? stroke.measureWidth(
+                segment.text,
+                height: height,
+                widthFactor: def.widthFactor,
+              )
+            : _ttfMeasure(segment.text, height) * def.widthFactor;
+      }
+      return width;
     };
+  }
+
+  /// [measureFor] for a caller that measures many runs of one style, each with
+  /// its own MTEXT `\f` override.
+  ///
+  /// The override decides the face, so measuring with the STYLE's face would
+  /// wrap a TTF run against SHX advances. Resolvers are memoized per family.
+  double Function(String text, double height, String font) measureRuns(
+    String styleName,
+  ) {
+    final byFamily = <String, double Function(String text, double height)>{};
+    return (text, height, family) => (byFamily[family] ??= measureFor(
+      styleName,
+      fontOverride: family.isEmpty ? null : family,
+    ))(text, height);
   }
 
   double _ttfMeasure(String text, double height) =>
