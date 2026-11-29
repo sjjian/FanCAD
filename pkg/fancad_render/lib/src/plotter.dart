@@ -1,12 +1,17 @@
 import 'dart:convert';
+import 'dart:io' show zlib;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:fancad_core/fancad_core.dart';
 
+import 'batch.dart';
+import 'device_space.dart';
 import 'drawing_font.dart';
 import 'palette.dart';
+import 'text_cache.dart';
+import 'text_painter.dart';
 import 'viewport.dart';
 import 'world_scene.dart';
 
@@ -41,7 +46,7 @@ class Plotter {
 
   /// Vector PDF of the active (or given) layout. Paper size is the MediaBox;
   /// viewports are pre-clipped to their paper window, matching the SVG.
-  Uint8List toPdf(
+  Future<Uint8List> toPdf(
     CadDocument document, {
     Layout? layout,
     Bounds2? window,
@@ -288,6 +293,7 @@ abstract class _PlotSink implements GeometrySink {
 }
 
 class _SvgSink implements _PlotSink {
+  final _textPainter = TextRunPainter(paragraphs: ParagraphCache());
   _SvgSink({required this.strokeWidth});
 
   @override
@@ -403,12 +409,30 @@ class _SvgSink implements _PlotSink {
   void text(TextGeometry geometry, ResolvedStyle style) {
     final origin = geometry.origin;
     final family = _vectorFamily(geometry);
+    if (geometry.height <= 0 ||
+        !geometry.height.isFinite ||
+        geometry.widthFactor <= 0)
+      return;
+    final baseline = _textPainter.modelBaseline(geometry);
+    final shear = geometry.obliqueAngle * 180 / math.pi;
+    final rotation = -geometry.rotation * 180 / math.pi;
+    final width = geometry.widthFactor;
+    final fontSize = _vectorFontSize(geometry);
+    final spacing = (geometry.tracking - 1) * fontSize;
+    final decoration = [
+      if (geometry.underline) 'underline',
+      if (geometry.overline) 'overline',
+      if (geometry.strike) 'line-through',
+    ].join(' ');
     _body.writeln(
-      '<text x="${origin.x}" y="${-origin.y}" fill="${_css(style)}" '
-      'font-size="${_vectorFontSize(geometry)}" '
-      'font-family="${_escape(family)}" '
-      'transform="rotate(${geometry.rotation * 180 / 3.141592653589793} '
-      '${origin.x} ${-origin.y})">'
+      '<text fill="${_css(style)}" xml:space="preserve" '
+      'font-size="$fontSize" '
+      'font-family="${_escape(family)}, ${_escape(_vectorFonts.cjkFamily)}" '
+      'letter-spacing="$spacing" '
+      '${decoration.isEmpty ? '' : 'text-decoration="$decoration" '}'
+      'transform="translate(${origin.x} ${-origin.y}) rotate($rotation) '
+      'scale(${geometry.backwards ? -1 : 1} ${geometry.upsideDown ? -1 : 1}) '
+      'translate(${baseline.x} ${baseline.y}) skewX($shear) scale($width 1)">'
       '${_escape(geometry.text)}</text>',
     );
   }
@@ -516,7 +540,7 @@ class _SvgSink implements _PlotSink {
       .replaceAll('"', '&quot;');
 }
 
-/// Minimal PDF 1.4: one page, Helvetica, stroked and filled paths.
+/// Minimal PDF 1.4: one page, stroked and filled paths, and shaped text masks.
 class _PdfSink implements _PlotSink {
   _PdfSink({required this.strokeWidth});
 
@@ -534,6 +558,8 @@ class _PdfSink implements _PlotSink {
   double? sheetHeight;
   final double strokeWidth;
   final StringBuffer _ops = StringBuffer();
+  final _textPainter = TextRunPainter(paragraphs: ParagraphCache());
+  final _textRuns = <({Bounds2 bounds, TextGeometry geometry, int rgb})>[];
   int _clipDepth = 0;
 
   @override
@@ -630,23 +656,22 @@ class _PdfSink implements _PlotSink {
 
   @override
   void text(TextGeometry geometry, ResolvedStyle style) {
-    final origin = geometry.origin;
-    final rgb = _plotRgb(style);
-    _ops.writeln('BT');
-    _ops.writeln('/F1 ${_pdfNum(_vectorFontSize(geometry))} Tf');
-    _ops.writeln('${rgb[0]} ${rgb[1]} ${rgb[2]} rg');
-    if (geometry.rotation.abs() < 1e-12) {
-      _ops.writeln('1 0 0 1 ${_pdfNum(origin.x)} ${_pdfNum(origin.y)} Tm');
-    } else {
-      final c = math.cos(geometry.rotation);
-      final s = math.sin(geometry.rotation);
-      _ops.writeln(
-        '${_pdfNum(c)} ${_pdfNum(s)} ${_pdfNum(-s)} ${_pdfNum(c)} '
-        '${_pdfNum(origin.x)} ${_pdfNum(origin.y)} Tm',
-      );
-    }
-    _ops.writeln('(${_pdfEscape(geometry.text)}) Tj');
-    _ops.writeln('ET');
+    final measured = _textPainter.modelBounds(geometry);
+    if (measured.isEmpty || !measured.diagonal.isFinite) return;
+    final bounds = measured.inflated(geometry.height * 0.25);
+    _textRuns.add((bounds: bounds, geometry: geometry, rgb: _plotColor(style)));
+    final unicode = geometry.text.codeUnits
+        .map((unit) => unit.toRadixString(16).padLeft(4, '0'))
+        .join();
+    _ops.writeln('/Span << /ActualText <FEFF$unicode> >> BDC');
+    _ops.writeln('q');
+    _ops.writeln(
+      '${_pdfNum(bounds.width)} 0 0 ${_pdfNum(bounds.height)} '
+      '${_pdfNum(bounds.minX)} ${_pdfNum(bounds.minY)} cm',
+    );
+    _ops.writeln('/Text${_textRuns.length} Do');
+    _ops.writeln('Q');
+    _ops.writeln('EMC');
   }
 
   @override
@@ -689,7 +714,7 @@ class _PdfSink implements _PlotSink {
     _ops.writeln('${rgb[0]} ${rgb[1]} ${rgb[2]} rg');
   }
 
-  Uint8List finish(Bounds2 box) {
+  Future<Uint8List> finish(Bounds2 box) async {
     while (_clipDepth > 0) {
       endClip();
     }
@@ -727,10 +752,59 @@ class _PdfSink implements _PlotSink {
       ..writeln('1 0 0 1 ${_pdfNum(-box.minX)} ${_pdfNum(-box.minY)} cm')
       ..write(_ops)
       ..writeln('Q');
+    final images = <_PdfTextImage>[];
+    for (final (:bounds, :geometry, :rgb) in _textRuns) {
+      final outputScale = useSheet ? plotScale : 1.0;
+      final resolution = math.min(
+        4096 / math.max(bounds.width, bounds.height),
+        math.max(64 / geometry.height, 300 / 25.4 * outputScale),
+      );
+      final imageWidth = math.max(1, (bounds.width * resolution).ceil());
+      final imageHeight = math.max(1, (bounds.height * resolution).ceil());
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      final horizontalScale = imageWidth / bounds.width;
+      final verticalScale = imageHeight / bounds.height;
+      canvas.scale(1, verticalScale / horizontalScale);
+      final item = TextItem.project(
+        geometry,
+        PixelSpace(
+          scale: horizontalScale,
+          originX: -bounds.minX * horizontalScale,
+          originY: bounds.maxY * horizontalScale,
+          dpr: 1,
+        ),
+        color: const ui.Color(0xFFFFFFFF),
+        fontFamily: _vectorFamily(geometry),
+      );
+      _textPainter.paint(canvas, item, 1, exactText: true);
+      final picture = recorder.endRecording();
+      try {
+        final image = await picture.toImage(imageWidth, imageHeight);
+        try {
+          final pixels = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          if (pixels == null) throw StateError('Could not encode PDF text.');
+          final mask = Uint8List(imageWidth * imageHeight);
+          for (var index = 0; index < mask.length; index++) {
+            mask[index] = pixels.getUint8(index * 4 + 3);
+          }
+          images.add(
+            _PdfTextImage(imageWidth, imageHeight, rgb, zlib.encode(mask)),
+          );
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        picture.dispose();
+      }
+    }
     return _pdfBytes(
       pageWidth: pageW * mmToPt,
       pageHeight: pageH * mmToPt,
       content: content.toString(),
+      images: images,
     );
   }
 }
@@ -748,7 +822,7 @@ class _PdfSink implements _PlotSink {
   };
 }
 
-List<String> _plotRgb(ResolvedStyle style) {
+int _plotColor(ResolvedStyle style) {
   const aci = [
     0x000000,
     0xFF0000,
@@ -762,9 +836,13 @@ List<String> _plotRgb(ResolvedStyle style) {
     0xC0C0C0,
   ];
   final color = style.color;
-  final rgb = color.kind == ColorKind.trueColor
+  return color.kind == ColorKind.trueColor
       ? color.value
       : aci[color.value.clamp(0, aci.length - 1)];
+}
+
+List<String> _plotRgb(ResolvedStyle style) {
+  final rgb = _plotColor(style);
   return [
     _pdfNum(((rgb >> 16) & 0xFF) / 255),
     _pdfNum(((rgb >> 8) & 0xFF) / 255),
@@ -783,18 +861,13 @@ String _pdfNum(double value) {
   return text;
 }
 
-String _pdfEscape(String text) {
-  final buffer = StringBuffer();
-  for (final unit in text.codeUnits) {
-    if (unit == 0x5C || unit == 0x28 || unit == 0x29) {
-      buffer.write('\\${String.fromCharCode(unit)}');
-    } else if (unit >= 32 && unit <= 126) {
-      buffer.writeCharCode(unit);
-    } else {
-      buffer.write('?');
-    }
-  }
-  return buffer.toString();
+class _PdfTextImage {
+  const _PdfTextImage(this.width, this.height, this.rgb, this.mask);
+
+  final int width;
+  final int height;
+  final int rgb;
+  final List<int> mask;
 }
 
 /// Face the live canvas would use for [geometry].
@@ -803,11 +876,8 @@ String _pdfEscape(String text) {
 /// so they resolve the same fallback the painter does.
 const _vectorFonts = DrawingFontMap();
 
-String _vectorFamily(TextGeometry geometry) => _vectorFonts.resolve(
-  styleFont: geometry.fontFamily,
-  bigFont: geometry.bigFontFamily,
-  text: geometry.text,
-);
+String _vectorFamily(TextGeometry geometry) =>
+    _vectorFonts.resolve(styleFont: geometry.fontFamily, text: geometry.text);
 
 /// Em size that draws [geometry] at its CAD cap height.
 ///
@@ -823,6 +893,7 @@ Uint8List _pdfBytes({
   required double pageWidth,
   required double pageHeight,
   required String content,
+  required List<_PdfTextImage> images,
 }) {
   final chunks = <List<int>>[];
   var cursor = 0;
@@ -839,6 +910,14 @@ Uint8List _pdfBytes({
     write('$id 0 obj\n$body\nendobj\n');
   }
 
+  void stream(int id, String attributes, List<int> bytes) {
+    offsets.add(cursor);
+    write('$id 0 obj\n<< $attributes /Length ${bytes.length} >>\nstream\n');
+    chunks.add(bytes);
+    cursor += bytes.length;
+    write('\nendstream\nendobj\n');
+  }
+
   write('%PDF-1.4\n');
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
@@ -847,24 +926,43 @@ Uint8List _pdfBytes({
     '<< /Type /Page /Parent 2 0 R '
     '/MediaBox [0 0 ${_pdfNum(pageWidth)} ${_pdfNum(pageHeight)}] '
     '/Contents 4 0 R '
-    '/Resources << /Font << /F1 5 0 R >> >> >>',
+    '/Resources << /XObject << ${[for (var index = 0; index < images.length; index++) '/Text${index + 1} ${5 + index * 2} 0 R'].join(' ')} >> >> >>',
   );
 
-  final stream = utf8.encode(content);
-  offsets.add(cursor);
-  write('4 0 obj\n<< /Length ${stream.length} >>\nstream\n');
-  chunks.add(stream);
-  cursor += stream.length;
-  write('\nendstream\nendobj\n');
-  obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  stream(4, '', utf8.encode(content));
+  for (final (index, image) in images.indexed) {
+    final id = 5 + index * 2;
+    final info =
+        '/Type /XObject /Subtype /Image /Width ${image.width} '
+        '/Height ${image.height} /Filter /FlateDecode';
+    final color = zlib.encode(Uint8List(image.width * image.height));
+    final rgb = [image.rgb >> 16, image.rgb >> 8, image.rgb]
+        .map(
+          (component) => (component & 0xFF).toRadixString(16).padLeft(2, '0'),
+        )
+        .join();
+    stream(
+      id,
+      '$info /ColorSpace [/Indexed /DeviceRGB 0 <$rgb>] '
+      '/BitsPerComponent 8 /SMask ${id + 1} 0 R',
+      color,
+    );
+    stream(
+      id + 1,
+      '$info /ColorSpace /DeviceGray /BitsPerComponent 8',
+      image.mask,
+    );
+  }
 
   final xrefAt = cursor;
-  write('xref\n0 6\n');
+  write('xref\n0 ${offsets.length}\n');
   write('0000000000 65535 f \n');
-  for (var i = 1; i <= 5; i++) {
+  for (var i = 1; i < offsets.length; i++) {
     write('${offsets[i].toString().padLeft(10, '0')} 00000 n \n');
   }
-  write('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n$xrefAt\n%%EOF\n');
+  write(
+    'trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n$xrefAt\n%%EOF\n',
+  );
 
   final out = BytesBuilder(copy: false);
   for (final chunk in chunks) {

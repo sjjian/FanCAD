@@ -274,24 +274,29 @@ void main() {
       expect(svg, contains('Hi&lt;x&gt;'));
       expect(svg, contains('fill-rule="evenodd"'));
       expect(svg, contains('#336699'));
-      expect(svg, contains('rotate(90'));
+      expect(svg, contains('rotate(-90'));
       // Labels go out after the geometry, the same order the painter uses for
       // its atlas batch.
       expect(svg.indexOf('<text'), greaterThan(svg.lastIndexOf('<path')));
     },
   );
 
-  test('model-space PDF paints the same ink including a rotated text run', () {
-    final pdf = String.fromCharCodes(const Plotter().toPdf(modelWithInk()));
-    expect(pdf, startsWith('%PDF-'));
-    expect(pdf, contains('BT'));
-    expect(pdf, contains('Tj'));
-    expect(pdf, contains('f*'));
-    expect(pdf, contains(' re'));
-    expect(pdf, contains('Tm'));
-  });
+  test(
+    'model-space PDF paints the same ink including a rotated text run',
+    () async {
+      final pdf = String.fromCharCodes(
+        await const Plotter().toPdf(modelWithInk()),
+      );
+      expect(pdf, startsWith('%PDF-'));
+      expect(pdf, contains('/Text1 Do'));
+      expect(pdf, contains('/SMask'));
+      expect(pdf, contains('f*'));
+      expect(pdf, contains(' re'));
+      expect(pdf, contains('/ActualText'));
+    },
+  );
 
-  test('a live viewport frames the paper window', () {
+  test('a live viewport frames the paper window', () async {
     final document = modelWithInk();
     document.addLayout(
       const Layout(
@@ -328,7 +333,7 @@ void main() {
     );
 
     final pdf = String.fromCharCodes(
-      const Plotter().toPdf(document, layout: layout),
+      await const Plotter().toPdf(document, layout: layout),
     );
     expect(pdf, startsWith('%PDF-'));
     expect(pdf, contains('W n'));
@@ -399,13 +404,13 @@ void main() {
     expect(svg, isNot(contains('NaN')));
   });
 
-  test('an empty drawing still produces a well-formed PDF sheet', () {
-    final pdf = const Plotter().toPdf(CadDocument());
+  test('an empty drawing still produces a well-formed PDF sheet', () async {
+    final pdf = await const Plotter().toPdf(CadDocument());
     expect(pdf, isNotEmpty);
     expect(String.fromCharCodes(pdf.take(5)), '%PDF-');
   });
 
-  test('a plot of a line is a well-formed PDF', () {
+  test('a plot of a line is a well-formed PDF', () async {
     final document = CadDocument();
     final session = DocumentSession(id: 't', document: document);
     session.edit('line', (transaction) {
@@ -413,7 +418,7 @@ void main() {
         LineEntity(id: 0, start: const Vec2.zero(), end: const Vec2(10, 5)),
       );
     });
-    final pdf = const Plotter().toPdf(document);
+    final pdf = await const Plotter().toPdf(document);
     final text = utf8.decode(pdf, allowMalformed: true);
     expect(pdf[0], 0x25); // %
     expect(text, startsWith('%PDF'));
@@ -423,7 +428,7 @@ void main() {
     expect(text, contains('/MediaBox'));
   });
 
-  test('a paper layout plot uses the sheet as the PDF page', () {
+  test('a paper layout plot uses the sheet as the PDF page', () async {
     final document = CadDocument();
     document.addLayout(
       const Layout(
@@ -447,7 +452,7 @@ void main() {
     );
 
     final text = utf8.decode(
-      const Plotter().toPdf(document),
+      await const Plotter().toPdf(document),
       allowMalformed: true,
     );
     // 420 mm × 297 mm in points (72/25.4).
@@ -456,7 +461,7 @@ void main() {
     expect(text, contains('\nS\n'));
   });
 
-  test('a 90 degree plot swaps the PDF page', () {
+  test('a 90 degree plot swaps the PDF page', () async {
     final document = CadDocument();
     document.addLayout(
       const Layout(
@@ -471,7 +476,7 @@ void main() {
     document.setActiveLayout('A3');
 
     final text = utf8.decode(
-      const Plotter().toPdf(document),
+      await const Plotter().toPdf(document),
       allowMalformed: true,
     );
     expect(text, contains('841.88'));
@@ -583,7 +588,7 @@ void main() {
     );
   });
 
-  test('a plot reuses one clip group for labels that share a window', () {
+  test('a plot reuses one clip group for labels that share a window', () async {
     final document = CadDocument();
     document.addLayout(
       const Layout(
@@ -617,7 +622,7 @@ void main() {
     expect('<clipPath'.allMatches(svg).length, 1);
     expect('clip-path='.allMatches(svg).length, 1);
 
-    final pdf = String.fromCharCodes(const Plotter().toPdf(document));
+    final pdf = String.fromCharCodes(await const Plotter().toPdf(document));
     expect('W n'.allMatches(pdf).length, 1);
   });
 

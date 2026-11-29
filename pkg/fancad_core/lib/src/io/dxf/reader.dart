@@ -35,7 +35,7 @@ class DxfReader {
   ///
   /// R2007+ DXF is UTF-8 by specification. Older files are encoded with
   /// `$DWGCODEPAGE`; a file that declares neither is probed as UTF-8, then
-  /// GBK, then Latin-1.
+  /// Latin-1.
   static String _decodeFile(Uint8List bytes) {
     if (bytes.length >= 3 &&
         bytes[0] == 0xef &&
@@ -53,23 +53,15 @@ class DxfReader {
     }
     final codePage = _headerValue(bytes, r'$DWGCODEPAGE');
     if (codePage != null) {
-      return decodeTextCodepage(bytes, _codepageOf(codePage));
+      return decodeNamedTextCodepage(bytes, codePage);
     }
-    return decodeTextCodepageAuto(bytes);
+    return decodeTextCodepage(bytes, 0);
   }
 
   static bool _isUtf8Version(String version) => switch (version.trim()) {
     'AC1021' || 'AC1024' || 'AC1027' || 'AC1032' => true,
     _ => false,
   };
-
-  static int _codepageOf(String value) {
-    final normalized = value.trim().toUpperCase().replaceAll('-', '_');
-    return switch (normalized) {
-      'ANSI_936' || 'CP936' || 'GBK' || 'GB2312' => 39,
-      _ => 0,
-    };
-  }
 
   /// Reads an ASCII header value that follows its `9/$NAME` marker.
   static String? _headerValue(Uint8List bytes, String name) {

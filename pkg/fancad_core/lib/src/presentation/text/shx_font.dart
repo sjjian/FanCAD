@@ -57,9 +57,9 @@ class ShxFont {
     this.mode = 0,
     this.fontName = '',
     Map<int, Uint8List>? lazyGlyphs,
-    List<Encoding> codePages = const [],
+    Encoding? codePage,
   }) : _lazyGlyphs = lazyGlyphs,
-       _codePages = codePages;
+       _codePage = codePage;
 
   final String header;
   final Map<int, ShxGlyph> glyphs;
@@ -73,7 +73,7 @@ class ShxFont {
   final String fontName;
 
   final Map<int, Uint8List>? _lazyGlyphs;
-  final List<Encoding> _codePages;
+  final Encoding? _codePage;
   final Map<int, int?> _runeCodes = {};
 
   bool get isEmpty => glyphs.isEmpty && (_lazyGlyphs?.isEmpty ?? true);
@@ -86,7 +86,7 @@ class ShxFont {
   bool get isShapeFile => header.toLowerCase().contains('shapes');
 
   ShxGlyph? glyph(int code) {
-    final direct = glyphs[code] ?? (isBigFont ? null : glyphs[code & 0xFF]);
+    final direct = glyphs[code];
     if (direct != null) return direct;
     final pending = _lazyGlyphs;
     if (pending == null) return null;
@@ -117,29 +117,14 @@ class ShxFont {
 
   /// The glyph for a Unicode rune.
   ///
-  /// ASCII comes straight from the table. A CJK rune is encoded with the big
-  /// font's code page (GBK or Big5) and looked up by its two-byte code.
+  /// Unicode fonts use the rune directly. Legacy Big Fonts require a known
+  /// code page for non-ASCII characters.
   ShxGlyph? glyphForRune(int rune) {
-    if (rune <= 0xFF) return glyph(rune) ?? glyph(0x3F);
-    // A few converted big fonts are keyed by Unicode directly.
-    final direct = glyph(rune);
-    if (direct != null) return direct;
-    if (_codePages.isEmpty) return null;
-    if (_runeCodes.containsKey(rune)) {
-      final cached = _runeCodes[rune];
-      return cached == null ? null : glyph(cached);
-    }
-    for (final page in _codePages) {
-      final code = _encode(page, rune);
-      if (code == null) continue;
-      final found = glyph(code);
-      if (found != null) {
-        _runeCodes[rune] = code;
-        return found;
-      }
-    }
-    _runeCodes[rune] = null;
-    return null;
+    if (_lazyGlyphs == null || rune <= 0x7F) return glyph(rune);
+    final page = _codePage;
+    if (page == null) return null;
+    final code = _runeCodes.putIfAbsent(rune, () => _encode(page, rune));
+    return code == null ? null : glyph(code);
   }
 
   static int? _encode(Encoding page, int rune) {
@@ -270,7 +255,7 @@ class ShxFont {
   /// Parses a binary SHX buffer. Unknown or truncated files produce an empty
   /// font rather than throwing: a missing font must not prevent a drawing
   /// from opening.
-  static ShxFont parse(Uint8List bytes) {
+  static ShxFont parse(Uint8List bytes, {String? fileName}) {
     if (bytes.length < 24) return ShxFont(header: '', glyphs: const {});
     final headerEnd = bytes.indexOf(0x1A);
     if (headerEnd <= 0 || headerEnd > 512) {
@@ -284,7 +269,7 @@ class ShxFont {
     }
     final lower = header.toLowerCase();
     if (lower.contains('bigfont')) {
-      return _parseBigfont(bytes, view, header, start);
+      return _parseBigfont(bytes, view, header, start, fileName);
     }
     if (lower.contains('shapes')) {
       return _parseShapes(bytes, view, header, start);
@@ -449,6 +434,7 @@ class ShxFont {
     ByteData view,
     String header,
     int start,
+    String? fileName,
   ) {
     if (start + 6 > bytes.length) {
       return ShxFont(header: header, glyphs: const {});
@@ -517,7 +503,7 @@ class ShxFont {
       mode: mode,
       fontName: fontName,
       lazyGlyphs: lazy,
-      codePages: _pagesFor(fontName),
+      codePage: _pageFor(fontName, fileName),
     );
   }
 
@@ -532,26 +518,29 @@ class ShxFont {
     }
   }
 
-  /// The code pages to try for a big font, from its declared name.
+  /// The code page of a big font, from its declared name.
   ///
   /// `chineset.shx` is the Traditional (Big5) face; `gbcbig.shx` and
-  /// `hztxt.shx` are Simplified (GBK). An unknown name tries both, but a
-  /// named face uses only its page so a code cannot hit the wrong glyph.
-  static List<Encoding> _pagesFor(String fontName) {
+  /// `hztxt.shx` are Simplified (GBK). Unknown faces have no Unicode mapping.
+  static Encoding? _pageFor(String fontName, String? fileName) {
     final lower = fontName.toLowerCase();
     if (lower.contains('big5') ||
         lower.contains('traditional') ||
         lower.contains('chineset')) {
-      return const [big5];
+      return big5;
     }
-    if (lower.contains('gb') ||
+    if (lower.contains('gbk') ||
+        lower.contains('gb2312') ||
+        lower.contains('gbcbig') ||
         lower.contains('simplified') ||
-        lower.contains('hztxt') ||
-        lower.contains('汉字') ||
-        lower.contains('漢字')) {
-      return const [gbk];
+        lower.contains('hztxt')) {
+      return gbk;
     }
-    return const [gbk, big5];
+    return switch (fileName?.toLowerCase()) {
+      'chineset.shx' => big5,
+      'gbcbig.shx' || 'hztxt.shx' => gbk,
+      _ => null,
+    };
   }
 
   /// Splits a unifont or shape record into its optional name and command bytes.
@@ -806,13 +795,12 @@ class ShxFont {
     _ShapeState state,
     bool penDown,
   ) {
-    var start = (spec >> 4) & 0x07;
+    final start = (spec >> 4) & 0x07;
     var span = spec & 0x07;
-    final ccw = (spec >> 7) & 0x01 != 0;
+    final clockwise = (spec & 0x80) != 0;
     if (span == 0) span = 8;
-    if (ccw) start = -start;
     final startAngle = start * math.pi / 4;
-    final endAngle = (span + start) * math.pi / 4;
+    final endAngle = startAngle + (clockwise ? -span : span) * math.pi / 4;
     _sampleArc(out, radius, startAngle, endAngle, state, penDown);
   }
 

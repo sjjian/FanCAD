@@ -795,7 +795,8 @@ class CadDocument extends DrawingData
     required double tolerance,
     Bounds2? clip,
     Mat3 transform = const Mat3.identity(),
-    double Function(String text, double height)? measureWidth,
+    double Function(String text, double height, String fontFamily)?
+    measureWidth,
     ShxFontTable shxFonts = const ShxFontTable(),
     double minExtent = 0,
     double pixelsPerUnit = 0,

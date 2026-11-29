@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../bit_reader.dart';
 import 'bit_writer.dart';
 import 'dwg_crc.dart';
+import 'r2000_object.dart';
 
 /// One entry in the R2000 CLASSES section.
 final class R2000ClassDef {
@@ -135,9 +136,9 @@ final class R2000ClassTable {
     for (final entry in classes) {
       data.bs(entry.number);
       data.bs(entry.proxyFlag);
-      _tv(data, entry.appName);
-      _tv(data, entry.cppName);
-      _tv(data, entry.dxfName);
+      writeTv(data, entry.appName);
+      writeTv(data, entry.cppName);
+      writeTv(data, entry.dxfName);
       data.b(entry.wasProxy);
       data.bs(entry.itemClassId);
     }
@@ -170,13 +171,5 @@ final class R2000ClassTable {
     out[at + 3] = 0;
 
     return (bytes: out, size: out.length - 4);
-  }
-
-  static void _tv(DwgBitWriter data, String value) {
-    final bytes = value.codeUnits;
-    data.bs(bytes.length);
-    for (final byte in bytes) {
-      data.rc(byte);
-    }
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -10,6 +11,8 @@ import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import '../support/workspace.dart';
 
 List<int> _u16(int value) => [value & 0xFF, (value >> 8) & 0xFF];
 
@@ -194,6 +197,70 @@ void main() {
         overrides: [settingsProvider.overrideWithValue(store)],
       );
     }
+
+    test('parallel drawing loads keep same-named SHX faces separate', () async {
+      final first = tempDir(prefix: 'fancad-shx-drawing-a');
+      final second = tempDir(prefix: 'fancad-shx-drawing-b');
+      File(p.join(first.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
+      File(
+        p.join(second.path, 'txt.shx'),
+      ).writeAsBytesSync(_fontBytes(66, 'B'));
+      final container = containerFor(first);
+      addTearDown(container.dispose);
+      final notifier = container.read(shxFontsNotifierProvider.notifier);
+      final front = p.join(first.path, 'first.dwg');
+      final back = p.join(second.path, 'second.dwg');
+      await Future.wait([
+        notifier.loadTableFor(front),
+        notifier.loadTableFor(back),
+      ]);
+      expect(notifier.tableFor(front).lookup('txt')?.glyph(65)?.name, 'A');
+      expect(notifier.tableFor(back).lookup('txt')?.glyph(66)?.name, 'B');
+      expect(notifier.tableFor(back).lookup('txt')?.glyph(65), isNull);
+    });
+
+    test('saving to another drawing folder refreshes its SHX table', () async {
+      final source = tempDir(prefix: 'fancad-shx-save-source');
+      final destination = tempDir(prefix: 'fancad-shx-save-destination');
+      final original = File(p.join(source.path, 'source.dxf'))
+        ..writeAsStringSync('0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n');
+      final savedPath = p.join(destination.path, 'saved.dxf');
+      File(
+        p.join(source.path, 'txt.shx'),
+      ).writeAsBytesSync(_fontBytes(65, 'A'));
+      File(
+        p.join(destination.path, 'txt.shx'),
+      ).writeAsBytesSync(_fontBytes(66, 'B'));
+      final host = Headless(
+        document: false,
+        settings: SettingsStore.inMemory({SettingsKeys.detectShxFonts: false}),
+      );
+      final tab = (await host.workspace.openFile(original.path))!;
+      await host.workspace.reloadShxFonts();
+      expect(
+        host.workspace.shxFontsFor(tab.session).lookup('txt')?.glyph(65),
+        isNotNull,
+      );
+      final refreshed = Completer<void>();
+      final listener = host.container.listen(shxFontsNotifierProvider, (
+        _,
+        status,
+      ) {
+        if (!status.scanning &&
+            status.drawingPath == tab.filePath &&
+            p.basename(status.drawingPath ?? '') == 'saved.dxf' &&
+            !refreshed.isCompleted) {
+          refreshed.complete();
+        }
+      });
+      addTearDown(listener.close);
+      expect(await host.workspace.saveTab(tab, savedPath), isNotNull);
+      await refreshed.future.timeout(const Duration(seconds: 5));
+      final ready = host.workspace.shxFontsFor(tab.session);
+      expect(ready.lookup('txt')?.glyph(66)?.name, 'B');
+      expect(ready.lookup('txt')?.glyph(65), isNull);
+      expect(await host.workspace.loadShxFontsFor(tab.session), same(ready));
+    });
 
     test('an unchanged search path does not bump the revision', () async {
       final root = tempDir(prefix: 'fancad-shx-reload');

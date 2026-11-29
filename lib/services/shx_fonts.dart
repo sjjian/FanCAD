@@ -154,7 +154,7 @@ class ShxFontCatalog {
     ShxFont? font;
     try {
       final bytes = File(path).readAsBytesSync();
-      final parsed = ShxFont.parse(bytes);
+      final parsed = ShxFont.parse(bytes, fileName: p.basename(path));
       font = parsed.isEmpty ? null : parsed;
     } on FileSystemException {
       font = null;
@@ -377,9 +377,51 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
   String _lastKey = '';
   int _generation = 0;
   bool _disposed = false;
-  ShxFontTable _table = const ShxFontTable();
+  final _scans =
+      <String, ({Future<ShxFontScan> pending, ShxFontScan? ready})>{};
 
-  ShxFontTable get table => _table;
+  ShxFontTable tableFor(String? drawingPath) =>
+      _scans[_drawingDirectory(drawingPath)]?.ready?.table ??
+      const ShxFontTable();
+
+  Future<ShxFontTable> loadTableFor(String? drawingPath) async =>
+      (await _scanFor(drawingPath)).table;
+
+  Future<ShxFontScan> _scanFor(String? drawingPath) async {
+    final directory = _drawingDirectory(drawingPath);
+    final cached = _scans.remove(directory);
+    final pending = cached?.pending ?? _scan(directory);
+    _scans[directory] = (pending: pending, ready: cached?.ready);
+    if (_scans.length > 32) {
+      final active = _drawingDirectory(_drawingPath);
+      _scans.remove(_scans.keys.firstWhere((key) => key != active));
+    }
+    try {
+      final scan = await pending;
+      if (identical(_scans[directory]?.pending, pending)) {
+        _scans[directory] = (pending: pending, ready: scan);
+      }
+      return scan;
+    } catch (_) {
+      if (identical(_scans[directory]?.pending, pending))
+        _scans.remove(directory);
+      rethrow;
+    }
+  }
+
+  Future<ShxFontScan> _scan(String directory) async {
+    final fonts = ref.read(appSettingsProvider).fonts.load();
+    final support = ref.read(settingsProvider).file?.parent.path;
+    final detected = fonts.detectInstalled
+        ? await ShxFontDiscovery.installed(environment: _catalog.environment)
+        : const <String>[];
+    return _catalog.scan(_roots(fonts, detected, directory, support));
+  }
+
+  static String _drawingDirectory(String? drawingPath) {
+    final absolute = _absolute(drawingPath);
+    return absolute.isEmpty ? '' : p.dirname(absolute);
+  }
 
   @override
   ShxFontsModel build() {
@@ -409,33 +451,29 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
     if (requiredMain != null) _requiredMain = [...requiredMain];
     if (requiredBig != null) _requiredBig = [...requiredBig];
 
-    final fonts = ref.read(appSettingsProvider).fonts.load();
-    final detected = fonts.detectInstalled
-        ? await ShxFontDiscovery.installed(environment: _catalog.environment)
-        : const <String>[];
-    // A provider container can be disposed while a scan is in flight; reading
-    // another provider after that throws.
-    if (_disposed) return const ShxFontsModel();
-    final roots = _roots(fonts, detected);
+    final directory = _drawingDirectory(_drawingPath);
     final key = [
-      for (final root in roots) '${root.origin.name}:${root.path}',
+      _drawingPath ?? '',
       ..._requiredMain.map((name) => 'm:$name'),
       ..._requiredBig.map((name) => 'b:$name'),
     ].join('|');
-    if (!force && key == _lastKey && state.directories.isNotEmpty) {
+    if (!force &&
+        key == _lastKey &&
+        !state.scanning &&
+        _scans[directory]?.ready != null) {
       return state;
     }
     _lastKey = key;
     final token = ++_generation;
     state = state.copyWith(scanning: true);
-    final scan = await _catalog.scan(roots);
+    if (force) _scans.clear();
+    final scan = await _scanFor(_drawingPath);
     if (_disposed) return const ShxFontsModel();
     // A newer reload wins. The losing scan must not publish its table or
     // families: two reloads overlap at startup (workspace build + open) and
     // the older one could otherwise leave the canvas on an empty table.
     if (token != _generation) return state;
     scan.table.preload([..._requiredMain, ..._requiredBig]);
-    _table = scan.table;
 
     // A file on disk is not a face the renderer can use: it may be empty,
     // truncated or too large. Preload has parsed the STYLE faces already, so
@@ -463,7 +501,12 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
   }
 
   /// The full search path, in priority order.
-  List<ShxFontDirectoryModel> _roots(FontsModel fonts, List<String> detected) {
+  List<ShxFontDirectoryModel> _roots(
+    FontsModel fonts,
+    List<String> detected,
+    String directory,
+    String? support,
+  ) {
     final roots = <ShxFontDirectoryModel>[];
     final seen = <String>{};
 
@@ -474,14 +517,12 @@ class ShxFontsNotifier extends _$ShxFontsNotifier {
       roots.add(ShxFontDirectoryModel(path: path, origin: origin));
     }
 
-    final drawing = _drawingPath?.trim() ?? '';
-    if (drawing.isNotEmpty) {
+    if (directory.isNotEmpty) {
       // A drawing's own fonts always beat a configured folder.
-      add(p.dirname(drawing), ShxFontOrigin.drawing);
-      add(p.join(p.dirname(drawing), 'fonts'), ShxFontOrigin.drawing);
+      add(directory, ShxFontOrigin.drawing);
+      add(p.join(directory, 'fonts'), ShxFontOrigin.drawing);
     }
 
-    final support = ref.read(settingsProvider).file?.parent.path;
     final imported = support == null
         ? null
         : p.join(support, 'fonts', 'imported');

@@ -484,6 +484,7 @@ class WorldSink implements GeometrySink {
     required this.reference,
     required this.palette,
     required this.fonts,
+    this.textPainter,
     this.lineTypes = const {},
     this.globalLineTypeScale = 1,
     this.simplifyPixels = 0.15,
@@ -496,6 +497,7 @@ class WorldSink implements GeometrySink {
   late final double _simplifyWorld = reference.pixelsToWorld(simplifyPixels);
   final AciPalette palette;
   final DrawingFontMap fonts;
+  final TextRunPainter? textPainter;
   final Map<String, List<double>> lineTypes;
   final double globalLineTypeScale;
   final PixelSpace pixels;
@@ -753,13 +755,11 @@ class WorldSink implements GeometrySink {
   void text(TextGeometry geometry, ResolvedStyle style) {
     if (geometry.text.isEmpty) return;
     final clip = worldClip;
-    final bounds = geometry.estimatedBounds();
-    if (clip != null && bounds.isNotEmpty && !bounds.intersects(clip)) {
-      return;
-    }
+    final bounds =
+        textPainter?.modelBounds(geometry) ?? geometry.estimatedBounds();
+    if (clip != null && bounds.isNotEmpty && !bounds.intersects(clip)) return;
     final family = fonts.resolve(
       styleFont: geometry.fontFamily,
-      bigFont: geometry.bigFontFamily,
       text: geometry.text,
     );
     texts.add(
@@ -841,6 +841,14 @@ class WorldSceneBuilder {
   /// the way the plotted picture does. Without it a wrapped note breaks its
   /// lines at a different place on screen than in an export.
   final ParagraphCache paragraphs;
+  late final _textPainter = TextRunPainter(paragraphs: paragraphs);
+  late final textMeasure = textMeasureOf(paragraphs, fonts);
+  late final picker = Picker(
+    cache: cache,
+    shxFonts: shxFonts,
+    measureWidth: textMeasure,
+    textPainter: _textPainter,
+  );
 
   final DrawingFontMap fonts;
   final ShxFontTable shxFonts;
@@ -960,6 +968,7 @@ class WorldSceneBuilder {
       reference: reference,
       palette: palette,
       fonts: fonts,
+      textPainter: _textPainter,
       lineTypes: {
         for (final lineType in document.lineTypes.values)
           if (!lineType.isSolid) lineType.name: lineType.dashArray,
@@ -973,14 +982,13 @@ class WorldSceneBuilder {
       _blockCache = useBlockCache ? BlockDisplayCache(document) : null;
     }
     final blocks = _blockCache;
-    final measureWidth = textMeasureOf(paragraphs, fonts);
     final spaces =
         Picker.spacesUnder(
               document,
               extents,
               tolerance: tolerance,
               minExtent: minExtent,
-              measureWidth: measureWidth,
+              measureWidth: textMeasure,
               shxFonts: shxFonts,
               query: buildBounds,
               pixelsPerUnit: 0,
@@ -1173,8 +1181,10 @@ class WorldSceneBuildJob {
         _entities = space.paperClip == null && _buildBounds == null
             ? document.entitiesOf(space.blockName)
             : _inDrawOrder([
-                for (final id
-                    in document.indexFor(space.blockName).search(space.query))
+                for (final id in _builder.picker.entityCandidates(
+                  document,
+                  space,
+                ))
                   ?document.entity(id),
               ], space.blockName);
         _entityIndex = 0;
@@ -1812,7 +1822,7 @@ class WorldScenePainter {
     final threshold = pixels.fromLogical(textPixels);
     void addBox(WorldTextItem item) {
       final color = item.color.withValues(alpha: 0.5);
-      var rect = _placeholderRect(item.geometry, viewport);
+      var rect = _placeholderRect(item.bounds, viewport);
       final clip = item.clip;
       if (clip != null) {
         // Boxes are drawn in logical pixels, unlike the glyph path below.
@@ -1859,28 +1869,12 @@ class WorldScenePainter {
     final watch = Stopwatch()..start();
     final sprites = <(TextItem, TextAtlasSprite?)>[];
     _textAtlas.beginFrame();
-    for (final (item, pixelHeight) in candidates) {
-      final geometry = item.geometry;
-      final text = TextItem(
-        text: geometry.text,
-        origin: pixels.offsetOf(geometry.origin),
-        pixelHeight: pixelHeight,
-        rotation: -geometry.rotation,
+    for (final (item, _) in candidates) {
+      final text = TextItem.project(
+        item.geometry,
+        pixels,
         color: item.color,
-        hAlign: geometry.hAlign.index,
-        vAlign: geometry.vAlign.index,
-        wrapWidth: geometry.rectangleWidth * pixels.scale,
-        isMultiline: geometry.isMultiline,
-        widthFactor: geometry.widthFactor,
-        obliqueAngle: geometry.obliqueAngle,
-        tracking: geometry.tracking,
         fontFamily: item.fontFamily,
-        boxAnchor: geometry.anchor == TextAnchor.box,
-        backwards: geometry.backwards,
-        upsideDown: geometry.upsideDown,
-        underline: geometry.underline,
-        overline: geometry.overline,
-        strike: geometry.strike,
         order: item.order,
       );
       final clip = item.clip;
@@ -2038,8 +2032,7 @@ class WorldScenePainter {
     canvas.restore();
   }
 
-  static ui.Rect _placeholderRect(TextGeometry geometry, CadViewport viewport) {
-    final bounds = geometry.estimatedBounds();
+  static ui.Rect _placeholderRect(Bounds2 bounds, CadViewport viewport) {
     final a = viewport.toScreen(Vec2(bounds.minX, bounds.maxY));
     final b = viewport.toScreen(Vec2(bounds.maxX, bounds.minY));
     final rect = ui.Rect.fromPoints(a, b);

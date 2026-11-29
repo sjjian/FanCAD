@@ -1,7 +1,10 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
+
+import 'device_space.dart';
 
 /// A growable `Float32List`.
 ///
@@ -229,6 +232,35 @@ class TextItem {
     this.strike = false,
     this.order = 0,
   });
+
+  factory TextItem.project(
+    TextGeometry geometry,
+    PixelSpace pixels, {
+    required ui.Color color,
+    required String fontFamily,
+    int order = 0,
+  }) => TextItem(
+    text: geometry.text,
+    origin: pixels.offsetOf(geometry.origin),
+    pixelHeight: geometry.height * pixels.scale,
+    rotation: -geometry.rotation,
+    color: color,
+    hAlign: geometry.hAlign.index,
+    vAlign: geometry.vAlign.index,
+    wrapWidth: geometry.rectangleWidth * pixels.scale,
+    isMultiline: geometry.isMultiline,
+    widthFactor: geometry.widthFactor,
+    obliqueAngle: geometry.obliqueAngle,
+    tracking: geometry.tracking,
+    fontFamily: fontFamily,
+    boxAnchor: geometry.anchor == TextAnchor.box,
+    backwards: geometry.backwards,
+    upsideDown: geometry.upsideDown,
+    underline: geometry.underline,
+    overline: geometry.overline,
+    strike: geometry.strike,
+    order: order,
+  );
 
   final String text;
   final ui.Offset origin;

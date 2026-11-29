@@ -76,11 +76,11 @@ class CanvasRenderer {
   final TessellationCache tessellation;
   final ParagraphCache paragraphs;
 
-  DrawingFontMap _fonts = const DrawingFontMap();
-  ShxFontTable _shxFonts = const ShxFontTable();
-
-  Picker? _picker;
   WorldSceneBuilder? _worldBuilder;
+  late final _unboundPicker = Picker(
+    cache: tessellation,
+    measureWidth: textMeasureOf(paragraphs, const DrawingFontMap()),
+  );
   WorldScenePainter? _worldPainter;
   bool _atlasStepScheduled = false;
   WorldScene? _worldScene;
@@ -149,13 +149,11 @@ class CanvasRenderer {
     DrawingFontMap? fonts,
     ShxFontTable shxFonts = const ShxFontTable(),
   }) {
-    _fonts = fonts ?? const DrawingFontMap();
-    _shxFonts = shxFonts;
     _worldBuilder = WorldSceneBuilder(
       palette: palette,
       cache: tessellation,
       paragraphs: paragraphs,
-      fonts: _fonts,
+      fonts: fonts ?? const DrawingFontMap(),
       shxFonts: shxFonts,
     );
     _worldPainter?.onNeedsPaint = null;
@@ -166,7 +164,6 @@ class CanvasRenderer {
     _worldVersion = -1;
     _worldEmpty = false;
     _worldJob = null;
-    _picker = null;
     // A flatten is only valid for the faces it was built with. Clearing here
     // keeps a caller that binds new fonts from replaying a note as TTF text.
     tessellation.clear();
@@ -175,11 +172,7 @@ class CanvasRenderer {
 
   /// Hit testing over the same flattened geometry the canvas drew, so what is
   /// selectable is what is on screen.
-  Picker get picker => _picker ??= Picker(
-    cache: tessellation,
-    shxFonts: _shxFonts,
-    measureWidth: textMeasure,
-  );
+  Picker get picker => _worldBuilder?.picker ?? _unboundPicker;
 
   /// Advance width for MTEXT wrapping, from the caches the drawing is built
   /// with.
@@ -187,7 +180,8 @@ class CanvasRenderer {
   /// Snapping and picking flatten the same notes the painter draws and record
   /// them in the shared tessellation cache, so they have to measure a column
   /// the same way or the cached flatten wraps it differently from the screen.
-  TextMeasure get textMeasure => textMeasureOf(paragraphs, _fonts);
+  TextMeasure get textMeasure =>
+      _worldBuilder?.textMeasure ?? _unboundPicker.measureWidth!;
 
   /// Draws [target]. Safe to call every frame: an unchanged document paints the
   /// list it already has, and a camera move only changes the matrix.

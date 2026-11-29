@@ -1,22 +1,64 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:charset/charset.dart' show Charset, shiftJis, utf16;
+import 'package:chinese_codec/chinese_codec.dart' show big5;
 import 'package:gbk_codec/gbk_codec.dart';
+
+const _dwgCodepages = <String>[
+  'UTF-8',
+  'US_ASCII',
+  'ISO8859-1',
+  'ISO8859-2',
+  'ISO8859-3',
+  'ISO8859-4',
+  'ISO8859-5',
+  'ISO8859-6',
+  'ISO8859-7',
+  'ISO8859-8',
+  'ISO8859-9',
+  'CP437',
+  'CP850',
+  'CP852',
+  'CP855',
+  'CP857',
+  'CP860',
+  'CP861',
+  'CP863',
+  'CP864',
+  'CP865',
+  'CP869',
+  'CP932',
+  'MACINTOSH',
+  'BIG5',
+  'CP949',
+  'JOHAB',
+  'CP866',
+  'ANSI_1250',
+  'ANSI_1251',
+  'ANSI_1252',
+  'GB2312',
+  'ANSI_1253',
+  'ANSI_1254',
+  'ANSI_1255',
+  'ANSI_1256',
+  'ANSI_1257',
+  'ANSI_874',
+  'ANSI_932',
+  'ANSI_936',
+  'ANSI_949',
+  'ANSI_950',
+  'ANSI_1361',
+  'UTF-16',
+  'ANSI_1258',
+];
 
 /// Decodes a DWG/DXF byte string using the drawing's codepage.
 ///
-/// DWG stores the codepage as an integer: 39 is ANSI_936 (GBK), 30 is
-/// ANSI_1252. Every other value falls back to UTF-8 when the bytes validate
-/// and Latin-1 otherwise, which preserves the previous DWG behaviour.
+/// DWG stores a numeric identifier into the legacy codepage table.
 String decodeTextCodepage(Uint8List raw, int codepage) {
-  if (codepage == 39) {
-    // The file header names ANSI_936, so every TV string is GBK, including
-    // Greek and punctuation that are not in the CJK blocks.
-    try {
-      return gbk_bytes.decode(raw);
-    } on FormatException {
-      return latin1.decode(raw);
-    }
+  if (codepage > 0 && codepage < _dwgCodepages.length) {
+    return decodeNamedTextCodepage(raw, _dwgCodepages[codepage]);
   }
   try {
     return utf8.decode(raw);
@@ -26,30 +68,34 @@ String decodeTextCodepage(Uint8List raw, int codepage) {
   return latin1.decode(raw);
 }
 
-/// Decodes a drawing byte string when no codepage was declared.
-///
-/// UTF-8 wins when valid. Otherwise GBK is used only when it actually yields
-/// CJK characters, so a Latin-1 drawing with a few high bytes is not turned
-/// into mojibake. Everything else falls back to Latin-1.
-String decodeTextCodepageAuto(Uint8List raw) {
-  try {
-    return utf8.decode(raw);
-  } on FormatException {
-    // Try the ANSI_936 case next.
+String decodeNamedTextCodepage(Uint8List raw, String name) {
+  final key = name.trim().toUpperCase().replaceAll('-', '_');
+  if (const {'ANSI_936', 'CP936', 'GBK', 'GB2312'}.contains(key)) {
+    try {
+      return gbk_bytes.decode(raw);
+    } on FormatException {
+      return utf8.decode(raw, allowMalformed: true);
+    }
   }
+  final encoding = switch (key) {
+    'UTF8' || 'UTF_8' => utf8,
+    'UTF16' || 'UTF_16' => utf16,
+    'ASCII' || 'US_ASCII' => ascii,
+    'LATIN1' || 'ISO8859_1' || 'ISO_8859_1' => latin1,
+    'BIG5' || 'CP950' || 'ANSI_950' => big5,
+    'CP932' || 'ANSI_932' || 'SHIFT_JIS' => shiftJis,
+    _ => Charset.getByName(
+      key
+          .toLowerCase()
+          .replaceFirst('ansi_', 'windows-')
+          .replaceFirst('iso8859_', 'iso-8859-')
+          .replaceFirst('iso_8859_', 'iso-8859-'),
+    ),
+  };
+  if (encoding == null) return decodeTextCodepage(raw, 0);
   try {
-    final text = gbk_bytes.decode(raw);
-    if (text.runes.any(_isCjk)) return text;
+    return encoding.decode(raw);
   } on FormatException {
-    // Not GBK either; Latin-1 always decodes.
+    return utf8.decode(raw, allowMalformed: true);
   }
-  return latin1.decode(raw);
 }
-
-bool _isCjk(int rune) =>
-    (rune >= 0x2E80 && rune <= 0x9FFF) ||
-    (rune >= 0xAC00 && rune <= 0xD7AF) ||
-    (rune >= 0xF900 && rune <= 0xFAFF) ||
-    (rune >= 0xFE30 && rune <= 0xFE4F) ||
-    (rune >= 0xFF00 && rune <= 0xFFEF) ||
-    (rune >= 0x20000 && rune <= 0x2FA1F);

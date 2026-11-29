@@ -112,7 +112,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     });
     // File-backed settings only: an in-memory store must not walk the disk.
     if (ref.read(settingsProvider).file != null) {
-      unawaited(reloadShxFonts());
+      unawaited(Future<void>.microtask(reloadShxFonts));
     }
     return WorkspaceModel(
       snapEnabled: snapEngine.enabled,
@@ -476,7 +476,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     tab.viewport.zoomToExtents(engine.session.document);
     _rememberRecent(stored);
     _syncRecent();
-    unawaited(reloadShxFonts(drawingPath: stored));
+    if (identical(tab, active)) unawaited(reloadShxFonts());
     commandLine.writeSuccess(
       'Opened ${result.entityCount} entities in '
       '${result.totalTime.inMilliseconds} ms.',
@@ -552,6 +552,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   }
 
   Future<String?> saveTab(DocumentTab tab, [String? path]) async {
+    final previousPath = tab.filePath;
     final target = (path ?? tab.filePath)?.trim();
     if (target == null || target.isEmpty) {
       notify('There is no path to save to.', isError: true);
@@ -566,6 +567,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         notify(outcome.reason);
       }
       _syncRecent();
+      if (previousPath != tab.filePath && identical(tab, active)) {
+        unawaited(reloadShxFonts());
+      }
       return written;
     } catch (error) {
       notify('Could not save $target: $error', isError: true);
@@ -1656,8 +1660,14 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   }
 
   @override
-  ShxFontTable get shxFonts =>
-      ref.read(shxFontsNotifierProvider.notifier).table;
+  ShxFontTable shxFontsFor(DocumentSession session) => ref
+      .read(shxFontsNotifierProvider.notifier)
+      .tableFor(_hosts[session.id]?.filePath);
+
+  @override
+  Future<ShxFontTable> loadShxFontsFor(DocumentSession session) => ref
+      .read(shxFontsNotifierProvider.notifier)
+      .loadTableFor(_hosts[session.id]?.filePath);
 
   /// Rescans SHX folders for the drawing that is active now.
   ///
@@ -1666,7 +1676,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// STYLE table references, then drops the text caches of every open tab.
   ///
   /// Not called from the constructor: headless tests must not walk the disk.
-  Future<void> reloadShxFonts({String? drawingPath}) async {
+  Future<void> reloadShxFonts() async {
     if (_disposed) return;
     final tab = _hosts.isEmpty ? null : active;
     final required = _requiredShxFamilies(tab);
@@ -1674,7 +1684,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     final status = await ref
         .read(shxFontsNotifierProvider.notifier)
         .reload(
-          drawingPath: drawingPath ?? tab?.filePath ?? '',
+          drawingPath: tab?.filePath ?? '',
           requiredMain: required.main,
           requiredBig: required.big,
         );
@@ -1700,11 +1710,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (document == null) return (main: main, big: big);
     for (final style in document.textStyles.values) {
       final family = style.fontFamily.trim();
-      if (family.isEmpty) continue;
-      if (!style.isShxFont && !family.toLowerCase().endsWith('.shx')) {
-        continue;
-      }
-      _addFamily(main, family);
+      if (style.isShxFont) _addFamily(main, family);
       final bigFont = style.bigFontFamily.trim();
       if (bigFont.isNotEmpty) _addFamily(big, bigFont);
     }

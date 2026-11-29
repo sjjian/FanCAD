@@ -1,8 +1,8 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'bit_writer.dart';
 import 'dwg_crc.dart';
+import 'r2000_object.dart';
 
 /// Re-encodes the R2000 header section from field values.
 ///
@@ -69,7 +69,7 @@ void _writeVariables(DwgBitWriter w, Map<String, Object?> v) {
 
   void bl(String name) => w.bl(i(name));
   void bd(String name) => w.bd(d(name));
-  void tv(String name) => _tv(w, s(name));
+  void tv(String name) => writeTv(w, s(name));
   void handle(String name) {
     final raw = v[name];
     if (raw is List && raw.length >= 2) {
@@ -384,15 +384,6 @@ void _writeVariables(DwgBitWriter w, Map<String, Object?> v) {
     'unknown_57',
   ]) {
     bs(name);
-  }
-}
-
-void _tv(DwgBitWriter writer, String value) {
-  final wide = value.codeUnits.any((unit) => unit > 0xff);
-  final bytes = wide ? utf8.encode(value) : Uint8List.fromList(value.codeUnits);
-  writer.bs(bytes.length);
-  for (final byte in bytes) {
-    writer.rc(byte);
   }
 }
 

@@ -338,7 +338,7 @@ Future<CommandResult> _readPngResult(CommandContext context) async {
   final png = await readPlotPng(
     document: context.document,
     layout: layout,
-    shxFonts: context.services.shxFonts,
+    shxFonts: await context.services.loadShxFontsFor(context.session),
     window: window.$2,
     layers: exportLayerFilter(context.args),
     canvas: argb == null ? null : Color(argb),
@@ -377,6 +377,7 @@ Future<CommandResult> writePlot(
   required String format,
 }) async {
   final document = context.document;
+  final shxFonts = await context.services.loadShxFontsFor(context.session);
   switch (format) {
     case 'svg':
       final svg = const Plotter().toSvg(
@@ -384,7 +385,7 @@ Future<CommandResult> writePlot(
         layout: layout,
         window: window,
         layers: layers,
-        shxFonts: context.services.shxFonts,
+        shxFonts: shxFonts,
       );
       await File(path).writeAsString(svg);
       return CommandResult.ok(
@@ -392,12 +393,12 @@ Future<CommandResult> writePlot(
         data: {'path': path, 'bytes': svg.length, 'layout': layout.name},
       );
     case 'pdf':
-      final pdf = const Plotter().toPdf(
+      final pdf = await const Plotter().toPdf(
         document,
         layout: layout,
         window: window,
         layers: layers,
-        shxFonts: context.services.shxFonts,
+        shxFonts: shxFonts,
       );
       await File(path).writeAsBytes(pdf);
       return CommandResult.ok(
@@ -409,7 +410,7 @@ Future<CommandResult> writePlot(
       final png = await readPlotPng(
         document: document,
         layout: layout,
-        shxFonts: context.services.shxFonts,
+        shxFonts: shxFonts,
         window: window,
         layers: layers,
       );

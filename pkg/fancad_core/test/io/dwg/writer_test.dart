@@ -64,9 +64,9 @@ void main() {
       expect(text.text, 'Hello');
     });
 
-    test('writes CJK text as UTF-8 in DVW strings', () {
+    test('round-trips Unicode text through R2000 text escapes', () {
       final bytes = const R2000Appender().appendItems([
-        R2000WriteItem.text(0, 0, 2.5, 0, '开槽 工艺'),
+        R2000WriteItem.text(0, 0, 2.5, 0, '开槽 工艺 € 𠮷'),
         R2000WriteItem.mleader([
           [0.0, 0.0, 5.0, 5.0],
         ], r'{\F宋体|c134;注释}'),
@@ -74,7 +74,7 @@ void main() {
       final drawing = DwgReader.readBytes(bytes);
       expect(
         drawing.entities.firstWhere((e) => e.typeName == 'TEXT').text,
-        '开槽 工艺',
+        '开槽 工艺 € 𠮷',
       );
       expect(
         drawing.entities.firstWhere((e) => e.typeName == 'MULTILEADER').text,

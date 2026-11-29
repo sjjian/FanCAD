@@ -5,6 +5,7 @@ import 'package:fancad_core/fancad_core.dart';
 
 import 'tessellation_cache.dart';
 import 'text_cache.dart';
+import 'text_painter.dart';
 import 'viewport.dart';
 
 /// One entity found under the cursor.
@@ -62,7 +63,8 @@ class Picker {
     this.cache,
     this.shxFonts = const ShxFontTable(),
     this.measureWidth,
-  });
+    TextRunPainter? textPainter,
+  }) : _painter = textPainter;
 
   /// The aperture, in pixels. Six is roughly what AutoCAD uses and what a
   /// mouse can be aimed at reliably.
@@ -79,21 +81,21 @@ class Picker {
   /// measures with. A wrapped column breaks its lines where the painter drew
   /// them, so a click lands on the line it looks like it is on.
   final TextMeasure? measureWidth;
+  final TextRunPainter? _painter;
+  static final _defaultTextPainter = TextRunPainter(
+    paragraphs: ParagraphCache(),
+  );
+  TextRunPainter get _textPainter => _painter ?? _defaultTextPainter;
 
   static final _textIndexes =
       Expando<Expando<({int version, Map<String, SpatialIndex> blocks})>>();
 
-  Iterable<int> _pointCandidates(
+  Iterable<int> entityCandidates(
     CadDocument document,
     LayoutSpace space,
   ) sync* {
     final drawingIndex = document.indexFor(space.blockName);
     final ids = drawingIndex.search(space.query);
-    if (shxFonts.isEmpty) {
-      yield* ids;
-      return;
-    }
-
     final byPicker = _textIndexes[document] ??=
         Expando<({int version, Map<String, SpatialIndex> blocks})>();
     var cached = byPicker[this];
@@ -123,11 +125,11 @@ class Picker {
       if (entity is! TextEntity && entity is! MTextEntity) continue;
       final sink = PolylineSink();
       entity.emit(context, sink);
-      final strokes = _textBoxOf(entity, sink);
-      if (strokes.isEmpty) continue;
+      final textBounds = _textBoxOf(entity, sink);
+      if (textBounds.isEmpty) continue;
       final indexed = drawingIndex.boundsOf(entity.id);
-      if (indexed == null || !indexed.containsBox(strokes)) {
-        entries[entity.id] = strokes;
+      if (indexed == null || !indexed.containsBox(textBounds)) {
+        entries[entity.id] = textBounds;
       }
     }
     return SpatialIndex()..bulkLoad(entries);
@@ -171,7 +173,7 @@ class Picker {
       measureWidth: measureWidth,
       shxFonts: shxFonts,
     )) {
-      for (final id in _pointCandidates(document, space)) {
+      for (final id in entityCandidates(document, space)) {
         final entity = document.entity(id);
         if (entity == null) continue;
         if (!_isSelectable(document, entity)) continue;
@@ -235,32 +237,34 @@ class Picker {
       measureWidth: measureWidth,
       shxFonts: shxFonts,
     )) {
-      for (final id in document.indexFor(space.blockName).search(space.query)) {
-        if (!seen.add(id)) continue;
+      for (final id in entityCandidates(document, space)) {
+        if (seen.contains(id)) continue;
         final entity = document.entity(id);
         if (entity == null) continue;
         if (!_isSelectable(document, entity)) continue;
         if (space.hidesLayer(entity.props.layer)) continue;
         if (filter != null && !filter(entity)) continue;
 
-        final bounds = document.boundsOfEntity(entity);
+        final isText = entity is TextEntity || entity is MTextEntity;
+        final sink = PolylineSink();
+        if (isText) _emitEntity(entity, space.context, sink);
+        final bounds = isText
+            ? _textBoxOf(entity, sink)
+            : document.boundsOfEntity(entity);
         if (bounds.isEmpty) continue;
-        final paperBounds = space.context.transform.isIdentity
+        final paperBounds = isText || space.context.transform.isIdentity
             ? bounds
             : bounds.transformed(space.context.transform);
         if (!crossing) {
           // Enclosing selection can be decided from the bounding box alone.
-          if (window.containsBox(paperBounds)) result.add(id);
+          if (window.containsBox(paperBounds) && seen.add(id)) result.add(id);
           continue;
         }
         if (!window.intersects(paperBounds)) continue;
         // A bounding box overlap is not a real crossing: the window may sit in
         // the empty middle of a large circle. Check the geometry.
-        final sink = PolylineSink();
-        _emitEntity(entity, space.context, sink);
-        final textBox = _textBoxOf(entity, sink);
-        if (_crosses(sink, window) ||
-            (textBox.isNotEmpty && textBox.intersects(window))) {
+        if (!isText) _emitEntity(entity, space.context, sink);
+        if ((isText || _crosses(sink, window)) && seen.add(id)) {
           result.add(id);
         }
       }
@@ -306,7 +310,7 @@ class Picker {
     Bounds2 paperBox, {
     required double tolerance,
     double minExtent = 0,
-    double Function(String text, double height)? measureWidth,
+    TextMeasure? measureWidth,
     ShxFontTable shxFonts = const ShxFontTable(),
     double pixelsPerUnit = 0,
     Bounds2? query,
@@ -379,7 +383,7 @@ class Picker {
   /// hovering the gap between two letters, or between two lines, found
   /// nothing while the same note on the TTF path was picked by its box. The
   /// union of the emitted strokes is the box the reader sees.
-  static Bounds2 _textBoxOf(CadEntity entity, PolylineSink sink) {
+  Bounds2 _textBoxOf(CadEntity entity, PolylineSink sink) {
     if (entity is! TextEntity && entity is! MTextEntity) {
       return const Bounds2.empty();
     }
@@ -388,14 +392,13 @@ class Picker {
       if (xy.length < 2) continue;
       box = box.union(Bounds2.fromXY(xy));
     }
+    for (final text in sink.texts) {
+      box = box.union(_textPainter.modelBounds(text));
+    }
     return box;
   }
 
-  static PolylineHit? _insideText(
-    CadEntity entity,
-    PolylineSink sink,
-    Vec2 world,
-  ) {
+  PolylineHit? _insideText(CadEntity entity, PolylineSink sink, Vec2 world) {
     final box = _textBoxOf(entity, sink);
     if (box.isEmpty || !box.containsPoint(world.x, world.y)) return null;
     return PolylineHit(world, 0, 0);
@@ -433,12 +436,6 @@ class Picker {
         return PolylineHit(target, 0, 0);
       }
     }
-    for (final text in sink.texts) {
-      if (text.estimatedBounds().containsPoint(target.x, target.y)) {
-        return PolylineHit(target, 0, 0);
-      }
-    }
-
     var best = radius;
     PolylineHit? bestHit;
     for (var i = 0; i < sink.polylines.length; i++) {
@@ -459,10 +456,15 @@ class Picker {
         bestHit = PolylineHit(point, 0, distance);
       }
     }
+    for (final text in sink.texts) {
+      if (_textPainter.modelBounds(text).containsPoint(target.x, target.y)) {
+        return PolylineHit(target, 0, 0);
+      }
+    }
     return bestHit;
   }
 
-  static bool _crosses(PolylineSink sink, Bounds2 window) {
+  bool _crosses(PolylineSink sink, Bounds2 window) {
     for (var i = 0; i < sink.polylines.length; i++) {
       if (Intersect.polylineCrossesRect(
         sink.polylines[i],
@@ -482,7 +484,7 @@ class Picker {
       if (Intersect.polygonContains(fill, window.center)) return true;
     }
     for (final text in sink.texts) {
-      if (text.estimatedBounds().intersects(window)) return true;
+      if (_textPainter.modelBounds(text).intersects(window)) return true;
     }
     return false;
   }
@@ -500,6 +502,8 @@ class Picker {
     Bounds2? visible,
     TessellationCache? cache,
     ShxFontTable shxFonts = const ShxFontTable(),
+    TextMeasure? measureWidth,
+    void Function(Bounds2? bounds)? onClip,
   }) {
     final layout = document.activeLayout;
     for (final id in ids) {
@@ -508,12 +512,14 @@ class Picker {
       if (!document.isLayerVisible(entity.props.layer)) continue;
       if (document.isEditingBlock) {
         if (document.ownerOf(id) != document.currentBlockName) continue;
+        onClip?.call(null);
         emitInto(
           entity,
           document.emitContext(
             tolerance: tolerance,
             clip: visible,
             shxFonts: shxFonts,
+            measureWidth: measureWidth,
           ),
           sink,
           cache: cache,
@@ -523,12 +529,14 @@ class Picker {
       final owner = document.ownerOf(id) ?? document.modelSpaceBlockName;
       final onSheet = layout.isModelSpace || owner == layout.blockName;
       if (onSheet) {
+        onClip?.call(null);
         emitInto(
           entity,
           document.emitContext(
             tolerance: tolerance,
             clip: visible,
             shxFonts: shxFonts,
+            measureWidth: measureWidth,
           ),
           sink,
           cache: cache,
@@ -543,6 +551,7 @@ class Picker {
           continue;
         }
         final scale = viewport.scale.abs();
+        onClip?.call(viewport.paperBounds);
         emitInto(
           entity,
           document.emitContext(
@@ -550,6 +559,7 @@ class Picker {
             clip: viewport.modelWindow,
             transform: viewport.modelToPaper(),
             shxFonts: shxFonts,
+            measureWidth: measureWidth,
           ),
           sink,
           cache: cache,

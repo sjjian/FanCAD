@@ -218,6 +218,7 @@ class ParagraphCache {
             ui.TextStyle(
               color: item.color,
               fontFamily: fontFamily,
+              fontFamilyFallback: [const DrawingFontMap().cjkFamily],
               fontSize: fontSize,
               letterSpacing: letterSpacing,
             ),
@@ -250,7 +251,8 @@ class ParagraphCache {
 }
 
 /// Advance width of a run at [height], used to wrap a MTEXT column.
-typedef TextMeasure = double Function(String text, double height);
+typedef TextMeasure =
+    double Function(String text, double height, String fontFamily);
 
 /// The advance-width callback every text-flattening path measures a column
 /// with.
@@ -263,10 +265,10 @@ typedef TextMeasure = double Function(String text, double height);
 /// resolved exactly the way the scene painter resolves a run that carries no
 /// font override.
 TextMeasure textMeasureOf(ParagraphCache paragraphs, DrawingFontMap fonts) {
-  return (text, height) => paragraphs.measureWidth(
+  return (text, height, family) => paragraphs.measureWidth(
     text,
     height: height,
-    fontFamily: fonts.resolve(styleFont: 'txt', bigFont: '', text: text),
+    fontFamily: fonts.resolve(styleFont: family, text: text),
   );
 }
 

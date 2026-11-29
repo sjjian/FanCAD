@@ -300,7 +300,10 @@ abstract class CommandServices {
 
   /// Parsed SHX faces for emit, plot and transform ghosts. Empty until the
   /// host loads fonts from disk; headless tests keep the TTF fallback.
-  ShxFontTable get shxFonts => const ShxFontTable();
+  ShxFontTable shxFontsFor(DocumentSession session) => const ShxFontTable();
+
+  Future<ShxFontTable> loadShxFontsFor(DocumentSession session) async =>
+      shxFontsFor(session);
 
   /// Opens and saves drawings. The host supplies the instance it injected,
   /// so commands do not construct a second file service.
@@ -405,7 +408,11 @@ class _NullServices implements CommandServices {
   }) {}
 
   @override
-  ShxFontTable get shxFonts => const ShxFontTable();
+  ShxFontTable shxFontsFor(DocumentSession session) => const ShxFontTable();
+
+  @override
+  Future<ShxFontTable> loadShxFontsFor(DocumentSession session) async =>
+      shxFontsFor(session);
 
   @override
   DrawingFileService get drawingFiles => const DrawingFileService();

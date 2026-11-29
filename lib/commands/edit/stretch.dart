@@ -95,7 +95,7 @@ class EditStretchCommand extends FanCadCommand {
             editOutline(
               context.document,
               stretched,
-              shxFonts: context.services.shxFonts,
+              shxFonts: context.services.shxFontsFor(context.session),
             ),
           );
         }

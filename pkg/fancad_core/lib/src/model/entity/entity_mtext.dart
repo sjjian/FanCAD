@@ -225,8 +225,7 @@ void _emitMText(
 }) {
   if (entity.content.isEmpty) return;
   final runs = MTextLayout(
-    measureWidth: context.measureFor(entity.styleName),
-    measureWithFont: context.measureRuns(entity.styleName),
+    measureWidth: context.measureRuns(entity.styleName),
     hugToAttachment: hugToAttachment,
   ).layout(entity);
   if (runs.isEmpty) return;

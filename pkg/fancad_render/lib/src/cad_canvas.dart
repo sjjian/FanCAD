@@ -184,6 +184,7 @@ class CadCanvasState extends State<CadCanvas> {
       theme: widget.overlayTheme.withCanvas(widget.background),
       cache: _renderer.tessellation,
       shxFonts: widget.shxFonts,
+      paragraphs: _renderer.paragraphs,
     );
   }
 

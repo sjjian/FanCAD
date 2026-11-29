@@ -414,17 +414,15 @@ void main() {
       expect(insert.rowSpacing, 20);
     });
 
-    test('round-trips a text style name and font', () {
+    test('round-trips a Unicode text style name and font', () {
       final document = drawing(
-        textStyles: const [
-          TextStyleDef(name: 'TITLE', fontFamily: 'arial.ttf'),
-        ],
+        textStyles: const [TextStyleDef(name: '标题', fontFamily: '宋体.ttf')],
         entities: const [
           TextEntity(
             id: 0,
             position: Vec2.zero(),
             content: 'Title',
-            styleName: 'TITLE',
+            styleName: '标题',
           ),
         ],
       );
@@ -434,9 +432,9 @@ void main() {
       );
       expect(
         (reopened.entities.whereType<TextEntity>().single).styleName,
-        'TITLE',
+        '标题',
       );
-      expect(reopened.textStyles['TITLE']?.fontFamily, 'arial.ttf');
+      expect(reopened.textStyles['标题']?.fontFamily, '宋体.ttf');
     });
 
     test('preserves entity linetype scale, weight and colour', () {

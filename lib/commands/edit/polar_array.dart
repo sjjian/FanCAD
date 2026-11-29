@@ -120,7 +120,7 @@ class EditPolarArrayCommand extends FanCadCommand {
               ...editOutline(
                 context.document,
                 entity.transformed(matrixFor(step, cursor)),
-                shxFonts: context.services.shxFonts,
+                shxFonts: context.services.shxFontsFor(context.session),
               ),
       ];
     });

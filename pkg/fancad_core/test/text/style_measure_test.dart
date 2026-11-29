@@ -61,7 +61,7 @@ EmitContext _context({ShxFontTable shxFonts = const ShxFontTable()}) {
     tolerance: 0.1,
     shxFonts: shxFonts,
     // The TTF fallback measures one em per character, so 2× the SHX face.
-    measureWidth: (text, height) => text.length * height,
+    measureWidth: (text, height, _) => text.length * height,
   );
 }
 
@@ -112,10 +112,10 @@ void main() {
     test('the style face decides where a column breaks', () {
       final context = _context(shxFonts: fonts);
       final shxRuns = MTextLayout(
-        measureWidth: context.measureFor('WIDE'),
+        measureWidth: context.measureRuns('WIDE'),
       ).layout(entity);
       final ttfRuns = MTextLayout(
-        measureWidth: context.measureFor('Standard'),
+        measureWidth: context.measureRuns('Standard'),
       ).layout(entity);
 
       expect(shxRuns.map((run) => run.text), ['AA', 'AA']);
@@ -177,7 +177,7 @@ void main() {
         tolerance: 0.1,
         shxFonts: ShxFontTable({'wide': _wideFont(), 'big': _bigFont()}),
         // One em per character, so the fallback slice measures 10.
-        measureWidth: (text, height) => text.length * height,
+        measureWidth: (text, height, _) => text.length * height,
       );
       const entity = MTextEntity(
         id: 1,
@@ -260,6 +260,7 @@ void main() {
     );
     expect(context.measureRuns('WIDE')('AA', 10, 'Arial'), closeTo(20, 1e-9));
     expect(context.measureRuns('WIDE')('AA', 10, ''), closeTo(40, 1e-9));
+    expect(context.measureRuns('HALF')('AA', 10, 'Arial'), closeTo(10, 1e-9));
   });
 
   test('an available big font strokes CJK without its main font', () {
@@ -275,7 +276,7 @@ void main() {
     final context = document.emitContext(
       tolerance: 0.1,
       shxFonts: ShxFontTable({'big': _bigFont()}),
-      measureWidth: (text, height) => text.length * height * 2,
+      measureWidth: (text, height, _) => text.length * height * 2,
     );
 
     for (final content in ['A中B', r'\Fmissing,big|c136;A中B']) {
@@ -335,6 +336,26 @@ void main() {
       stroke.layout('Ā', origin: Vec2.zero(), height: 10).single.last,
       const Vec2(15, 10),
     );
+  });
+
+  test('MTEXT falls back for CJK with a matching Latin low byte', () {
+    final document = drawing(textStyles: const [_wide]);
+    final context = document.emitContext(
+      tolerance: 0.1,
+      shxFonts: ShxFontTable({'wide': _wideFont()}),
+    );
+    final sink = PolylineSink();
+    const MTextEntity(
+      id: 1,
+      position: Vec2.zero(),
+      content: 'A桂桂B',
+      height: 10,
+      styleName: 'WIDE',
+    ).emit(context, sink);
+
+    expect(sink.texts.map((text) => text.text), ['桂桂']);
+    expect(sink.texts.single.origin.x, closeTo(20, 1e-9));
+    expect(sink.polylines, hasLength(2));
   });
 
   test('MTEXT strokes CJK when the style names a big font', () {
@@ -456,6 +477,11 @@ void main() {
           ),
         ],
       );
+      final context = document.emitContext(
+        tolerance: 0.1,
+        shxFonts: ShxFontTable({'wide': _wideFont(), 'big': _bigFont()}),
+        measureWidth: (text, height, _) => text.length * height * 3,
+      );
       final sink = PolylineSink();
       const TextEntity(
         id: 1,
@@ -463,19 +489,14 @@ void main() {
         content: 'A開',
         height: 10,
         styleName: 'CHINA',
-      ).emit(
-        document.emitContext(
-          tolerance: 0.1,
-          shxFonts: ShxFontTable({'wide': _wideFont(), 'big': _bigFont()}),
-        ),
-        sink,
-      );
+      ).emit(context, sink);
 
       // Strokes and a TTF slice mirror around different pivots, so the rare
       // combination keeps the whole run on the fallback face.
       expect(sink.polylines, isEmpty);
       expect(sink.texts.single.text, 'A開');
       expect(sink.texts.single.backwards, isTrue);
+      expect(context.measureRuns('CHINA')('A開', 10, ''), 60);
     });
   });
 

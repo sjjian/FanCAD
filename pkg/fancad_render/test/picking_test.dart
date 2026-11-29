@@ -7,6 +7,7 @@ import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const size = Size(1000, 800);
 
   CadDocument paperWithModelLine() {
@@ -462,6 +463,39 @@ void main() {
       crossing: true,
     );
     expect(crossed, [1]);
+  });
+
+  test('a fallback text run is pickable past its estimated bounds', () {
+    final document = drawing(
+      entities: const [
+        MTextEntity(
+          id: 1,
+          position: Vec2.zero(),
+          content: '霍桑三人沙发右背架组件详图',
+          height: 20,
+          attachment: 2,
+        ),
+      ],
+    );
+    final entity = document.entity(1)!;
+    final sink = PolylineSink();
+    entity.emit(document.emitContext(tolerance: 0.1), sink);
+    final bounds = TextRunPainter(
+      paragraphs: ParagraphCache(),
+    ).modelBounds(sink.texts.single);
+    final estimate = document.boundsOfEntity(entity);
+    expect(bounds.maxX, greaterThan(estimate.maxX));
+    final point = Vec2((bounds.maxX + estimate.maxX) / 2, bounds.center.y);
+    final view = CadViewport(center: point, scale: 8, size: size);
+    expect(const Picker().pickTopmost(document, view, point)?.entityId, 1);
+    expect(
+      const Picker().pickTopmost(
+        document,
+        view,
+        Vec2(bounds.maxX + 8, point.y),
+      ),
+      isNull,
+    );
   });
 
   test('a gap between the lines of a note still picks it', () {

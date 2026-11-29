@@ -365,7 +365,7 @@ void main() {
   test('MTEXT wrapping uses a supplied measured width', () {
     final runs =
         MTextLayout(
-          measureWidth: (text, height) => text.length * height,
+          measureWidth: (text, height, _) => text.length * height,
         ).layout(
           const MTextEntity(
             id: 1,
@@ -381,7 +381,7 @@ void main() {
   test('MTEXT wraps between CJK glyphs without any spaces', () {
     final runs =
         MTextLayout(
-          measureWidth: (text, height) => text.length * height,
+          measureWidth: (text, height, _) => text.length * height,
         ).layout(
           const MTextEntity(
             id: 1,
@@ -467,8 +467,10 @@ void main() {
     // A table cell can be narrower than its entry. AutoCAD and GstarCAD keep
     // the word on one line; splitting it at characters stacked `Frame(OUT)`
     // into four rows inside the cell.
-    final runs = MTextLayout(measureWidth: (text, height) => text.length * 10.0)
-        .layout(
+    final runs =
+        MTextLayout(
+          measureWidth: (text, height, _) => text.length * 10.0,
+        ).layout(
           const MTextEntity(
             id: 1,
             position: Vec2.zero(),

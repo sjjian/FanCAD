@@ -82,23 +82,16 @@ class MTextRun {
 /// loses line breaks and stacking, which is why this exists as a real
 /// layout step rather than as a regex.
 class MTextLayout {
-  const MTextLayout({
-    this.measureWidth,
-    this.measureWithFont,
-    this.hugToAttachment = false,
-  });
+  const MTextLayout({this.measureWidth, this.hugToAttachment = false});
 
   /// Optional measured width of a run. When null, wrapping uses 0.6 em per
   /// character — close enough for a missing font, wrong for a real SHX.
-  final double Function(String text, double height)? measureWidth;
-
   /// Measured width of a run when the `\f` family of each fragment matters.
   ///
   /// An MTEXT run can override the STYLE face, and the override decides whether
   /// the renderer strokes or falls back to TTF. Wrapping with the STYLE face
   /// would break the line at a different place than the painter.
-  final double Function(String text, double height, String font)?
-  measureWithFont;
+  final double Function(String text, double height, String font)? measureWidth;
 
   /// MULTILEADER stores the landing as the attachment corner. Hugging MTEXT
   /// (width 0) otherwise keeps the insertion on the left of the column so
@@ -405,10 +398,7 @@ class MTextLayout {
 
   double _textWidth(String text, double height, [String font = '']) {
     if (text.isEmpty || height <= 0) return 0;
-    final withFont = measureWithFont;
-    if (withFont != null) return withFont(text, height, font);
-    final plain = measureWidth;
-    return plain != null ? plain(text, height) : text.length * height * 0.6;
+    return measureWidth?.call(text, height, font) ?? text.length * height * 0.6;
   }
 
   double _stackWidth(_Frag frag, double entityHeight) {

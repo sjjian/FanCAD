@@ -6,9 +6,13 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/painting.dart';
 import 'package:meta/meta.dart';
 
+import 'batch.dart';
 import 'device_space.dart';
+import 'drawing_font.dart';
 import 'picking.dart';
 import 'tessellation_cache.dart';
+import 'text_cache.dart';
+import 'text_painter.dart';
 import 'viewport.dart';
 
 /// Everything drawn on top of the drawing: selection, grips, previews, snaps.
@@ -172,11 +176,20 @@ class OverlayPainter {
     this.theme = const OverlayTheme(),
     this.cache,
     this.shxFonts = const ShxFontTable(),
-  });
+    ParagraphCache? paragraphs,
+  }) : _textPainter = TextRunPainter(
+         paragraphs: paragraphs ?? ParagraphCache(),
+       );
 
   final OverlayTheme theme;
   final TessellationCache? cache;
   final ShxFontTable shxFonts;
+  final TextRunPainter _textPainter;
+  static const _fonts = DrawingFontMap();
+  late final TextMeasure _measureText = textMeasureOf(
+    _textPainter.paragraphs,
+    _fonts,
+  );
 
   final Paint _stroke = Paint()
     ..style = PaintingStyle.stroke
@@ -208,9 +221,13 @@ class OverlayPainter {
     canvas.scale(1 / _dpr);
 
     if (model.highlightedIds.isNotEmpty) {
+      final selected = model.selectedIds.toSet();
       _paintEntityOutlines(
         canvas,
-        _visibleIds(model.highlightedIds, model),
+        _visibleIds(
+          model.highlightedIds,
+          model,
+        ).where((id) => !selected.contains(id)),
         viewport,
         document,
         theme.selectionStroke,
@@ -271,7 +288,7 @@ class OverlayPainter {
   /// on top of a second colour.
   void _paintEntityOutlines(
     ui.Canvas canvas,
-    List<int> ids,
+    Iterable<int> ids,
     CadViewport viewport,
     CadDocument document,
     ui.Color color,
@@ -287,7 +304,10 @@ class OverlayPainter {
       visible: viewport.visibleBounds,
       cache: cache,
       shxFonts: shxFonts,
+      measureWidth: _measureText,
+      onClip: (bounds) => sink.clip = bounds,
     );
+    if (sink.texts.isNotEmpty) _paintTextStipple(canvas, viewport, sink.texts);
     if (sink.length == 0) return;
     final solid = Float32List.sublistView(sink.buffer, 0, sink.length);
     if (dashed) {
@@ -314,6 +334,65 @@ class OverlayPainter {
     _stroke.isAntiAlias = true;
     _stroke.strokeCap = StrokeCap.butt;
   }
+
+  void _paintTextStipple(
+    ui.Canvas canvas,
+    CadViewport viewport,
+    List<(TextGeometry, Bounds2?)> texts,
+  ) {
+    final frame = Offset.zero & (viewport.size * _dpr);
+    canvas.save();
+    canvas.clipRect(frame);
+    canvas.saveLayer(frame, Paint());
+    for (final (geometry, clip) in texts) {
+      if (clip != null) {
+        canvas.save();
+        canvas.clipRect(
+          Rect.fromLTRB(
+            _pixels.xOf(clip.minX),
+            _pixels.yOf(clip.maxY),
+            _pixels.xOf(clip.maxX),
+            _pixels.yOf(clip.minY),
+          ),
+        );
+      }
+      _textPainter.paint(
+        canvas,
+        TextItem.project(
+          geometry,
+          _pixels,
+          color: const Color(0xFFFFFFFF),
+          fontFamily: _fonts.resolve(
+            styleFont: geometry.fontFamily,
+            text: geometry.text,
+          ),
+        ),
+        _dpr,
+      );
+      if (clip != null) canvas.restore();
+    }
+    canvas.drawPaint(
+      Paint()
+        ..blendMode = BlendMode.srcIn
+        ..shader = _stippleStripe(const Offset(4, 0), theme.selectionMask),
+    );
+    canvas.drawPaint(
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = _stippleStripe(const Offset(0, 4), const Color(0xFFFFFFFF)),
+    );
+    canvas.restore();
+    canvas.restore();
+  }
+
+  static ui.Shader _stippleStripe(Offset end, Color color) =>
+      ui.Gradient.linear(
+        Offset.zero,
+        end,
+        [color, color, color.withValues(alpha: 0), color.withValues(alpha: 0)],
+        const [0, 0.5, 0.5, 1],
+        TileMode.repeated,
+      );
 
   void _paintShape(ui.Canvas canvas, OverlayShape shape, CadViewport view) {
     _stroke
@@ -620,6 +699,8 @@ class _OutlineSink implements GeometrySink {
   _OutlineSink(this.pixels);
 
   final PixelSpace pixels;
+  final texts = <(TextGeometry, Bounds2?)>[];
+  Bounds2? clip;
   Float32List buffer = Float32List(512);
   int length = 0;
 
@@ -676,14 +757,9 @@ class _OutlineSink implements GeometrySink {
 
   @override
   void text(TextGeometry geometry, ResolvedStyle style) {
-    final box = geometry.estimatedBounds();
-    if (box.isEmpty) return;
-    _ring([
-      pixels.offsetOf(Vec2(box.minX, box.minY)),
-      pixels.offsetOf(Vec2(box.maxX, box.minY)),
-      pixels.offsetOf(Vec2(box.maxX, box.maxY)),
-      pixels.offsetOf(Vec2(box.minX, box.maxY)),
-    ]);
+    if (geometry.text.isNotEmpty && geometry.height > 0) {
+      texts.add((geometry, clip));
+    }
   }
 
   @override

@@ -16,7 +16,7 @@ final class DwgBitReader {
 
   /// DWG codepage from the file header, used for `TV` byte strings.
   ///
-  /// 39 is ANSI_936 (GBK); 30 is ANSI_1252 (Latin-1). Zero means unknown and
+  /// 39 is ANSI_936 (GBK); 30 is Windows-1252. Zero means unknown and
   /// falls back to UTF-8/Latin-1.
   static int defaultCodepage = 0;
 

@@ -708,7 +708,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
                     },
               plotPreview: plotting,
               renderer: tab.renderer,
-              shxFonts: widget.workspace.shxFonts,
+              shxFonts: widget.workspace.shxFontsFor(tab.session),
             ),
             Positioned.fill(
               child: Stack(

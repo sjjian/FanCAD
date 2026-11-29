@@ -64,7 +64,10 @@ void main() {
     }
     final traditional = File('$folder/chineset.shx');
     if (traditional.existsSync()) {
-      final font = ShxFont.parse(traditional.readAsBytesSync());
+      final font = ShxFont.parse(
+        traditional.readAsBytesSync(),
+        fileName: 'chineset.shx',
+      );
       expect(font.isBigFont, isTrue);
       expect(font.glyphCount, greaterThan(5000));
       expect(font.above, greaterThan(0));
@@ -73,7 +76,10 @@ void main() {
     }
     final simplified = File('$folder/gbcbig.shx');
     if (simplified.existsSync()) {
-      final font = ShxFont.parse(simplified.readAsBytesSync());
+      final font = ShxFont.parse(
+        simplified.readAsBytesSync(),
+        fileName: 'gbcbig.shx',
+      );
       expect(font.isBigFont, isTrue);
       expect(font.glyphForRune(0x4E2D), isNotNull);
     }

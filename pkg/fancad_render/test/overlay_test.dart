@@ -175,6 +175,63 @@ void main() {
     picture.dispose();
   });
 
+  test(
+    'selected TrueType text marks only glyph pixels with a stipple',
+    () async {
+      const view = CadViewport(
+        center: Vec2.zero(),
+        scale: 1,
+        size: Size(120, 120),
+      );
+      final document = CadDocument()
+        ..addEntity(
+          const TextEntity(
+            id: 0,
+            position: Vec2(-40, -35),
+            content: 'O',
+            height: 45,
+          ),
+        );
+      final id = document.entities.single.id;
+
+      Future<ByteData> paint(OverlayModel model) async {
+        final recorder = PictureRecorder();
+        OverlayPainter().paint(Canvas(recorder), model, view, document);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(120, 120);
+        try {
+          return (await image.toByteData())!;
+        } finally {
+          image.dispose();
+          picture.dispose();
+        }
+      }
+
+      final selected = await paint(OverlayModel(selectedIds: [id]));
+      var marked = 0;
+      for (var row = 0; row < 120; row++) {
+        for (var column = 0; column < 120; column++) {
+          if (selected.getUint8((row * 120 + column) * 4 + 3) == 0) continue;
+          expect(column % 4, lessThan(2));
+          expect(row % 4, lessThan(2));
+          marked++;
+        }
+      }
+      expect(marked, greaterThan(0));
+
+      final hovered = await paint(OverlayModel(highlightedIds: [id]));
+      expect(hovered.buffer.asUint8List(), selected.buffer.asUint8List());
+
+      final selectedAndHovered = await paint(
+        OverlayModel(selectedIds: [id], highlightedIds: [id]),
+      );
+      expect(
+        selectedAndHovered.buffer.asUint8List(),
+        selected.buffer.asUint8List(),
+      );
+    },
+  );
+
   test('overlay shapes, grips and snap glyphs still paint', () {
     expect(const OverlayTheme().crosshairSize, 56);
     expect(const OverlayTheme().pickBoxSize, 10);

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../model/style.dart';
@@ -2555,7 +2554,7 @@ final class R2000Appender {
         tail.bs(100); // circle zoom
         tail.bl(item.frozenLayers.length);
         tail.bl(v[10].toInt()); // status: on/off and lock bits
-        _tv(tail, ''); // style sheet
+        writeTv(tail, ''); // style sheet
         tail.rc(0); // render mode
         tail.b(true); // UCS at origin
         tail.b(true); // UCS per viewport
@@ -2575,7 +2574,7 @@ final class R2000Appender {
         tail.bs(0); // generation
         tail.bs(item.hAlign);
         tail.bs(item.vAlign);
-        _tv(tail, item.tag);
+        writeTv(tail, item.tag);
         tail.bs(0); // field length
         tail.rc(item.flags);
       case R2000Kind.attdef:
@@ -2583,10 +2582,10 @@ final class R2000Appender {
         tail.bs(0); // generation
         tail.bs(item.hAlign);
         tail.bs(item.vAlign);
-        _tv(tail, item.tag);
+        writeTv(tail, item.tag);
         tail.bs(0); // field length
         tail.rc(item.flags);
-        _tv(tail, item.prompt);
+        writeTv(tail, item.prompt);
       case R2000Kind.mtext:
         final v = item.values;
         tail.bd(v[0]);
@@ -2604,7 +2603,7 @@ final class R2000Appender {
         tail.bs(v[6].toInt()); // flow direction
         tail.bd(0); // extents height
         tail.bd(0); // extents width
-        _tv(tail, item.text);
+        writeTv(tail, item.text);
         tail.bs(1); // linespace style
         tail.bd(1); // linespace factor
         tail.b(false); // unknown_b0
@@ -2969,7 +2968,7 @@ final class R2000Appender {
     final hasText = item.text.isNotEmpty;
     tail.b(hasText); // has_content_txt
     if (hasText) {
-      _tv(tail, item.text); // default_text
+      writeTv(tail, item.text); // default_text
       point3(0, 0, 1); // normal
       // ctx.content.txt.style handle, written in the handle stream.
       point3(textX, textY, 0); // location
@@ -3125,7 +3124,7 @@ final class R2000Appender {
     data.bl(0); // class version
     data.rd(1);
     data.rd(1); // image size
-    _tv(data, path);
+    writeTv(data, path);
     data.b(true); // loaded
     data.rc(0); // resolution units
     data.rd(1);
@@ -3145,7 +3144,7 @@ final class R2000Appender {
     tail.bd(0);
     tail.bd(0);
     tail.bd(1); // extrusion
-    _tv(tail, item.text.isEmpty ? 'SOLID' : item.text);
+    writeTv(tail, item.text.isEmpty ? 'SOLID' : item.text);
     tail.b(solid);
     tail.b(false); // associative
     tail.bl(item.paths.length);
@@ -3197,7 +3196,7 @@ final class R2000Appender {
     tail.rd(v[2]); // text midpoint
     tail.bd(0); // elevation
     tail.rc(0); // flag
-    _tv(tail, item.text); // user text
+    writeTv(tail, item.text); // user text
     tail.bd(0); // text rotation
     tail.bd(0); // horizontal direction
     tail.bd(v[6]);
@@ -3279,22 +3278,7 @@ final class R2000Appender {
     tail.rd(v[3]); // rotation
     tail.rd(v[2]); // height
     tail.rd(v[4]); // width factor
-    _tv(tail, text);
-  }
-
-  void _tv(DwgBitWriter writer, String value) {
-    // R2000 stores T as a drawing-codepage byte string. ASCII and Latin-1
-    // stay one byte per unit; everything wider is written as UTF-8, which the
-    // reader recognises by validating the byte run before falling back to
-    // Latin-1. This keeps CJK notes intact without a codepage table.
-    final wide = value.codeUnits.any((unit) => unit > 0xff);
-    final bytes = wide
-        ? utf8.encode(value)
-        : Uint8List.fromList(value.codeUnits);
-    writer.bs(bytes.length);
-    for (final byte in bytes) {
-      writer.rc(byte);
-    }
+    writeTv(tail, text);
   }
 }
 

@@ -227,6 +227,17 @@ void main() {
       expect(reader.tv(), 'Φ');
     });
 
+    test('honors Windows-1252 even when the bytes are also valid UTF-8', () {
+      final reader = DwgBitReader(Uint8List(0), codepage: 30);
+      expect(reader.decodeCodepage(Uint8List.fromList([0xC3, 0xA9])), 'Ã©');
+      expect(reader.decodeCodepage(Uint8List.fromList([0x80])), '€');
+    });
+
+    test('decodes a Big5 TV codepage', () {
+      final reader = DwgBitReader(Uint8List(0), codepage: 41);
+      expect(reader.decodeCodepage(Uint8List.fromList([0xA4, 0xA4])), '中');
+    });
+
     test('expands AutoCAD \\U+ text escapes', () {
       final reader = DwgBitReader(
         _encoded((w) {

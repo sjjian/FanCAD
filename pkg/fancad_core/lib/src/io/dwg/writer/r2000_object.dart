@@ -61,9 +61,18 @@ void writeCommonEntityData(
   data.rc(lineWeight);
 }
 
-/// R2000 `TV` string: BS byte length followed by raw bytes.
+/// R2000 `TV` string: BS byte length followed by ASCII with CAD Unicode escapes.
 void writeTv(DwgBitWriter data, String value) {
-  final bytes = value.codeUnits;
+  final encoded = StringBuffer();
+  for (final unit in value.codeUnits) {
+    if (unit <= 0x7F) {
+      encoded.writeCharCode(unit);
+    } else {
+      encoded.write(r'\U+');
+      encoded.write(unit.toRadixString(16).padLeft(4, '0').toUpperCase());
+    }
+  }
+  final bytes = encoded.toString().codeUnits;
   data.bs(bytes.length);
   for (final byte in bytes) {
     data.rc(byte);

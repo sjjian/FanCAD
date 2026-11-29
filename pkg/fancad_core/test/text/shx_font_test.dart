@@ -128,6 +128,20 @@ Uint8List _bigfont({
 }
 
 void main() {
+  test('a clockwise octant arc sweeps backward from its encoded octant', () {
+    final font = ShxFont.parse(
+      _unifont(
+        glyphs: [
+          (65, 'A', [1, 0x0A, 10, 0xD2, 0]),
+        ],
+      ),
+    );
+    final points = font.glyph(65)!.commands.map((command) => command.to);
+    expect(points.any((point) => point.x < -2 && point.y > 0), isTrue);
+    expect(points.last.x, closeTo(0, 1e-9));
+    expect(points.last.y, closeTo(14.1421356237, 1e-9));
+  });
+
   test('parse reads the header record and a glyph advance', () {
     final font = ShxFont.parse(
       _unifont(
@@ -297,28 +311,31 @@ void main() {
     expect(font.measureWidth('AB', height: 8), closeTo(9.6, 1e-9));
   });
 
-  test('an unknown code uses the question-mark glyph', () {
-    final font = ShxFont(
-      header: 'txt',
-      above: 0,
-      glyphs: {
-        0x3F: const ShxGlyph(
-          code: 0x3F,
-          name: 'Q',
-          commands: [
-            ShxDraw(to: Vec2.zero(), penDown: true),
-            ShxDraw(to: Vec2(1, 1), penDown: true),
-          ],
-        ),
-      },
-    );
+  test(
+    'a missing glyph stays missing even when the font has a question mark',
+    () {
+      final font = ShxFont(
+        header: 'txt',
+        above: 0,
+        glyphs: {
+          0x3F: const ShxGlyph(
+            code: 0x3F,
+            name: 'Q',
+            commands: [
+              ShxDraw(to: Vec2.zero(), penDown: true),
+              ShxDraw(to: Vec2(1, 1), penDown: true),
+            ],
+          ),
+        },
+      );
 
-    expect(font.glyph(65), isNull);
-    expect(font.glyph(0x3F)?.name, 'Q');
-    final strokes = font.layout('A', origin: Vec2.zero(), height: 10);
-    expect(strokes, isNotEmpty);
-    expect(strokes.first.last, const Vec2(10, 10));
-  });
+      expect(font.glyph(65), isNull);
+      expect(font.glyph(0x3F)?.name, 'Q');
+      expect(font.glyph(0x013F), isNull);
+      expect(font.glyphForRune(65), isNull);
+      expect(font.glyphForRune(0x3F)?.name, 'Q');
+    },
+  );
 
   test('a big font maps CJK runes through its code page', () {
     final font = ShxFont.parse(
@@ -328,13 +345,13 @@ void main() {
           0xD6D0: [1, 0x40, 0],
         },
       ),
+      fileName: 'gbcbig.shx',
     );
 
     expect(font.isBigFont, isTrue);
     expect(font.above, 64);
     expect(font.glyphCount, greaterThan(0));
-    // GBK 中 is D6D0; the table also has a fallback for Big5 names, but this
-    // font has no Big5 glyph so only the GBK code resolves.
+    // GBK 中 is D6D0.
     expect(font.glyphForRune(0x4E2D), isNotNull);
     expect(font.glyphForRune(0x4E2E), isNull);
     expect(font.measureWidth('中', height: 64), closeTo(4, 1e-9));
@@ -356,5 +373,33 @@ void main() {
 
     expect(font.glyphForRune(0x4E2D), isNotNull);
     expect(font.glyphForRune(0x4E2D)?.code, 0xA4A4);
+  });
+
+  test('a legacy big font resolves GBK keys independently of Unicode', () {
+    final font = ShxFont.parse(
+      _bigfont(
+        name: 'Simplified Chinese GBK',
+        glyphs: {
+          0x9AA8: [1, 0x40, 0],
+          0xB9C7: [1, 0x50, 0],
+        },
+      ),
+    );
+
+    expect(font.glyph(0x9AA8)?.code, 0x9AA8);
+    expect(font.glyphForRune(0x9AA8)?.code, 0xB9C7);
+  });
+
+  test('an unknown big font does not guess a Unicode mapping', () {
+    final font = ShxFont.parse(
+      _bigfont(
+        glyphs: {
+          0xD6D0: [1, 0x40, 0],
+        },
+      ),
+    );
+
+    expect(font.glyph(0xD6D0), isNotNull);
+    expect(font.glyphForRune(0x4E2D), isNull);
   });
 }

@@ -281,7 +281,6 @@ class BlockDisplayCache implements BlockLookup {
         rotation: transform.transformAngle(text.rotation),
         styleName: text.styleName,
         fontFamily: text.fontFamily,
-        bigFontFamily: text.bigFontFamily,
         widthFactor: text.widthFactor,
         obliqueAngle: text.obliqueAngle,
         tracking: text.tracking,

@@ -29,7 +29,6 @@ class TextGeometry {
     required this.rotation,
     required this.styleName,
     this.fontFamily = '',
-    this.bigFontFamily = '',
     this.widthFactor = 1,
     this.obliqueAngle = 0,
     this.tracking = 1,
@@ -54,7 +53,6 @@ class TextGeometry {
   /// STYLE font name or an MTEXT `\f` override, still as recorded in the
   /// drawing. The renderer maps it onto a system face.
   final String fontFamily;
-  final String bigFontFamily;
   final double widthFactor;
   final double obliqueAngle;
 
@@ -156,7 +154,6 @@ TextGeometry composeEmittedText({
     rotation: context.transform.transformAngle(rotation),
     styleName: styleName,
     fontFamily: fontOverride ?? style.fontFamily,
-    bigFontFamily: style.bigFontFamily,
     widthFactor: widthFactor * style.widthFactor,
     obliqueAngle: obliqueAngle + style.obliqueAngle,
     tracking: tracking,
@@ -196,28 +193,23 @@ void emitStyledText({
   if (text.isEmpty) return;
   final def = context.styles.textStyle(styleName);
   final override = _fontOverride(fontOverride);
-  final stroke = context._strokeText(def, override);
   final mirrored = def.backwards || def.upsideDown;
   // The TTF slice must name the main face, not the `main,big` pair.
   final emittedOverride = override.main.isEmpty ? null : override.main;
-  // A mirrored run cannot mix faces: the TTF painter mirrors a slice around its
-  // own origin, while the strokes mirror around the insertion point. That rare
-  // combination keeps the whole run on the fallback face instead.
-  if (stroke != null && (!mirrored || stroke.canStroke(text))) {
-    final segments = stroke.segments(text);
+  final styleHeight = height > 0 ? height : def.height;
+  final factor = widthFactor * def.widthFactor;
+  final stroke = context._strokeText(def, override);
+  if (stroke != null) {
+    final segments = context._textSegments(
+      text,
+      styleHeight,
+      emittedOverride ?? def.fontFamily,
+      factor,
+      stroke,
+      mirrored: mirrored,
+    );
     if (segments.any((segment) => segment.stroke)) {
-      final styleHeight = height > 0 ? height : def.height;
-      final factor = widthFactor * def.widthFactor;
-      var width = 0.0;
-      for (final segment in segments) {
-        width += segment.stroke
-            ? stroke.measureWidth(
-                segment.text,
-                height: styleHeight,
-                widthFactor: factor,
-              )
-            : context._ttfMeasure(segment.text, styleHeight) * factor;
-      }
+      final width = segments.fold(0.0, (sum, segment) => sum + segment.width);
       final dx = switch (hAlign) {
         TextHAlign.left || TextHAlign.aligned || TextHAlign.fit => 0.0,
         TextHAlign.center || TextHAlign.middle => -width / 2,
@@ -260,11 +252,7 @@ void emitStyledText({
             }
             sink.polyline(context.applyBuffer(xy), style);
           }
-          cursor += stroke.measureWidth(
-            segment.text,
-            height: styleHeight,
-            widthFactor: factor,
-          );
+          cursor += segment.width;
           continue;
         }
         // The few characters this face cannot stroke keep the fallback face,
@@ -288,7 +276,7 @@ void emitStyledText({
           ),
           style,
         );
-        cursor += context._ttfMeasure(segment.text, styleHeight) * factor;
+        cursor += segment.width;
       }
       if (underline || overline || strike) {
         _emitTextRules(
@@ -619,7 +607,8 @@ class EmitContext {
   ///
   /// A style whose SHX face is loaded measures through [measureFor] instead;
   /// this callback only covers the fallback face.
-  final double Function(String text, double height)? measureWidth;
+  final double Function(String text, double height, String fontFamily)?
+  measureWidth;
 
   /// Tag → value while emitting a block through an insert. Null means the
   /// block is being drawn as a definition, so ATTDEFs show their defaults.
@@ -688,31 +677,55 @@ class EmitContext {
     String? fontOverride,
   }) {
     final def = styles.textStyle(styleName);
-    final stroke = _strokeText(def, _fontOverride(fontOverride));
-    if (stroke == null) return _ttfMeasure;
+    final override = _fontOverride(fontOverride);
+    final family = override.main.isEmpty ? def.fontFamily : override.main;
+    final stroke = _strokeText(def, override);
     return (text, height) {
       if (text.isEmpty || height <= 0) return 0.0;
-      if (stroke.canStroke(text)) {
-        return stroke.measureWidth(
-          text,
-          height: height,
-          widthFactor: def.widthFactor,
-        );
-      }
-      // Mirror what `emitStyledText` will do: stroke what it can, measure the
-      // rest with the fallback face.
-      var width = 0.0;
-      for (final segment in stroke.segments(text)) {
-        width += segment.stroke
-            ? stroke.measureWidth(
-                segment.text,
-                height: height,
-                widthFactor: def.widthFactor,
-              )
-            : _ttfMeasure(segment.text, height) * def.widthFactor;
-      }
-      return width;
+      return _textSegments(
+        text,
+        height,
+        family,
+        def.widthFactor,
+        stroke,
+        mirrored: def.backwards || def.upsideDown,
+      ).fold(0.0, (sum, segment) => sum + segment.width);
     };
+  }
+
+  List<({String text, bool stroke, double width})> _textSegments(
+    String text,
+    double height,
+    String family,
+    double widthFactor,
+    ShxStrokeText? face, {
+    required bool mirrored,
+  }) {
+    final slices = face?.segments(text);
+    // A mirrored run must use a single origin, not a separate pivot per slice.
+    if (slices == null || (mirrored && slices.any((slice) => !slice.stroke))) {
+      return [
+        (
+          text: text,
+          stroke: false,
+          width: _ttfMeasure(text, height, family) * widthFactor,
+        ),
+      ];
+    }
+    return [
+      for (final slice in slices)
+        (
+          text: slice.text,
+          stroke: slice.stroke,
+          width: slice.stroke
+              ? face!.measureWidth(
+                  slice.text,
+                  height: height,
+                  widthFactor: widthFactor,
+                )
+              : _ttfMeasure(slice.text, height, family) * widthFactor,
+        ),
+    ];
   }
 
   ShxStrokeText? _strokeText(
@@ -750,8 +763,8 @@ class EmitContext {
     ))(text, height);
   }
 
-  double _ttfMeasure(String text, double height) =>
-      measureWidth?.call(text, height) ?? text.length * height * 0.6;
+  double _ttfMeasure(String text, double height, String family) =>
+      measureWidth?.call(text, height, family) ?? text.length * height * 0.6;
 
   /// True when [world] is smaller than [minExtent] on both axes.
   bool isSubPixelWorld(Bounds2 world) =>

@@ -19,20 +19,16 @@ class DrawingFontMap {
 
   static bool containsCjk(String text) => _cjk.hasMatch(text);
 
-  String resolve({
-    required String styleFont,
-    required String bigFont,
-    required String text,
-  }) {
+  String resolve({required String styleFont, required String text}) {
     // A style's big font is its CJK companion, not a replacement for the
     // Latin face. Taking the CJK face for every run of a style that has one
     // made a Latin run paint wider than the width MTEXT measured while
     // wrapping (that width comes from the Latin face), so the line ran past
     // its rectangle and its own continuation runs overlapped it. Only text
     // that really has CJK glyphs uses the CJK face.
-    if (containsCjk(text)) return cjkFamily;
     final mapped = familyFromName(styleFont);
     if (mapped != null) return mapped;
+    if (containsCjk(text)) return cjkFamily;
     if (_isShx(styleFont)) return latinFallback;
     if (styleFont.isEmpty) return latinFallback;
     return styleFont;
