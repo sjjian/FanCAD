@@ -5,6 +5,7 @@ import '../../geometry/bounds.dart';
 import '../../geometry/intersect.dart';
 import '../../geometry/vector.dart';
 import '../../model/document/block_record.dart';
+import '../../model/document/draw_order.dart';
 import '../../model/document/drawing_data.dart';
 import '../../model/document/layout.dart';
 import '../../model/document/paper_viewport.dart';
@@ -158,6 +159,7 @@ DrawingData dwgToDocument(DwgDrawing decoded) {
     if (target == null) continue;
     byBlock.putIfAbsent(target, () => <CadEntity>[]).add(entity);
   }
+  _applySortTables(byBlock, drawing);
   for (final entry in byBlock.entries) {
     final list = entry.value;
     for (final entity in list) {
@@ -173,6 +175,51 @@ DrawingData dwgToDocument(DwgDrawing decoded) {
   _installLayouts(document, drawing, modelName);
   _installObjects(document, drawing);
   return document;
+}
+
+/// Applies every `SORTENTSTABLE` to the block it owns.
+///
+/// The table pairs an entity handle with a sort handle. Entities the table
+/// does not name keep their own handle, which is the default key AutoCAD uses.
+/// Folding the table into the block's entity list here means the renderer,
+/// picking and the file writers all share one draw order.
+void _applySortTables(
+  Map<String, List<CadEntity>> byBlock,
+  DwgDrawing drawing,
+) {
+  for (final object in drawing.otherObjects.values) {
+    if (object.typeName != 'SORTENTSTABLE') continue;
+    final owner = object.values['block_owner'];
+    if (owner is! int || owner == 0) continue;
+    final blockName = drawing.blocks[owner]?.name;
+    if (blockName == null) continue;
+    final list = byBlock[blockName];
+    if (list == null || list.length < 2) continue;
+    final ents = object.values['ents'];
+    final sorts = object.values['sort_ents'];
+    if (ents is! List || sorts is! List) continue;
+    final keys = <int, int>{};
+    for (var i = 0; i < ents.length && i < sorts.length; i++) {
+      final entityHandle = ents[i];
+      final sortHandle = sorts[i];
+      if (entityHandle is! int || sortHandle is! int) continue;
+      if (entityHandle == 0 || sortHandle == 0) continue;
+      keys[entityHandle] = sortHandle;
+    }
+    if (keys.isEmpty) continue;
+    // DWG entity ids are the file handles, which is exactly what the table
+    // names, so no id translation is needed here.
+    final ordered = orderByDrawOrder(
+      [for (final entity in list) entity.id],
+      keys,
+      naturalKey: (id) => id,
+    );
+    if (ordered.length != list.length) continue;
+    final byId = {for (final entity in list) entity.id: entity};
+    list
+      ..clear()
+      ..addAll([for (final id in ordered) byId[id]!]);
+  }
 }
 
 /// Builds the paper layouts from the `*Paper_Space*` blocks and turns each

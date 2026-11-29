@@ -12,6 +12,9 @@ abstract class BlockRecord with _$BlockRecord {
   const factory BlockRecord({
     required String name,
     @Default(Vec2.zero()) Vec2 basePoint,
+
+    /// Members in draw order. The last entry paints on top; a file's
+    /// `SORTENTSTABLE` is folded into this list when it is imported.
     @Default([]) List<int> entityIds,
 
     /// True for `*Model_Space` and `*Paper_Space*`, which are containers rather

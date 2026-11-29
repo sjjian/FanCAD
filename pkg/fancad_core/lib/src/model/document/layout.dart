@@ -21,7 +21,7 @@ abstract class Layout with _$Layout {
     @Default(210) double paperHeight,
 
     /// Plot twist in degrees: 0, 90, 180 or 270. The sheet on screen stays
-    /// put; only SVG/PDF output rotates.
+    /// put; only plot output (SVG, PDF, PNG) rotates.
     @Default(0) int plotRotation,
 
     /// Optional plot window. Null means the full sheet, or model extents.

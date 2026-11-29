@@ -16,7 +16,7 @@ mixin _$Layout {
 
  String get name; String get blockName; bool get isModelSpace; int get tabOrder;/// Paper size in millimetres.
  double get paperWidth; double get paperHeight;/// Plot twist in degrees: 0, 90, 180 or 270. The sheet on screen stays
-/// put; only SVG/PDF output rotates.
+/// put; only plot output (SVG, PDF, PNG) rotates.
  int get plotRotation;/// Optional plot window. Null means the full sheet, or model extents.
  Bounds2? get plotWindow;/// Drawing units per plotted millimetre. Ignored when [plotFit] is set.
  double get plotScale;/// Scale the plot window (or extents) to fill the sheet.
@@ -233,7 +233,7 @@ class _Layout extends Layout {
 @override@JsonKey() final  double paperWidth;
 @override@JsonKey() final  double paperHeight;
 /// Plot twist in degrees: 0, 90, 180 or 270. The sheet on screen stays
-/// put; only SVG/PDF output rotates.
+/// put; only plot output (SVG, PDF, PNG) rotates.
 @override@JsonKey() final  int plotRotation;
 /// Optional plot window. Null means the full sheet, or model extents.
 @override final  Bounds2? plotWindow;

@@ -14,7 +14,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$BlockRecord {
 
- String get name; Vec2 get basePoint; List<int> get entityIds;/// True for `*Model_Space` and `*Paper_Space*`, which are containers rather
+ String get name; Vec2 get basePoint;/// Members in draw order. The last entry paints on top; a file's
+/// `SORTENTSTABLE` is folded into this list when it is imported.
+ List<int> get entityIds;/// True for `*Model_Space` and `*Paper_Space*`, which are containers rather
 /// than insertable blocks.
  bool get isLayoutBlock;/// True for generated blocks such as the `*D` dimension geometry blocks and
 /// `*U` hatch blocks, which are hidden from the block picker.
@@ -218,7 +220,11 @@ class _BlockRecord extends BlockRecord {
 
 @override final  String name;
 @override@JsonKey() final  Vec2 basePoint;
+/// Members in draw order. The last entry paints on top; a file's
+/// `SORTENTSTABLE` is folded into this list when it is imported.
  final  List<int> _entityIds;
+/// Members in draw order. The last entry paints on top; a file's
+/// `SORTENTSTABLE` is folded into this list when it is imported.
 @override@JsonKey() List<int> get entityIds {
   if (_entityIds is EqualUnmodifiableListView) return _entityIds;
   // ignore: implicit_dynamic_type

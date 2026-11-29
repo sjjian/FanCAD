@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import '../../geometry/bounds.dart';
 import '../../geometry/vector.dart';
 import '../../model/document/block_record.dart';
+import '../../model/document/draw_order.dart';
 import '../../model/document/drawing_data.dart';
 import '../../model/document/layout.dart';
 import '../../model/document/paper_viewport.dart';
@@ -116,11 +117,18 @@ class DxfReader {
     final viewportsByBlock = <String, List<PaperViewport>>{};
     final layoutRecords = <Map<int, String>>[];
     final blockHandles = <String, String>{};
+    final sortTables = <_SortTable>[];
+    final handleToId = <String, int>{};
+    final idToHandle = <int, String>{};
     String section = '';
     String? currentBlock;
     var nextId = 1;
 
-    void addEntity(CadEntity entity) {
+    void addEntity(CadEntity entity, String? handle) {
+      if (handle != null) {
+        handleToId[handle] = entity.id;
+        idToHandle[entity.id] = handle;
+      }
       document.registerImportedEntity(entity);
       final owner = currentBlock ?? document.modelSpaceBlockName;
       blockEntities.putIfAbsent(owner, () => []).add(entity.id);
@@ -186,6 +194,11 @@ class DxfReader {
         layoutRecords.add(scan.collectMap());
         continue;
       }
+      if (type == 'SORTENTSTABLE' && section == 'OBJECTS') {
+        final table = _sortTable(scan.collectPairs());
+        if (table != null) sortTables.add(table);
+        continue;
+      }
       if (type == 'VIEWPORT' &&
           (section == 'ENTITIES' || section == 'BLOCKS')) {
         final viewport = _decodeViewport(scan.collectPairs());
@@ -197,11 +210,14 @@ class DxfReader {
       }
       if (section == 'ENTITIES' || section == 'BLOCKS') {
         if (type == 'POLYLINE') {
-          final entity = _readPolyline(scan, nextId++);
-          if (entity != null) addEntity(entity);
+          final id = nextId++;
+          final (entity, handle) = _readPolyline(scan, id);
+          if (entity != null) addEntity(entity, handle);
           continue;
         }
-        var entity = _decode(type, scan.collectPairs(), nextId++);
+        final id = nextId++;
+        final pairs = scan.collectPairs();
+        var entity = _decode(type, pairs, id);
         if (entity is InsertEntity) {
           final attributes = _readAttributes(scan);
           if (attributes.isNotEmpty) {
@@ -211,7 +227,7 @@ class DxfReader {
             });
           }
         }
-        if (entity != null) addEntity(entity);
+        if (entity != null) addEntity(entity, _handleInPairs(pairs));
       }
     }
 
@@ -220,6 +236,13 @@ class DxfReader {
         for (final entity in document.entities) entity.id,
       ];
     }
+    _applySortTables(
+      blockEntities,
+      sortTables,
+      blockHandles,
+      handleToId,
+      idToHandle,
+    );
     for (final entry in blockEntities.entries) {
       final values = blockDefs[entry.key] ?? const {};
       final path = values[1] ?? '';
@@ -243,6 +266,95 @@ class DxfReader {
     }
     _applyLayouts(document, layoutRecords, viewportsByBlock, blockHandles);
     return document;
+  }
+
+  static String? _handleInPairs(List<(int, String)> pairs) {
+    for (final (code, value) in pairs) {
+      if (code == 5) return _normalizeHandle(value);
+    }
+    return null;
+  }
+
+  static String? _handleInMap(Map<int, String> values) =>
+      _normalizeHandle(values[5]);
+
+  static String? _normalizeHandle(String? value) {
+    final text = value?.trim().toUpperCase() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  /// Reads one `SORTENTSTABLE` object.
+  ///
+  /// The object first lists reactor handles, then its owner block record, then
+  /// pairs of `331` entity handle and `5` sort handle. The last `330` is the
+  /// owner; any earlier one belongs to the reactor group.
+  static _SortTable? _sortTable(List<(int, String)> pairs) {
+    String? owner;
+    final entries = <(String, String)>[];
+    for (var i = 0; i < pairs.length; i++) {
+      final (code, value) = pairs[i];
+      if (code == 330) {
+        owner = _normalizeHandle(value);
+        continue;
+      }
+      if (code != 331) continue;
+      final entity = _normalizeHandle(value);
+      if (entity == null) continue;
+      if (i + 1 >= pairs.length || pairs[i + 1].$1 != 5) continue;
+      final sort = _normalizeHandle(pairs[i + 1].$2);
+      i++;
+      if (sort == null) continue;
+      entries.add((entity, sort));
+    }
+    if (owner == null || entries.isEmpty) return null;
+    return _SortTable(owner: owner, entries: entries);
+  }
+
+  /// Folds each sort table into the owning block's entity list.
+  ///
+  /// An entity the table does not name keeps its own handle as the sort key,
+  /// which is AutoCAD's default. Baked here, the order survives every later
+  /// consumer, including a save.
+  static void _applySortTables(
+    Map<String, List<int>> blockEntities,
+    List<_SortTable> tables,
+    Map<String, String> blockHandles,
+    Map<String, int> handleToId,
+    Map<int, String> idToHandle,
+  ) {
+    for (final table in tables) {
+      final resolved = blockHandles[table.owner];
+      if (resolved == null) continue;
+      // The ENTITIES section files model entities under the document's default
+      // model block name, while the table owner resolves through the file's
+      // BLOCK_RECORD spelling. Match without case so both land on one list.
+      final blockName = blockEntities.keys.firstWhere(
+        (name) => name.toUpperCase() == resolved.toUpperCase(),
+        orElse: () => '',
+      );
+      if (blockName.isEmpty) continue;
+      final ids = blockEntities[blockName];
+      if (ids == null || ids.length < 2) continue;
+      final keys = <int, int>{};
+      for (final (entityHandle, sortHandle) in table.entries) {
+        final id = handleToId[entityHandle];
+        final key = int.tryParse(sortHandle, radix: 16);
+        if (id == null || key == null) continue;
+        keys[id] = key;
+      }
+      if (keys.isEmpty) continue;
+      int naturalKey(int id) {
+        final handle = idToHandle[id];
+        if (handle == null) return id;
+        return int.tryParse(handle, radix: 16) ?? id;
+      }
+
+      blockEntities[blockName] = orderByDrawOrder(
+        ids,
+        keys,
+        naturalKey: naturalKey,
+      );
+    }
   }
 
   static void _applyLayouts(
@@ -644,8 +756,9 @@ class DxfReader {
   /// followed by VERTEX entities and a SEQEND. Polyface meshes store face
   /// indices rather than coordinates and have no model counterpart, so they
   /// are consumed but not turned into a polyline.
-  static CadEntity? _readPolyline(_Scan scan, int id) {
+  static (CadEntity?, String?) _readPolyline(_Scan scan, int id) {
     final values = scan.collectMap();
+    final handle = _handleInMap(values);
     final props = _propsOf(values);
     final flags = int.tryParse(values[70] ?? '0') ?? 0;
     final mesh = (flags & (16 | 64)) != 0;
@@ -674,7 +787,7 @@ class DxfReader {
       scan.push(pair);
       break;
     }
-    if (buffer.isEmpty) return null;
+    if (buffer.isEmpty) return (null, handle);
     final polyline = PolylineEntity(
       id: id,
       props: props,
@@ -682,7 +795,7 @@ class DxfReader {
       closed: flags & 1 != 0,
       constantWidth: double.tryParse(values[43] ?? '') ?? 0,
     );
-    return bakeOcs(polyline, _extrusion(values));
+    return (bakeOcs(polyline, _extrusion(values)), handle);
   }
 
   /// The common attributes shared by every decoded entity.
@@ -1130,4 +1243,14 @@ class _Scan {
     }
     return values;
   }
+}
+
+/// One `SORTENTSTABLE`: the owning block record and its handle pairs.
+final class _SortTable {
+  const _SortTable({required this.owner, required this.entries});
+
+  final String owner;
+
+  /// Entity handle to sort handle, both normalised to upper-case hex.
+  final List<(String, String)> entries;
 }

@@ -275,6 +275,9 @@ void main() {
       expect(svg, contains('fill-rule="evenodd"'));
       expect(svg, contains('#336699'));
       expect(svg, contains('rotate(90'));
+      // Labels go out after the geometry, the same order the painter uses for
+      // its atlas batch.
+      expect(svg.indexOf('<text'), greaterThan(svg.lastIndexOf('<path')));
     },
   );
 
@@ -578,6 +581,44 @@ void main() {
       svg,
       contains('<rect x="20.0" y="-160.0" width="180.0" height="140.0"'),
     );
+  });
+
+  test('a plot reuses one clip group for labels that share a window', () {
+    final document = CadDocument();
+    document.addLayout(
+      const Layout(
+        name: 'A3',
+        blockName: '*Paper_Space',
+        tabOrder: 1,
+        paperWidth: 420,
+        paperHeight: 297,
+        viewports: [
+          PaperViewport(
+            paperBounds: Bounds2(20, 20, 200, 160),
+            modelCenter: Vec2.zero(),
+            scale: 1,
+          ),
+        ],
+      ),
+    );
+    document.setActiveLayout('A3');
+    for (var i = 0; i < 4; i++) {
+      document.addEntity(
+        TextEntity(
+          id: i + 1,
+          position: Vec2(-10.0 + i * 5, 0),
+          content: 'Label $i',
+        ),
+        blockName: document.modelSpaceBlockName,
+      );
+    }
+
+    final svg = const Plotter().toSvg(document);
+    expect('<clipPath'.allMatches(svg).length, 1);
+    expect('clip-path='.allMatches(svg).length, 1);
+
+    final pdf = String.fromCharCodes(const Plotter().toPdf(document));
+    expect('W n'.allMatches(pdf).length, 1);
   });
 
   test('a plot of a line is a well-formed SVG', () {

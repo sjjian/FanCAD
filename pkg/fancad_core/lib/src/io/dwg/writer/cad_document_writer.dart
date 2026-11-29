@@ -215,6 +215,8 @@ Uint8List writeR2000Document(DrawingData document) {
     headerValues[name] = value;
   }
   final entities = document.entitiesOf(document.modelSpaceBlockName);
+  // The block list is draw order; writing it in order keeps an imported
+  // SORTENTSTABLE effective without re-emitting the table.
   final items = <R2000WriteItem>[
     for (final entity in entities) ?_item(entity, document),
   ];

@@ -147,60 +147,78 @@ class Plotter {
 
   void _emitScene(_PlotSink sink, WorldScene scene, Layout target) {
     final origin = scene.origin;
-    void clipped(Bounds2? clip, void Function() draw) {
-      if (clip == null) {
-        draw();
-        return;
+
+    // Consecutive primitives that share a clip are written into one group.
+    // Labels are emitted in a run, so a sheet of them needs one `clipPath`,
+    // not one per run of glyphs.
+    Bounds2? activeClip;
+    var clipOpen = false;
+    void enterClip(Bounds2? clip) {
+      if (clipOpen && clip == activeClip) return;
+      if (clipOpen) {
+        sink.endClip();
+        clipOpen = false;
       }
-      sink.beginClip(clip);
-      draw();
+      activeClip = clip;
+      if (clip != null) {
+        sink.beginClip(clip);
+        clipOpen = true;
+      }
+    }
+
+    void closeClip() {
+      if (!clipOpen) return;
       sink.endClip();
+      clipOpen = false;
     }
 
     for (final pass in scene.passes) {
-      for (final image in pass.images) {
-        clipped(
-          image.clip,
-          () => sink.image(image.geometry, ResolvedStyle.fallback),
-        );
-      }
-      for (final fill in pass.fillBatches) {
-        if (fill.rings.isEmpty) continue;
-        final rings = [
-          for (final ring in fill.rings) _offsetRing(ring, origin),
-        ];
-        clipped(fill.key.clip, () {
-          sink.fill(
-            rings.first,
-            _styleForColor(fill.key.color),
-            holes: rings.skip(1).toList(growable: false),
-          );
-        });
-      }
-      for (final line in pass.lineBatches) {
-        final buffer = line.pattern != null && line.dashed.isNotEmpty
-            ? line.dashed
-            : line.solid;
-        if (buffer.isEmpty) continue;
-        sink.lineSegments(
-          _offsetSegments(buffer.view, origin),
-          _styleForColor(line.key.color),
-        );
-      }
-      for (final point in pass.pointBatches) {
-        final style = _styleForColor(point.key.color);
-        final xy = point.points.view;
-        for (var i = 0; i + 1 < xy.length; i += 2) {
-          sink.point(xy[i] + origin.x, xy[i + 1] + origin.y, style);
+      for (final item in pass.items) {
+        switch (item) {
+          case WorldImageItem(:final geometry, :final clip):
+            enterClip(clip);
+            sink.image(geometry, ResolvedStyle.fallback);
+          case WorldFillBatch(:final key, :final rings):
+            if (rings.isEmpty) break;
+            final offset = [
+              for (final ring in rings) _offsetRing(ring, origin),
+            ];
+            enterClip(key.clip);
+            sink.fill(
+              offset.first,
+              _styleForColor(key.color),
+              holes: offset.skip(1).toList(growable: false),
+            );
+          case WorldLineBatch(:final key, :final pattern):
+            final buffer = pattern != null && item.dashed.isNotEmpty
+                ? item.dashed
+                : item.solid;
+            if (buffer.isEmpty) break;
+            enterClip(null);
+            sink.lineSegments(
+              _offsetSegments(buffer.view, origin),
+              _styleForColor(key.color),
+            );
+          case WorldPointBatch(:final key):
+            enterClip(null);
+            final style = _styleForColor(key.color);
+            final xy = item.points.view;
+            for (var i = 0; i + 1 < xy.length; i += 2) {
+              sink.point(xy[i] + origin.x, xy[i + 1] + origin.y, style);
+            }
         }
       }
+    }
+    // The painter draws every label after the geometry, because the text atlas
+    // batches runs by page. The vector writer has to do the same or a PNG and
+    // an SVG of one sheet would stack text differently.
+    for (final pass in scene.passes) {
       for (final text in pass.texts) {
-        clipped(
-          text.clip,
-          () => sink.text(text.geometry, _styleForColor(text.color)),
-        );
+        enterClip(text.clip);
+        sink.text(text.geometry, _styleForColor(text.color));
       }
     }
+    closeClip();
     if (!target.isModelSpace) {
       for (final viewport in target.viewports) {
         if (!viewport.isOn) continue;
@@ -286,28 +304,33 @@ class _SvgSink implements _PlotSink {
   final double strokeWidth;
   final StringBuffer _defs = StringBuffer();
   final StringBuffer _body = StringBuffer();
-  var _clipOpen = false;
-  var _clipIndex = 0;
+
+  /// Clip rectangles, reused so a sheet full of labels does not repeat the
+  /// same `clipPath` for every run.
+  final Map<Bounds2, String> _clipIds = {};
+  int _clipDepth = 0;
 
   @override
   void beginClip(Bounds2 box) {
-    _clipIndex++;
-    final id = 'vp$_clipIndex';
-    _defs.writeln(
-      '<clipPath id="$id">'
-      '<rect x="${box.minX}" y="${-box.maxY}" width="${box.width}" '
-      'height="${box.height}"/>'
-      '</clipPath>',
-    );
+    final id = _clipIds.putIfAbsent(box, () {
+      final next = 'vp${_clipIds.length + 1}';
+      _defs.writeln(
+        '<clipPath id="$next">'
+        '<rect x="${box.minX}" y="${-box.maxY}" width="${box.width}" '
+        'height="${box.height}"/>'
+        '</clipPath>',
+      );
+      return next;
+    });
     _body.writeln('<g clip-path="url(#$id)">');
-    _clipOpen = true;
+    _clipDepth++;
   }
 
   @override
   void endClip() {
-    if (!_clipOpen) return;
+    if (_clipDepth == 0) return;
     _body.writeln('</g>');
-    _clipOpen = false;
+    _clipDepth--;
   }
 
   @override
@@ -419,7 +442,9 @@ class _SvgSink implements _PlotSink {
   }
 
   String finish(Bounds2 box) {
-    endClip();
+    while (_clipDepth > 0) {
+      endClip();
+    }
     final useSheet = sheetWidth != null && sheetHeight != null;
     final width = useSheet ? sheetWidth! : (box.width == 0 ? 297.0 : box.width);
     final height = useSheet
@@ -505,7 +530,7 @@ class _PdfSink implements _PlotSink {
   double? sheetHeight;
   final double strokeWidth;
   final StringBuffer _ops = StringBuffer();
-  var _clipped = false;
+  int _clipDepth = 0;
 
   @override
   void beginClip(Bounds2 box) {
@@ -524,14 +549,14 @@ class _PdfSink implements _PlotSink {
       closed: true,
     );
     _ops.writeln('W n');
-    _clipped = true;
+    _clipDepth++;
   }
 
   @override
   void endClip() {
-    if (!_clipped) return;
+    if (_clipDepth == 0) return;
     _ops.writeln('Q');
-    _clipped = false;
+    _clipDepth--;
   }
 
   @override
@@ -661,7 +686,9 @@ class _PdfSink implements _PlotSink {
   }
 
   Uint8List finish(Bounds2 box) {
-    endClip();
+    while (_clipDepth > 0) {
+      endClip();
+    }
     const mmToPt = 72.0 / 25.4;
     final useSheet = sheetWidth != null && sheetHeight != null;
     final width = useSheet ? sheetWidth! : (box.width == 0 ? 297.0 : box.width);

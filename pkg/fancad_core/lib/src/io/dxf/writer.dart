@@ -184,6 +184,8 @@ class DxfWriter {
 
     pair(0, 'SECTION');
     pair(2, 'ENTITIES');
+    // Block order is draw order: a SORTENTSTABLE folded into the entity list
+    // at import stays effective without re-emitting the table.
     for (final entity in document.entitiesOf(document.modelSpaceBlockName)) {
       _entity(pair, entity, document);
     }

@@ -1626,4 +1626,178 @@ EOF
     expect(polyline.vertexAt(1), const Vec2(10, 0));
     expect(polyline.bulgeAt(1), 0.5);
   });
+
+  test('SORTENTSTABLE reorders the block it owns', () {
+    const source = '''
+  0
+SECTION
+  2
+TABLES
+  0
+BLOCK_RECORD
+  5
+1F
+  2
+*MODEL_SPACE
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+LINE
+  5
+10
+  8
+0
+ 10
+0
+ 20
+0
+ 11
+1
+ 21
+0
+  0
+LINE
+  5
+11
+  8
+0
+ 10
+100
+ 20
+0
+ 11
+101
+ 21
+0
+  0
+LINE
+  5
+12
+  8
+0
+ 10
+200
+ 20
+0
+ 11
+201
+ 21
+0
+  0
+ENDSEC
+  0
+SECTION
+  2
+OBJECTS
+  0
+SORTENTSTABLE
+  5
+20
+330
+1F
+100
+AcDbSortentsTable
+330
+1F
+331
+10
+  5
+30
+331
+11
+  5
+10
+331
+12
+  5
+20
+  0
+ENDSEC
+  0
+EOF
+''';
+    final document = parse(source);
+    List<double> starts(CadDocument drawing) => [
+      for (final line
+          in drawing
+              .entitiesOf(drawing.modelSpaceBlockName)
+              .whereType<LineEntity>())
+        line.start.x,
+    ];
+    // Sort handles 30/10/20 put the x=100 line first, then x=200, then x=0.
+    expect(starts(document), [100, 200, 0]);
+
+    // The order is baked into the entity list, so the writer keeps it.
+    final written = const DxfWriter().writeString(document);
+    final reloaded = parse(written);
+    expect(starts(reloaded), [100, 200, 0]);
+  });
+
+  test('SORTENTSTABLE without an owner or pairs is ignored', () {
+    const source = '''
+  0
+SECTION
+  2
+ENTITIES
+  0
+LINE
+  5
+10
+  8
+0
+ 10
+0
+ 20
+0
+ 11
+1
+ 21
+0
+  0
+LINE
+  5
+11
+  8
+0
+ 10
+100
+ 20
+0
+ 11
+101
+ 21
+0
+  0
+ENDSEC
+  0
+SECTION
+  2
+OBJECTS
+  0
+SORTENTSTABLE
+  5
+20
+100
+AcDbSortentsTable
+  0
+ENDSEC
+  0
+EOF
+''';
+    final document = parse(source);
+    expect(
+      [
+        for (final line
+            in document
+                .entitiesOf(document.modelSpaceBlockName)
+                .whereType<LineEntity>())
+          line.start.x,
+      ],
+      [0, 100],
+    );
+  });
 }

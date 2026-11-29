@@ -24,6 +24,10 @@ import 'viewport.dart';
 /// Nothing here is projected to the screen. The camera is applied once per
 /// frame by [WorldScenePainter], so a pan or a zoom never has to rebuild the
 /// geometry and never reveals a border the list does not hold.
+///
+/// Each [WorldPass] is a drawing-order bucket; inside one, primitives follow
+/// the order their first entity was emitted, so a later solid can cover an
+/// earlier line without giving up the batch merge.
 class WorldScene {
   WorldScene({
     required this.viewport,
@@ -63,37 +67,46 @@ class WorldScene {
 
   /// Flattened batches and items across every draw-order pass, for tests and
   /// callers that do not care which pass they came from.
-  List<WorldLineBatch> get lineBatches => [
-    for (final pass in passes) ...pass.lineBatches,
-  ];
-  List<WorldPointBatch> get pointBatches => [
-    for (final pass in passes) ...pass.pointBatches,
-  ];
-  List<WorldFillBatch> get fillBatches => [
-    for (final pass in passes) ...pass.fillBatches,
-  ];
+  List<WorldLineBatch> get lineBatches => _ofType<WorldLineBatch>();
+  List<WorldPointBatch> get pointBatches => _ofType<WorldPointBatch>();
+  List<WorldFillBatch> get fillBatches => _ofType<WorldFillBatch>();
+  List<WorldImageItem> get images => _ofType<WorldImageItem>();
   List<WorldTextItem> get texts => [for (final pass in passes) ...pass.texts];
-  List<WorldImageItem> get images => [
-    for (final pass in passes) ...pass.images,
+
+  List<T> _ofType<T extends WorldPrimitive>() => [
+    for (final pass in passes)
+      for (final item in pass.items)
+        if (item is T) item,
   ];
+}
+
+/// One drawable in a [WorldPass], in the order it first appeared.
+///
+/// Batches stay merged by colour and line weight, so a pass is a compromise:
+/// each batch is drawn where its first entity was, not where every one of its
+/// entities was. That keeps one draw call per style while still letting a
+/// later solid cover an earlier line.
+sealed class WorldPrimitive {
+  /// Drawing-order bucket this primitive belongs to. Zero unless a caller
+  /// supplied an explicit order for the entity that produced it.
+  int get order;
 }
 
 /// One drawing-order bucket of a [WorldScene].
 class WorldPass {
   const WorldPass({
     required this.order,
-    this.images = const [],
-    this.fillBatches = const [],
-    this.lineBatches = const [],
-    this.pointBatches = const [],
+    this.items = const [],
     this.texts = const [],
   });
 
   final int order;
-  final List<WorldImageItem> images;
-  final List<WorldFillBatch> fillBatches;
-  final List<WorldLineBatch> lineBatches;
-  final List<WorldPointBatch> pointBatches;
+
+  /// Images, fills, lines and points, in document order.
+  final List<WorldPrimitive> items;
+
+  /// Text runs. Kept apart because the painter batches them through the atlas
+  /// and draws them after the geometry.
   final List<WorldTextItem> texts;
 }
 
@@ -131,10 +144,13 @@ class WorldLineKey {
 }
 
 /// Line segments in local drawing coordinates, sharing one style.
-class WorldLineBatch {
+class WorldLineBatch implements WorldPrimitive {
   WorldLineBatch(this.key, this.pattern);
 
   final WorldLineKey key;
+
+  @override
+  int get order => key.order;
 
   /// Dash lengths in drawing units, already multiplied by the line-type
   /// scales. Null for a solid stroke.
@@ -351,10 +367,14 @@ class WorldPointKey {
   int get hashCode => Object.hash(color, lineWeight, order);
 }
 
-class WorldPointBatch {
+class WorldPointBatch implements WorldPrimitive {
   WorldPointBatch(this.key);
 
   final WorldPointKey key;
+
+  @override
+  int get order => key.order;
+
   final Float32Buffer points = Float32Buffer();
   Bounds2 bounds = const Bounds2.empty();
 
@@ -388,10 +408,14 @@ class WorldFillKey {
   int get hashCode => Object.hash(color, order, clip);
 }
 
-class WorldFillBatch {
+class WorldFillBatch implements WorldPrimitive {
   WorldFillBatch(this.key);
 
   final WorldFillKey key;
+
+  @override
+  int get order => key.order;
+
   final ui.Path path = ui.Path()..fillType = ui.PathFillType.evenOdd;
   final List<Float64List> rings = [];
   Bounds2 bounds = const Bounds2.empty();
@@ -430,12 +454,14 @@ class WorldTextItem {
   final int order;
   final Bounds2 bounds;
 
-  /// Clip rectangle for vector output, in drawing coordinates.
+  /// Clip rectangle for output, in drawing coordinates. A model-space label
+  /// seen through a paper viewport is cut at the viewport edge on screen, in a
+  /// PNG and in a vector plot alike.
   final Bounds2? clip;
 }
 
 @immutable
-class WorldImageItem {
+class WorldImageItem implements WorldPrimitive {
   const WorldImageItem({
     required this.geometry,
     required this.order,
@@ -443,9 +469,11 @@ class WorldImageItem {
   });
 
   final ImageGeometry geometry;
+
+  @override
   final int order;
 
-  /// Clip rectangle for vector output, in drawing coordinates.
+  /// Clip rectangle for output, in drawing coordinates.
   final Bounds2? clip;
 }
 
@@ -476,14 +504,34 @@ class WorldSink implements GeometrySink {
   /// [ui.Path] it draws every frame.
   final bool keepFillRings;
 
+  /// Clip applied to the primitives that follow, in drawing coordinates.
+  ///
+  /// A paper viewport clips its model window; an export clips its build
+  /// window. Lines are cut exactly here; fills, images and text carry it to
+  /// the painter and to the vector writer.
   Bounds2? worldClip;
+
+  /// Drawing-order bucket every following primitive belongs to.
+  ///
+  /// Stays zero unless a caller supplied an explicit order for the entity. A
+  /// per-entity order would break the batch merge and make one draw call per
+  /// entity, which is worse than approximate ordering.
   int drawOrder = 0;
 
   final Map<WorldLineKey, WorldLineBatch> lineBatches = {};
   final Map<WorldPointKey, WorldPointBatch> pointBatches = {};
   final Map<WorldFillKey, WorldFillBatch> fillBatches = {};
+
+  /// Labels in emission order. Not in [orderLog]: the painter draws every
+  /// label after the geometry and buckets them through the text atlas.
   final List<WorldTextItem> texts = [];
-  final List<WorldImageItem> images = [];
+
+  /// Batches and image items in the order they were first touched.
+  ///
+  /// A batch stays merged across the whole scene, so this is the order of its
+  /// first entity. It is enough to let a solid drawn after a line cover it
+  /// without giving up the merge.
+  final List<WorldPrimitive> orderLog = [];
 
   int get segmentCount {
     var total = 0;
@@ -559,10 +607,12 @@ class WorldSink implements GeometrySink {
     }
     final pattern = _patternFor(style);
     final key = _lineKey(style, pattern != null);
-    final batch = lineBatches.putIfAbsent(
-      key,
-      () => WorldLineBatch(key, pattern),
-    );
+    var batch = lineBatches[key];
+    if (batch == null) {
+      batch = WorldLineBatch(key, pattern);
+      lineBatches[key] = batch;
+      orderLog.add(batch);
+    }
     batch.add(_local(xy), closed: closed);
   }
 
@@ -662,7 +712,12 @@ class WorldSink implements GeometrySink {
       order: drawOrder,
       clip: clip,
     );
-    final batch = fillBatches.putIfAbsent(key, () => WorldFillBatch(key));
+    var batch = fillBatches[key];
+    if (batch == null) {
+      batch = WorldFillBatch(key);
+      fillBatches[key] = batch;
+      orderLog.add(batch);
+    }
     batch.addRing(_local(_simplifiedRing(xy)), keepRings: keepFillRings);
     for (final hole in holes) {
       if (hole.length >= 6) {
@@ -685,9 +740,13 @@ class WorldSink implements GeometrySink {
       order: drawOrder,
     );
     final local = _local(Float64List.fromList([x, y]));
-    pointBatches
-        .putIfAbsent(key, () => WorldPointBatch(key))
-        .add(local[0], local[1]);
+    var batch = pointBatches[key];
+    if (batch == null) {
+      batch = WorldPointBatch(key);
+      pointBatches[key] = batch;
+      orderLog.add(batch);
+    }
+    batch.add(local[0], local[1]);
   }
 
   @override
@@ -727,7 +786,7 @@ class WorldSink implements GeometrySink {
     if (clip != null && bounds.isNotEmpty && !bounds.intersects(clip)) {
       return;
     }
-    images.add(
+    orderLog.add(
       WorldImageItem(geometry: geometry, order: drawOrder, clip: clip),
     );
   }
@@ -763,10 +822,20 @@ class WorldSceneBuilder {
     this.useBlockCache = true,
     this.simplifyPixels = 0.15,
     this.mode = SceneMode.interactive,
+    this.drawOrder,
   }) : paragraphs = paragraphs ?? ParagraphCache();
 
   final AciPalette palette;
   final TessellationCache? cache;
+
+  /// Explicit drawing order, by entity id, for callers that do not want to
+  /// reorder a block's entity list.
+  ///
+  /// Imported `SORTENTSTABLE` order is folded into `BlockRecord.entityIds`
+  /// when a drawing is read, so the normal path needs nothing here. A caller
+  /// that keeps its own order (a preview, a plugin) can hand a sparse map in;
+  /// every entity it does not name keeps bucket 0.
+  final Map<int, int>? drawOrder;
 
   /// Lays out MTEXT columns from real advances, so this flatten wraps a note
   /// the way the plotted picture does. Without it a wrapped note breaks its
@@ -949,32 +1018,18 @@ class WorldSceneBuilder {
 
   static List<WorldPass> _bucket(WorldSink sink) {
     final orders = <int>{
-      for (final batch in sink.lineBatches.values) batch.key.order,
-      for (final batch in sink.pointBatches.values) batch.key.order,
-      for (final batch in sink.fillBatches.values) batch.key.order,
+      for (final item in sink.orderLog)
+        if (!_isEmptyPrimitive(item)) item.order,
       for (final item in sink.texts) item.order,
-      for (final item in sink.images) item.order,
     }.toList()..sort();
     if (orders.isEmpty) return const [];
     return [
       for (final order in orders)
         WorldPass(
           order: order,
-          images: [
-            for (final item in sink.images)
-              if (item.order == order) item,
-          ],
-          fillBatches: [
-            for (final batch in sink.fillBatches.values)
-              if (batch.key.order == order && !batch.isEmpty) batch,
-          ],
-          lineBatches: [
-            for (final batch in sink.lineBatches.values)
-              if (batch.key.order == order && batch.segmentCount > 0) batch,
-          ],
-          pointBatches: [
-            for (final batch in sink.pointBatches.values)
-              if (batch.key.order == order && batch.points.isNotEmpty) batch,
+          items: [
+            for (final item in sink.orderLog)
+              if (item.order == order && !_isEmptyPrimitive(item)) item,
           ],
           texts: [
             for (final item in sink.texts)
@@ -983,6 +1038,14 @@ class WorldSceneBuilder {
         ),
     ];
   }
+
+  /// A batch whose entities all collapsed still holds its slot in the log.
+  static bool _isEmptyPrimitive(WorldPrimitive item) => switch (item) {
+    WorldLineBatch(:final segmentCount) => segmentCount == 0,
+    WorldPointBatch(:final points) => points.isEmpty,
+    WorldFillBatch(:final ringCount) => ringCount == 0,
+    WorldImageItem() => false,
+  };
 }
 
 /// A resumable scene flatten.
@@ -1057,9 +1120,30 @@ class WorldSceneBuildJob {
   Bounds2? _previousClip;
   int _drawn = 0;
   bool _framesAdded = false;
+  int _maxOrder = 0;
   List<WorldLineBatch>? _indexList;
   int _indexAt = 0;
   WorldScene? _result;
+
+  /// Entity position in a block, built once per block and reused by every
+  /// window into it. A paper layout with several viewports asks the index for
+  /// the same model block repeatedly.
+  final Map<String, Map<int, int>> _positionsByBlock = {};
+
+  /// Puts a spatial-index selection back into the block's draw order.
+  ///
+  /// The index answers "which entities are in this window", not "in what order
+  /// they are painted"; without this a plot would stack fills by grid cell.
+  List<CadEntity> _inDrawOrder(List<CadEntity> entities, String blockName) {
+    if (entities.length < 2) return entities;
+    final positions = _positionsByBlock.putIfAbsent(blockName, () {
+      final ids = document.entityIdsOf(blockName) ?? const <int>[];
+      return {for (var i = 0; i < ids.length; i++) ids[i]: i};
+    });
+    if (positions.isEmpty) return entities;
+    return entities
+      ..sort((a, b) => (positions[a.id] ?? 0).compareTo(positions[b.id] ?? 0));
+  }
 
   CadViewport get reference => _reference;
 
@@ -1088,11 +1172,11 @@ class WorldSceneBuildJob {
         // window, so it does not pay for the whole drawing.
         _entities = space.paperClip == null && _buildBounds == null
             ? document.entitiesOf(space.blockName)
-            : [
+            : _inDrawOrder([
                 for (final id
                     in document.indexFor(space.blockName).search(space.query))
                   ?document.entity(id),
-              ];
+              ], space.blockName);
         _entityIndex = 0;
         _spaceStarted = true;
       }
@@ -1110,6 +1194,9 @@ class WorldSceneBuildJob {
 
     if (!_framesAdded) {
       _framesAdded = true;
+      // Frames are chrome, not drawing content: they go on top of every
+      // explicit order the document asked for.
+      _sink.drawOrder = _maxOrder == 0 ? 0 : _maxOrder + 1;
       if (_addViewportFrames &&
           !document.isEditingBlock &&
           !_layout.isModelSpace &&
@@ -1175,6 +1262,8 @@ class WorldSceneBuildJob {
     if (_hiddenIds != null && _hiddenIds.contains(entity.id)) return;
     if (space.hidesLayer(entity.props.layer)) return;
 
+    _sink.drawOrder = _builder.drawOrder?[entity.id] ?? 0;
+    if (_sink.drawOrder > _maxOrder) _maxOrder = _sink.drawOrder;
     final context = space.context;
     final cache = _builder.cache;
     if (cache != null &&
@@ -1307,50 +1396,54 @@ class WorldScenePainter {
       _applyWorldTransform(canvas, pixels, dpr, scene.origin);
 
       for (final pass in scene.passes) {
-        for (final item in pass.images) {
-          _paintImage(canvas, item.geometry, pixels);
-        }
-        for (final batch in pass.fillBatches) {
-          if (!batch.bounds.intersects(localVisible)) continue;
-          fillPaint.color = batch.key.color;
-          canvas.drawPath(batch.path, fillPaint);
-        }
-        for (final batch in pass.lineBatches) {
-          if (!batch.bounds.intersects(localVisible)) continue;
-          final screenWidth = _screenLineWidth(
-            batch.key.lineWeight,
-            viewport,
-            pixels,
-          );
-          linePaint
-            ..color = batch.key.color
-            ..strokeWidth =
-                (screenWidth <= 0 ? 1.0 : screenWidth) / pixels.scale;
-          final dash = batch.pattern;
-          final useDashes =
-              dash != null &&
-              batch.dashed.isNotEmpty &&
-              _dashesVisible(dash, viewport, pixels);
-          _paintLineBatch(
-            canvas,
-            batch,
-            localVisible,
-            linePaint,
-            useDashes: useDashes,
-          );
-        }
-        for (final batch in pass.pointBatches) {
-          if (!batch.bounds.intersects(localVisible)) continue;
-          final base = _screenLineWidth(batch.key.lineWeight, viewport, pixels);
-          final width = (base <= 0 ? 1.0 : base) + pixels.fromLogical(2);
-          pointPaint
-            ..color = batch.key.color
-            ..strokeWidth = width / pixels.scale;
-          canvas.drawRawPoints(
-            ui.PointMode.points,
-            batch.points.view,
-            pointPaint,
-          );
+        for (final item in pass.items) {
+          switch (item) {
+            case WorldImageItem(:final geometry, :final clip):
+              _withClip(canvas, clip, scene.origin, () {
+                _paintImage(canvas, geometry, scene.origin, pixels);
+              });
+            case WorldFillBatch(:final key, :final path, :final bounds):
+              if (!bounds.intersects(localVisible)) break;
+              _withClip(canvas, key.clip, scene.origin, () {
+                fillPaint.color = key.color;
+                canvas.drawPath(path, fillPaint);
+              });
+            case WorldLineBatch(:final key, :final bounds):
+              if (!bounds.intersects(localVisible)) break;
+              final screenWidth = _screenLineWidth(
+                key.lineWeight,
+                viewport,
+                pixels,
+              );
+              linePaint
+                ..color = key.color
+                ..strokeWidth =
+                    (screenWidth <= 0 ? 1.0 : screenWidth) / pixels.scale;
+              final dash = item.pattern;
+              final useDashes =
+                  dash != null &&
+                  item.dashed.isNotEmpty &&
+                  _dashesVisible(dash, viewport, pixels);
+              _paintLineBatch(
+                canvas,
+                item,
+                localVisible,
+                linePaint,
+                useDashes: useDashes,
+              );
+            case WorldPointBatch(:final key, :final bounds):
+              if (!bounds.intersects(localVisible)) break;
+              final base = _screenLineWidth(key.lineWeight, viewport, pixels);
+              final width = (base <= 0 ? 1.0 : base) + pixels.fromLogical(2);
+              pointPaint
+                ..color = key.color
+                ..strokeWidth = width / pixels.scale;
+              canvas.drawRawPoints(
+                ui.PointMode.points,
+                item.points.view,
+                pointPaint,
+              );
+          }
         }
       }
 
@@ -1380,6 +1473,35 @@ class WorldScenePainter {
     canvas.scale(pixels.scale, -pixels.scale);
   }
 
+  /// Runs [draw] clipped to [clip], which is in drawing coordinates while the
+  /// canvas is offset by [origin].
+  ///
+  /// Lines are cut exactly when the scene is built. A fill, an image or a text
+  /// run cannot be cut that way without changing its shape, so they carry the
+  /// clip and are cut here — the same rule the vector writer follows.
+  static void _withClip(
+    ui.Canvas canvas,
+    Bounds2? clip,
+    Vec2 origin,
+    void Function() draw,
+  ) {
+    if (clip == null) {
+      draw();
+      return;
+    }
+    canvas.save();
+    canvas.clipRect(
+      ui.Rect.fromLTRB(
+        clip.minX - origin.x,
+        clip.minY - origin.y,
+        clip.maxX - origin.x,
+        clip.maxY - origin.y,
+      ),
+    );
+    draw();
+    canvas.restore();
+  }
+
   /// Draws a one-shot plot with pixel-grid alignment and overlap removal.
   ///
   /// The retained scene stays in drawing coordinates so a live camera can pan
@@ -1400,53 +1522,82 @@ class WorldScenePainter {
     final linePaint = _linePaint;
     final pointPaint = _pointPaint;
     for (final pass in scene.passes) {
-      canvas.save();
-      _applyWorldTransform(canvas, pixels, dpr, scene.origin);
-      for (final item in pass.images) {
-        _paintImage(canvas, item.geometry, pixels);
-      }
-      for (final batch in pass.fillBatches) {
-        if (!batch.bounds.intersects(localVisible)) continue;
-        fillPaint.color = batch.key.color;
-        canvas.drawPath(batch.path, fillPaint);
-      }
-      canvas.restore();
+      // Items alternate between drawing and screen space, so the transform is
+      // switched only when the item type changes.
+      var inWorld = false;
+      var inScreen = false;
 
-      canvas.save();
-      canvas.scale(1 / dpr);
-      for (final batch in pass.lineBatches) {
-        final projected = aligned.lines[batch];
-        if (projected == null) continue;
-        final screenWidth = _screenLineWidth(
-          batch.key.lineWeight,
-          viewport,
-          pixels,
-        );
-        linePaint
-          ..color = batch.key.color
-          ..strokeWidth = screenWidth <= 0 ? 1.0 : screenWidth;
-        _drawnSegments += projected.segmentCount;
-        _lineDrawCalls++;
-        canvas.drawRawPoints(
-          ui.PointMode.lines,
-          projected.vertices.view,
-          linePaint,
-        );
+      void beginWorld() {
+        if (inWorld) return;
+        if (inScreen) {
+          canvas.restore();
+          inScreen = false;
+        }
+        canvas.save();
+        _applyWorldTransform(canvas, pixels, dpr, scene.origin);
+        inWorld = true;
       }
-      for (final batch in pass.pointBatches) {
-        final projected = aligned.points[batch];
-        if (projected == null) continue;
-        final base = _screenLineWidth(batch.key.lineWeight, viewport, pixels);
-        pointPaint
-          ..color = batch.key.color
-          ..strokeWidth = (base <= 0 ? 1.0 : base) + pixels.fromLogical(2);
-        canvas.drawRawPoints(
-          ui.PointMode.points,
-          projected.vertices.view,
-          pointPaint,
-        );
+
+      void beginScreen() {
+        if (inScreen) return;
+        if (inWorld) {
+          canvas.restore();
+          inWorld = false;
+        }
+        canvas.save();
+        canvas.scale(1 / dpr);
+        inScreen = true;
       }
-      canvas.restore();
+
+      for (final item in pass.items) {
+        switch (item) {
+          case WorldImageItem(:final geometry, :final clip):
+            beginWorld();
+            _withClip(canvas, clip, scene.origin, () {
+              _paintImage(canvas, geometry, scene.origin, pixels);
+            });
+          case WorldFillBatch(:final key, :final path, :final bounds):
+            if (!bounds.intersects(localVisible)) break;
+            beginWorld();
+            _withClip(canvas, key.clip, scene.origin, () {
+              fillPaint.color = key.color;
+              canvas.drawPath(path, fillPaint);
+            });
+          case WorldLineBatch(:final key):
+            final projected = aligned.lines[item];
+            if (projected == null) break;
+            beginScreen();
+            final screenWidth = _screenLineWidth(
+              key.lineWeight,
+              viewport,
+              pixels,
+            );
+            linePaint
+              ..color = key.color
+              ..strokeWidth = screenWidth <= 0 ? 1.0 : screenWidth;
+            _drawnSegments += projected.segmentCount;
+            _lineDrawCalls++;
+            canvas.drawRawPoints(
+              ui.PointMode.lines,
+              projected.vertices.view,
+              linePaint,
+            );
+          case WorldPointBatch(:final key):
+            final projected = aligned.points[item];
+            if (projected == null) break;
+            beginScreen();
+            final base = _screenLineWidth(key.lineWeight, viewport, pixels);
+            pointPaint
+              ..color = key.color
+              ..strokeWidth = (base <= 0 ? 1.0 : base) + pixels.fromLogical(2);
+            canvas.drawRawPoints(
+              ui.PointMode.points,
+              projected.vertices.view,
+              pointPaint,
+            );
+        }
+      }
+      if (inWorld || inScreen) canvas.restore();
     }
   }
 
@@ -1471,35 +1622,37 @@ class WorldScenePainter {
     final points = <PointBatch>[];
 
     for (final pass in scene.passes) {
-      for (final batch in pass.lineBatches) {
-        if (!batch.bounds.intersects(localVisible)) continue;
-        final screenWidth = _screenLineWidth(
-          batch.key.lineWeight,
-          viewport,
-          pixels,
-        );
-        final dash = batch.pattern;
-        final useDashes =
-            dash != null &&
-            batch.dashed.isNotEmpty &&
-            _dashesVisible(dash, viewport, pixels);
-        final projected = _projectLineBatch(
-          batch,
-          scene.origin,
-          pixels,
-          screenWidth,
-          useDashes: useDashes,
-        );
-        if (projected == null || projected.isEmpty) continue;
-        lineBatches[batch] = projected;
-        lines.add(projected);
-      }
-      for (final batch in pass.pointBatches) {
-        if (!batch.bounds.intersects(localVisible)) continue;
-        final projected = _projectPointBatch(batch, scene.origin, pixels);
-        if (projected.isEmpty) continue;
-        pointBatches[batch] = projected;
-        points.add(projected);
+      for (final item in pass.items) {
+        if (item is WorldLineBatch) {
+          final batch = item;
+          if (!batch.bounds.intersects(localVisible)) continue;
+          final screenWidth = _screenLineWidth(
+            batch.key.lineWeight,
+            viewport,
+            pixels,
+          );
+          final dash = batch.pattern;
+          final useDashes =
+              dash != null &&
+              batch.dashed.isNotEmpty &&
+              _dashesVisible(dash, viewport, pixels);
+          final projected = _projectLineBatch(
+            batch,
+            scene.origin,
+            pixels,
+            screenWidth,
+            useDashes: useDashes,
+          );
+          if (projected == null || projected.isEmpty) continue;
+          lineBatches[batch] = projected;
+          lines.add(projected);
+        } else if (item is WorldPointBatch) {
+          if (!item.bounds.intersects(localVisible)) continue;
+          final projected = _projectPointBatch(item, scene.origin, pixels);
+          if (projected.isEmpty) continue;
+          pointBatches[item] = projected;
+          points.add(projected);
+        }
       }
     }
 
@@ -1655,12 +1808,20 @@ class WorldScenePainter {
     final items = _textItems..clear();
     final boxes = <ui.Color, ui.Path>{};
     final candidates = <(WorldTextItem, double)>[];
+    final clipped = <(TextItem, ui.Rect)>[];
     final threshold = pixels.fromLogical(textPixels);
     void addBox(WorldTextItem item) {
       final color = item.color.withValues(alpha: 0.5);
-      boxes
-          .putIfAbsent(color, () => ui.Path())
-          .addRect(_placeholderRect(item.geometry, viewport));
+      var rect = _placeholderRect(item.geometry, viewport);
+      final clip = item.clip;
+      if (clip != null) {
+        // Boxes are drawn in logical pixels, unlike the glyph path below.
+        final clipRect = _clipLogicalRect(clip, viewport);
+        if (clipRect == null) return;
+        rect = rect.intersect(clipRect);
+        if (rect.isEmpty) return;
+      }
+      boxes.putIfAbsent(color, () => ui.Path()).addRect(rect);
     }
 
     for (final pass in scene.passes) {
@@ -1670,6 +1831,8 @@ class WorldScenePainter {
             .intersects(visible)) {
           continue;
         }
+        final clip = item.clip;
+        if (clip != null && !item.bounds.intersects(clip)) continue;
         final pixelHeight = item.geometry.height * pixels.scale;
         if (pixelHeight < threshold) {
           addBox(item);
@@ -1720,6 +1883,15 @@ class WorldScenePainter {
         strike: geometry.strike,
         order: item.order,
       );
+      final clip = item.clip;
+      if (clip != null && !clip.containsBox(item.bounds)) {
+        // The label is cut by a paper viewport edge. A sprite is one uniform
+        // transform, so it cannot be clipped without splitting it; this run
+        // goes through the paragraph painter inside a clip instead.
+        final rect = _clipScreenRect(clip, pixels);
+        if (rect != null) clipped.add((text, rect));
+        continue;
+      }
       TextAtlasSprite? sprite;
       if (!exactText && _atlasEligible(text)) {
         final allowCreate =
@@ -1764,6 +1936,17 @@ class WorldScenePainter {
       canvas.scale(1 / dpr);
       for (final item in items) {
         _textPainter.paint(canvas, item, dpr, exactText: exactText);
+      }
+      canvas.restore();
+    }
+    if (clipped.isNotEmpty) {
+      canvas.save();
+      canvas.scale(1 / dpr);
+      for (final (item, rect) in clipped) {
+        canvas.save();
+        canvas.clipRect(rect);
+        _textPainter.paint(canvas, item, dpr, exactText: exactText);
+        canvas.restore();
       }
       canvas.restore();
     }
@@ -1875,6 +2058,20 @@ class WorldScenePainter {
     );
   }
 
+  static ui.Rect? _clipScreenRect(Bounds2 clip, PixelSpace pixels) {
+    final a = pixels.offsetOf(Vec2(clip.minX, clip.maxY));
+    final b = pixels.offsetOf(Vec2(clip.maxX, clip.minY));
+    final rect = ui.Rect.fromPoints(a, b);
+    return rect.width > 0 && rect.height > 0 ? rect : null;
+  }
+
+  static ui.Rect? _clipLogicalRect(Bounds2 clip, CadViewport viewport) {
+    final a = viewport.toScreen(Vec2(clip.minX, clip.maxY));
+    final b = viewport.toScreen(Vec2(clip.maxX, clip.minY));
+    final rect = ui.Rect.fromPoints(a, b);
+    return rect.width > 0 && rect.height > 0 ? rect : null;
+  }
+
   static bool _dashesVisible(
     List<double> pattern,
     CadViewport viewport,
@@ -1902,13 +2099,20 @@ class WorldScenePainter {
     return width.isFinite && width >= 1 ? width : 0;
   }
 
+  /// Draws the frame that stands in for a raster image.
+  ///
+  /// [origin] is the scene's local origin: the geometry is stored in drawing
+  /// coordinates while the canvas is already translated by that origin.
   static void _paintImage(
     ui.Canvas canvas,
     ImageGeometry geometry,
+    Vec2 origin,
     PixelSpace pixels,
   ) {
+    final x = geometry.origin.x - origin.x;
+    final y = geometry.origin.y - origin.y;
     final path = ui.Path()
-      ..moveTo(geometry.origin.x, geometry.origin.y)
+      ..moveTo(x, y)
       ..relativeLineTo(geometry.uVector.x, geometry.uVector.y)
       ..relativeLineTo(geometry.vVector.x, geometry.vVector.y)
       ..relativeLineTo(-geometry.uVector.x, -geometry.uVector.y)

@@ -182,6 +182,34 @@ void main() {
       expect(wipeout.clipVertices, [0, 0, 1, 0, 1, 1, 0, 1]);
     });
 
+    test('a reordered block keeps its draw order through DWG', () {
+      final document = drawing(
+        entities: const [
+          LineEntity(id: 0, start: Vec2(0, 0), end: Vec2(10, 0)),
+          LineEntity(id: 0, start: Vec2(100, 0), end: Vec2(110, 0)),
+          LineEntity(id: 0, start: Vec2(200, 0), end: Vec2(210, 0)),
+        ],
+      );
+      final block = document.blocks[document.modelSpaceBlockName]!;
+      // Draw order 3, 1, 2, the shape an imported SORTENTSTABLE leaves behind.
+      final ids = block.entityIds;
+      document.putBlock(block.copyWith(entityIds: [ids[2], ids[0], ids[1]]));
+
+      final reopened = dwgToDocument(
+        DwgReader.readBytes(writeR2000Document(document)),
+      );
+      expect(
+        [
+          for (final line
+              in reopened
+                  .entitiesOf(reopened.modelSpaceBlockName)
+                  .whereType<LineEntity>())
+            line.start.x,
+        ],
+        [200, 0, 100],
+      );
+    });
+
     test('writes a SHAPE with its shape number and style', () {
       final document = drawing(
         entities: const [

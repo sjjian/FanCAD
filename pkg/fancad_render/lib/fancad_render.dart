@@ -1,9 +1,10 @@
 /// The FanCAD viewport and its interaction layer.
 ///
-/// The render pipeline is: cull with the spatial index, tessellate at a
-/// tolerance matched to the zoom, merge everything into one batch per colour and
-/// line weight, and paint the batches with `drawRawPoints`. A drawing with a
-/// quarter of a million entities becomes a couple of dozen draw calls.
+/// The drawing is flattened once into a `WorldScene`: culled with the spatial
+/// index, tessellated at a tolerance matched to the zoom, and merged into one
+/// batch per colour and line weight. The list stays in drawing coordinates, so
+/// a pan or a zoom only changes the transform the painter applies. PNG and
+/// SVG/PDF output paint the same list, which keeps screen and plot in step.
 ///
 /// On top of that sits the interaction layer: a snap engine that turns a cursor
 /// position into the point the user meant, and a tool state machine that every
