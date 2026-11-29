@@ -49,7 +49,13 @@ class R11Header {
   static const int _headerStart = 0x0b;
   static const int _tablesStart = 0x2c;
 
-  static const _versions = {'AC1004': 9, 'AC1006': 10, 'AC1009': 11};
+  static const _versions = {
+    'AC1003': 2, // R2.6
+    'AC2.10': 3, // R2.10
+    'AC1004': 9,
+    'AC1006': 10,
+    'AC1009': 11,
+  };
 
   static int? versionOf(Uint8List data) {
     if (data.length < 6) return null;

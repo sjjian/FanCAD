@@ -4,7 +4,13 @@ import 'package:fancad_core/src/io/dwg/dwg_reader.dart';
 import 'package:fancad_core/src/io/dwg/legacy/r11_reader.dart';
 import 'package:test/test.dart';
 
-const _magic = {9: 'AC1004', 10: 'AC1006', 11: 'AC1009'};
+const _magic = {
+  2: 'AC1003',
+  3: 'AC2.10',
+  9: 'AC1004',
+  10: 'AC1006',
+  11: 'AC1009',
+};
 
 /// A minimal pre-R13 file: one LAYER record and one LINE entity.
 ///
@@ -21,6 +27,8 @@ Uint8List _file({int version = 11}) {
   bytes.setUint16(0x0d, 3, Endian.little);
   bytes.setUint16(0x0f, 5, Endian.little);
   bytes.setUint16(0x11, switch (version) {
+    2 => 122,
+    3 => 83,
     9 => 129,
     10 => 158,
     _ => 205,
@@ -99,14 +107,16 @@ void main() {
     expect(drawing.layerOf(line)?.name, '0');
   });
 
-  test('R9 keeps a LINE 2D and is dispatched by AC1004', () {
-    final data = _file(version: 9);
-    expect(DwgReader.supportsBytes(data), isTrue);
-    final drawing = DwgReader.readBytes(data);
-    expect(drawing.version, 9);
-    final line = drawing.entities.single;
-    expect(line.typeName, 'LINE');
-    expect(line.values, [2.0, 3.0, 0, 3.0, 4.0, 0]);
-    expect(drawing.layerOf(line)?.name, '0');
-  });
+  for (final version in [9, 3, 2]) {
+    test('${_magic[version]} keeps a LINE 2D and is dispatched', () {
+      final data = _file(version: version);
+      expect(DwgReader.supportsBytes(data), isTrue);
+      final drawing = DwgReader.readBytes(data);
+      expect(drawing.version, version);
+      final line = drawing.entities.single;
+      expect(line.typeName, 'LINE');
+      expect(line.values, [2.0, 3.0, 0, 3.0, 4.0, 0]);
+      expect(drawing.layerOf(line)?.name, '0');
+    });
+  }
 }

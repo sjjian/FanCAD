@@ -88,6 +88,7 @@ class R11Tables {
             // Only R11/R12 carry the block-entity and second flag words.
             if (hasUsed) 'block_entity': cursor.i16(),
             if (hasUsed) 'flag2': cursor.i16(),
+            if (!hasUsed && cursor.remaining > 0) 'unknown': cursor.u8(),
           },
         );
       case 'LAYER':
@@ -103,9 +104,22 @@ class R11Tables {
             'color': color & 0xff,
             'color_raw': color,
             'ltype_index': ltype,
+            // R2.6 appends a second flag byte.
+            if (!hasUsed && cursor.remaining > 0) 'flag0': cursor.u8(),
           },
         );
       case 'STYLE':
+        final textSize = cursor.f64();
+        final widthFactor = cursor.f64();
+        final obliqueAngle = cursor.f64();
+        final generation = cursor.u8();
+        final lastHeight = cursor.f64();
+        final fontFile = cursor.fixedString(64);
+        // R2.10 stores a 130-byte STYLE record without a big font; R2.6 and
+        // R9+ include it.
+        final bigFontFile = cursor.remaining >= 64
+            ? cursor.fixedString(64)
+            : '';
         return R11TableRecord(
           table: table,
           index: index,
@@ -113,13 +127,13 @@ class R11Tables {
           name: name,
           values: {
             'used': used,
-            'text_size': cursor.f64(),
-            'width_factor': cursor.f64(),
-            'oblique_angle': cursor.f64(),
-            'generation': cursor.u8(),
-            'last_height': cursor.f64(),
-            'font_file': cursor.fixedString(64),
-            'bigfont_file': cursor.fixedString(64),
+            'text_size': textSize,
+            'width_factor': widthFactor,
+            'oblique_angle': obliqueAngle,
+            'generation': generation,
+            'last_height': lastHeight,
+            'font_file': fontFile,
+            'bigfont_file': bigFontFile,
           },
         );
       case 'LTYPE':
@@ -128,6 +142,7 @@ class R11Tables {
         final numDashes = cursor.u8();
         final patternLength = cursor.f64();
         final dashes = [for (var i = 0; i < 12; i++) cursor.f64()];
+        if (cursor.remaining > 0) cursor.u8(); // R2.6 trailing byte
         return R11TableRecord(
           table: table,
           index: index,
@@ -172,6 +187,8 @@ class _Cursor {
 
   final ByteData bytes;
   int offset = 0;
+
+  int get remaining => bytes.lengthInBytes - offset;
 
   int u8() => bytes.getUint8(offset++);
 
