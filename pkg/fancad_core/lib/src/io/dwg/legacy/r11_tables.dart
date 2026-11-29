@@ -1,0 +1,209 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'r11_header.dart';
+
+/// One record in an R11/R12 pointer table.
+class R11TableRecord {
+  R11TableRecord({
+    required this.table,
+    required this.index,
+    required this.flag,
+    required this.name,
+    this.values = const {},
+  });
+
+  final String table;
+  final int index;
+  final int flag;
+  final String name;
+  final Map<String, Object?> values;
+
+  Map<String, Object?> toJson() => {
+    'table': table,
+    'index': index,
+    'flag': flag,
+    'name': name,
+    ...values,
+  };
+}
+
+/// The five pointer tables in an R11/R12 file: BLOCK, LAYER, STYLE, LTYPE and
+/// VIEW.
+///
+/// Records are fixed-size. The last two bytes of each record are a CRC, so the
+/// decoder reads `size - 2` bytes. The layouts below are the pre-R13 variants
+/// from the DWG specification; R13+ names and handles are different.
+class R11Tables {
+  R11Tables._(this.records);
+
+  final List<R11TableRecord> records;
+
+  static R11Tables parse(Uint8List data, R11Header header) {
+    final records = <R11TableRecord>[];
+    for (final table in header.tables) {
+      if (table.number <= 0 || table.size <= 2) continue;
+      final dataSize = table.size - 2; // trailing CRC
+      for (var i = 0; i < table.number; i++) {
+        final start = table.address + i * table.size;
+        if (start + dataSize > data.length) break;
+        final record = _record(
+          table.name,
+          i,
+          ByteData.sublistView(data, start, start + dataSize),
+          blockBase: header.blocksStart,
+        );
+        if (record != null) records.add(record);
+      }
+    }
+    return R11Tables._(records);
+  }
+
+  static R11TableRecord? _record(
+    String table,
+    int index,
+    ByteData bytes, {
+    required int blockBase,
+  }) {
+    final cursor = _Cursor(bytes);
+    final flag = cursor.u8();
+    final name = cursor.fixedString(32);
+    final used = cursor.i16();
+    switch (table) {
+      case 'BLOCK':
+        final blockOffset = cursor.u32();
+        final relative = blockOffset & 0x3fffffff;
+        return R11TableRecord(
+          table: table,
+          index: index,
+          flag: flag,
+          name: name,
+          values: {
+            'used': used,
+            'block_offset': relative,
+            'block_address': blockBase + relative,
+            'block_entity': cursor.i16(),
+            'flag2': cursor.i16(),
+          },
+        );
+      case 'LAYER':
+        final color = cursor.u16();
+        final ltype = cursor.u16();
+        return R11TableRecord(
+          table: table,
+          index: index,
+          flag: flag,
+          name: name,
+          values: {
+            'used': used,
+            'color': color & 0xff,
+            'color_raw': color,
+            'ltype_index': ltype,
+          },
+        );
+      case 'STYLE':
+        return R11TableRecord(
+          table: table,
+          index: index,
+          flag: flag,
+          name: name,
+          values: {
+            'used': used,
+            'text_size': cursor.f64(),
+            'width_factor': cursor.f64(),
+            'oblique_angle': cursor.f64(),
+            'generation': cursor.u8(),
+            'last_height': cursor.f64(),
+            'font_file': cursor.fixedString(64),
+            'bigfont_file': cursor.fixedString(64),
+          },
+        );
+      case 'LTYPE':
+        final description = cursor.fixedString(48);
+        final alignment = cursor.u8();
+        final numDashes = cursor.u8();
+        final patternLength = cursor.f64();
+        final dashes = [for (var i = 0; i < 12; i++) cursor.f64()];
+        return R11TableRecord(
+          table: table,
+          index: index,
+          flag: flag,
+          name: name,
+          values: {
+            'used': used,
+            'description': description,
+            'alignment': alignment,
+            'num_dashes': numDashes,
+            'pattern_length': patternLength,
+            'dashes': dashes,
+          },
+        );
+      case 'VIEW':
+        // Rarely populated in the exported corpus. Keep the raw body so a
+        // later pass can decode it without losing the record.
+        return R11TableRecord(
+          table: table,
+          index: index,
+          flag: flag,
+          name: name,
+          values: {'used': used},
+        );
+      default:
+        return null;
+    }
+  }
+
+  List<R11TableRecord> byTable(String table) =>
+      [for (final record in records) if (record.table == table) record];
+
+  Map<String, Object?> toJson() => {
+    'records': [for (final record in records) record.toJson()],
+  };
+}
+
+class _Cursor {
+  _Cursor(this.bytes);
+
+  final ByteData bytes;
+  int offset = 0;
+
+  int u8() => bytes.getUint8(offset++);
+
+  int u16() {
+    final value = bytes.getUint16(offset, Endian.little);
+    offset += 2;
+    return value;
+  }
+
+  int i16() {
+    final value = bytes.getInt16(offset, Endian.little);
+    offset += 2;
+    return value;
+  }
+
+  int u32() {
+    final value = bytes.getUint32(offset, Endian.little);
+    offset += 4;
+    return value;
+  }
+
+  double f64() {
+    final value = bytes.getFloat64(offset, Endian.little);
+    offset += 8;
+    return value;
+  }
+
+  String fixedString(int length) {
+    final end = offset + length;
+    var stop = offset;
+    while (stop < end && bytes.getUint8(stop) != 0) {
+      stop++;
+    }
+    final text = utf8.decode(
+      bytes.buffer.asUint8List(bytes.offsetInBytes + offset, stop - offset),
+      allowMalformed: true,
+    );
+    offset = end;
+    return text;
+  }
+}
