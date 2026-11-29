@@ -406,6 +406,8 @@ Uint8List writeR2000Document(DrawingData document) {
     mleaderStyles: document.mleaderStyles,
     visualStyles: document.visualStyles,
     materials: document.materials,
+    rasterVariables: document.rasterVariables ?? const CadRasterVariables(),
+    wipeoutVariables: document.wipeoutVariables ?? const CadWipeoutVariables(),
     templateRootItems: templateRootItems,
     layerColors: colors,
     layerFlags: flags,

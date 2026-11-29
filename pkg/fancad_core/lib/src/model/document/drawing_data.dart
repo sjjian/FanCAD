@@ -54,6 +54,8 @@ class DrawingData {
   final Map<String, MLeaderStyleDef> _mleaderStyles = {};
   final Map<String, CadVisualStyle> _visualStyles = {};
   final Map<String, CadMaterialDef> _materials = {};
+  CadRasterVariables? _rasterVariables;
+  CadWipeoutVariables? _wipeoutVariables;
   final Map<String, BlockRecord> _blocks = {};
   final List<Layout> _layouts = [];
   final Map<String, String> _headerVariables = {};
@@ -86,6 +88,8 @@ class DrawingData {
   Map<String, CadVisualStyle> get visualStyles =>
       Map.unmodifiable(_visualStyles);
   Map<String, CadMaterialDef> get materials => Map.unmodifiable(_materials);
+  CadRasterVariables? get rasterVariables => _rasterVariables;
+  CadWipeoutVariables? get wipeoutVariables => _wipeoutVariables;
   Map<String, BlockRecord> get blocks => Map.unmodifiable(_blocks);
   List<Layout> get layouts => List.unmodifiable(_layouts);
   Map<String, String> get headerVariables => Map.unmodifiable(_headerVariables);
@@ -340,6 +344,14 @@ class DrawingData {
 
   void putMaterial(CadMaterialDef material) {
     _materials[material.name] = material;
+  }
+
+  void putRasterVariables(CadRasterVariables variables) {
+    _rasterVariables = variables;
+  }
+
+  void putWipeoutVariables(CadWipeoutVariables variables) {
+    _wipeoutVariables = variables;
   }
 
   CadMaterialDef? removeMaterial(String name) => _materials.remove(name);

@@ -347,8 +347,9 @@ void main() {
         numbers,
         orderedEquals(List.generate(numbers.length, (i) => 500 + i)),
       );
-      expect(table.numberNamed('MULTILEADER'), numbers[numbers.length - 2]);
-      expect(table.numberNamed('WIPEOUT'), numbers.last);
+      expect(table.numberNamed('MULTILEADER'), numbers[numbers.length - 3]);
+      expect(table.numberNamed('WIPEOUT'), numbers[numbers.length - 2]);
+      expect(table.numberNamed('WIPEOUTVARIABLES'), numbers.last);
     });
 
     test('writes a valid header CRC and handles-page CRC', () {

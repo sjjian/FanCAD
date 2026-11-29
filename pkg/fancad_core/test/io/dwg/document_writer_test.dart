@@ -722,6 +722,13 @@ void main() {
         (object) => object.typeName == 'IMAGEDEF_REACTOR',
       );
       expect(reactors, hasLength(1));
+      expect(
+        parsed.otherObjects.values.where(
+          (object) => object.typeName == 'RASTERVARIABLES',
+        ),
+        hasLength(1),
+      );
+      expect(rootEntry['ACAD_IMAGE_VARS'], isNotNull);
 
       final reopened = dwgToDocument(parsed);
       expect(

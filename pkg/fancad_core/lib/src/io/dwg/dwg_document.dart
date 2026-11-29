@@ -1428,6 +1428,22 @@ void _installObjects(DrawingData document, DwgDrawing drawing) {
             mode: integer('mode'),
           ),
         );
+      case 'RASTERVARIABLES':
+        document.putRasterVariables(
+          CadRasterVariables(
+            imageFrame: (object.values['image_frame'] as num?)?.toInt() ?? 1,
+            imageQuality:
+                (object.values['image_quality'] as num?)?.toInt() ?? 1,
+            units: (object.values['units'] as num?)?.toInt() ?? 5,
+          ),
+        );
+      case 'WIPEOUTVARIABLES':
+        document.putWipeoutVariables(
+          CadWipeoutVariables(
+            displayFrame:
+                (object.values['display_frame'] as num?)?.toInt() ?? 1,
+          ),
+        );
       case 'SCALE':
         final name = object.values['name'];
         if (name is! String || name.isEmpty) continue;

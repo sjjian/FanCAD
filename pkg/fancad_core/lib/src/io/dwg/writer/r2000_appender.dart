@@ -21,6 +21,7 @@ import 'r2000_mleaderstyle.dart';
 import 'r2000_mlinestyle.dart';
 import 'r2000_object.dart';
 import 'r2000_plotsettings.dart';
+import 'r2000_rastervariables.dart';
 import 'r2000_scale.dart';
 import 'r2000_style.dart';
 import 'r2000_visualstyle.dart';
@@ -663,6 +664,8 @@ final class R2000Appender {
     Map<String, MLeaderStyleDef> mleaderStyles = const {},
     Map<String, CadVisualStyle> visualStyles = const {},
     Map<String, CadMaterialDef> materials = const {},
+    CadRasterVariables rasterVariables = const CadRasterVariables(),
+    CadWipeoutVariables wipeoutVariables = const CadWipeoutVariables(),
     Map<String, int> templateRootItems = const {},
     String? layer,
     Map<String, int> layerColors = const {},
@@ -756,6 +759,8 @@ final class R2000Appender {
     var imageClass = 0;
     var imageDefClass = 0;
     var imageDefReactorClass = 0;
+    var rasterVariablesClass = 0;
+    var wipeoutVariablesClass = 0;
     var mleaderClass = 0;
     var wipeoutClass = 0;
     var plotSettingsClass = 0;
@@ -790,6 +795,8 @@ final class R2000Appender {
       imageClass = table.numberNamed('IMAGE') ?? 0;
       imageDefClass = table.numberNamed('IMAGEDEF') ?? 0;
       imageDefReactorClass = table.numberNamed('IMAGEDEF_REACTOR') ?? 0;
+      rasterVariablesClass = table.numberNamed('RASTERVARIABLES') ?? 0;
+      wipeoutVariablesClass = table.numberNamed('WIPEOUTVARIABLES') ?? 0;
       mleaderClass = table.numberNamed('MULTILEADER') ?? 0;
       wipeoutClass = table.numberNamed('WIPEOUT') ?? 0;
       plotSettingsClass = table.numberNamed('PLOTSETTINGS') ?? 0;
@@ -837,6 +844,18 @@ final class R2000Appender {
             ),
           );
         }
+        if (rasterVariablesClass == 0) {
+          rasterVariablesClass = nextClass++;
+          additions.add(
+            R2000ClassDef(
+              number: rasterVariablesClass,
+              appName: 'ISM',
+              cppName: 'AcDbRasterVariables',
+              dxfName: 'RASTERVARIABLES',
+              itemClassId: 499,
+            ),
+          );
+        }
       }
       if (hasMleader && mleaderClass == 0) {
         mleaderClass = nextClass++;
@@ -859,6 +878,18 @@ final class R2000Appender {
             cppName: 'AcDbWipeout',
             dxfName: 'WIPEOUT',
             itemClassId: 498,
+          ),
+        );
+      }
+      if (hasWipeout && wipeoutVariablesClass == 0) {
+        wipeoutVariablesClass = nextClass++;
+        additions.add(
+          R2000ClassDef(
+            number: wipeoutVariablesClass,
+            appName: 'WipeOut',
+            cppName: 'AcDbWipeoutVariables',
+            dxfName: 'WIPEOUTVARIABLES',
+            itemClassId: 499,
           ),
         );
       }
@@ -1835,6 +1866,42 @@ final class R2000Appender {
       appendedHandles.add(imageDictionaryHandle);
     }
 
+    final variableObjectHandles = <int>[];
+    if (imageDictionaryHandle != null &&
+        rasterVariablesClass != 0 &&
+        rootDictionary != null) {
+      final handle = nextHandle++;
+      appended.add(
+        encodeRasterVariablesObject(
+          type: rasterVariablesClass,
+          handle: handle,
+          owner: rootDictionary,
+          reactor: rootDictionary,
+          variables: rasterVariables,
+        ),
+      );
+      appendedHandles.add(handle);
+      variableObjectHandles.add(handle);
+      rootItems['ACAD_IMAGE_VARS'] = handle;
+      rootItemsChanged = true;
+    }
+    if (hasWipeout && wipeoutVariablesClass != 0 && rootDictionary != null) {
+      final handle = nextHandle++;
+      appended.add(
+        encodeWipeoutVariablesObject(
+          type: wipeoutVariablesClass,
+          handle: handle,
+          owner: rootDictionary,
+          reactor: rootDictionary,
+          variables: wipeoutVariables,
+        ),
+      );
+      appendedHandles.add(handle);
+      variableObjectHandles.add(handle);
+      rootItems['ACAD_WIPEOUT_VARS'] = handle;
+      rootItemsChanged = true;
+    }
+
     if (rootItemsChanged && rootDictionary != null) {
       final encoded = encodeDictionary(
         handle: rootDictionary,
@@ -2077,6 +2144,9 @@ final class R2000Appender {
         addEntry(handle, offsetOf(handle));
       }
       for (final handle in imageReactorHandles.values) {
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final handle in variableObjectHandles) {
         addEntry(handle, offsetOf(handle));
       }
       for (final handle in newDictionaryHandles) {

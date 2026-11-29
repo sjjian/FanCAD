@@ -1012,3 +1012,36 @@ class CadMaterialDef {
   @override
   String toString() => 'CadMaterialDef($name)';
 }
+
+/// Drawing-wide raster settings stored in ACAD_IMAGE_VARS.
+@immutable
+class CadRasterVariables {
+  const CadRasterVariables({
+    this.imageFrame = 1,
+    this.imageQuality = 1,
+    this.units = 5,
+  });
+
+  /// 0 no frame/snapshot, 1 frame, 2 snapshot.
+  final int imageFrame;
+
+  /// 0 draft, 1 high.
+  final int imageQuality;
+
+  /// Raster image units.
+  final int units;
+
+  @override
+  String toString() => 'CadRasterVariables($imageFrame, $imageQuality, $units)';
+}
+
+/// Drawing-wide wipeout settings stored in ACAD_WIPEOUT_VARS.
+@immutable
+class CadWipeoutVariables {
+  const CadWipeoutVariables({this.displayFrame = 1});
+
+  final int displayFrame;
+
+  @override
+  String toString() => 'CadWipeoutVariables($displayFrame)';
+}
