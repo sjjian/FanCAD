@@ -7,8 +7,10 @@ import 'dwg_crc.dart';
 import 'r2000_block.dart';
 import 'r2000_classes.dart';
 import 'r2000_container.dart';
+import 'r2000_dictionary.dart';
 import 'r2000_dimstyle.dart';
 import 'r2000_layer.dart';
+import 'r2000_layout.dart';
 import 'r2000_ltype.dart';
 import 'r2000_object.dart';
 import 'r2000_style.dart';
@@ -574,6 +576,27 @@ typedef R2000DimStyleDef = ({
   String textStyle,
 });
 
+/// A paper-space tab: its viewport/entity data and plot settings.
+final class R2000PaperLayout {
+  const R2000PaperLayout({
+    required this.name,
+    required this.items,
+    this.tabOrder = 0,
+    this.paperWidth = 297,
+    this.paperHeight = 210,
+    this.plotRotationMode = 0,
+  });
+
+  final String name;
+  final List<R2000WriteItem> items;
+  final int tabOrder;
+  final double paperWidth;
+  final double paperHeight;
+
+  /// 0, 1, 2 or 3 quarter turns (the DXF group 73 value).
+  final int plotRotationMode;
+}
+
 /// Appends entities to the R2000 seed object library.
 ///
 /// Object records are encoded first, then [assembleR2000Container] copies the
@@ -598,7 +621,11 @@ final class R2000Appender {
 
   Uint8List appendItems(
     List<R2000WriteItem> items, {
-    List<R2000WriteItem> paperItems = const [],
+    List<R2000PaperLayout> paperLayouts = const [],
+    int? paperLayoutHandle,
+    int? modelLayoutHandle,
+    int? layoutDictionary,
+    int? rootDictionary,
     String? layer,
     Map<String, int> layerColors = const {},
     Map<String, int> layerFlags = const {},
@@ -631,7 +658,11 @@ final class R2000Appender {
     R2000WriteItem applyLayer(R2000WriteItem item) =>
         layer == null ? item : item.withLayer(layer);
     final resolved = [for (final item in items) applyLayer(item)];
-    final resolvedPaper = [for (final item in paperItems) applyLayer(item)];
+    final paperItems = [
+      for (final entry in paperLayouts)
+        for (final item in entry.items) applyLayer(item),
+    ];
+    final resolvedPaper = paperItems;
     final blockNames = blocks.keys.toList()..sort();
     final blockItems = <String, List<R2000WriteItem>>{
       for (final name in blockNames)
@@ -838,8 +869,21 @@ final class R2000Appender {
       }
     }
     final modelGroups = _planGroups(resolved, maxHandle + 1);
-    final paperGroups = _planGroups(resolvedPaper, modelGroups.next);
-    var nextHandle = paperGroups.next;
+    final paperPlans =
+        <
+          ({
+            R2000PaperLayout spec,
+            List<R2000WriteItem> items,
+            List<_HandleGroup> groups,
+          })
+        >[];
+    var nextHandle = modelGroups.next;
+    for (final spec in paperLayouts) {
+      final plannedItems = [for (final item in spec.items) applyLayer(item)];
+      final planned = _planGroups(plannedItems, nextHandle);
+      paperPlans.add((spec: spec, items: plannedItems, groups: planned.groups));
+      nextHandle = planned.next;
+    }
     final imageDefHandles = <String, int>{};
     for (final path in imagePaths) {
       imageDefHandles[path] = nextHandle++;
@@ -882,6 +926,40 @@ final class R2000Appender {
         begin: begin,
         end: end,
         groups: planned.groups,
+      ));
+    }
+
+    final paperBlockPlans =
+        <
+          ({
+            R2000PaperLayout spec,
+            List<R2000WriteItem> items,
+            int header,
+            int begin,
+            int end,
+            int layoutHandle,
+            List<_HandleGroup> groups,
+            bool reuseHeader,
+          })
+        >[];
+    for (var i = 0; i < paperPlans.length; i++) {
+      final plan = paperPlans[i];
+      final reuseHeader = i == 0 && layout.paperSpaceRef != null;
+      final header = reuseHeader ? layout.paperSpace : nextHandle++;
+      final begin = reuseHeader ? 0 : nextHandle++;
+      final end = reuseHeader ? 0 : nextHandle++;
+      final layoutHandle = i == 0 && paperLayoutHandle != null
+          ? paperLayoutHandle
+          : nextHandle++;
+      paperBlockPlans.add((
+        spec: plan.spec,
+        items: plan.items,
+        header: header,
+        begin: begin,
+        end: end,
+        layoutHandle: layoutHandle,
+        groups: plan.groups,
+        reuseHeader: reuseHeader,
       ));
     }
 
@@ -933,27 +1011,69 @@ final class R2000Appender {
       appendedHandles.add(handle);
     }
 
-    for (var i = 0; i < resolvedPaper.length; i++) {
-      final layerHandle =
-          layerHandles[resolvedPaper[i].layer] ?? layerHandles['0'] ?? 0;
-      _appendGroup(
-        resolvedPaper[i],
-        paperGroups.groups[i],
-        layerHandle,
-        layout,
-        appended,
-        appendedHandles,
-        imageClass: imageClass,
-        mleaderClass: mleaderClass,
-        wipeoutClass: wipeoutClass,
-        entmode: 1,
-        blockHandles: blockHandles,
-        imageDefHandles: imageDefHandles,
-        lineTypeHandles: lineTypeHandles,
-        textStyleHandles: textStyleHandles,
-        dimStyleHandles: dimStyleHandles,
-        layerHandles: layerHandles,
+    for (final plan in paperBlockPlans) {
+      for (var i = 0; i < plan.items.length; i++) {
+        final layerHandle =
+            layerHandles[plan.items[i].layer] ?? layerHandles['0'] ?? 0;
+        _appendGroup(
+          plan.items[i],
+          plan.groups[i],
+          layerHandle,
+          layout,
+          appended,
+          appendedHandles,
+          imageClass: imageClass,
+          mleaderClass: mleaderClass,
+          wipeoutClass: wipeoutClass,
+          owner: plan.header,
+          blockHandles: blockHandles,
+          imageDefHandles: imageDefHandles,
+          lineTypeHandles: lineTypeHandles,
+          textStyleHandles: textStyleHandles,
+          dimStyleHandles: dimStyleHandles,
+          layerHandles: layerHandles,
+        );
+      }
+    }
+
+    for (var i = 0; i < paperBlockPlans.length; i++) {
+      final plan = paperBlockPlans[i];
+      if (plan.reuseHeader) continue;
+      final name = '*Paper_Space${i - 1}';
+      final first = plan.groups.isEmpty ? 0 : plan.groups.first.main;
+      final last = plan.groups.isEmpty ? 0 : plan.groups.last.main;
+      appended.add(
+        encodeBlockHeader(
+          handle: plan.header,
+          name: name,
+          blockEntity: plan.begin,
+          endblkEntity: plan.end,
+          blockControl: layout.blockControl,
+          layout: plan.layoutHandle,
+          firstEntity: first,
+          lastEntity: last,
+        ),
       );
+      appendedHandles.add(plan.header);
+      appended.add(
+        encodeBlockBegin(
+          handle: plan.begin,
+          name: name,
+          owner: plan.header,
+          layer: 0,
+          entmode: 1,
+        ),
+      );
+      appendedHandles.add(plan.begin);
+      appended.add(
+        encodeBlockEnd(
+          handle: plan.end,
+          owner: plan.header,
+          layer: 0,
+          entmode: 1,
+        ),
+      );
+      appendedHandles.add(plan.end);
     }
 
     for (final path in imagePaths) {
@@ -1095,10 +1215,71 @@ final class R2000Appender {
       appendedHandles.add(plan.header);
     }
 
-    if (blockPlans.isNotEmpty && layout.blockControl != 0) {
+    final paperNames = <String>[];
+    {
+      final used = <String>{'model'};
+      for (final plan in paperBlockPlans) {
+        final base = plan.spec.name.trim().isEmpty
+            ? 'Layout'
+            : plan.spec.name.trim();
+        var candidate = base;
+        var suffix = 1;
+        while (used.contains(candidate.toLowerCase())) {
+          candidate = '$base${suffix++}';
+        }
+        used.add(candidate.toLowerCase());
+        paperNames.add(candidate);
+      }
+    }
+
+    for (var i = 0; i < paperBlockPlans.length; i++) {
+      final plan = paperBlockPlans[i];
+      final encoded = encodeLayoutObject(
+        handle: plan.layoutHandle,
+        owner: layoutDictionary ?? 0,
+        reactor: layoutDictionary ?? 0,
+        blockHeader: plan.header,
+        name: paperNames[i],
+        tabOrder: plan.spec.tabOrder,
+        paperWidth: plan.spec.paperWidth,
+        paperHeight: plan.spec.paperHeight,
+        plotRotationMode: plan.spec.plotRotationMode,
+      );
+      if (layout.objects.any((object) => object.handle == plan.layoutHandle)) {
+        replacements[plan.layoutHandle] = encoded;
+      }
+      appended.add(encoded);
+      appendedHandles.add(plan.layoutHandle);
+    }
+
+    if (layoutDictionary != null &&
+        rootDictionary != null &&
+        modelLayoutHandle != null) {
+      final items = <String, int>{'Model': modelLayoutHandle};
+      for (var i = 0; i < paperBlockPlans.length; i++) {
+        items[paperNames[i]] = paperBlockPlans[i].layoutHandle;
+      }
+      final encoded = encodeDictionary(
+        handle: layoutDictionary,
+        owner: rootDictionary,
+        reactor: rootDictionary,
+        items: items,
+      );
+      replacements[layoutDictionary] = encoded;
+      appended.add(encoded);
+      appendedHandles.add(layoutDictionary);
+    }
+
+    if ((blockPlans.isNotEmpty ||
+            paperBlockPlans.any((plan) => !plan.reuseHeader)) &&
+        layout.blockControl != 0) {
       final control = encodeBlockControl(
         handle: layout.blockControl,
-        entries: [for (final plan in blockPlans) plan.header],
+        entries: [
+          for (final plan in blockPlans) plan.header,
+          for (final plan in paperBlockPlans)
+            if (!plan.reuseHeader) plan.header,
+        ],
         modelSpace: layout.modelSpaceHandle,
         paperSpace: layout.paperSpace,
       );
@@ -1181,12 +1362,16 @@ final class R2000Appender {
     }
 
     final paperHeader = layout.paperSpaceRef;
-    if (paperHeader != null && resolvedPaper.isNotEmpty) {
+    final firstPaper = paperBlockPlans.isEmpty ? null : paperBlockPlans.first;
+    if (paperHeader != null &&
+        firstPaper != null &&
+        firstPaper.reuseHeader &&
+        firstPaper.groups.isNotEmpty) {
       final replacement = _relocateBlockHeader(
         out,
         paperHeader,
-        paperGroups.groups.first.main,
-        paperGroups.groups.last.main,
+        firstPaper.groups.first.main,
+        firstPaper.groups.last.main,
       );
       if (replacement != null) {
         replacements[paperHeader.handle] = replacement;
@@ -1251,13 +1436,28 @@ final class R2000Appender {
           addEntry(group.seqend!, offsetOf(group.seqend!));
         }
       }
-      for (final group in paperGroups.groups) {
-        addEntry(group.main, offsetOf(group.main));
-        for (final handle in group.attributes) {
-          addEntry(handle, offsetOf(handle));
+      for (final plan in paperBlockPlans) {
+        for (final group in plan.groups) {
+          addEntry(group.main, offsetOf(group.main));
+          for (final handle in group.attributes) {
+            addEntry(handle, offsetOf(handle));
+          }
+          if (group.seqend != null) {
+            addEntry(group.seqend!, offsetOf(group.seqend!));
+          }
         }
-        if (group.seqend != null) {
-          addEntry(group.seqend!, offsetOf(group.seqend!));
+        if (!plan.reuseHeader) {
+          addEntry(plan.header, offsetOf(plan.header));
+          addEntry(plan.begin, offsetOf(plan.begin));
+          addEntry(plan.end, offsetOf(plan.end));
+        }
+      }
+      final templateHandles = {
+        for (final object in layout.objects) object.handle,
+      };
+      for (final plan in paperBlockPlans) {
+        if (!templateHandles.contains(plan.layoutHandle)) {
+          addEntry(plan.layoutHandle, offsetOf(plan.layoutHandle));
         }
       }
       for (final path in imagePaths) {

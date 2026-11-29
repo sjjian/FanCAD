@@ -342,10 +342,13 @@ void main() {
 
       expect(canWriteR2000Document(document), isTrue);
       final parsed = DwgReader.readBytes(writeR2000Document(document));
-      expect(
-        parsed.entities.where((entity) => entity.entmode == 1),
-        hasLength(1),
+      final paperBlock = parsed.blocks.values.firstWhere(
+        (block) => block.name.toUpperCase().startsWith('*PAPER_SPACE'),
       );
+      final paper = parsed.entities
+          .where((entity) => entity.ownerHandle == paperBlock.handle)
+          .single;
+      expect(paper.entmode, 0);
       expect(
         parsed.entities.where((entity) => entity.entmode == 2),
         hasLength(1),
@@ -515,6 +518,92 @@ void main() {
       expect(style!.textHeight, 3);
       expect(style.arrowSize, 4);
       expect(style.decimalPlaces, 3);
+    });
+
+    test('writes multiple paper layouts with their own blocks', () {
+      final document =
+          drawing(
+              entities: const [
+                LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+              ],
+              blocks: const [
+                BlockRecord(name: '*Paper_Space0', isLayoutBlock: true),
+                BlockRecord(name: '*Paper_Space1', isLayoutBlock: true),
+              ],
+            )
+            ..addLayout(
+              const Layout(
+                name: 'First',
+                blockName: '*Paper_Space0',
+                tabOrder: 1,
+                paperWidth: 420,
+                paperHeight: 297,
+                viewports: [
+                  PaperViewport(
+                    paperBounds: Bounds2(0, 0, 100, 80),
+                    modelCenter: Vec2(5, 5),
+                    scale: 2,
+                  ),
+                ],
+              ),
+            )
+            ..addLayout(
+              const Layout(
+                name: 'Second',
+                blockName: '*Paper_Space1',
+                tabOrder: 2,
+                viewports: [
+                  PaperViewport(
+                    paperBounds: Bounds2(20, 20, 120, 100),
+                    modelCenter: Vec2(3, 4),
+                    scale: 1,
+                  ),
+                ],
+              ),
+            )
+            ..addEntity(
+              const TextEntity(
+                id: 0,
+                position: Vec2(10, 10),
+                content: 'First sheet',
+              ),
+              blockName: '*Paper_Space0',
+            )
+            ..addEntity(
+              const LineEntity(id: 0, start: Vec2(1, 1), end: Vec2(9, 9)),
+              blockName: '*Paper_Space1',
+            );
+
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final reopened = dwgToDocument(parsed);
+      final paperLayouts = reopened.layouts
+          .where((layout) => !layout.isModelSpace)
+          .toList();
+      expect(
+        paperLayouts.map((layout) => layout.name),
+        containsAll(['First', 'Second']),
+      );
+      final first = paperLayouts.firstWhere((layout) => layout.name == 'First');
+      final second = paperLayouts.firstWhere(
+        (layout) => layout.name == 'Second',
+      );
+      expect(first.viewports, hasLength(1));
+      expect(second.viewports, hasLength(1));
+      expect(first.viewports.single.scale, 2);
+      expect(second.viewports.single.scale, 1);
+      expect(
+        reopened
+            .entitiesOf(first.blockName)
+            .whereType<TextEntity>()
+            .single
+            .content,
+        'First sheet',
+      );
+      expect(
+        reopened.entitiesOf(second.blockName).whereType<LineEntity>(),
+        hasLength(1),
+      );
     });
 
     test('writes a paper layout viewport', () {

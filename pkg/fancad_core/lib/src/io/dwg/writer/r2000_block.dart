@@ -58,10 +58,11 @@ Uint8List encodeBlockBegin({
   required String name,
   required int owner,
   required int layer,
+  int entmode = 0,
 }) {
   final data = DwgBitWriter();
   final bitsizePos = beginObject(data, 0x04);
-  writeCommonEntityData(data, handle: handle, entmode: 0);
+  writeCommonEntityData(data, handle: handle, entmode: entmode);
   writeTv(data, name);
   endObjectData(data, bitsizePos);
   data.h(owner, code: 4);
@@ -75,10 +76,11 @@ Uint8List encodeBlockEnd({
   required int handle,
   required int owner,
   required int layer,
+  int entmode = 0,
 }) {
   final data = DwgBitWriter();
   final bitsizePos = beginObject(data, 0x05);
-  writeCommonEntityData(data, handle: handle, entmode: 0);
+  writeCommonEntityData(data, handle: handle, entmode: entmode);
   endObjectData(data, bitsizePos);
   data.h(owner, code: 4);
   data.h(0, code: 3); // xdic

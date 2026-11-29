@@ -2,14 +2,17 @@ import 'dart:typed_data';
 
 import '../../../model/document/block_record.dart';
 import '../../../model/document/drawing_data.dart';
+import '../../../model/document/paper_viewport.dart';
 import '../../../model/entity/entity.dart';
 import '../../../model/style.dart';
 import '../aci_palette.dart';
 import '../acis_sab.dart';
 import '../dwg_reader.dart';
+import '../model.dart';
 import 'r2000_appender.dart';
 import 'r2000_header_writer.dart';
 import 'r2000_writer.dart';
+import 'template_layout.dart';
 
 /// Converts a [DrawingData] into the subset the R2000 writer can encode.
 ///
@@ -38,21 +41,16 @@ bool canWriteR2000Document(DrawingData document) {
     final value = double.tryParse(lineTypeScale);
     if (value == null || !value.isFinite || value <= 0) return false;
   }
-  // The template carries one paper-space tab. A viewport is written as a
-  // real VIEWPORT entity, but a second layout would have nowhere to go.
   final viewportBlocks = <String>{
     for (final layout in document.layouts)
       if (!layout.isModelSpace && layout.viewports.isNotEmpty) layout.blockName,
   };
-  var paperBlocks = 0;
   for (final block in document.blocks.values) {
     if (block.name == modelSpace) continue;
     if (block.isLayoutBlock) {
       if (block.entityIds.isEmpty && !viewportBlocks.contains(block.name)) {
         continue;
       }
-      paperBlocks++;
-      if (paperBlocks > 1) return false;
       for (final entity in document.entitiesOf(block.name)) {
         if (!_supports(entity)) return false;
       }
@@ -117,11 +115,14 @@ bool canWriteR2000Document(DrawingData document) {
 }
 
 Map<String, Object?>? _templateHeaders;
+DwgDrawing? _templateDrawingCache;
+
+DwgDrawing _templateDrawing() => _templateDrawingCache ??= DwgReader.readBytes(
+  const R2000Writer().writeEmptyTemplate(),
+);
 
 Map<String, Object?> _templateHeaderVariables() =>
-    _templateHeaders ??= DwgReader.readBytes(
-      const R2000Writer().writeEmptyTemplate(),
-    ).headerVariables;
+    _templateHeaders ??= _templateDrawing().headerVariables;
 
 /// Encodes [document] as a valid R2000 DWG.
 ///
@@ -164,40 +165,95 @@ Uint8List writeR2000Document(DrawingData document) {
       if (writesBlock(block))
         block.name: (block.basePoint.x, block.basePoint.y),
   };
-  final paperItems = <R2000WriteItem>[
-    for (final block in document.blocks.values)
-      if (block.isLayoutBlock &&
-          block.name != document.modelSpaceBlockName &&
-          block.entityIds.isNotEmpty)
-        for (final entity in document.entitiesOf(block.name))
-          ?_item(entity, document),
-  ];
-  // Each layout window becomes a VIEWPORT in the paper-space block. The
-  // template only has one paper tab, which canWrite has already enforced.
-  for (final layout in document.layouts) {
-    if (layout.isModelSpace) continue;
+  R2000WriteItem? viewportItem(PaperViewport viewport) {
+    final bounds = viewport.paperBounds;
+    if (bounds.width <= 0 || bounds.height <= 0 || viewport.scale <= 0) {
+      return null;
+    }
+    return R2000WriteItem.viewport(
+      bounds.center.x,
+      bounds.center.y,
+      bounds.width,
+      bounds.height,
+      viewport.modelCenter.x,
+      viewport.modelCenter.y,
+      bounds.height / viewport.scale,
+      rotation: viewport.rotation,
+      statusFlag: (viewport.isOn ? 0x20 : 0) | (viewport.locked ? 0x4000 : 0),
+      frozenLayers: viewport.frozenLayers,
+    ).withLayer(viewport.layer);
+  }
+
+  final paperLayouts = <R2000PaperLayout>[];
+  final writtenLayouts = <String>{};
+  final layouts =
+      [
+        for (final layout in document.layouts)
+          if (!layout.isModelSpace) layout,
+      ]..sort((a, b) {
+        final byOrder = a.tabOrder.compareTo(b.tabOrder);
+        return byOrder != 0 ? byOrder : a.name.compareTo(b.name);
+      });
+  for (var index = 0; index < layouts.length; index++) {
+    final layout = layouts[index];
     final block = document.blocks[layout.blockName];
     if (block == null || !block.isLayoutBlock) continue;
-    for (final viewport in layout.viewports) {
-      final bounds = viewport.paperBounds;
-      if (bounds.width <= 0 || bounds.height <= 0 || viewport.scale <= 0) {
-        continue;
-      }
-      paperItems.add(
-        R2000WriteItem.viewport(
-          bounds.center.x,
-          bounds.center.y,
-          bounds.width,
-          bounds.height,
-          viewport.modelCenter.x,
-          viewport.modelCenter.y,
-          bounds.height / viewport.scale,
-          rotation: viewport.rotation,
-          statusFlag:
-              (viewport.isOn ? 0x20 : 0) | (viewport.locked ? 0x4000 : 0),
-          frozenLayers: viewport.frozenLayers,
-        ).withLayer(viewport.layer),
-      );
+    writtenLayouts.add(block.name);
+    paperLayouts.add(
+      R2000PaperLayout(
+        name: layout.name,
+        tabOrder: layout.tabOrder > 0 ? layout.tabOrder : index + 1,
+        paperWidth: layout.paperWidth,
+        paperHeight: layout.paperHeight,
+        plotRotationMode: (layout.plotRotation ~/ 90).clamp(0, 3),
+        items: [
+          for (final entity in document.entitiesOf(block.name))
+            ?_item(entity, document),
+          for (final viewport in layout.viewports) ?viewportItem(viewport),
+        ],
+      ),
+    );
+  }
+  // A layout block without a Layout record still has to be written; use its
+  // block name as the tab name.
+  for (final block in document.blocks.values) {
+    if (!block.isLayoutBlock ||
+        block.name == document.modelSpaceBlockName ||
+        writtenLayouts.contains(block.name)) {
+      continue;
+    }
+    if (block.entityIds.isEmpty) continue;
+    paperLayouts.add(
+      R2000PaperLayout(
+        name: block.name.startsWith('*') ? block.name.substring(1) : block.name,
+        items: [
+          for (final entity in document.entitiesOf(block.name))
+            ?_item(entity, document),
+        ],
+      ),
+    );
+  }
+
+  final templateLayout = R2000TemplateLayout.read(baseTemplate);
+  final templateDrawing = _templateDrawing();
+  final paperBlockHandle = templateLayout.paperSpaceRef?.handle;
+  final paperLayoutHandle = templateDrawing.layouts.values
+      .where((layout) => layout.blockHandle == paperBlockHandle)
+      .map((layout) => layout.handle)
+      .firstOrNull;
+  final modelLayoutHandle = templateDrawing.layouts.values
+      .where((layout) => layout.blockHandle == templateLayout.modelSpaceHandle)
+      .map((layout) => layout.handle)
+      .firstOrNull;
+  int? rootDictionary;
+  int? layoutDictionary;
+  for (final object in templateDrawing.otherObjects.values) {
+    if (object.typeName != 'DICTIONARY') continue;
+    final items = object.values['items'];
+    if (items is Map && items['ACAD_LAYOUT'] is int) {
+      rootDictionary = object.handle;
+      layoutDictionary = items['ACAD_LAYOUT'] as int;
+      break;
     }
   }
   final colors = <String, int>{};
@@ -279,7 +335,11 @@ Uint8List writeR2000Document(DrawingData document) {
       };
   return const R2000Appender().appendItems(
     items,
-    paperItems: paperItems,
+    paperLayouts: paperLayouts,
+    paperLayoutHandle: paperLayoutHandle,
+    modelLayoutHandle: modelLayoutHandle,
+    layoutDictionary: layoutDictionary,
+    rootDictionary: rootDictionary,
     layerColors: colors,
     layerFlags: flags,
     layerLineTypes: layerLineTypes,
