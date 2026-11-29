@@ -1,5 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:charset/charset.dart' show shiftJis;
+import 'package:gbk_codec/gbk_codec.dart';
+
 import '../text_codepage.dart';
 
 /// A big-endian bit reader for DWG.
@@ -357,12 +360,36 @@ final class DwgBitReader {
 }
 
 final _unicodeEscape = RegExp(r'\\U\+([0-9A-Fa-f]{4})');
+final _mifEscape = RegExp(r'\\M\+([1-5])([0-9A-Fa-f]{4})');
 
-/// Expands AutoCAD's `\\U+XXXX` text escapes into real Unicode characters.
+/// Expands AutoCAD's `\\U+XXXX` and Asian `\\M+nXXXX` text escapes.
+///
+/// `\M+1` selects Shift-JIS and `\M+5` GBK. Big5 (2), EUC-KR (3) and Johab
+/// (4) have no reliable pure-Dart decoder here, so those escapes stay literal
+/// instead of turning into mojibake.
 String expandDwgTextEscapes(String text) {
-  if (!text.contains(r'\U+')) return text;
-  return text.replaceAllMapped(
+  if (!text.contains(r'\U+') && !text.contains(r'\M+')) return text;
+  var expanded = text.replaceAllMapped(
     _unicodeEscape,
     (match) => String.fromCharCode(int.parse(match.group(1)!, radix: 16)),
   );
+  if (!expanded.contains(r'\M+')) return expanded;
+  expanded = expanded.replaceAllMapped(_mifEscape, (match) {
+    final code = int.parse(match.group(2)!, radix: 16);
+    final bytes = [code >> 8, code & 0xff];
+    try {
+      switch (match.group(1)) {
+        case '1':
+          return shiftJis.decode(bytes);
+        case '5':
+          return gbk_bytes.decode(bytes);
+      }
+    } on FormatException {
+      // Leave the escape in place when the code point is not representable.
+    } on ArgumentError {
+      // Same for a code page table rejection.
+    }
+    return match.group(0)!;
+  });
+  return expanded;
 }

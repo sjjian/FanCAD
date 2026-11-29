@@ -8,6 +8,7 @@ environment:
   sdk: ^3.10.3
 
 dependencies:
+  charset: ^2.0.1
   clipper2: ^0.0.3
   collection: ^1.19.0
   freezed_annotation: ^3.1.0

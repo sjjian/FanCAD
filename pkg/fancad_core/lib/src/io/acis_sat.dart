@@ -226,13 +226,11 @@ class AcisSatReader {
   }
 
   static String _skipHeader(String sat) {
-    var index = 0;
-    for (var line = 0; line < 3; line++) {
-      final next = sat.indexOf('\n', index);
-      if (next < 0) return '';
-      index = next + 1;
-    }
-    return sat.substring(index);
+    // The header is two lines in some ACIS writers (R13/R14 REGIONs) and
+    // three in others, so start at the `body` record instead of counting.
+    final match = RegExp(r'(^|\n)body ').firstMatch(sat);
+    if (match == null) return '';
+    return sat.substring(sat.lastIndexOf('\n', match.start) + 1);
   }
 
   /// The product field on the second header line is the only safe place to

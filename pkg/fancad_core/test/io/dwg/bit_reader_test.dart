@@ -299,4 +299,22 @@ void main() {
       expect(reader.rc(), 0x7e);
     });
   });
+
+  group('expandDwgTextEscapes', () {
+    test('expands unicode escapes', () {
+      expect(expandDwgTextEscapes(r'\U+03C6'), 'φ');
+    });
+
+    test('expands Shift-JIS and GBK MIF escapes', () {
+      expect(expandDwgTextEscapes(r'\M+183D3'), 'φ');
+      expect(expandDwgTextEscapes(r'\M+5A1DE'), '∞');
+      expect(expandDwgTextEscapes(r'\M+183D36.7'), 'φ6.7');
+    });
+
+    test('leaves code pages without a decoder untouched', () {
+      expect(expandDwgTextEscapes(r'\M+2A440'), r'\M+2A440');
+      expect(expandDwgTextEscapes(r'\M+3B0A1'), r'\M+3B0A1');
+      expect(expandDwgTextEscapes(r'\M+4A440'), r'\M+4A440');
+    });
+  });
 }
