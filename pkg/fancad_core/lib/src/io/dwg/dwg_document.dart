@@ -171,6 +171,7 @@ DrawingData dwgToDocument(DwgDrawing decoded) {
   }
   _installTables(document, drawing);
   _installLayouts(document, drawing, modelName);
+  _installObjects(document, drawing);
   return document;
 }
 
@@ -1177,6 +1178,89 @@ DwgDrawing _withUniqueBlockNames(DwgDrawing drawing) {
     otherObjects: drawing.otherObjects,
   );
 }
+
+/// Installs named groups and multiline styles kept as decoded objects.
+void _installObjects(DrawingData document, DwgDrawing drawing) {
+  for (final object in drawing.otherObjects.values) {
+    switch (object.typeName) {
+      case 'GROUP':
+        final name = object.values['name'];
+        if (name is! String || name.isEmpty) continue;
+        final ids = <int>[];
+        final raw = object.values['groups'];
+        if (raw is List) {
+          for (final handle in raw) {
+            if (handle is int) ids.add(handle);
+          }
+        }
+        document.putGroup(
+          CadGroup(
+            name: name,
+            unnamed: (object.values['unnamed'] as num?)?.toInt() ?? 0,
+            selectable: (object.values['selectable'] as num?)?.toInt() ?? 1,
+            entityIds: ids,
+          ),
+        );
+      case 'MLINESTYLE':
+        final name = object.values['name'];
+        if (name is! String || name.isEmpty) continue;
+        final lines = <MlineStyleLine>[];
+        final rawLines = object.values['lines'];
+        if (rawLines is List) {
+          for (final rawLine in rawLines) {
+            if (rawLine is! Map) continue;
+            final index = (rawLine['lt_index'] as num?)?.toInt() ?? 32767;
+            var lineType = 'ByLayer';
+            if (index >= 0 && index < drawing.linetypes.length) {
+              lineType = drawing.linetypes.values.elementAt(index).name;
+            }
+            lines.add(
+              MlineStyleLine(
+                offset: (rawLine['offset'] as num?)?.toDouble() ?? 0,
+                color: _objectColor(rawLine['color']),
+                lineType: lineType,
+              ),
+            );
+          }
+        }
+        document.putMlineStyle(
+          MlineStyleDef(
+            name: name,
+            description: object.values['description'] as String? ?? '',
+            flag: (object.values['flag'] as num?)?.toInt() ?? 0,
+            fillColor: _objectColor(object.values['fill_color']),
+            startAngle:
+                (object.values['start_angle'] as num?)?.toDouble() ??
+                1.5707963267948966,
+            endAngle:
+                (object.values['end_angle'] as num?)?.toDouble() ??
+                1.5707963267948966,
+            lines: lines,
+          ),
+        );
+    }
+  }
+}
+
+CadColor _objectColor(Object? raw) {
+  if (raw is Map) {
+    final rgb = raw['rgb'];
+    final index = (raw['index'] as num?)?.toInt() ?? 256;
+    if (rgb is String && rgb.isNotEmpty && (index <= 0 || index >= 256)) {
+      final value = int.tryParse(rgb, radix: 16);
+      if (value != null) return CadColor.rgb(value);
+    }
+    return _indexedColor(index);
+  }
+  if (raw is num) return _indexedColor(raw.toInt());
+  return const CadColor.byLayer();
+}
+
+CadColor _indexedColor(int index) => switch (index) {
+  0 => const CadColor.byBlock(),
+  256 => const CadColor.byLayer(),
+  _ => CadColor.indexed(index.clamp(1, 255)),
+};
 
 /// A point just inside a hatch boundary ring, used for nesting tests.
 Vec2 _insidePoint(Float64List vertices) {

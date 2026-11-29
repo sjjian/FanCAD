@@ -520,6 +520,38 @@ void main() {
       expect(style.decimalPlaces, 3);
     });
 
+    test('writes groups and multiline styles', () {
+      final document = drawing();
+      final first = document.addEntity(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+      );
+      final second = document.addEntity(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(0, 5)),
+      );
+      document.putGroup(
+        CadGroup(name: 'Pair', entityIds: [first.id, second.id]),
+      );
+      document.putMlineStyle(
+        const MlineStyleDef(
+          name: 'WIDE',
+          description: 'Two parallel lines',
+          flag: 1,
+          lines: [MlineStyleLine(offset: 0.5), MlineStyleLine(offset: -0.5)],
+        ),
+      );
+
+      expect(canWriteR2000Document(document), isTrue);
+      final parsed = DwgReader.readBytes(writeR2000Document(document));
+      final reopened = dwgToDocument(parsed);
+      expect(reopened.groups['Pair']?.entityIds, [first.id, second.id]);
+      final style = reopened.mlineStyles['WIDE'];
+      expect(style, isNotNull);
+      expect(style!.flag, 1);
+      expect(style.lines, hasLength(2));
+      expect(style.lines.first.offset, 0.5);
+      expect(style.lines.last.offset, -0.5);
+    });
+
     test('writes multiple paper layouts with their own blocks', () {
       final document =
           drawing(

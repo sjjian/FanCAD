@@ -46,6 +46,8 @@ class DrawingData {
   final Map<String, LineTypeDef> _lineTypes = {};
   final Map<String, TextStyleDef> _textStyles = {};
   final Map<String, DimStyleDef> _dimStyles = {};
+  final Map<String, CadGroup> _groups = {};
+  final Map<String, MlineStyleDef> _mlineStyles = {};
   final Map<String, BlockRecord> _blocks = {};
   final List<Layout> _layouts = [];
   final Map<String, String> _headerVariables = {};
@@ -66,6 +68,8 @@ class DrawingData {
   Map<String, LineTypeDef> get lineTypes => Map.unmodifiable(_lineTypes);
   Map<String, TextStyleDef> get textStyles => Map.unmodifiable(_textStyles);
   Map<String, DimStyleDef> get dimStyles => Map.unmodifiable(_dimStyles);
+  Map<String, CadGroup> get groups => Map.unmodifiable(_groups);
+  Map<String, MlineStyleDef> get mlineStyles => Map.unmodifiable(_mlineStyles);
   Map<String, BlockRecord> get blocks => Map.unmodifiable(_blocks);
   List<Layout> get layouts => List.unmodifiable(_layouts);
   Map<String, String> get headerVariables => Map.unmodifiable(_headerVariables);
@@ -76,6 +80,8 @@ class DrawingData {
   Map<String, LineTypeDef> get lineTypeMap => _lineTypes;
   Map<String, TextStyleDef> get textStyleMap => _textStyles;
   Map<String, DimStyleDef> get dimStyleMap => _dimStyles;
+  Map<String, CadGroup> get groupMap => _groups;
+  Map<String, MlineStyleDef> get mlineStyleMap => _mlineStyles;
   Map<String, BlockRecord> get blockMap => _blocks;
   List<Layout> get layoutList => _layouts;
   Map<String, String> get headerMap => _headerVariables;
@@ -264,6 +270,18 @@ class DrawingData {
     }
     return removed;
   }
+
+  void putGroup(CadGroup group) {
+    _groups[group.name] = group;
+  }
+
+  CadGroup? removeGroup(String name) => _groups.remove(name);
+
+  void putMlineStyle(MlineStyleDef style) {
+    _mlineStyles[style.name] = style;
+  }
+
+  MlineStyleDef? removeMlineStyle(String name) => _mlineStyles.remove(name);
 
   void putBlock(BlockRecord block) {
     _blocks[block.name] = block;

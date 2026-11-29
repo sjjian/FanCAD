@@ -247,15 +247,29 @@ Uint8List writeR2000Document(DrawingData document) {
       .firstOrNull;
   int? rootDictionary;
   int? layoutDictionary;
+  int? groupDictionary;
+  int? mlineStyleDictionary;
   for (final object in templateDrawing.otherObjects.values) {
     if (object.typeName != 'DICTIONARY') continue;
     final items = object.values['items'];
-    if (items is Map && items['ACAD_LAYOUT'] is int) {
-      rootDictionary = object.handle;
-      layoutDictionary = items['ACAD_LAYOUT'] as int;
-      break;
+    if (items is! Map || items['ACAD_LAYOUT'] is! int) continue;
+    rootDictionary = object.handle;
+    layoutDictionary = items['ACAD_LAYOUT'] as int;
+    if (items['ACAD_GROUP'] is int) {
+      groupDictionary = items['ACAD_GROUP'] as int;
     }
+    if (items['ACAD_MLINESTYLE'] is int) {
+      mlineStyleDictionary = items['ACAD_MLINESTYLE'] as int;
+    }
+    break;
   }
+  final templateMlineStyles = <String, int>{
+    for (final object in templateDrawing.otherObjects.values)
+      if (object.typeName == 'MLINESTYLE' &&
+          object.values['name'] is String &&
+          (object.values['name'] as String).isNotEmpty)
+        object.values['name'] as String: object.handle,
+  };
   final colors = <String, int>{};
   final flags = <String, int>{};
   final layerLineTypes = <String, String>{};
@@ -340,6 +354,11 @@ Uint8List writeR2000Document(DrawingData document) {
     modelLayoutHandle: modelLayoutHandle,
     layoutDictionary: layoutDictionary,
     rootDictionary: rootDictionary,
+    groupDictionary: groupDictionary,
+    mlineStyleDictionary: mlineStyleDictionary,
+    groups: document.groups,
+    mlineStyles: document.mlineStyles,
+    templateMlineStyles: templateMlineStyles,
     layerColors: colors,
     layerFlags: flags,
     layerLineTypes: layerLineTypes,

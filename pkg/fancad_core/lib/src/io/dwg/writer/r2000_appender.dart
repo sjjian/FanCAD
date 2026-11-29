@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../model/style.dart';
 import '../bit_reader.dart';
 import 'bit_writer.dart';
 import 'dwg_crc.dart';
@@ -9,9 +10,11 @@ import 'r2000_classes.dart';
 import 'r2000_container.dart';
 import 'r2000_dictionary.dart';
 import 'r2000_dimstyle.dart';
+import 'r2000_group.dart';
 import 'r2000_layer.dart';
 import 'r2000_layout.dart';
 import 'r2000_ltype.dart';
+import 'r2000_mlinestyle.dart';
 import 'r2000_object.dart';
 import 'r2000_style.dart';
 import 'r2000_writer.dart';
@@ -626,6 +629,11 @@ final class R2000Appender {
     int? modelLayoutHandle,
     int? layoutDictionary,
     int? rootDictionary,
+    int? groupDictionary,
+    int? mlineStyleDictionary,
+    Map<String, CadGroup> groups = const {},
+    Map<String, MlineStyleDef> mlineStyles = const {},
+    Map<String, int> templateMlineStyles = const {},
     String? layer,
     Map<String, int> layerColors = const {},
     Map<String, int> layerFlags = const {},
@@ -1270,6 +1278,88 @@ final class R2000Appender {
       appendedHandles.add(layoutDictionary);
     }
 
+    final groupHandles = <String, int>{};
+    for (final group in groups.values) {
+      final handle = nextHandle++;
+      groupHandles[group.name] = handle;
+      appended.add(
+        encodeGroupObject(
+          handle: handle,
+          owner: groupDictionary ?? 0,
+          reactor: groupDictionary ?? 0,
+          name: group.name,
+          unnamed: group.unnamed,
+          selectable: group.selectable,
+          entities: group.entityIds,
+        ),
+      );
+      appendedHandles.add(handle);
+    }
+    if (groupDictionary != null &&
+        rootDictionary != null &&
+        groups.isNotEmpty) {
+      final encoded = encodeDictionary(
+        handle: groupDictionary,
+        owner: rootDictionary,
+        reactor: rootDictionary,
+        items: groupHandles,
+      );
+      replacements[groupDictionary] = encoded;
+      appended.add(encoded);
+      appendedHandles.add(groupDictionary);
+    }
+
+    final mlineStyleHandles = <String, int>{};
+    final replacedTemplateMlineStyles = <String>{};
+    int? templateMlineStyleHandle(String name) {
+      for (final entry in templateMlineStyles.entries) {
+        if (entry.key.toLowerCase() == name.toLowerCase()) return entry.value;
+      }
+      return null;
+    }
+
+    for (final style in mlineStyles.values) {
+      final templateHandle = templateMlineStyleHandle(style.name);
+      if (templateHandle != null) {
+        for (final entry in templateMlineStyles.entries) {
+          if (entry.key.toLowerCase() == style.name.toLowerCase()) {
+            replacedTemplateMlineStyles.add(entry.key);
+          }
+        }
+      }
+      final handle = templateHandle ?? nextHandle++;
+      mlineStyleHandles[style.name] = handle;
+      final encoded = encodeMlineStyleObject(
+        handle: handle,
+        owner: mlineStyleDictionary ?? 0,
+        reactor: mlineStyleDictionary ?? 0,
+        style: style,
+      );
+      if (layout.objects.any((object) => object.handle == handle)) {
+        replacements[handle] = encoded;
+      }
+      appended.add(encoded);
+      appendedHandles.add(handle);
+    }
+    if (mlineStyleDictionary != null &&
+        rootDictionary != null &&
+        mlineStyles.isNotEmpty) {
+      final encoded = encodeDictionary(
+        handle: mlineStyleDictionary,
+        owner: rootDictionary,
+        reactor: rootDictionary,
+        items: {
+          for (final entry in templateMlineStyles.entries)
+            if (!replacedTemplateMlineStyles.contains(entry.key))
+              entry.key: entry.value,
+          ...mlineStyleHandles,
+        },
+      );
+      replacements[mlineStyleDictionary] = encoded;
+      appended.add(encoded);
+      appendedHandles.add(mlineStyleDictionary);
+    }
+
     if ((blockPlans.isNotEmpty ||
             paperBlockPlans.any((plan) => !plan.reuseHeader)) &&
         layout.blockControl != 0) {
@@ -1458,6 +1548,14 @@ final class R2000Appender {
       for (final plan in paperBlockPlans) {
         if (!templateHandles.contains(plan.layoutHandle)) {
           addEntry(plan.layoutHandle, offsetOf(plan.layoutHandle));
+        }
+      }
+      for (final handle in groupHandles.values) {
+        addEntry(handle, offsetOf(handle));
+      }
+      for (final handle in mlineStyleHandles.values) {
+        if (!templateHandles.contains(handle)) {
+          addEntry(handle, offsetOf(handle));
         }
       }
       for (final path in imagePaths) {

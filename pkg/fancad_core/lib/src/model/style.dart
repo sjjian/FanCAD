@@ -458,3 +458,86 @@ abstract class DimStyleDef with _$DimStyleDef {
   @override
   String toString() => 'DimStyleDef($name)';
 }
+
+/// A named selection set stored in the ACAD_GROUP dictionary.
+@immutable
+class CadGroup {
+  const CadGroup({
+    required this.name,
+    this.unnamed = 0,
+    this.selectable = 1,
+    this.entityIds = const [],
+  });
+
+  final String name;
+
+  /// 1 when AutoCAD created the group for an unnamed selection.
+  final int unnamed;
+
+  /// 1 when the group is selectable in the editor.
+  final int selectable;
+
+  final List<int> entityIds;
+
+  CadGroup copyWith({
+    String? name,
+    int? unnamed,
+    int? selectable,
+    List<int>? entityIds,
+  }) => CadGroup(
+    name: name ?? this.name,
+    unnamed: unnamed ?? this.unnamed,
+    selectable: selectable ?? this.selectable,
+    entityIds: entityIds ?? this.entityIds,
+  );
+
+  @override
+  String toString() => 'CadGroup($name)';
+}
+
+/// One parallel line inside an MLINESTYLE.
+@immutable
+class MlineStyleLine {
+  const MlineStyleLine({
+    required this.offset,
+    this.color = const CadColor.byLayer(),
+    this.lineType = 'ByLayer',
+  });
+
+  final double offset;
+  final CadColor color;
+  final String lineType;
+
+  @override
+  String toString() => 'MlineStyleLine($offset)';
+}
+
+/// A named multiline style stored in the ACAD_MLINESTYLE dictionary.
+@immutable
+class MlineStyleDef {
+  const MlineStyleDef({
+    required this.name,
+    this.description = '',
+    this.flag = 0,
+    this.fillColor = const CadColor.byLayer(),
+    this.startAngle = 1.5707963267948966,
+    this.endAngle = 1.5707963267948966,
+    this.lines = const [],
+  });
+
+  final String name;
+  final String description;
+
+  /// Bit 1 fills between the outer lines; bit 2 draws miters; the remaining
+  /// bits select end caps.
+  final int flag;
+  final CadColor fillColor;
+  final double startAngle;
+  final double endAngle;
+  final List<MlineStyleLine> lines;
+
+  static const MlineStyleDef standard = MlineStyleDef(name: 'Standard');
+
+  @override
+  String toString() => 'MlineStyleDef($name)';
+}
