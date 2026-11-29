@@ -5,7 +5,8 @@ import '../model.dart';
 import 'r11_header.dart';
 import 'r11_tables.dart';
 
-/// Reads an R11/R12 (AC1009) drawing into the shared [DwgDrawing] model.
+/// Reads an R10/R11/R12 (AC1006/AC1009) drawing into the shared [DwgDrawing]
+/// model.
 ///
 /// Pre-R13 files do not have the R13+ object map. Entities live in a flat
 /// run between `entities_start` and `entities_end` (and again inside the
@@ -50,19 +51,48 @@ final class R11Reader {
   DwgDrawing _decode() {
     _readTables();
     final entities = <DwgEntity>[];
-    _readEntitySection(
+    // LibreDWG reads the extras section last, so records reached through a
+    // JUMP are decoded in place (to keep ownership) but emitted at the end.
+    final extraEntities = <DwgEntity>[];
+    final visited = <int>{};
+    _walkEntities(
       entities,
+      extraEntities,
       _header.entitiesStart,
       _header.entitiesEnd,
       blockMode: false,
+      visited: visited,
     );
     final blocksStart = _header.blocksStart;
     final blocksEnd = blocksStart + _header.blocksSize;
     if (blocksEnd > blocksStart && blocksEnd <= _data.length) {
-      _readEntitySection(entities, blocksStart, blocksEnd, blockMode: true);
+      _walkEntities(
+        entities,
+        extraEntities,
+        blocksStart,
+        blocksEnd,
+        blockMode: true,
+        visited: visited,
+      );
     }
+    // Extra entities live in their own section. Some of them are reached by a
+    // JUMP from the entity stream (a polyline split across sections), so only
+    // walk what no jump consumed.
+    final extrasStart = _header.extrasStart;
+    final extrasEnd = extrasStart + _header.extrasSize;
+    if (extrasEnd > extrasStart && extrasEnd <= _data.length) {
+      _walkEntities(
+        entities,
+        extraEntities,
+        extrasStart,
+        extrasEnd,
+        blockMode: false,
+        visited: visited,
+      );
+    }
+    entities.addAll(extraEntities);
     return DwgDrawing(
-      version: 11,
+      version: _header.version,
       objectCount: entities.length + _otherObjects.length,
       entities: List.unmodifiable(entities),
       counts: Map.unmodifiable(_counts),
@@ -156,28 +186,49 @@ final class R11Reader {
     }
   }
 
-  void _readEntitySection(
+  void _walkEntities(
     List<DwgEntity> entities,
+    List<DwgEntity> extraEntities,
     int start,
     int end, {
     required bool blockMode,
+    required Set<int> visited,
   }) {
     var at = start;
+    var sectionEnd = end;
+    var inBlock = blockMode;
     int? currentBlock;
     int? sequenceOwner;
     var sequenceKind = 0; // 0 none, 1 polyline, 2 insert attributes
-    while (at + 8 <= end && at + 8 <= _data.length) {
+    while (at + 8 <= sectionEnd && at + 8 <= _data.length) {
+      if (!visited.add(at)) break; // already consumed, e.g. by a JUMP
       final declaredSize = _u16(at + 2);
       if (declaredSize < 8) break;
       final recordEnd = at + declaredSize;
-      if (recordEnd > end || recordEnd > _data.length) break;
+      if (recordEnd > sectionEnd || recordEnd > _data.length) break;
       final rawType = _data[at];
       final fixedType = rawType & 0x7f;
       final deleted = (rawType & 0x80) != 0;
       final flag = _data[at + 1];
       final layerIndex = _u16(at + 4);
       final opts = _u16(at + 6);
-      final reader = _ByteReader(_data, at + 8, recordEnd - 2);
+      // R11/R12 append a two-byte CRC to every entity record; R10 does not.
+      final dataEnd = _header.version >= 11 ? recordEnd - 2 : recordEnd;
+      final reader = _ByteReader(_data, at + 8, dataEnd);
+      if (fixedType == _typeJump) {
+        // A JUMP switches to another entity section. R10 stores the polyline
+        // record in `extras` while its vertices stay in `entities`; following
+        // the jump keeps the vertex sequence attached to that polyline.
+        final target = _jumpTarget(at);
+        if (target == null || visited.contains(target)) break;
+        final range = _rangeAt(target);
+        if (range == null) break;
+        at = target;
+        sectionEnd = range.end;
+        inBlock = range.blockMode;
+        currentBlock = null;
+        continue;
+      }
       if (fixedType == _typeBlock) {
         final parsed = _readBlock(reader, opts);
         if (parsed != null) {
@@ -222,8 +273,8 @@ final class R11Reader {
             opts,
             layerIndex,
             handle,
-            blockMode ? (currentBlock ?? 0) : 0,
-            blockMode,
+            inBlock ? (currentBlock ?? 0) : 0,
+            inBlock,
           );
           if (decoded != null) {
             var entity = decoded;
@@ -236,7 +287,12 @@ final class R11Reader {
                 sequenceOwner != null) {
               entity = _reowner(entity, sequenceOwner);
             }
-            entities.add(entity);
+            final extrasEnd = _header.extrasStart + _header.extrasSize;
+            final fromExtras =
+                _header.extrasSize > 0 &&
+                at >= _header.extrasStart &&
+                at < extrasEnd;
+            (fromExtras ? extraEntities : entities).add(entity);
             _counts[entity.type] = (_counts[entity.type] ?? 0) + 1;
             if (fixedType == _typePolyline) {
               sequenceOwner = handle;
@@ -304,6 +360,7 @@ final class R11Reader {
   static const _typeAttdef = 15;
   static const _typeAttrib = 16;
   static const _typeSeqend = 17;
+  static const _typeJump = 18;
   static const _typePolyline = 19;
   static const _typeVertex = 20;
   static const _type3dLine = 21;
@@ -366,7 +423,10 @@ final class R11Reader {
       r.skip(eedSize);
     }
     if ((flag & 1) != 0) colorIndex = r.u8();
-    if ((flag & 2) != 0) ltypeIndex = r.u16();
+    // R10 and older store the linetype index in one byte; R11/R12 use two.
+    if ((flag & 2) != 0) {
+      ltypeIndex = _header.version >= 11 ? r.u16() : r.u8();
+    }
     final skipElevation =
         fixedType == _typeLine ||
         fixedType == _typePoint ||
@@ -1000,6 +1060,56 @@ final class R11Reader {
   }
 
   int _u16(int at) => _data[at] | (_data[at + 1] << 8);
+
+  int _u32(int at) =>
+      _data[at] |
+      (_data[at + 1] << 8) |
+      (_data[at + 2] << 16) |
+      (_data[at + 3] << 24);
+
+  /// Resolves a JUMP record to an absolute file address.
+  ///
+  /// A top bit of `0x80000000` marks an offset into the extras section; every
+  /// other value is already an absolute address in the entity stream.
+  int? _jumpTarget(int at) {
+    // A JUMP has no layer or opts fields: type, flag, size and the RL address
+    // fill the whole eight-byte record.
+    if (at + 8 > _data.length) return null;
+    final raw = _u32(at + 4);
+    if (raw > 0xffffff) {
+      final section = (raw >> 24) & 0xff;
+      final address = raw & 0xffffff;
+      return switch (section) {
+        0x80 => _header.extrasStart + address,
+        0x40 => _header.blocksStart + address,
+        _ => address,
+      };
+    }
+    return raw;
+  }
+
+  _SectionRange? _rangeAt(int at) {
+    final extrasEnd = _header.extrasStart + _header.extrasSize;
+    if (_header.extrasSize > 0 && at >= _header.extrasStart && at < extrasEnd) {
+      return _SectionRange(_header.extrasStart, extrasEnd, false);
+    }
+    if (at >= _header.entitiesStart && at < _header.entitiesEnd) {
+      return _SectionRange(_header.entitiesStart, _header.entitiesEnd, false);
+    }
+    final blocksEnd = _header.blocksStart + _header.blocksSize;
+    if (_header.blocksSize > 0 && at >= _header.blocksStart && at < blocksEnd) {
+      return _SectionRange(_header.blocksStart, blocksEnd, true);
+    }
+    return null;
+  }
+}
+
+final class _SectionRange {
+  const _SectionRange(this.start, this.end, this.blockMode);
+
+  final int start;
+  final int end;
+  final bool blockMode;
 }
 
 final class _ByteReader {

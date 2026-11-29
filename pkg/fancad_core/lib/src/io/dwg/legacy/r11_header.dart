@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-/// The fixed header of an R11/R12 (AC1009) DWG.
+/// The fixed header of an R10/R11/R12 (AC1006/AC1009) DWG.
 ///
 /// Pre-R13 files are not the R13+ object-map format. They start with this
 /// header, a table of section headers and a run of entities rather than a
@@ -9,6 +9,7 @@ import 'dart:typed_data';
 class R11Header {
   R11Header._({
     required this.magic,
+    required this.version,
     required this.maintRelease,
     required this.zeroOneOrThree,
     required this.numEntitySections,
@@ -24,8 +25,11 @@ class R11Header {
     required this.tables,
   });
 
-  /// `AC1009`.
+  /// `AC1006` (R10) or `AC1009` (R11/R12).
   final String magic;
+
+  /// 10 for AC1006, 11 for AC1009.
+  final int version;
   final int maintRelease;
   final int zeroOneOrThree;
   final int numEntitySections;
@@ -45,13 +49,20 @@ class R11Header {
   static const int _headerStart = 0x0b;
   static const int _tablesStart = 0x2c;
 
+  static const _versions = {'AC1006': 10, 'AC1009': 11};
+
+  static int? versionOf(Uint8List data) {
+    if (data.length < 6) return null;
+    return _versions[String.fromCharCodes(data.sublist(0, 6))];
+  }
+
   static bool supports(Uint8List data) =>
-      data.length >= _tablesStart &&
-      String.fromCharCodes(data.sublist(0, 6)) == 'AC1009';
+      data.length >= _tablesStart && versionOf(data) != null;
 
   factory R11Header.parse(Uint8List data) {
-    if (!supports(data)) {
-      throw const FormatException('not an R11/R12 (AC1009) DWG');
+    final version = versionOf(data);
+    if (version == null || data.length < _tablesStart) {
+      throw const FormatException('not an R10/R11/R12 (AC1006/AC1009) DWG');
     }
     final bytes = ByteData.sublistView(data);
     final numEntitySections = bytes.getUint16(0x0d, Endian.little);
@@ -66,16 +77,19 @@ class R11Header {
     for (var i = 0; i < 5; i++) {
       final at = _tablesStart + i * 10;
       if (at + 10 > data.length) break;
-      tables.add(R11SectionHeader(
-        name: const ['BLOCK', 'LAYER', 'STYLE', 'LTYPE', 'VIEW'][i],
-        size: bytes.getUint16(at, Endian.little),
-        number: bytes.getInt16(at + 2, Endian.little),
-        flags: bytes.getUint16(at + 4, Endian.little),
-        address: bytes.getUint32(at + 6, Endian.little),
-      ));
+      tables.add(
+        R11SectionHeader(
+          name: const ['BLOCK', 'LAYER', 'STYLE', 'LTYPE', 'VIEW'][i],
+          size: bytes.getUint16(at, Endian.little),
+          number: bytes.getInt16(at + 2, Endian.little),
+          flags: bytes.getUint16(at + 4, Endian.little),
+          address: bytes.getUint32(at + 6, Endian.little),
+        ),
+      );
     }
     return R11Header._(
       magic: String.fromCharCodes(data.sublist(0, 6)),
+      version: version,
       maintRelease: data[_headerStart],
       zeroOneOrThree: data[_headerStart + 1],
       numEntitySections: numEntitySections,
@@ -94,8 +108,7 @@ class R11Header {
 
   /// First byte after the fixed header and table headers; the header
   /// variables begin here.
-  int get headerVariablesStart =>
-      _tablesStart + tables.length * 10;
+  int get headerVariablesStart => _tablesStart + tables.length * 10;
 
   Map<String, Object?> toJson() => {
     'version': magic,

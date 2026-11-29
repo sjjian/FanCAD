@@ -28,12 +28,12 @@ class R11TableRecord {
   };
 }
 
-/// The five pointer tables in an R11/R12 file: BLOCK, LAYER, STYLE, LTYPE and
-/// VIEW.
+/// The five pointer tables in an R10/R11/R12 file: BLOCK, LAYER, STYLE, LTYPE
+/// and VIEW.
 ///
-/// Records are fixed-size. The last two bytes of each record are a CRC, so the
-/// decoder reads `size - 2` bytes. The layouts below are the pre-R13 variants
-/// from the DWG specification; R13+ names and handles are different.
+/// Records are fixed-size. R11/R12 append a two-byte CRC and store the `used`
+/// index after the name; R10 has neither. The layouts below are the pre-R13
+/// variants from the DWG specification; R13+ names and handles are different.
 class R11Tables {
   R11Tables._(this.records);
 
@@ -41,9 +41,10 @@ class R11Tables {
 
   static R11Tables parse(Uint8List data, R11Header header) {
     final records = <R11TableRecord>[];
+    final hasCrc = header.version >= 11;
     for (final table in header.tables) {
       if (table.number <= 0 || table.size <= 2) continue;
-      final dataSize = table.size - 2; // trailing CRC
+      final dataSize = hasCrc ? table.size - 2 : table.size;
       for (var i = 0; i < table.number; i++) {
         final start = table.address + i * table.size;
         if (start + dataSize > data.length) break;
@@ -52,6 +53,7 @@ class R11Tables {
           i,
           ByteData.sublistView(data, start, start + dataSize),
           blockBase: header.blocksStart,
+          hasUsed: hasCrc,
         );
         if (record != null) records.add(record);
       }
@@ -64,11 +66,12 @@ class R11Tables {
     int index,
     ByteData bytes, {
     required int blockBase,
+    required bool hasUsed,
   }) {
     final cursor = _Cursor(bytes);
     final flag = cursor.u8();
     final name = cursor.fixedString(32);
-    final used = cursor.i16();
+    final used = hasUsed ? cursor.i16() : -1;
     switch (table) {
       case 'BLOCK':
         final blockOffset = cursor.u32();
@@ -82,8 +85,9 @@ class R11Tables {
             'used': used,
             'block_offset': relative,
             'block_address': blockBase + relative,
-            'block_entity': cursor.i16(),
-            'flag2': cursor.i16(),
+            // Only R11/R12 carry the block-entity and second flag words.
+            if (hasUsed) 'block_entity': cursor.i16(),
+            if (hasUsed) 'flag2': cursor.i16(),
           },
         );
       case 'LAYER':
@@ -153,8 +157,10 @@ class R11Tables {
     }
   }
 
-  List<R11TableRecord> byTable(String table) =>
-      [for (final record in records) if (record.table == table) record];
+  List<R11TableRecord> byTable(String table) => [
+    for (final record in records)
+      if (record.table == table) record,
+  ];
 
   Map<String, Object?> toJson() => {
     'records': [for (final record in records) record.toJson()],
