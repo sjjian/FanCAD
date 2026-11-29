@@ -551,7 +551,7 @@ String? _regionSat(RegionEntity entity) {
 /// family is not one of the seven R2000 dimension types.
 int? _dimensionPoints(int family) => switch (family) {
   0 || 1 => 3,
-  2 => 5,
+  2 => 4,
   3 || 4 => 2,
   5 => 4,
   6 => 3,

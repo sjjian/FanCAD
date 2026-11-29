@@ -2176,12 +2176,19 @@ final class R2000Appender {
         point(2);
         tail.bd(0); // oblique angle
       case 2: // angular, two lines
-        tail.rd(points[0]);
-        tail.rd(points[1]);
+        // The document model stores xline1start, xline1end, xline2start and
+        // the arc (definition) point. R2000 wants the definition point first
+        // and a fourth line point the reader discarded, so reuse the arc.
+        final defX = points[6];
+        final defY = points[7];
+        tail.rd(defX);
+        tail.rd(defY);
+        point(0);
         point(1);
         point(2);
-        point(3);
-        point(4);
+        tail.bd(defX);
+        tail.bd(defY);
+        tail.bd(0);
       case 3: // diameter
         point(0);
         point(1);
