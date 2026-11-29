@@ -1154,12 +1154,45 @@ final class R2000Appender {
       cursor += appended[i].length;
     }
 
-    final entries = DwgBitWriter();
+    // The object map is a sequence of CRC-protected pages. Readers (and
+    // AutoCAD) cap a page at 2040 bytes, so split large drawings instead of
+    // emitting one oversized page. Handle and offset deltas restart at each
+    // page boundary.
+    const maxPageSize = 2040;
+    final pages = <Uint8List>[];
+    var entries = DwgBitWriter();
     var prevHandle = 0;
     var prevOffset = 0;
+
+    void flushPage() {
+      if (entries.bitLength == 0) return;
+      final entryBytes = entries.finish();
+      final pageSize = 2 + entryBytes.length;
+      final page = Uint8List(pageSize + 2);
+      page[0] = (pageSize >> 8) & 0xff;
+      page[1] = pageSize & 0xff;
+      page.setRange(2, 2 + entryBytes.length, entryBytes);
+      // Handles pages store their CRC-16 in big-endian order.
+      final pageCrc = dwgCrc16(0xc0c1, page, 0, pageSize);
+      page[pageSize] = (pageCrc >> 8) & 0xff;
+      page[pageSize + 1] = pageCrc & 0xff;
+      pages.add(page);
+      entries = DwgBitWriter();
+      prevHandle = 0;
+      prevOffset = 0;
+    }
+
     void addEntry(int handle, int offset) {
-      entries.umc(handle - prevHandle);
-      entries.mc(offset - prevOffset);
+      var entry = DwgBitWriter();
+      entry.umc(handle - prevHandle);
+      entry.mc(offset - prevOffset);
+      if (entries.bitLength + entry.bitLength > (maxPageSize - 2) * 8) {
+        flushPage();
+        entry = DwgBitWriter();
+        entry.umc(handle);
+        entry.mc(offset);
+      }
+      entries.append(entry);
       prevHandle = handle;
       prevOffset = offset;
     }
@@ -1225,16 +1258,15 @@ final class R2000Appender {
       addEntry(plan.end, objectOffsets[plan.end]!);
     }
 
-    final entryBytes = entries.finish();
-    final pageSize = 2 + entryBytes.length;
-    final handles = Uint8List(pageSize + 2);
-    handles[0] = (pageSize >> 8) & 0xff;
-    handles[1] = pageSize & 0xff;
-    handles.setRange(2, 2 + entryBytes.length, entryBytes);
-    // Handles pages store their CRC-16 in big-endian order.
-    final pageCrc = dwgCrc16(0xc0c1, handles, 0, pageSize);
-    handles[pageSize] = (pageCrc >> 8) & 0xff;
-    handles[pageSize + 1] = pageCrc & 0xff;
+    flushPage();
+    final handles = Uint8List(
+      pages.fold<int>(0, (total, page) => total + page.length),
+    );
+    var pageAt = 0;
+    for (final page in pages) {
+      handles.setRange(pageAt, pageAt + page.length, page);
+      pageAt += page.length;
+    }
 
     final classesAddress = cursor;
     if (newClasses != null) {
