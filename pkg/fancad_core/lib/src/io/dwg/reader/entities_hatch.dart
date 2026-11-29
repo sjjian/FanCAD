@@ -11,14 +11,14 @@ double hatchArcAngle(double angle, bool ccw) => ccw ? angle : -angle;
 /// single arc span, never the complementary long way round.
 @visibleForTesting
 double hatchArcSweep(double a0, double a1) {
-  var sweep = a1 - a0;
-  while (sweep <= -math.pi) {
-    sweep += math.pi * 2;
-  }
-  while (sweep > math.pi) {
-    sweep -= math.pi * 2;
-  }
-  return sweep;
+  final delta = a1 - a0;
+  // A malformed edge can decode to a huge angle (or NaN/Infinity). Stepping
+  // such a value by 2π never changes it once the step falls below the double's
+  // precision, which would spin here forever. Wrap in one step instead.
+  if (!delta.isFinite) return 0;
+  if (delta > -math.pi && delta <= math.pi) return delta;
+  final wrapped = delta % (math.pi * 2);
+  return wrapped > math.pi ? wrapped - math.pi * 2 : wrapped;
 }
 
 /// Samples per arc, one every pi/16 and capped at 64.
@@ -157,6 +157,24 @@ extension on DwgReader {
               vertices.add(br.rd());
               vertices.add(br.rd());
               if (rational) br.bd();
+            }
+            // R2010+ appends the fit points and both tangents, but only when
+            // the edge was defined by fit points. Skipping them leaves the
+            // bit stream inside the previous edge, so every following segment
+            // and the pattern data decode as garbage.
+            if (_version >= 2010) {
+              final numFit = br.bl();
+              if (numFit > 100000) throw const _InvalidObject();
+              if (numFit > 0) {
+                for (var k = 0; k < numFit; k++) {
+                  br.rd(); // x
+                  br.rd(); // y
+                }
+                br.rd(); // start tangent x
+                br.rd(); // start tangent y
+                br.rd(); // end tangent x
+                br.rd(); // end tangent y
+              }
             }
           }
         }

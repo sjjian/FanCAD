@@ -479,6 +479,10 @@ final class DwgReader {
       }
       // Page CRC, big-endian.
       position = pageEnd + 2;
+      // A two-byte page is the terminator, not an empty page in the middle:
+      // some writers append padding or a stale tail after it, and reading that
+      // as another page runs past the section.
+      if (pageSize <= 2) break;
     }
     return offsets;
   }
