@@ -335,4 +335,41 @@ void main() {
     controller.onPointerMove(const Vec2(15, 5), move(Offset.zero));
     expect(controller.buildOverlay().highlightedIds, [1]);
   });
+
+  test('the tool picker follows the renderer when faces are bound', () {
+    final renderer = CanvasRenderer();
+    addTearDown(renderer.dispose);
+    final env = sessionWithLine();
+    final controller = ToolController(
+      session: env.session,
+      viewportProvider: () => view,
+      pickerProvider: () => renderer.picker,
+    );
+    addTearDown(controller.dispose);
+
+    // The renderer has no faces until the canvas binds them. A picker captured
+    // at this point is the one that used to be kept forever, and it flattened
+    // every note to TTF text into the shared cache.
+    final before = controller.picker;
+    expect(before.shxFonts.isEmpty, isTrue);
+
+    final table = ShxFontTable({
+      'wide': ShxFont(
+        header: 'AutoCAD-86 unifont 1.0',
+        above: 1,
+        glyphs: {
+          65: const ShxGlyph(
+            code: 65,
+            name: 'A',
+            advance: 1,
+            commands: [ShxDraw(to: Vec2(1, 1), penDown: true)],
+          ),
+        },
+      ),
+    });
+    renderer.bindAppearance(palette: AciPalette.dark, shxFonts: table);
+
+    expect(controller.picker, isNot(same(before)));
+    expect(controller.picker.shxFonts, same(table));
+  });
 }

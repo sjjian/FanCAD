@@ -484,4 +484,58 @@ void main() {
     expect(hit, isNotNull);
     expect(hit!.entityId, 2);
   });
+
+  test('binding faces drops a flatten made with the old table', () {
+    final font = ShxFont(
+      header: 'AutoCAD-86 unifont 1.0',
+      above: 1,
+      glyphs: {
+        65: const ShxGlyph(
+          code: 65,
+          name: 'A',
+          advance: 1,
+          commands: [ShxDraw(to: Vec2(0.4, 1), penDown: true)],
+        ),
+      },
+    );
+    final table = ShxFontTable({'wide': font});
+    final document = drawing(
+      textStyles: const [TextStyleDef(name: 'CHINA', fontFamily: 'wide.shx')],
+      entities: const [
+        TextEntity(
+          id: 1,
+          position: Vec2(0, 0),
+          content: 'AAAAAAAAAA',
+          height: 10,
+          styleName: 'CHINA',
+        ),
+      ],
+    );
+    final view = CadViewport(center: const Vec2(50, 5), scale: 10, size: size);
+
+    final renderer = CanvasRenderer();
+    addTearDown(renderer.dispose);
+    // Before the canvas binds the faces, a pick flattens the note as TTF
+    // text and keeps it in the shared cache.
+    final stale = renderer.picker;
+    expect(stale.shxFonts.isEmpty, isTrue);
+    stale.pickTopmost(document, view, const Vec2(50, 5));
+    expect(renderer.tessellation.entryCount, greaterThan(0));
+
+    renderer.bindAppearance(palette: AciPalette.dark, shxFonts: table);
+    expect(renderer.tessellation.entryCount, 0);
+
+    // The current picker re-flattens with the note's real face.
+    final sink = PolylineSink();
+    Picker.emitInActiveLayout(
+      document,
+      const [1],
+      sink,
+      tolerance: view.tolerance,
+      cache: renderer.tessellation,
+      shxFonts: renderer.picker.shxFonts,
+    );
+    expect(sink.texts, isEmpty);
+    expect(sink.polylines, isNotEmpty);
+  });
 }

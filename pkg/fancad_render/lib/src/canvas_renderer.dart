@@ -167,6 +167,10 @@ class CanvasRenderer {
     _worldEmpty = false;
     _worldJob = null;
     _picker = null;
+    // A flatten is only valid for the faces it was built with. Clearing here
+    // keeps a caller that binds new fonts from replaying a note as TTF text.
+    tessellation.clear();
+    paragraphs.clear();
   }
 
   /// Hit testing over the same flattened geometry the canvas drew, so what is

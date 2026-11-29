@@ -137,22 +137,39 @@ class ToolController extends ChangeNotifier
     required CadViewport Function() viewportProvider,
     SnapEngine? snapEngine,
     Picker? picker,
+    Picker Function()? pickerProvider,
     TessellationCache? tessellation,
     this.onWrite,
     this.onPrompt,
   }) : _session = session,
        _viewportProvider = viewportProvider,
        snapEngine = snapEngine ?? SnapEngine(cacheProvider: () => tessellation),
-       picker = picker ?? Picker(cache: tessellation);
+       pickerProvider = pickerProvider ?? _fixedPicker(picker, tessellation);
+
+  /// The picker the renderer currently holds.
+  ///
+  /// The renderer rebuilds its picker when the fonts or the palette are bound.
+  /// Keeping the instance this controller was built with left hover and
+  /// selection on the picker from before the SHX faces were loaded, so a note
+  /// was flattened to TTF text and cached that way; the highlight then drew
+  /// its box instead of its strokes.
+  final Picker Function() pickerProvider;
+
+  static Picker Function() _fixedPicker(
+    Picker? picker,
+    TessellationCache? cache,
+  ) {
+    final fixed = picker ?? Picker(cache: cache);
+    return () => fixed;
+  }
 
   DocumentSession _session;
   final CadViewport Function() _viewportProvider;
 
   @override
   final SnapEngine snapEngine;
-
   @override
-  final Picker picker;
+  Picker get picker => pickerProvider();
 
   @override
   final DynamicInput dynamicInput = DynamicInput();

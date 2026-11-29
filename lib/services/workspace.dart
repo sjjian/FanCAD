@@ -2019,7 +2019,11 @@ class DocumentTabNotifier extends _$DocumentTabNotifier implements Listenable {
       session: session,
       viewportProvider: () => viewport.viewport,
       snapEngine: snapEngine,
-      picker: renderer.picker,
+      // The renderer rebuilds its picker when the SHX faces arrive. A
+      // snapshot taken here would keep picking with the pre-font picker and
+      // cache every note as TTF text, which also turned the hover outline
+      // into a box.
+      pickerProvider: () => renderer.picker,
       onWrite: onWrite,
       onPrompt: (message) {
         setPrompt(message);
