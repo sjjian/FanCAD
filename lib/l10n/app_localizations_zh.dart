@@ -460,9 +460,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clear_search => '清除搜索';
 
   @override
-  String get last_badge => '最近';
-
-  @override
   String get opening_drawing => '正在打开';
 
   @override
@@ -608,9 +605,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get drawing_empty => '图纸为空';
-
-  @override
-  String get select_every_object => '选择全部对象';
 
   @override
   String get zoom_extents_tooltip => '范围缩放 — 使图纸适合窗口';
@@ -1098,9 +1092,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get number_zero_or_greater => '请输入大于或等于零的数字。';
-
-  @override
-  String get new_name => '新名称';
 
   @override
   String get start => '起点';
@@ -1876,9 +1867,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_edit_minsert => '阵列插入';
 
   @override
-  String get command_block_rename => '重命名块';
-
-  @override
   String get command_block_update => '块信息';
 
   @override
@@ -1978,9 +1966,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get command_select_none => '取消全部选择';
-
-  @override
-  String get command_select_set => '设置选择';
 
   @override
   String get command_select_query => '快速选择';
@@ -2429,10 +2414,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '将命名块的矩形阵列作为一次插入放置。这些副本仍是一个对象，移动插入即移动整组。';
 
   @override
-  String get command_block_rename_desc =>
-      '重命名块定义，并更新仍指向旧名的所有插入。布局块、匿名块和外部参照不能重命名。';
-
-  @override
   String get command_block_update_desc =>
       '修改块名称或描述。改名会更新所有引用并保留属性。外部参照和布局块只读。省略参数表示保持不变。';
 
@@ -2553,9 +2534,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get command_select_none_desc => '清除选择。';
-
-  @override
-  String get command_select_set_desc => '用给定的对象替换当前选择。';
 
   @override
   String get command_select_query_desc =>
@@ -2956,9 +2934,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get prompt_enter_attribute_tag => '输入属性标签:';
 
   @override
-  String get prompt_enter_block_name_to_change => '输入要更改的块名:';
-
-  @override
   String get prompt_enter_default_value => '输入默认值:';
 
   @override
@@ -2979,9 +2954,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '输入名称（DASHED、HIDDEN、CENTER、ByLayer）:';
 
   @override
-  String get prompt_enter_new_block_name => '输入新块名:';
-
-  @override
   String get prompt_enter_new_text => '输入新文字:';
 
   @override
@@ -2995,9 +2967,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get prompt_enter_sides => '输入边数:';
-
-  @override
-  String get prompt_enter_object_type => '输入对象类型（LINE、CIRCLE、INSERT、…）:';
 
   @override
   String get prompt_enter_attribute_prompt => '输入提示:';
@@ -3216,12 +3185,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get prompt_enter_layer_to_isolate => '输入要隔离的图层:';
-
-  @override
-  String get prompt_enter_linetype => '输入线型（DASHED、ByLayer、…）:';
-
-  @override
-  String get prompt_enter_a_lineweight => '输入线宽（0.25 mm、25、ByLayer）:';
 
   @override
   String get prompt_select_object_to_trim => '选择要修剪的对象（按 Escape 结束）:';
@@ -3525,9 +3488,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get no_history => '还没有历史记录';
-
-  @override
-  String get select_objects_first => '请先选择对象';
 
   @override
   String get select_single_editable_object => '请选择单个可编辑对象';

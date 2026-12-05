@@ -241,10 +241,6 @@ String buildBootstrapScript({required String hostVersion}) {
         return { ids: ids };
       });
     },
-    set: function (ids) {
-      return commandData("select.set", { ids: [].concat(ids || []) });
-    },
-    clear: function () { return selection.set([]); },
   };
 
   // --- window ------------------------------------------------------------

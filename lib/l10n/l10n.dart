@@ -94,7 +94,6 @@ extension FanCadL10nLookups on AppLocalizations {
       'edit.block' => command_edit_block,
       'edit.insert' => command_edit_insert,
       'edit.minsert' => command_edit_minsert,
-      'block.rename' => command_block_rename,
       'block.update' => command_block_update,
       'block.new' => command_block_new,
       'block.edit' => command_block_edit,
@@ -127,7 +126,6 @@ extension FanCadL10nLookups on AppLocalizations {
       'workbench.preferences' => command_workbench_preferences,
       'select.all' => command_select_all,
       'select.none' => command_select_none,
-      'select.set' => command_select_set,
       'select.query' => command_select_query,
       'view.isolateObjects' => command_view_isolate_objects,
       'view.hideObjects' => command_view_hide_objects,
@@ -264,7 +262,6 @@ extension FanCadL10nLookups on AppLocalizations {
       'edit.block' => command_edit_block_desc,
       'edit.insert' => command_edit_insert_desc,
       'edit.minsert' => command_edit_minsert_desc,
-      'block.rename' => command_block_rename_desc,
       'block.update' => command_block_update_desc,
       'block.new' => command_block_new_desc,
       'block.edit' => command_block_edit_desc,
@@ -300,7 +297,6 @@ extension FanCadL10nLookups on AppLocalizations {
       'workbench.preferences' => command_workbench_preferences_desc,
       'select.all' => command_select_all_desc,
       'select.none' => command_select_none_desc,
-      'select.set' => command_select_set_desc,
       'select.query' => command_select_query_desc,
       'view.isolateObjects' => command_view_isolate_objects_desc,
       'view.hideObjects' => command_view_hide_objects_desc,
@@ -412,10 +408,11 @@ extension FanCadCommandCopy on CommandContext {
 
 /// Registry search plus leftover Chinese titles the English index cannot see.
 ///
-/// The palette keeps its registry score order, but every field is normalized the
-/// same way as a panel filter: trim, lower case, split on whitespace and require
-/// each token. A single-token query still takes the registry's fuzzy score so a
-/// typo can find a command; multi-token queries must match every word.
+/// The command list keeps its registry score order, but every field is
+/// normalized the same way as a panel filter: trim, lower case, split on
+/// whitespace and require each token. A single-token query still takes the
+/// registry's fuzzy score so a typo can find a command; multi-token queries
+/// must match every word.
 List<CommandDescriptor> searchCommandsLocalized(
   CommandRegistry registry,
   String query,

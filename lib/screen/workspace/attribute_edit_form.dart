@@ -38,19 +38,15 @@ List<AttributeEditField> attributeEditFields(
     ),
 ];
 
-/// The fields shared by the modal insert prompt and the canvas attribute
-/// window. The shell owns the actions; this widget owns the values.
+/// The rows shown by the canvas attribute window. The shell owns the actions;
+/// this widget owns the values.
 class AttributeEditForm extends StatefulWidget {
   const AttributeEditForm({
     super.key,
     required this.fields,
-    this.title,
     this.autofocus = false,
   });
 
-  /// Optional heading above the fields. The canvas window names the object in
-  /// its title bar, so it leaves this empty.
-  final String? title;
   final List<AttributeEditField> fields;
   final bool autofocus;
 
@@ -123,10 +119,6 @@ class AttributeEditFormState extends State<AttributeEditForm> {
           ),
         ),
     ];
-    final title = widget.title;
-    if (title != null) {
-      return SettingsSection(title: title, children: rows);
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

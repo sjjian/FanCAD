@@ -668,10 +668,6 @@
   "@clear_search": {
     "description": "clear search"
   },
-  "last_badge": "Last",
-  "@last_badge": {
-    "description": "last badge"
-  },
   "opening_drawing": "Opening",
   "@opening_drawing": {
     "description": "shown on the canvas while a drawing file is loading"
@@ -881,10 +877,6 @@
   "drawing_empty": "The drawing is empty",
   "@drawing_empty": {
     "description": "drawing empty"
-  },
-  "select_every_object": "Select every object",
-  "@select_every_object": {
-    "description": "select every object"
   },
   "zoom_extents_tooltip": "Zoom extents — fit the drawing in the window",
   "@zoom_extents_tooltip": {
@@ -1633,10 +1625,6 @@
   "number_zero_or_greater": "Enter zero or greater.",
   "@number_zero_or_greater": {
     "description": "validation message for a non-negative numeric property"
-  },
-  "new_name": "New name",
-  "@new_name": {
-    "description": "label for a rename dialog field"
   },
   "start": "Start",
   "@start": {
@@ -2689,10 +2677,6 @@
   "@command_edit_minsert": {
     "description": "command edit minsert"
   },
-  "command_block_rename": "Rename Block",
-  "@command_block_rename": {
-    "description": "command block rename"
-  },
   "command_block_update": "Block Info",
   "@command_block_update": {
     "description": "command block update"
@@ -2829,10 +2813,6 @@
   "command_select_none": "Deselect All",
   "@command_select_none": {
     "description": "command select none"
-  },
-  "command_select_set": "Set Selection",
-  "@command_select_set": {
-    "description": "command select set"
   },
   "command_select_query": "Quick Select",
   "@command_select_query": {
@@ -3388,10 +3368,6 @@
   "@command_edit_minsert_desc": {
     "description": "command edit minsert desc"
   },
-  "command_block_rename_desc": "Renames a block definition and every insert that still points at the old name. Layout blocks, anonymous blocks and xrefs cannot be renamed.",
-  "@command_block_rename_desc": {
-    "description": "command block rename desc"
-  },
   "command_block_update_desc": "Changes a block name or description. A new name updates every reference and keeps its attributes. Xrefs and layout blocks are read-only. Omit a parameter to leave it unchanged.",
   "@command_block_update_desc": {
     "description": "command block update desc"
@@ -3531,10 +3507,6 @@
   "command_select_none_desc": "Clears the selection.",
   "@command_select_none_desc": {
     "description": "command select none desc"
-  },
-  "command_select_set_desc": "Replaces the selection with the given objects.",
-  "@command_select_set_desc": {
-    "description": "command select set desc"
   },
   "command_select_query_desc": "Selects objects matching any combination of layer, kind, colour, linetype, lineweight and block name. Filters are ANDed. At least one filter is required; use Select All to select everything.",
   "@command_select_query_desc": {
@@ -4064,10 +4036,6 @@
   "@prompt_enter_attribute_tag": {
     "description": "prompt enter attribute tag"
   },
-  "prompt_enter_block_name_to_change": "Enter block name to change:",
-  "@prompt_enter_block_name_to_change": {
-    "description": "prompt enter block name to change"
-  },
   "prompt_enter_default_value": "Enter default value:",
   "@prompt_enter_default_value": {
     "description": "prompt enter default value"
@@ -4092,10 +4060,6 @@
   "@prompt_enter_linetype_name": {
     "description": "prompt enter linetype name"
   },
-  "prompt_enter_new_block_name": "Enter new block name:",
-  "@prompt_enter_new_block_name": {
-    "description": "prompt enter new block name"
-  },
   "prompt_enter_new_text": "Enter new text:",
   "@prompt_enter_new_text": {
     "description": "prompt enter new text"
@@ -4115,10 +4079,6 @@
   "prompt_enter_sides": "Enter number of sides:",
   "@prompt_enter_sides": {
     "description": "prompt enter sides"
-  },
-  "prompt_enter_object_type": "Enter object type (LINE, CIRCLE, INSERT, …):",
-  "@prompt_enter_object_type": {
-    "description": "prompt enter object type"
   },
   "prompt_enter_attribute_prompt": "Enter prompt:",
   "@prompt_enter_attribute_prompt": {
@@ -4412,14 +4372,6 @@
   "prompt_enter_layer_to_isolate": "Enter layer to isolate:",
   "@prompt_enter_layer_to_isolate": {
     "description": "prompt enter layer to isolate"
-  },
-  "prompt_enter_linetype": "Enter a linetype (DASHED, ByLayer, …):",
-  "@prompt_enter_linetype": {
-    "description": "prompt enter linetype"
-  },
-  "prompt_enter_a_lineweight": "Enter a lineweight (0.25 mm, 25, ByLayer):",
-  "@prompt_enter_a_lineweight": {
-    "description": "prompt enter a lineweight"
   },
   "prompt_select_object_to_trim": "Select an object to trim (Escape to finish):",
   "@prompt_select_object_to_trim": {
@@ -4875,10 +4827,6 @@
   "no_history": "No history yet",
   "@no_history": {
     "description": "tooltip when command history is empty"
-  },
-  "select_objects_first": "Select objects first",
-  "@select_objects_first": {
-    "description": "disabled reason for a selection action"
   },
   "select_single_editable_object": "Select a single editable object",
   "@select_single_editable_object": {

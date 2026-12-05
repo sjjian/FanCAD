@@ -1310,7 +1310,7 @@ void main() {
       expect(document.activeEntities.whereType<InsertEntity>(), hasLength(1));
     });
 
-    test('rename block updates the definition and every insert', () async {
+    test('block.update renames the definition and every insert', () async {
       final a = await drawLine(0, 0, 4, 0);
       await run('edit.block', {
         'ids': [a],
@@ -1322,7 +1322,7 @@ void main() {
         'at': [20, 0],
       });
 
-      final result = await run('block.rename', {
+      final result = await run('block.update', {
         'name': 'corner',
         'newName': 'ANGLE',
       });
@@ -1339,7 +1339,7 @@ void main() {
       expect(document.activeEntities.whereType<InsertEntity>(), hasLength(2));
     });
 
-    test('rename block refuses a name that already exists', () async {
+    test('block.update refuses a name that already exists', () async {
       final a = await drawLine(0, 0, 2, 0);
       await run('edit.block', {
         'ids': [a],
@@ -1353,7 +1353,7 @@ void main() {
         'base': [0, 2],
       });
 
-      final result = await run('block.rename', {
+      final result = await run('block.update', {
         'name': 'ONE',
         'newName': 'two',
       });

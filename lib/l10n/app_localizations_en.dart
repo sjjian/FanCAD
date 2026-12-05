@@ -467,9 +467,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clear_search => 'Clear search';
 
   @override
-  String get last_badge => 'Last';
-
-  @override
   String get opening_drawing => 'Opening';
 
   @override
@@ -617,9 +614,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get drawing_empty => 'The drawing is empty';
-
-  @override
-  String get select_every_object => 'Select every object';
 
   @override
   String get zoom_extents_tooltip =>
@@ -1113,9 +1107,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get number_zero_or_greater => 'Enter zero or greater.';
-
-  @override
-  String get new_name => 'New name';
 
   @override
   String get start => 'Start';
@@ -1901,9 +1892,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_edit_minsert => 'MInsert';
 
   @override
-  String get command_block_rename => 'Rename Block';
-
-  @override
   String get command_block_update => 'Block Info';
 
   @override
@@ -2003,9 +1991,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get command_select_none => 'Deselect All';
-
-  @override
-  String get command_select_set => 'Set Selection';
 
   @override
   String get command_select_query => 'Quick Select';
@@ -2488,10 +2473,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Places a rectangular array of a named block as one insert. The copies stay one object, so moving the insert moves the whole grid.';
 
   @override
-  String get command_block_rename_desc =>
-      'Renames a block definition and every insert that still points at the old name. Layout blocks, anonymous blocks and xrefs cannot be renamed.';
-
-  @override
   String get command_block_update_desc =>
       'Changes a block name or description. A new name updates every reference and keeps its attributes. Xrefs and layout blocks are read-only. Omit a parameter to leave it unchanged.';
 
@@ -2627,10 +2608,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get command_select_none_desc => 'Clears the selection.';
-
-  @override
-  String get command_select_set_desc =>
-      'Replaces the selection with the given objects.';
 
   @override
   String get command_select_query_desc =>
@@ -3061,9 +3038,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prompt_enter_attribute_tag => 'Enter attribute tag:';
 
   @override
-  String get prompt_enter_block_name_to_change => 'Enter block name to change:';
-
-  @override
   String get prompt_enter_default_value => 'Enter default value:';
 
   @override
@@ -3085,9 +3059,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter name (DASHED, HIDDEN, CENTER, ByLayer):';
 
   @override
-  String get prompt_enter_new_block_name => 'Enter new block name:';
-
-  @override
   String get prompt_enter_new_text => 'Enter new text:';
 
   @override
@@ -3101,10 +3072,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prompt_enter_sides => 'Enter number of sides:';
-
-  @override
-  String get prompt_enter_object_type =>
-      'Enter object type (LINE, CIRCLE, INSERT, …):';
 
   @override
   String get prompt_enter_attribute_prompt => 'Enter prompt:';
@@ -3346,13 +3313,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prompt_enter_layer_to_isolate => 'Enter layer to isolate:';
-
-  @override
-  String get prompt_enter_linetype => 'Enter a linetype (DASHED, ByLayer, …):';
-
-  @override
-  String get prompt_enter_a_lineweight =>
-      'Enter a lineweight (0.25 mm, 25, ByLayer):';
 
   @override
   String get prompt_select_object_to_trim =>
@@ -3667,9 +3627,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get no_history => 'No history yet';
-
-  @override
-  String get select_objects_first => 'Select objects first';
 
   @override
   String get select_single_editable_object => 'Select a single editable object';

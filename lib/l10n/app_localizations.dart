@@ -902,12 +902,6 @@ abstract class AppLocalizations {
   /// **'Clear search'**
   String get clear_search;
 
-  /// last badge
-  ///
-  /// In en, this message translates to:
-  /// **'Last'**
-  String get last_badge;
-
   /// shown on the canvas while a drawing file is loading
   ///
   /// In en, this message translates to:
@@ -1177,12 +1171,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The drawing is empty'**
   String get drawing_empty;
-
-  /// select every object
-  ///
-  /// In en, this message translates to:
-  /// **'Select every object'**
-  String get select_every_object;
 
   /// zoom extents tooltip
   ///
@@ -2027,12 +2015,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter zero or greater.'**
   String get number_zero_or_greater;
-
-  /// label for a rename dialog field
-  ///
-  /// In en, this message translates to:
-  /// **'New name'**
-  String get new_name;
 
   /// start
   ///
@@ -3546,12 +3528,6 @@ abstract class AppLocalizations {
   /// **'MInsert'**
   String get command_edit_minsert;
 
-  /// command block rename
-  ///
-  /// In en, this message translates to:
-  /// **'Rename Block'**
-  String get command_block_rename;
-
   /// command block update
   ///
   /// In en, this message translates to:
@@ -3749,12 +3725,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deselect All'**
   String get command_select_none;
-
-  /// command select set
-  ///
-  /// In en, this message translates to:
-  /// **'Set Selection'**
-  String get command_select_set;
 
   /// command select query
   ///
@@ -4560,12 +4530,6 @@ abstract class AppLocalizations {
   /// **'Places a rectangular array of a named block as one insert. The copies stay one object, so moving the insert moves the whole grid.'**
   String get command_edit_minsert_desc;
 
-  /// command block rename desc
-  ///
-  /// In en, this message translates to:
-  /// **'Renames a block definition and every insert that still points at the old name. Layout blocks, anonymous blocks and xrefs cannot be renamed.'**
-  String get command_block_rename_desc;
-
   /// command block update desc
   ///
   /// In en, this message translates to:
@@ -4775,12 +4739,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clears the selection.'**
   String get command_select_none_desc;
-
-  /// command select set desc
-  ///
-  /// In en, this message translates to:
-  /// **'Replaces the selection with the given objects.'**
-  String get command_select_set_desc;
 
   /// command select query desc
   ///
@@ -5508,12 +5466,6 @@ abstract class AppLocalizations {
   /// **'Enter attribute tag:'**
   String get prompt_enter_attribute_tag;
 
-  /// prompt enter block name to change
-  ///
-  /// In en, this message translates to:
-  /// **'Enter block name to change:'**
-  String get prompt_enter_block_name_to_change;
-
   /// prompt enter default value
   ///
   /// In en, this message translates to:
@@ -5550,12 +5502,6 @@ abstract class AppLocalizations {
   /// **'Enter name (DASHED, HIDDEN, CENTER, ByLayer):'**
   String get prompt_enter_linetype_name;
 
-  /// prompt enter new block name
-  ///
-  /// In en, this message translates to:
-  /// **'Enter new block name:'**
-  String get prompt_enter_new_block_name;
-
   /// prompt enter new text
   ///
   /// In en, this message translates to:
@@ -5585,12 +5531,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter number of sides:'**
   String get prompt_enter_sides;
-
-  /// prompt enter object type
-  ///
-  /// In en, this message translates to:
-  /// **'Enter object type (LINE, CIRCLE, INSERT, …):'**
-  String get prompt_enter_object_type;
 
   /// prompt enter attribute prompt
   ///
@@ -6023,18 +5963,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter layer to isolate:'**
   String get prompt_enter_layer_to_isolate;
-
-  /// prompt enter linetype
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a linetype (DASHED, ByLayer, …):'**
-  String get prompt_enter_linetype;
-
-  /// prompt enter a lineweight
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a lineweight (0.25 mm, 25, ByLayer):'**
-  String get prompt_enter_a_lineweight;
 
   /// prompt select object to trim
   ///
@@ -6575,12 +6503,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No history yet'**
   String get no_history;
-
-  /// disabled reason for a selection action
-  ///
-  /// In en, this message translates to:
-  /// **'Select objects first'**
-  String get select_objects_first;
 
   /// disabled reason for the property editor pencil
   ///

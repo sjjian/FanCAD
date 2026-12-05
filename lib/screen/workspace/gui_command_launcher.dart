@@ -256,24 +256,6 @@ Future<bool> _launchHandledCommand(
       await workspace.run(descriptor.id, args: {'name': block});
       return true;
 
-    case 'block.rename':
-      final block = await _chooseBlock(context, document, title);
-      if (block == null || !context.mounted) return true;
-      final next = await showPropertyNameDialog(
-        context,
-        title: title,
-        initialValue: block,
-        hintText: l10n.new_name,
-      );
-      if (next == null || !context.mounted) return true;
-      final trimmed = next.trim();
-      if (trimmed.isEmpty || trimmed == block) return true;
-      await workspace.run(
-        descriptor.id,
-        args: {'name': block, 'newName': trimmed},
-      );
-      return true;
-
     case 'layout.new':
       final args = await showLayoutEditor(context, document: document);
       if (args == null || !context.mounted) return true;
@@ -431,8 +413,8 @@ Future<bool> _launchHandledCommand(
   }
 }
 
-/// Asks for one filter field and then its value, so `select.query` opens the
-/// same kind of picker the old per-property select commands did.
+/// Asks for one filter field and then its value, so `select.query` opens a
+/// menu instead of a command-line prompt.
 Future<Map<String, Object?>?> _chooseSelectQuery(
   BuildContext context,
   CadDocument document,

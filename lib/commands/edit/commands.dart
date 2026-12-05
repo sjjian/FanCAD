@@ -36,7 +36,6 @@ import 'overkill.dart';
 import 'polar_array.dart';
 import 'polyline_width.dart';
 import 'region_boolean.dart';
-import 'rename.dart';
 import 'reverse.dart';
 import 'rotate.dart';
 import 'scale.dart';
@@ -84,7 +83,6 @@ class EditCommands {
     EditBlockCommand().toDescriptor(),
     EditInsertCommand().toDescriptor(),
     EditMinsertCommand().toDescriptor(),
-    BlockRenameCommand().toDescriptor(),
     BlockNewCommand().toDescriptor(),
     BlockUpdateCommand().toDescriptor(),
     BlockEditCommand().toDescriptor(),

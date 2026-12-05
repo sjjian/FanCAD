@@ -13,7 +13,6 @@ import 'preferences.dart';
 import 'regen.dart';
 import 'select_all.dart';
 import 'select_query.dart';
-import 'select_set.dart';
 import 'unisolate.dart';
 import 'units.dart';
 import 'zoom.dart';
@@ -40,7 +39,6 @@ class ViewCommands {
     ViewUnitsCommand().toDescriptor(),
     SelectAllCommand().toDescriptor(),
     SelectNoneCommand().toDescriptor(),
-    SelectSetCommand().toDescriptor(),
     SelectQueryCommand().toDescriptor(),
     ViewIsolateObjectsCommand().toDescriptor(),
     ViewHideObjectsCommand().toDescriptor(),

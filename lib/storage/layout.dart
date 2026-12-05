@@ -7,7 +7,7 @@ import 'settings.dart';
 /// Workbench chrome in `settings.json`: open panes, the sidebar view, and
 /// the three sizes.
 ///
-/// Command-line expansion and the palette stay on the command-line notifier.
+/// Command-line expansion stays on the command-line notifier.
 abstract interface class LayoutStore {
   LayoutModel load();
 
