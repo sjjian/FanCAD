@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -15,6 +16,7 @@ import '../../services/workspace.dart';
 import '../command_line/command_line.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import 'gui_command_launcher.dart';
 
 /// Drawing chrome that floats over the canvas as one card.
 ///
@@ -150,7 +152,7 @@ class _HudDockState extends State<_HudDock> {
           workspace: widget.workspace,
           onAccept: (descriptor) {
             _input.clear();
-            widget.workspace.run(descriptor.id);
+            unawaited(runCommandFromGui(context, widget.workspace, descriptor));
           },
         ),
         _HudCard(

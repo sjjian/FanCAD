@@ -100,9 +100,7 @@ void main() {
           theme: FanCadTheme.dark(),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: TitleBar(onTogglePalette: () {}, onToggleAssistant: () {}),
-          ),
+          home: Scaffold(body: TitleBar(onToggleAssistant: () {})),
         ),
       );
       await tester.pump();

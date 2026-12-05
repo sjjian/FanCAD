@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import 'property_edit_dialog.dart';
 
 /// Model and paper layouts in the left sidebar.
 ///
@@ -88,10 +89,7 @@ class LayoutsPanel extends ConsumerWidget {
                           : null,
                       onRename: layout.isModelSpace
                           ? null
-                          : () => workspace.run(
-                              'layout.rename',
-                              args: {'name': layout.name},
-                            ),
+                          : () => _rename(context, layout.name),
                       onCopy: layout.isModelSpace
                           ? null
                           : () => workspace.run(
@@ -111,6 +109,19 @@ class LayoutsPanel extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _rename(BuildContext context, String name) async {
+    final next = await showPropertyNameDialog(
+      context,
+      title: context.l10n.command_layout_rename,
+      initialValue: name,
+      hintText: context.l10n.new_name,
+    );
+    if (!context.mounted || next == null) return;
+    final trimmed = next.trim();
+    if (trimmed.isEmpty || trimmed == name) return;
+    await workspace.run('layout.rename', args: {'name': name, 'to': trimmed});
   }
 
   static int _compareLayouts(Layout a, Layout b) {
@@ -190,7 +201,12 @@ class _LayoutRowState extends State<_LayoutRow> {
             label: context.l10n.restore_viewport,
           ),
         if (widget.onRename != null)
-          fanCadMenuItem(context, value: 'rename', label: context.l10n.rename),
+          fanCadMenuItem(
+            context,
+            key: const Key('layout-menu-rename'),
+            value: 'rename',
+            label: context.l10n.rename,
+          ),
         if (widget.onCopy != null)
           fanCadMenuItem(context, value: 'copy', label: context.l10n.duplicate),
         if (widget.onDelete != null)

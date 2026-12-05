@@ -11,6 +11,7 @@ import '../widgets/file_name.dart';
 import '../widgets/icon_button.dart';
 import '../widgets/row.dart';
 import '../widgets/tokens.dart';
+import 'reveal_path.dart';
 
 /// The empty state shown when no drawing is open.
 class EmptyWorkspace extends ConsumerWidget {
@@ -19,13 +20,13 @@ class EmptyWorkspace extends ConsumerWidget {
     required this.onOpenRecent,
     required this.onOpen,
     required this.onNew,
-    required this.onShowCommands,
+    required this.onShowRecentFiles,
   });
 
   final ValueChanged<String> onOpenRecent;
   final VoidCallback onOpen;
   final VoidCallback onNew;
-  final VoidCallback onShowCommands;
+  final VoidCallback onShowRecentFiles;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -99,11 +100,10 @@ class EmptyWorkspace extends ConsumerWidget {
                     ),
                     const SizedBox(width: FanCadTokens.space3),
                     _StartAction(
-                      key: const Key('empty-workspace-commands'),
+                      key: const Key('empty-workspace-recent'),
                       icon: Icons.search,
-                      tooltip:
-                          '${context.l10n.show_all_commands}  ${formatKeybinding('ctrl+shift+p')}',
-                      onPressed: onShowCommands,
+                      tooltip: context.l10n.search_recent_files,
+                      onPressed: onShowRecentFiles,
                     ),
                     const Spacer(),
                     _StartAction(
@@ -233,7 +233,7 @@ class _Recent extends StatelessWidget {
       waitDuration: const Duration(milliseconds: 400),
       child: FanCadRow(
         onTap: onPressed,
-        onSecondaryTap: missing ? null : () => _revealOnDisk(path),
+        onSecondaryTap: missing ? null : () => revealPathOnDisk(path),
         height: 30,
         padding: EdgeInsets.zero,
         child: Row(
@@ -261,9 +261,9 @@ class _Recent extends StatelessWidget {
               FanCadIconButton(
                 icon: Icons.folder_open_outlined,
                 size: 20,
-                iconSize: FanCadTokens.iconSmall,
+                iconSize: FanCadTokens.iconMedium,
                 tooltip: l10n.revealInFolder(),
-                onPressed: () => _revealOnDisk(path),
+                onPressed: () => revealPathOnDisk(path),
               ),
           ],
         ),
@@ -307,18 +307,6 @@ class _RecentLabel extends StatelessWidget {
       ],
     );
   }
-}
-
-Future<void> _revealOnDisk(String path) async {
-  try {
-    if (Platform.isMacOS) {
-      await Process.start('open', ['-R', path]);
-    } else if (Platform.isWindows) {
-      await Process.start('explorer', ['/select,', path]);
-    } else {
-      await Process.start('xdg-open', [File(path).parent.path]);
-    }
-  } catch (_) {}
 }
 
 const _githubRepoUrl = 'https://github.com/sjjian/FanCAD';

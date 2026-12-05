@@ -7,6 +7,8 @@ import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import 'command_dialogs.dart';
+import 'property_edit_dialog.dart';
 
 /// Named block definitions for the drawing open in front.
 ///
@@ -187,10 +189,7 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel> {
                                       ),
                                 onRename: block.isXref
                                     ? null
-                                    : () => _workspace.run(
-                                        'block.rename',
-                                        args: {'name': block.name},
-                                      ),
+                                    : () => _rename(block.name),
                               );
                             },
                           ),
@@ -226,12 +225,28 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel> {
     );
   }
 
+  Future<void> _rename(String name) async {
+    final next = await showPropertyNameDialog(
+      context,
+      title: context.l10n.command_block_rename,
+      initialValue: name,
+      hintText: context.l10n.new_name,
+    );
+    if (!mounted || next == null) return;
+    final trimmed = next.trim();
+    if (trimmed.isEmpty || trimmed == name) return;
+    await _workspace.run(
+      'block.rename',
+      args: {'name': name, 'newName': trimmed},
+    );
+  }
+
   Future<void> _insert(String name) async {
     if (_workspace.active?.document.isEditingBlock ?? false) {
       final closed = await _workspace.run('block.close');
-      if (closed.status != CommandStatus.ok) return;
+      if (closed.status != CommandStatus.ok || !mounted) return;
     }
-    await _workspace.run('edit.insert', args: {'name': name});
+    await insertBlockFromGui(context, _workspace, name);
   }
 
   static String _summary(
@@ -302,6 +317,7 @@ class _BlockRow extends StatelessWidget {
         ),
         fanCadMenuItem(
           context,
+          key: const Key('block-menu-rename'),
           value: 'rename',
           enabled: onRename != null,
           label: l10n.block_menu_rename,

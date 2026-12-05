@@ -14,21 +14,19 @@ import 'widgets.dart';
 
 /// The custom title bar.
 ///
-/// Replaces the OS chrome so search, window buttons and the assistant
-/// toggle share one 32-pixel row. New and open live on the start page;
-/// save and drawing tools live on the canvas.
+/// Replaces the OS chrome so window buttons and the assistant toggle share
+/// one 32-pixel row. New and open live on the start page; save and drawing
+/// tools live on the canvas.
 ///
 /// macOS keeps the native traffic lights on a hidden title bar, so the first
 /// icon is inset and the Windows-style buttons stay off that platform.
 class TitleBar extends StatelessWidget {
   const TitleBar({
     super.key,
-    required this.onTogglePalette,
     required this.onToggleAssistant,
     this.assistantOpen = false,
   });
 
-  final VoidCallback onTogglePalette;
   final VoidCallback onToggleAssistant;
   final bool assistantOpen;
 
@@ -80,12 +78,6 @@ class TitleBar extends StatelessWidget {
                 width: leadingInset(usesNativeTrafficLights: nativeLights),
               ),
               const Expanded(child: _DragArea(child: SizedBox.expand())),
-              FanCadIconButton(
-                icon: Icons.search,
-                tooltip:
-                    '${l10n.command_palette}  ${formatKeybinding('ctrl+shift+p')}',
-                onPressed: onTogglePalette,
-              ),
               FanCadIconButton(
                 icon: Icons.auto_awesome_outlined,
                 tooltip: assistantOpen

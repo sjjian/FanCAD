@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fancad_command/fancad_command.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,8 @@ import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import '../workspace/gui_command_launcher.dart';
+import 'palette_frame.dart';
 
 /// The command palette.
 ///
@@ -66,101 +70,63 @@ class _CommandPaletteState extends State<CommandPalette> {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    return Stack(
-      children: [
-        // A dismiss layer rather than a modal route, so the canvas underneath
-        // stays live and the palette never blocks a running command.
-        Positioned.fill(
-          child: GestureDetector(
-            onTap: widget.onDismiss,
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
-          ),
-        ),
-        Positioned(
-          top: 72,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: Focus(
-                onKeyEvent: _onKey,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: tokens.surfaceOverlay,
-                    borderRadius: BorderRadius.circular(
-                      FanCadTokens.radiusLarge,
-                    ),
-                    border: Border.all(color: tokens.borderStrong),
-                    boxShadow: [
-                      BoxShadow(
-                        color: tokens.shadow,
-                        blurRadius: 20,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: FanCadTokens.space4,
+    return PaletteFrame(
+      onDismiss: widget.onDismiss,
+      child: Focus(
+        onKeyEvent: _onKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(
+                horizontal: FanCadTokens.space3,
+              ),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: tokens.border)),
+              ),
+              child: FanCadTextField(
+                controller: _query,
+                focusNode: _focus,
+                autofocus: true,
+                hintText: context.l10n.search_commands,
+                style: tokens.bodyStyle.copyWith(fontSize: 14),
+                suffix: ListenableBuilder(
+                  listenable: _query,
+                  builder: (context, _) => _query.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : FanCadIconButton(
+                          icon: Icons.close,
+                          size: 20,
+                          iconSize: FanCadTokens.iconSmall,
+                          tooltip: context.l10n.clear_search,
+                          onPressed: _query.clear,
                         ),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(color: tokens.border),
-                          ),
-                        ),
-                        child: FanCadTextField(
-                          controller: _query,
-                          focusNode: _focus,
-                          autofocus: true,
-                          hintText: context.l10n.search_commands,
-                          style: tokens.bodyStyle.copyWith(fontSize: 14),
-                          suffix: ListenableBuilder(
-                            listenable: _query,
-                            builder: (context, _) => _query.text.isEmpty
-                                ? const SizedBox.shrink()
-                                : FanCadIconButton(
-                                    icon: Icons.close,
-                                    size: 20,
-                                    iconSize: FanCadTokens.iconSmall,
-                                    tooltip: context.l10n.clear_search,
-                                    onPressed: _query.clear,
-                                  ),
-                          ),
-                          prefix: Padding(
-                            padding: const EdgeInsets.only(
-                              right: FanCadTokens.space2,
-                            ),
-                            child: Icon(
-                              Icons.search,
-                              size: 16,
-                              color: tokens.textMuted,
-                            ),
-                          ),
-                        ),
-                      ),
-                      _PaletteResults(
-                        key: _resultsKey,
-                        query: _query,
-                        workspace: widget.workspace,
-                        onAccept: (descriptor) {
-                          widget.onDismiss();
-                          widget.workspace.run(descriptor.id);
-                        },
-                      ),
-                    ],
-                  ),
+                ),
+                prefix: Padding(
+                  padding: const EdgeInsets.only(right: FanCadTokens.space2),
+                  child: Icon(Icons.search, size: 16, color: tokens.textMuted),
                 ),
               ),
             ),
-          ),
+            _PaletteResults(
+              key: _resultsKey,
+              query: _query,
+              workspace: widget.workspace,
+              onAccept: (descriptor) {
+                final hostContext = Navigator.of(
+                  context,
+                  rootNavigator: true,
+                ).context;
+                widget.onDismiss();
+                unawaited(
+                  runCommandFromGui(hostContext, widget.workspace, descriptor),
+                );
+              },
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -287,7 +253,7 @@ class _PaletteResultsState extends State<_PaletteResults> {
           child: _matches.isEmpty
               ? Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: FanCadTokens.space4,
+                    horizontal: FanCadTokens.space3,
                     vertical: FanCadTokens.space5,
                   ),
                   child: Column(
@@ -332,7 +298,7 @@ class _PaletteResultsState extends State<_PaletteResults> {
         ),
         Container(
           height: FanCadTokens.statusBarHeight,
-          padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space4),
+          padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space3),
           decoration: BoxDecoration(
             color: tokens.surfaceRaised,
             border: Border(top: BorderSide(color: tokens.border)),
@@ -375,10 +341,11 @@ class _PaletteRow extends StatelessWidget {
     return MouseRegion(
       onEnter: (_) => onHover(),
       child: FanCadRow(
+        key: Key('palette-command-${descriptor.id}'),
         isSelected: isHighlighted,
         onTap: onTap,
         height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space4),
+        padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space3),
         child: Row(
           children: [
             Expanded(

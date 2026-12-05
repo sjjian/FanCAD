@@ -19,6 +19,25 @@ Tooltip _scopeTooltip(WidgetTester tester) => tester.widget<Tooltip>(
   ),
 );
 
+/// Opens the canvas context menu from a stable empty spot; the menu itself is
+/// built from the selection, not from what is under the cursor.
+Future<void> _openCanvasContextMenu(WidgetTester tester) async {
+  final canvas = tester.getRect(find.byType(CadCanvas));
+  final viewport = tester.getRect(find.byKey(const Key('canvas-hud')));
+  final location = Offset(viewport.left + 40, canvas.top + 72);
+  final pointer = TestPointer(
+    1,
+    PointerDeviceKind.mouse,
+    null,
+    kSecondaryMouseButton,
+  );
+  await tester.sendEventToBinding(pointer.hover(location));
+  await tester.sendEventToBinding(pointer.down(location));
+  await tester.sendEventToBinding(pointer.up());
+  await tester.pump();
+  await tester.pump();
+}
+
 /// Workbench layout tests.
 ///
 /// These check the wiring rather than the geometry: that the workbench mounts,
@@ -84,7 +103,7 @@ void main() {
     expect(find.text('FanCAD'), findsWidgets);
     expect(find.byKey(const Key('empty-workspace-new')), findsOneWidget);
     expect(find.byKey(const Key('empty-workspace-open')), findsOneWidget);
-    expect(find.byKey(const Key('empty-workspace-commands')), findsOneWidget);
+    expect(find.byKey(const Key('empty-workspace-recent')), findsOneWidget);
     expect(find.byKey(const Key('empty-workspace-github')), findsOneWidget);
     expect(find.text('New drawing'), findsNothing);
     expect(find.text('Layers'), findsOneWidget);
@@ -99,6 +118,47 @@ void main() {
     expect(find.byKey(const Key('activity-preferences')), findsOneWidget);
     expect(find.byKey(const Key('activity-extensions')), findsOneWidget);
     expect(find.byKey(const Key('activity-editor')), findsNothing);
+  });
+
+  testWidgets('the start page magnifier searches every recent file', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('fancad-recent-palette');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final alpha = File('${dir.path}/alpha.dxf')..createSync();
+    final beta = File('${dir.path}/beta.dxf')..createSync();
+    await pumpWorkbench(
+      tester,
+      settings: SettingsStore.inMemory({
+        SettingsKeys.recentFiles: [alpha.path, beta.path],
+      }),
+    );
+
+    await tester.tap(find.byKey(const Key('empty-workspace-recent')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('recent-palette-search')), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('recent-palette-${alpha.path}')),
+      findsOneWidget,
+    );
+    expect(find.byKey(ValueKey('recent-palette-${beta.path}')), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('recent-palette-reveal-${alpha.path}')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('recent-palette-search')),
+      'beta',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('recent-palette-${alpha.path}')), findsNothing);
+    expect(find.byKey(ValueKey('recent-palette-${beta.path}')), findsOneWidget);
+
+    await tester.tap(find.byKey(ValueKey('recent-palette-${beta.path}')));
+    await tester.pump();
+    expect(find.byKey(const Key('recent-palette-search')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a long recent filename stays inside the start page row', (
@@ -362,6 +422,169 @@ void main() {
     expect(container.read(assistantNotifierProvider).pins, isNotEmpty);
     expect(find.byKey(const Key('assistant-session-tabs')), findsOneWidget);
     expect(find.byKey(const Key('assistant-pin-0')), findsOneWidget);
+  });
+
+  testWidgets('a locked selection locks the destructive context-menu items', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    tab.document.putLayer(const LayerDef(name: 'LOCK', locked: true));
+    final line = tab.document.addEntity(
+      const LineEntity(
+        id: 0,
+        props: EntityProps(layer: 'LOCK'),
+        start: Vec2.zero(),
+        end: Vec2(4, 0),
+      ),
+    );
+    tab.session.selection.replace([line.id]);
+    await tester.pump();
+
+    await _openCanvasContextMenu(tester);
+
+    expect(find.byKey(const Key('canvas-edit-object')), findsNothing);
+
+    for (final key in const [
+      'canvas-erase',
+      'canvas-move',
+      'canvas-cut',
+      'canvas-hide',
+    ]) {
+      final item = tester.widget<PopupMenuItem<String>>(find.byKey(Key(key)));
+      expect(item.enabled, isFalse, reason: key);
+      expect(
+        find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byIcon(Icons.lock_outline),
+        ),
+        findsOneWidget,
+        reason: key,
+      );
+    }
+    final copy = tester.widget<PopupMenuItem<String>>(
+      find.byKey(const Key('canvas-copy')),
+    );
+    expect(copy.enabled, isTrue);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('canvas-copy')),
+        matching: find.byIcon(Icons.lock_outline),
+      ),
+      findsNothing,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a right-click on text offers edit and drops properties', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final text = tab.document.addEntity(
+      const TextEntity(id: 0, position: Vec2.zero(), content: 'NOTE'),
+    );
+    tab.session.selection.replace([text.id]);
+    await tester.pump();
+
+    await _openCanvasContextMenu(tester);
+
+    final edit = find.byKey(const Key('canvas-edit-object'));
+    expect(edit, findsOneWidget);
+    expect(
+      find.descendant(of: edit, matching: find.text('Edit Text')),
+      findsOneWidget,
+    );
+    final values = tester
+        .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
+        .map((item) => item.value);
+    expect(values, isNot(contains('__properties__')));
+
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('text-edit-field')), findsOneWidget);
+  });
+
+  testWidgets('a right-click on an insert offers attribute edit', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        final document = container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document;
+        document.addEntity(
+          const AttdefEntity(
+            id: 0,
+            position: Vec2.zero(),
+            tag: 'DWGNO',
+            prompt: 'Drawing number',
+            defaultValue: 'JS.001',
+          ),
+          blockName: 'WIDGET',
+        );
+        document.addEntity(
+          const InsertEntity(
+            id: 0,
+            blockName: 'WIDGET',
+            position: Vec2(20, 0),
+            attributes: {'DWGNO': 'JS.014'},
+          ),
+        );
+      },
+    );
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final insert = tab.document.entities.whereType<InsertEntity>().single;
+    tab.session.selection.replace([insert.id]);
+    await tester.pump();
+
+    await _openCanvasContextMenu(tester);
+
+    final edit = find.byKey(const Key('canvas-edit-object'));
+    expect(
+      find.descendant(of: edit, matching: find.text('Edit Attributes')),
+      findsOneWidget,
+    );
+
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('attribute-edit-DWGNO')), findsOneWidget);
+  });
+
+  testWidgets('a right-click on locked text disables edit', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    tab.document.putLayer(const LayerDef(name: 'LOCK', locked: true));
+    final text = tab.document.addEntity(
+      const TextEntity(
+        id: 0,
+        props: EntityProps(layer: 'LOCK'),
+        position: Vec2.zero(),
+        content: 'NOTE',
+      ),
+    );
+    tab.session.selection.replace([text.id]);
+    await tester.pump();
+
+    await _openCanvasContextMenu(tester);
+
+    final edit = find.byKey(const Key('canvas-edit-object'));
+    final item = tester.widget<PopupMenuItem<String>>(edit);
+    expect(item.enabled, isFalse);
+    expect(
+      find.descendant(of: edit, matching: find.byIcon(Icons.lock_outline)),
+      findsOneWidget,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a right-click on export opens the pane', (tester) async {
@@ -731,6 +954,108 @@ void main() {
     expect(find.byType(FanCadBanner), findsNothing);
   });
 
+  testWidgets('a locked layer warns only for the selected objects', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    tab.document.putLayer(const LayerDef(name: '0', locked: true));
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('canvas-layer-locked')), findsNothing);
+    expect(
+      find.byKey(const Key('canvas-selection-layer-locked')),
+      findsNothing,
+    );
+
+    tab.session.selection.replace([line.id]);
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('canvas-selection-layer-locked')),
+      findsOneWidget,
+    );
+    expect(find.text('Object layer "0" is locked'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('canvas-selection-layer-locked')),
+        matching: find.text('Unlock'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tab.document.layer('0')!.locked, isFalse);
+    expect(
+      find.byKey(const Key('canvas-selection-layer-locked')),
+      findsNothing,
+    );
+    expect(tab.selection.ids, {line.id});
+  });
+
+  testWidgets('several locked layers are named and outrank view notices', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    for (final name in const ['LOCK-A', 'LOCK-B', 'LOCK-C']) {
+      tab.document.putLayer(LayerDef(name: name, locked: true));
+    }
+    final first = tab.document.addEntity(
+      const LineEntity(
+        id: 0,
+        props: EntityProps(layer: 'LOCK-A'),
+        start: Vec2.zero(),
+        end: Vec2(4, 0),
+      ),
+    );
+    final second = tab.document.addEntity(
+      const LineEntity(
+        id: 0,
+        props: EntityProps(layer: 'LOCK-B'),
+        start: Vec2(0, 1),
+        end: Vec2(4, 1),
+      ),
+    );
+    final third = tab.document.addEntity(
+      const LineEntity(
+        id: 0,
+        props: EntityProps(layer: 'LOCK-C'),
+        start: Vec2(0, 2),
+        end: Vec2(4, 2),
+      ),
+    );
+    tab.session.selection.replace([first.id, second.id]);
+    await tester.pump();
+
+    expect(
+      find.text('Object layers "LOCK-A" and "LOCK-B" are locked'),
+      findsOneWidget,
+    );
+
+    tab.session.selection.replace([first.id, second.id, third.id]);
+    await tester.pump();
+
+    expect(
+      find.text('Selected objects are on 3 locked layers, including "LOCK-A"'),
+      findsOneWidget,
+    );
+
+    tab.session.edit('Hide', (tx) {
+      tx.putLayer(const LayerDef(name: 'OFF', visible: false));
+    });
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('canvas-selection-layer-locked')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('canvas-layers-off')), findsNothing);
+  });
+
   testWidgets('an assistant turn ignores a grip drag on the canvas', (
     tester,
   ) async {
@@ -869,35 +1194,116 @@ void main() {
     expect(workspace.active!.selection.ids, isEmpty);
   });
 
-  testWidgets(
-    'escape clears a selection after the canvas takes command-line focus',
-    (tester) async {
-      late Workspace workspace;
-      await pumpWorkbench(
-        tester,
-        prepare: (container) {
-          workspace = container.read(workspaceNotifierProvider.notifier)
-            ..newDocument();
-          workspace.active!.session.edit('LINE', (transaction) {
-            transaction.add(
-              const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
-            );
-          });
-          workspace.active!.selection.replace([
-            workspace.active!.document.entities.single.id,
-          ]);
-        },
-      );
+  testWidgets('escape clears a selection after the canvas takes focus', (
+    tester,
+  ) async {
+    late Workspace workspace;
+    await pumpWorkbench(
+      tester,
+      prepare: (container) {
+        workspace = container.read(workspaceNotifierProvider.notifier)
+          ..newDocument();
+        workspace.active!.session.edit('LINE', (transaction) {
+          transaction.add(
+            const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+          );
+        });
+        workspace.active!.selection.replace([
+          workspace.active!.document.entities.single.id,
+        ]);
+      },
+    );
 
-      await tester.tap(find.byType(CadCanvas));
-      await tester.pump();
-      expect(workspace.active!.selection.ids, isNotEmpty);
+    await tester.tap(find.byType(CadCanvas));
+    await tester.pump();
+    expect(workspace.active!.selection.ids, isNotEmpty);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump();
-      expect(workspace.active!.selection.ids, isEmpty);
-    },
-  );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(workspace.active!.selection.ids, isEmpty);
+  });
+
+  testWidgets('a continuous point prompt finishes without pressing Enter', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+
+    final pending = workspace.run('draw.line');
+    await tester.pump();
+    workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    await tester.pump();
+    workspace.supplyInteractive({
+      'point': [10, 0],
+    });
+    await tester.pump();
+    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('command-prompt-accept')));
+    await tester.pump();
+    final result = await pending;
+    await tester.pump();
+
+    expect(result.isOk, isTrue);
+    expect(tab.document.entities.single, isA<LineEntity>());
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('a selection prompt accepts picks without pressing Enter', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    await tester.pump();
+
+    final pending = workspace.run('edit.erase');
+    await tester.pump();
+    expect(
+      container.read(commandLineNotifierProvider).prompt?.kind,
+      CommandPromptKind.selection,
+    );
+
+    final canvas = tester.getRect(find.byType(CadCanvas));
+    final middle = Offset(
+      canvas.left + tab.viewport.viewport.toScreen(const Vec2(5, 0)).dx,
+      canvas.top + tab.viewport.viewport.toScreen(const Vec2(5, 0)).dy,
+    );
+    await tester.tapAt(middle);
+    await tester.pump();
+    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('command-prompt-accept')));
+    await tester.pump();
+    final result = await pending;
+    await tester.pump();
+
+    expect(result.isOk, isTrue);
+    expect(tab.document.entity(line.id), isNull);
+  });
+
+  testWidgets('clicking the canvas focuses the canvas, not the command line', (
+    tester,
+  ) async {
+    await pumpWorkbench(tester, document: true);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    await tester.tap(find.byType(CadCanvas));
+    await tester.pump();
+
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'canvas');
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      isNot('command-line'),
+    );
+  });
 
   testWidgets('ctrl+c with nothing selected does not start a command', (
     tester,
@@ -1345,8 +1751,9 @@ void main() {
         of: find.byKey(const Key('property-attdef-default')),
         matching: find.byIcon(Icons.chevron_right),
       ),
-      findsOneWidget,
+      findsNothing,
     );
+    expect(find.byKey(const Key('property-edit-object')), findsOneWidget);
 
     final insert = tab.document.entities.whereType<InsertEntity>().single;
     tab.session.selection.replace([insert.id]);
@@ -1362,7 +1769,7 @@ void main() {
         of: find.byKey(const Key('property-insert-attr-DWGNO')),
         matching: find.byIcon(Icons.chevron_right),
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.descendant(
@@ -1371,6 +1778,82 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('a block rename asks for the new name in a dialog', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document
+            .addEntity(
+              const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+              blockName: 'WIDGET',
+            );
+      },
+    );
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    await tester.tap(find.byKey(const Key('activity-blocks')));
+    await tester.pump();
+
+    tester
+        .widget<FanCadRow>(find.byKey(const Key('block-row-WIDGET')))
+        .onSecondaryTap!();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('block-menu-rename')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rename Block'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('property-edit-field')),
+      'PART',
+    );
+    await tester.tap(find.byKey(const Key('property-edit-apply')));
+    await tester.pumpAndSettle();
+
+    final document = workspace.active!.document;
+    expect(document.blocks.containsKey('WIDGET'), isFalse);
+    expect(document.blocks.containsKey('PART'), isTrue);
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('a layout rename asks for the new name in a dialog', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    await tester.tap(find.byKey(const Key('activity-layouts')));
+    await tester.pump();
+    expect(
+      (await workspace.run('layout.new', args: {'name': 'Layout1'})).isOk,
+      isTrue,
+    );
+    await tester.pump();
+
+    tester
+        .widget<FanCadTab>(find.byKey(const Key('layout-tab-Layout1')))
+        .onSecondaryTap!();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('layout-menu-rename')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rename Layout'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('property-edit-field')),
+      'SHEET',
+    );
+    await tester.tap(find.byKey(const Key('property-edit-apply')));
+    await tester.pumpAndSettle();
+
+    final names = workspace.active!.document.layouts.map((item) => item.name);
+    expect(names, isNot(contains('Layout1')));
+    expect(names, contains('SHEET'));
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 }
 

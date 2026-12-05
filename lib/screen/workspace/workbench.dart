@@ -32,9 +32,11 @@ import 'canvas_hud.dart';
 import 'document_view.dart';
 import 'empty_workspace.dart';
 import 'export_panel.dart';
+import 'gui_command_launcher.dart';
 import 'layers_panel.dart';
 import 'layouts_panel.dart';
 import 'properties_panel.dart';
+import 'recent_files_palette.dart';
 import 'shx_font_prompt_dialog.dart';
 
 /// The drawing window.
@@ -64,6 +66,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
   late final FanCadSplitController _assistantSplit;
   bool _listeningForWindowClose = false;
   bool _closingWindow = false;
+  bool _recentPaletteOpen = false;
 
   @override
   void initState() {
@@ -268,6 +271,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
       }
       if (!mounted) return;
       _persistLayout();
+      await workspace.flushSettings();
       await windowManager.setPreventClose(false);
       await windowManager.destroy();
     } catch (_) {
@@ -468,6 +472,9 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     final paletteOpen = ref.watch(
       commandLineNotifierProvider.select((s) => s.paletteOpen),
     );
+    final recentFiles = ref.watch(
+      workspaceNotifierProvider.select((s) => s.recentFiles),
+    );
 
     return CallbackShortcuts(
       bindings: _shortcuts(workspace),
@@ -500,9 +507,6 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
             children: [
               TitleBar(
                 assistantOpen: layout.assistantOpen,
-                onTogglePalette: () => ref
-                    .read(commandLineNotifierProvider.notifier)
-                    .togglePalette(),
                 onToggleAssistant: ref
                     .read(layoutNotifierProvider.notifier)
                     .toggleAssistant,
@@ -534,6 +538,16 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
                         onDismiss: () => ref
                             .read(commandLineNotifierProvider.notifier)
                             .setPaletteOpen(false),
+                      ),
+                    if (_recentPaletteOpen)
+                      RecentFilesPalette(
+                        paths: recentFiles,
+                        onOpen: (path) {
+                          setState(() => _recentPaletteOpen = false);
+                          workspace.run('file.open', args: {'path': path});
+                        },
+                        onDismiss: () =>
+                            setState(() => _recentPaletteOpen = false),
                       ),
                   ],
                 ),
@@ -638,9 +652,8 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
                       workspace.run('file.open', args: {'path': path}),
                   onOpen: () => workspace.run('file.open'),
                   onNew: () => workspace.run('file.new'),
-                  onShowCommands: () => ref
-                      .read(commandLineNotifierProvider.notifier)
-                      .setPaletteOpen(true),
+                  onShowRecentFiles: () =>
+                      setState(() => _recentPaletteOpen = true),
                 )
               else if (showOpening)
                 _OpeningCanvas(workspace: workspace)
@@ -754,11 +767,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     'properties' => PropertiesPanel(workspace: workspace),
     'layouts' => LayoutsPanel(workspace: workspace),
     'history' => CommandLogPanel(workspace: workspace),
-    'commands' => _CommandListPanel(
-      workspace: workspace,
-      onOpenPalette: () =>
-          ref.read(commandLineNotifierProvider.notifier).setPaletteOpen(true),
-    ),
+    'commands' => _CommandListPanel(workspace: workspace),
     'extensions' => ExtensionsPanel(workspace: workspace),
     _ => LayersPanel(workspace: workspace),
   };
@@ -814,13 +823,9 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
 /// Worth a panel of its own because it is the honest answer to "what can this
 /// application do", and because it is the same list the assistant sees.
 class _CommandListPanel extends ConsumerStatefulWidget {
-  const _CommandListPanel({
-    required this.workspace,
-    required this.onOpenPalette,
-  });
+  const _CommandListPanel({required this.workspace});
 
   final Workspace workspace;
-  final VoidCallback onOpenPalette;
 
   @override
   ConsumerState<_CommandListPanel> createState() => _CommandListPanelState();
@@ -845,18 +850,7 @@ class _CommandListPanelState extends ConsumerState<_CommandListPanel> {
 
     return Column(
       children: [
-        PanelHeader(
-          title: l10n.commands,
-          actions: [
-            FanCadIconButton(
-              icon: Icons.search,
-              tooltip:
-                  '${l10n.command_palette}  ${formatKeybinding('ctrl+shift+p')}',
-              iconSize: FanCadTokens.iconMedium,
-              onPressed: widget.onOpenPalette,
-            ),
-          ],
-        ),
+        PanelHeader(title: l10n.commands),
         Container(
           height: FanCadTokens.filterBarHeight,
           padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space3),
@@ -1054,8 +1048,10 @@ class _CommandMatchListState extends State<_CommandMatchList> {
         formatKeybinding(descriptor.defaultKeybinding!),
     ].join('\n');
     final row = FanCadRow(
+      key: Key('commands-command-${descriptor.id}'),
       isSelected: running == descriptor.id,
-      onTap: () => widget.workspace.run(descriptor.id),
+      onTap: () =>
+          unawaited(runCommandFromGui(context, widget.workspace, descriptor)),
       child: Row(
         children: [
           Expanded(
