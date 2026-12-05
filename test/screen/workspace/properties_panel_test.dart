@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:fancad/fancad.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +7,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
+
+HatchEntity _hatch({EntityProps props = EntityProps.defaults}) => HatchEntity(
+  id: 0,
+  props: props,
+  loops: [
+    HatchLoop(
+      vertices: Float64List.fromList(const [0, 0, 10, 0, 10, 10, 0, 10]),
+    ),
+  ],
+  patternName: 'ANSI31',
+  solid: false,
+);
 
 void main() {
   testWidgets('general property rows open menus instead of the command line', (
@@ -567,6 +581,92 @@ void main() {
       'JS.014',
     );
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('a hatch header edit changes pattern and scale', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final hatch = tab.document.addEntity(_hatch());
+    tab.session.selection.replace([hatch.id]);
+    await tester.pump();
+
+    expect(find.byKey(const Key('property-edit-object')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('property-edit-object')));
+    await tester.pumpAndSettle();
+
+    final card = find.byKey(const Key('hatch-editor-card'));
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text(
+          'Edit HATCH#${hatch.id.toRadixString(16).toUpperCase()}',
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(const Key('hatch-scale')), '2.5');
+    await tester.tap(find.byKey(const Key('hatch-pattern')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('hatch-pattern-ANSI37')));
+    await tester.pumpAndSettle();
+
+    // Both fields are already on the canvas before Save.
+    final preview = tab.document.entity(hatch.id)! as HatchEntity;
+    expect(preview.patternName, 'ANSI37');
+    expect(preview.patternScale, 2.5);
+
+    await tester.tap(find.byKey(const Key('hatch-edit-save')));
+    await tester.pumpAndSettle();
+
+    final edited = tab.document.entity(hatch.id)! as HatchEntity;
+    expect(edited.patternName, 'ANSI37');
+    expect(edited.patternScale, 2.5);
+    expect(find.byKey(const Key('hatch-editor-card')), findsNothing);
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+
+    await container.read(workspaceNotifierProvider.notifier).run('edit.undo');
+    final restored = tab.document.entity(hatch.id)! as HatchEntity;
+    expect(restored.patternName, 'ANSI31');
+    expect(restored.patternScale, 1);
+  });
+
+  testWidgets('escape closes the hatch editor without saving', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final hatch = tab.document.addEntity(_hatch());
+    tab.session.selection.replace([hatch.id]);
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('property-edit-object')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('hatch-editor-card')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('hatch-scale')), '3');
+    await tester.pump();
+    expect((tab.document.entity(hatch.id)! as HatchEntity).patternScale, 3);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('hatch-editor-card')), findsNothing);
+    expect((tab.document.entity(hatch.id)! as HatchEntity).patternScale, 1);
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('a locked hatch hides the header edit action', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    tab.document.putLayer(const LayerDef(name: 'LOCK', locked: true));
+    final hatch = tab.document.addEntity(
+      _hatch(props: const EntityProps(layer: 'LOCK')),
+    );
+    tab.session.selection.replace([hatch.id]);
+    await tester.pump();
+
+    expect(find.byKey(const Key('property-edit-object')), findsNothing);
+    expect(find.byKey(const Key('hatch-editor-card')), findsNothing);
   });
 
   testWidgets('more colours accepts a true colour without the command line', (

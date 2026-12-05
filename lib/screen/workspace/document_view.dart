@@ -23,6 +23,7 @@ import 'attdef_edit_overlay.dart';
 import 'attribute_edit_overlay.dart';
 import 'double_click.dart';
 import 'export_panel.dart';
+import 'hatch_edit_overlay.dart';
 import 'text_edit_overlay.dart';
 
 /// The drawing area for one tab.
@@ -67,8 +68,10 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
   AttdefEntity? _editingAttdef;
   String? _editingAttdefBlock;
   InsertEntity? _editingInsert;
+  HatchEntity? _editingHatch;
   StreamSubscription<int>? _textEditRequests;
   StreamSubscription<int>? _attributeEditRequests;
+  StreamSubscription<int>? _hatchEditRequests;
   bool _dynamicShown = false;
   late final _ExportWindowInput _windowInput = _ExportWindowInput(
     onCommit: (minX, minY, maxX, maxY) {
@@ -100,6 +103,9 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     _attributeEditRequests = widget.workspace.attributeEditRequests.listen(
       _openAttributeEditRequest,
     );
+    _hatchEditRequests = widget.workspace.hatchEditRequests.listen(
+      _openHatchEditRequest,
+    );
   }
 
   @override
@@ -114,9 +120,14 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       _attributeEditRequests = widget.workspace.attributeEditRequests.listen(
         _openAttributeEditRequest,
       );
+      _hatchEditRequests?.cancel();
+      _hatchEditRequests = widget.workspace.hatchEditRequests.listen(
+        _openHatchEditRequest,
+      );
     }
     if (oldWidget.tab != widget.tab) {
       _restoreEditingOriginal(tab: oldWidget.tab, notify: true);
+      _restoreEditingHatch(tab: oldWidget.tab, notify: true);
       oldWidget.tab.onGeometryInvalidated = null;
       oldWidget.tab.tools.onHudTypeIn = null;
       _editingTextId = null;
@@ -126,6 +137,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       _editingAttdef = null;
       _editingAttdefBlock = null;
       _editingInsert = null;
+      _editingHatch = null;
       _bind(widget.tab);
     }
   }
@@ -134,8 +146,10 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
   void dispose() {
     _textEditRequests?.cancel();
     _attributeEditRequests?.cancel();
+    _hatchEditRequests?.cancel();
     _windowInput.dispose();
     _restoreEditingOriginal(notify: false);
+    _restoreEditingHatch(notify: false);
     widget.tab.onGeometryInvalidated = null;
     widget.tab.tools.onHudTypeIn = null;
     _dynDistanceFocus.dispose();
@@ -169,7 +183,8 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
   /// Paper viewport interiors run VPMAX; a maximized model view runs VPMIN.
   /// Empty space does not zoom. A double-click on text opens a form card
   /// parked at the click. A double-click on a block reference with editable
-  /// attributes opens the attribute window.
+  /// attributes opens the attribute window, and a hatch opens its pattern
+  /// window.
   void _onDoubleClick(Offset local) {
     final tab = widget.tab;
     final world = tab.viewport.viewport.toWorld(local);
@@ -198,6 +213,15 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       _beginAttributeEdit(insert, anchor: world);
       return;
     }
+    final hatch = canvasHatchEditTarget(
+      document: tab.document,
+      entityId: hit?.entityId,
+      commandRunning: commandRunning,
+    );
+    if (hatch != null) {
+      _beginHatchEdit(hatch, anchor: world);
+      return;
+    }
     final hitEntity = hit == null ? null : tab.document.entity(hit.entityId);
     if (hitEntity != null &&
         !tab.document.isLayerEditable(hitEntity.props.layer)) {
@@ -219,6 +243,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
   /// the header pencil and the context menu use.
   void _beginAttributeEdit(InsertEntity insert, {Vec2? anchor}) {
     final tab = widget.tab;
+    _restoreEditingHatch(notify: true);
     tab.selection.replace([insert.id]);
     setState(() {
       _editingInsert = insert;
@@ -228,6 +253,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       _editingBlockLabel = null;
       _editingAttdef = null;
       _editingAttdefBlock = null;
+      _editingHatch = null;
     });
   }
 
@@ -251,6 +277,115 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
         'values': values,
       },
     );
+  }
+
+  void _beginHatchEdit(HatchEntity hatch, {Vec2? anchor}) {
+    final tab = widget.tab;
+    if (_editingHatch?.id != hatch.id) _restoreEditingHatch(notify: true);
+    if (_editingTextId != null || _editingAttdef != null) {
+      _restoreEditingOriginal(notify: true);
+    }
+    tab.selection.replace([hatch.id]);
+    setState(() {
+      _editingHatch = hatch;
+      _editingAnchor = anchor;
+      _editingTextId = null;
+      _editingOriginal = null;
+      _editingBlockLabel = null;
+      _editingAttdef = null;
+      _editingAttdefBlock = null;
+      _editingInsert = null;
+    });
+  }
+
+  /// The hatch the editor would show for [commit], before it is saved.
+  ///
+  /// File hatches carry their resolved pattern lines; an explicit edit has to
+  /// drop them or the new pattern values never reach the renderer.
+  static HatchEntity _hatchPreview(
+    HatchEntity original,
+    HatchEditCommit commit,
+  ) {
+    final name = commit.patternName.toUpperCase();
+    return original.copyWith(
+      patternName: name,
+      solid: name == 'SOLID',
+      patternScale: commit.scale,
+      patternAngle: commit.angleDegrees * math.pi / 180,
+      patternLines: const [],
+    );
+  }
+
+  void _previewHatchEdit(HatchEditCommit commit) {
+    final original = _editingHatch;
+    if (original == null) return;
+    final document = widget.tab.document;
+    if (document.entity(original.id) == null) return;
+    document.replaceEntity(_hatchPreview(original, commit));
+    widget.tab.session.notifyExternalChange(
+      DocumentChange(modified: [original.id]),
+    );
+  }
+
+  void _cancelHatchEdit() {
+    if (_editingHatch == null) return;
+    _restoreEditingHatch(notify: true);
+    setState(() {
+      _editingHatch = null;
+      _editingAnchor = null;
+    });
+  }
+
+  /// Puts the original hatch back when a live preview is still on the canvas.
+  void _restoreEditingHatch({DocumentTab? tab, required bool notify}) {
+    final original = _editingHatch;
+    if (original == null) return;
+    final owner = tab ?? widget.tab;
+    final document = owner.document;
+    final current = document.entity(original.id);
+    if (current == null || identical(current, original)) return;
+    document.replaceEntity(original);
+    if (notify) {
+      owner.session.notifyExternalChange(
+        DocumentChange(modified: [original.id]),
+      );
+    }
+  }
+
+  /// Records one history step from the hatch as it was opened to [commit].
+  void _commitHatchEdit(HatchEditCommit commit) {
+    final original = _editingHatch;
+    if (original == null) return;
+    final preview = _hatchPreview(original, commit);
+    final document = widget.tab.document;
+    if (document.entity(original.id) == null) {
+      _cancelHatchEdit();
+      return;
+    }
+    final patternChanged =
+        preview.patternName != original.patternName.toUpperCase();
+    final solidChanged = preview.solid != original.solid;
+    final scaleChanged =
+        (preview.patternScale - original.patternScale).abs() > 1e-9;
+    final angleChanged =
+        (preview.patternAngle - original.patternAngle).abs() > 1e-9;
+    if (!patternChanged && !solidChanged && !scaleChanged && !angleChanged) {
+      // Every value came back to what it was; the preview may still be an
+      // intermediate value, so put the original back before closing.
+      _restoreEditingHatch(notify: true);
+      setState(() {
+        _editingHatch = null;
+        _editingAnchor = null;
+      });
+      return;
+    }
+    setState(() {
+      _editingHatch = null;
+      _editingAnchor = null;
+    });
+    widget.tab.session.edit('Hatch Edit', (transaction) {
+      transaction.applyRaw(ModifyEntityPatch(before: original, after: preview));
+    });
   }
 
   void _restoreEditingOriginal({DocumentTab? tab, required bool notify}) {
@@ -352,8 +487,25 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     _beginAttributeEdit(insert);
   }
 
+  /// Opens the hatch pattern window from a property row or a double-click.
+  void _openHatchEditRequest(int entityId) {
+    final tab = widget.tab;
+    if (tab.isStartPage || tab.isOpeningShell) return;
+    if (!identical(widget.workspace.active, tab)) return;
+    final running = ref.read(workspaceNotifierProvider).runningCommand != null;
+    final hatch = canvasHatchEditTarget(
+      document: tab.document,
+      entityId: entityId,
+      commandRunning: running,
+    );
+    if (hatch == null) return;
+    if (_editingHatch?.id == hatch.id) return;
+    _beginHatchEdit(hatch);
+  }
+
   void _beginTextEdit(CadEntity target, {Vec2? anchor}) {
     final tab = widget.tab;
+    _restoreEditingHatch(notify: true);
     tab.selection.replace([target.id]);
     if (target is AttdefEntity) {
       setState(() {
@@ -364,6 +516,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
         _editingOriginal = null;
         _editingBlockLabel = null;
         _editingInsert = null;
+        _editingHatch = null;
       });
       return;
     }
@@ -377,6 +530,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
           ? dimensionBlockLabel(tab.document, target)
           : null;
       _editingInsert = null;
+      _editingHatch = null;
     });
   }
 
@@ -556,6 +710,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
                   ObjectEditor.text => l10n.command_edit_text_content,
                   ObjectEditor.attdef => l10n.command_edit_attdef,
                   ObjectEditor.attributes => l10n.command_edit_attedit,
+                  ObjectEditor.hatch => l10n.command_edit_hatch,
                 },
                 enabled: selectionEditable,
                 trailing: selectionEditable ? null : lockMark(),
@@ -737,6 +892,8 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
               widget.workspace.requestTextEdit(entityId);
             case ObjectEditor.attributes:
               widget.workspace.requestAttributeEdit(entityId);
+            case ObjectEditor.hatch:
+              widget.workspace.requestHatchEdit(entityId);
           }
           return;
         }
@@ -907,7 +1064,6 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       },
       child: Listener(
         onPointerDown: (_) {
-          if (_editingTextId != null) return;
           if (tab.tools.showDynamicInput) return;
           _canvasFocus.requestFocus();
         },
@@ -1074,6 +1230,19 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
                         onCommit: (values) =>
                             unawaited(_commitAttributeEdit(values)),
                         onCancel: _cancelAttributeEdit,
+                      ),
+                    ),
+                  if (_editingHatch case final hatch?)
+                    ListenableBuilder(
+                      listenable: tab.viewport,
+                      builder: (context, _) => HatchEditOverlay(
+                        key: ValueKey(hatch.id),
+                        entity: hatch,
+                        viewport: tab.viewport.viewport,
+                        anchor: _editingAnchor,
+                        onCommit: _commitHatchEdit,
+                        onPreview: _previewHatchEdit,
+                        onCancel: _cancelHatchEdit,
                       ),
                     ),
                 ],

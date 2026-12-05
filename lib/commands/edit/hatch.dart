@@ -84,11 +84,16 @@ class EditHatchCommand extends FanCadCommand {
           solid: name == null ? null : name == 'SOLID',
           patternScale: scale,
           patternAngle: angleDeg == null ? null : angleDeg * math.pi / 180,
+          // A file hatch carries its pattern definition lines already resolved
+          // to their final angle and spacing. Those lines win over the name,
+          // so an explicit edit must drop them or the new values never show.
+          patternLines: const [],
         );
         if (next.patternName == hatch.patternName &&
             next.solid == hatch.solid &&
             next.patternScale == hatch.patternScale &&
-            next.patternAngle == hatch.patternAngle) {
+            next.patternAngle == hatch.patternAngle &&
+            next.patternLines.length == hatch.patternLines.length) {
           continue;
         }
         transaction.modify(next);

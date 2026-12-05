@@ -558,6 +558,30 @@ void main() {
     expect(find.byKey(const Key('attribute-edit-DWGNO')), findsOneWidget);
   });
 
+  testWidgets('a right-click on a hatch offers pattern edit', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final hatch = tab.document.addEntity(
+      const HatchEntity(id: 0, loops: [], patternName: 'ANSI31', solid: false),
+    );
+    tab.session.selection.replace([hatch.id]);
+    await tester.pump();
+
+    await _openCanvasContextMenu(tester);
+
+    final edit = find.byKey(const Key('canvas-edit-object'));
+    expect(
+      find.descendant(of: edit, matching: find.text('Hatch Edit')),
+      findsOneWidget,
+    );
+
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('hatch-editor-card')), findsOneWidget);
+    expect(find.byKey(const Key('hatch-scale')), findsOneWidget);
+  });
+
   testWidgets('a right-click on locked text disables edit', (tester) async {
     final container = await pumpWorkbench(tester, document: true);
     final tab = container.read(workspaceNotifierProvider.notifier).active!;

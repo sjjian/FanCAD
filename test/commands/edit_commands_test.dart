@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:fancad/fancad.dart';
@@ -1590,6 +1591,43 @@ void main() {
         (document.entity(hatchId)! as HatchEntity).patternScale,
         closeTo(1, 1e-9),
       );
+    });
+
+    test('hatch edit drops pattern lines resolved by the file', () async {
+      final hatch = document.addEntity(
+        HatchEntity(
+          id: 0,
+          loops: [
+            HatchLoop(
+              vertices: Float64List.fromList(const [
+                0,
+                0,
+                10,
+                0,
+                10,
+                10,
+                0,
+                10,
+              ]),
+            ),
+          ],
+          patternName: 'MYCUSTOM',
+          solid: false,
+          patternLines: const [HatchPatternLine(angle: math.pi / 2, deltaY: 5)],
+        ),
+      );
+
+      final result = await run('edit.hatch', {
+        'ids': [hatch.id],
+        'scale': 2,
+        'angle': 30,
+      });
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      final edited = document.entity(hatch.id)! as HatchEntity;
+      expect(edited.patternLines, isEmpty);
+      expect(edited.patternScale, closeTo(2, 1e-9));
+      expect(edited.patternAngle, closeTo(math.pi / 6, 1e-9));
     });
 
     test('hatch edit can switch a fill to solid', () async {

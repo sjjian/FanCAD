@@ -409,14 +409,34 @@ InsertEntity? canvasAttributeEditTarget({
   return entity;
 }
 
+/// A hatch whose pattern a double-click can edit.
+///
+/// A locked layer and a command already running leave the click for
+/// VPMAX / VPMIN.
+HatchEntity? canvasHatchEditTarget({
+  required CadDocument document,
+  required int? entityId,
+  required bool commandRunning,
+}) {
+  if (commandRunning || entityId == null) return null;
+  final entity = document.entity(entityId);
+  if (entity is! HatchEntity) return null;
+  if (objectEditorFor(entity, document: document) != ObjectEditor.hatch) {
+    return null;
+  }
+  if (!document.isLayerEditable(entity.props.layer)) return null;
+  return entity;
+}
+
 /// The dedicated editor a single object uses, ignoring layer locks and any
 /// running command. Callers decide whether the editor may open right now.
-enum ObjectEditor { text, attdef, attributes }
+enum ObjectEditor { text, attdef, attributes, hatch }
 
 ObjectEditor? objectEditorFor(
   CadEntity entity, {
   required CadDocument document,
 }) {
+  if (entity is HatchEntity) return ObjectEditor.hatch;
   if (isTextEditTarget(entity)) {
     return entity is AttdefEntity ? ObjectEditor.attdef : ObjectEditor.text;
   }

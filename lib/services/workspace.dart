@@ -212,6 +212,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       StreamController<int>.broadcast();
   final StreamController<int> _attributeEditRequests =
       StreamController<int>.broadcast();
+  final StreamController<int> _hatchEditRequests =
+      StreamController<int>.broadcast();
 
   /// The interactive input of the in-flight [run], when there is one.
   InteractiveCommandInput? _activeInput;
@@ -228,11 +230,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     return _hosts[session.id];
   }
 
-  /// The active tab when it is a real drawing, not the start screen or a file
-  /// that is still opening.
   /// Recent drawing paths in most-recent-first order.
   List<String> get recentFiles => List.unmodifiable(_draft.recentFiles);
 
+  /// The active tab when it is a real drawing, not the start screen or a file
+  /// that is still opening.
   DocumentTab? get activeDrawing {
     final tab = active;
     if (tab == null || tab.isStartPage || tab.isOpeningShell) return null;
@@ -282,6 +284,15 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   void requestAttributeEdit(int entityId) {
     if (_attributeEditRequests.isClosed) return;
     _attributeEditRequests.add(entityId);
+  }
+
+  /// Fires when a property row asks for the hatch editor.
+  Stream<int> get hatchEditRequests => _hatchEditRequests.stream;
+
+  /// Opens the hatch editor for [entityId] on the active drawing.
+  void requestHatchEdit(int entityId) {
+    if (_hatchEditRequests.isClosed) return;
+    _hatchEditRequests.add(entityId);
   }
 
   /// Points collected by the in-flight interactive command.
@@ -2033,6 +2044,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (!_shxFontPrompts.isClosed) _shxFontPrompts.close();
     if (!_textEditRequests.isClosed) _textEditRequests.close();
     if (!_attributeEditRequests.isClosed) _attributeEditRequests.close();
+    if (!_hatchEditRequests.isClosed) _hatchEditRequests.close();
   }
 
   static bool _sameDrawingFile(String? existing, String incoming) {

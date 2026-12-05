@@ -203,12 +203,17 @@ class PropertiesPanel extends ConsumerWidget {
         ObjectEditor.text => context.l10n.command_edit_text_content,
         ObjectEditor.attdef => context.l10n.command_edit_attdef,
         ObjectEditor.attributes => context.l10n.command_edit_attedit,
+        ObjectEditor.hatch => context.l10n.command_edit_hatch,
       },
       onPressed: () {
-        if (editor == ObjectEditor.attributes) {
-          workspace.requestAttributeEdit(entity.id);
-        } else {
-          workspace.requestTextEdit(entity.id);
+        switch (editor) {
+          case ObjectEditor.attributes:
+            workspace.requestAttributeEdit(entity.id);
+          case ObjectEditor.hatch:
+            workspace.requestHatchEdit(entity.id);
+          case ObjectEditor.text:
+          case ObjectEditor.attdef:
+            workspace.requestTextEdit(entity.id);
         }
       },
     );
