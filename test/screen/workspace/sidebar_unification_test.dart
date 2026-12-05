@@ -185,6 +185,81 @@ void main() {
     expect(find.byType(PopupMenuDivider), findsOneWidget);
   });
 
+  testWidgets('a layer menu puts edit first', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    container.read(layoutNotifierProvider.notifier).reveal('layers');
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('layer-more-0')));
+    await tester.pumpAndSettle();
+
+    final editY = tester
+        .getTopLeft(find.byKey(const Key('layer-menu-edit')))
+        .dy;
+    final isolateY = tester.getTopLeft(find.text('Isolate layer')).dy;
+
+    expect(editY, lessThan(isolateY));
+  });
+
+  testWidgets('a block menu puts edit first and delete last', (tester) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        final document = container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document;
+        document.putBlock(const BlockRecord(name: 'WIDGET'));
+        document.addEntity(
+          const InsertEntity(id: 0, blockName: 'WIDGET', position: Vec2.zero()),
+        );
+      },
+    );
+    container.read(layoutNotifierProvider.notifier).reveal('blocks');
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('block-more-WIDGET')));
+    await tester.pumpAndSettle();
+
+    final editY = tester
+        .getTopLeft(find.byKey(const Key('block-menu-info')))
+        .dy;
+    final selectY = tester.getTopLeft(find.text('Select 1 reference')).dy;
+    final deleteY = tester
+        .getTopLeft(find.byKey(const Key('block-menu-delete')))
+        .dy;
+
+    expect(editY, lessThan(selectY));
+    expect(selectY, lessThan(deleteY));
+    expect(find.byType(PopupMenuDivider), findsOneWidget);
+  });
+
+  testWidgets('the block being edited cannot be deleted from the panel', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document
+            .putBlock(const BlockRecord(name: 'WIDGET'));
+      },
+    );
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    await workspace.run('block.edit', args: {'name': 'WIDGET'});
+    container.read(layoutNotifierProvider.notifier).reveal('blocks');
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('block-more-WIDGET')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Close the block editor first'), findsOneWidget);
+  });
+
   testWidgets('a block row tooltip shows its description', (tester) async {
     final container = await pumpWorkbench(
       tester,
@@ -230,6 +305,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Xref info is read-only'), findsOneWidget);
+    expect(find.text('Delete block'), findsNothing);
   });
 
   testWidgets(

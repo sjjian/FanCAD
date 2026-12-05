@@ -929,10 +929,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get block_no_references => 'No references in this space';
 
   @override
-  String get block_menu_properties => 'Block info';
+  String get edit_block_info_action => 'Edit block info…';
 
   @override
-  String get block_info => 'Block info';
+  String get edit_block_info => 'Edit block info';
+
+  @override
+  String get delete_block => 'Delete block';
+
+  @override
+  String get block_close_before_delete => 'Close the block editor first';
+
+  @override
+  String block_delete_approval_title(String name) {
+    return 'Delete block “$name”?';
+  }
+
+  @override
+  String block_delete_approval_details(int references, int entities) {
+    return 'This also deletes $references reference(s) and $entities object(s) inside the definition.';
+  }
 
   @override
   String get block_xref => 'External reference';
@@ -1892,7 +1908,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_edit_minsert => 'MInsert';
 
   @override
-  String get command_block_update => 'Block Info';
+  String get command_block_update => 'Edit Block Info';
+
+  @override
+  String get command_block_delete => 'Delete Block';
 
   @override
   String get command_block_new => 'New Block';
@@ -2475,6 +2494,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get command_block_update_desc =>
       'Changes a block name or description. A new name updates every reference and keeps its attributes. Xrefs and layout blocks are read-only. Omit a parameter to leave it unchanged.';
+
+  @override
+  String get command_block_delete_desc =>
+      'Deletes a block definition together with every reference to it, including references nested in other block definitions. Xrefs use Detach instead.';
 
   @override
   String get command_block_new_desc =>
@@ -3635,17 +3658,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get more_actions => 'More actions';
 
   @override
-  String get edit_action => 'Edit…';
-
-  @override
-  String get select_references_one => 'Select reference';
-
-  @override
-  String select_references_many(int count) {
-    return 'Select $count references';
-  }
-
-  @override
   String get reveal_in_folder => 'Reveal in folder';
 
   @override
@@ -3696,6 +3708,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The selected objects become this block and are replaced by one reference.';
 
   @override
+  String get edit_layer_action => 'Edit layer…';
+
+  @override
   String get edit_layer => 'Edit layer';
 
   @override
@@ -3737,6 +3752,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get clear_history_confirm_body =>
       'This removes every command history line. It cannot be undone.';
+
+  @override
+  String get edit_layout_action => 'Edit layout…';
 
   @override
   String get edit_layout => 'Edit layout';

@@ -915,10 +915,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get block_no_references => '当前空间没有引用';
 
   @override
-  String get block_menu_properties => '块信息';
+  String get edit_block_info_action => '编辑块信息…';
 
   @override
-  String get block_info => '块信息';
+  String get edit_block_info => '编辑块信息';
+
+  @override
+  String get delete_block => '删除块';
+
+  @override
+  String get block_close_before_delete => '请先关闭块编辑器';
+
+  @override
+  String block_delete_approval_title(String name) {
+    return '删除块“$name”？';
+  }
+
+  @override
+  String block_delete_approval_details(int references, int entities) {
+    return '这还会删除 $references 个块参照和定义中的 $entities 个对象。';
+  }
 
   @override
   String get block_xref => '外部参照';
@@ -1867,7 +1883,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_edit_minsert => '阵列插入';
 
   @override
-  String get command_block_update => '块信息';
+  String get command_block_update => '编辑块信息';
+
+  @override
+  String get command_block_delete => '删除块';
 
   @override
   String get command_block_new => '新建块';
@@ -2416,6 +2435,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get command_block_update_desc =>
       '修改块名称或描述。改名会更新所有引用并保留属性。外部参照和布局块只读。省略参数表示保持不变。';
+
+  @override
+  String get command_block_delete_desc =>
+      '删除块定义及其所有引用，包括嵌套在其他块定义里的引用。外部参照请用“拆离”。';
 
   @override
   String get command_block_new_desc =>
@@ -3496,17 +3519,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get more_actions => '更多操作';
 
   @override
-  String get edit_action => '编辑…';
-
-  @override
-  String get select_references_one => '选择引用';
-
-  @override
-  String select_references_many(int count) {
-    return '选择 $count 个引用';
-  }
-
-  @override
   String get reveal_in_folder => '在文件夹中显示';
 
   @override
@@ -3554,6 +3566,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get block_create_note => '选中对象将成为该块，并替换为一个块参照。';
 
   @override
+  String get edit_layer_action => '编辑图层…';
+
+  @override
   String get edit_layer => '编辑图层';
 
   @override
@@ -3593,6 +3608,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clear_history_confirm_body => '将删除所有命令历史记录，且无法撤销。';
+
+  @override
+  String get edit_layout_action => '编辑布局…';
 
   @override
   String get edit_layout => '编辑布局';

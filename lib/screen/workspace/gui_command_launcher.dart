@@ -235,7 +235,7 @@ Future<bool> _launchHandledCommand(
       if (block == null || !context.mounted) return true;
       final current = document.blocks[block];
       if (current == null) return true;
-      final values = await showBlockPropertiesDialog(
+      final values = await showBlockInfoDialog(
         context,
         document: document,
         block: current,

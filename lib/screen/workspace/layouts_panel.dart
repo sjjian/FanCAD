@@ -264,7 +264,7 @@ class _LayoutRow extends StatelessWidget {
                 PanelMenuAction(
                   value: _LayoutAction.edit,
                   key: const Key('layout-menu-edit'),
-                  label: l10n.edit_action,
+                  label: l10n.edit_layout_action,
                   icon: Icons.edit_outlined,
                 ),
                 PanelMenuAction(

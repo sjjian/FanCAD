@@ -1969,10 +1969,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('block-more-WIDGET')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('block-menu-properties')));
+    await tester.tap(find.byKey(const Key('block-menu-info')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Block info'), findsOneWidget);
+    expect(find.text('Edit block info'), findsOneWidget);
     expect(find.text('Old text'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('block-info-name')), 'PART');
     await tester.enterText(

@@ -41,14 +41,14 @@ Future<({String name, String description})?> showBlockCreateDialog(
 }
 
 /// Edits a block name and description in one form.
-Future<({String name, String description})?> showBlockPropertiesDialog(
+Future<({String name, String description})?> showBlockInfoDialog(
   BuildContext context, {
   required CadDocument document,
   required BlockRecord block,
 }) {
   return showFanCadFormWindow<({String name, String description})>(
     context: context,
-    builder: (_) => _BlockPropertiesDialog(document: document, block: block),
+    builder: (_) => _BlockInfoDialog(document: document, block: block),
   );
 }
 
@@ -346,17 +346,17 @@ String? _blockNameError(
   return null;
 }
 
-class _BlockPropertiesDialog extends StatefulWidget {
-  const _BlockPropertiesDialog({required this.document, required this.block});
+class _BlockInfoDialog extends StatefulWidget {
+  const _BlockInfoDialog({required this.document, required this.block});
 
   final CadDocument document;
   final BlockRecord block;
 
   @override
-  State<_BlockPropertiesDialog> createState() => _BlockPropertiesDialogState();
+  State<_BlockInfoDialog> createState() => _BlockInfoDialogState();
 }
 
-class _BlockPropertiesDialogState extends State<_BlockPropertiesDialog> {
+class _BlockInfoDialogState extends State<_BlockInfoDialog> {
   late final TextEditingController _name;
   late final TextEditingController _description;
   String? _error;
@@ -397,7 +397,7 @@ class _BlockPropertiesDialogState extends State<_BlockPropertiesDialog> {
     final l10n = context.l10n;
     return FanCadFormWindow(
       name: 'block-info-dialog',
-      title: l10n.block_info,
+      title: l10n.edit_block_info,
       initialSize: const Size(480, 260),
       minSize: const Size(380, 220),
       maxSize: const Size(620, 380),

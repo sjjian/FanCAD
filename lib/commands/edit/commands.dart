@@ -6,6 +6,7 @@ import 'array.dart';
 import 'attdef.dart';
 import 'attedit.dart';
 import 'block.dart';
+import 'block_delete.dart';
 import 'block_edit.dart';
 import 'block_update.dart';
 import 'break_entity.dart';
@@ -85,6 +86,7 @@ class EditCommands {
     EditMinsertCommand().toDescriptor(),
     BlockNewCommand().toDescriptor(),
     BlockUpdateCommand().toDescriptor(),
+    BlockDeleteCommand().toDescriptor(),
     BlockEditCommand().toDescriptor(),
     BlockCloseCommand().toDescriptor(),
     EditJoinCommand().toDescriptor(),

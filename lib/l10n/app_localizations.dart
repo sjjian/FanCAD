@@ -1698,17 +1698,41 @@ abstract class AppLocalizations {
   /// **'No references in this space'**
   String get block_no_references;
 
-  /// block menu properties
+  /// block menu action that opens the block info editor
   ///
   /// In en, this message translates to:
-  /// **'Block info'**
-  String get block_menu_properties;
+  /// **'Edit block info…'**
+  String get edit_block_info_action;
 
   /// block info dialog title
   ///
   /// In en, this message translates to:
-  /// **'Block info'**
-  String get block_info;
+  /// **'Edit block info'**
+  String get edit_block_info;
+
+  /// block menu action that deletes a definition
+  ///
+  /// In en, this message translates to:
+  /// **'Delete block'**
+  String get delete_block;
+
+  /// disabled reason for deleting the block being edited
+  ///
+  /// In en, this message translates to:
+  /// **'Close the block editor first'**
+  String get block_close_before_delete;
+
+  /// block delete confirmation title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete block “{name}”?'**
+  String block_delete_approval_title(String name);
+
+  /// block delete confirmation details
+  ///
+  /// In en, this message translates to:
+  /// **'This also deletes {references} reference(s) and {entities} object(s) inside the definition.'**
+  String block_delete_approval_details(int references, int entities);
 
   /// block xref
   ///
@@ -3531,8 +3555,14 @@ abstract class AppLocalizations {
   /// command block update
   ///
   /// In en, this message translates to:
-  /// **'Block Info'**
+  /// **'Edit Block Info'**
   String get command_block_update;
+
+  /// command block delete
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Block'**
+  String get command_block_delete;
 
   /// command block new
   ///
@@ -4535,6 +4565,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Changes a block name or description. A new name updates every reference and keeps its attributes. Xrefs and layout blocks are read-only. Omit a parameter to leave it unchanged.'**
   String get command_block_update_desc;
+
+  /// command block delete desc
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes a block definition together with every reference to it, including references nested in other block definitions. Xrefs use Detach instead.'**
+  String get command_block_delete_desc;
 
   /// command block new desc
   ///
@@ -6516,24 +6552,6 @@ abstract class AppLocalizations {
   /// **'More actions'**
   String get more_actions;
 
-  /// menu action that opens an editor
-  ///
-  /// In en, this message translates to:
-  /// **'Edit…'**
-  String get edit_action;
-
-  /// select one block reference
-  ///
-  /// In en, this message translates to:
-  /// **'Select reference'**
-  String get select_references_one;
-
-  /// select block references
-  ///
-  /// In en, this message translates to:
-  /// **'Select {count} references'**
-  String select_references_many(int count);
-
   /// show a file in the system file manager
   ///
   /// In en, this message translates to:
@@ -6624,6 +6642,12 @@ abstract class AppLocalizations {
   /// **'The selected objects become this block and are replaced by one reference.'**
   String get block_create_note;
 
+  /// layer menu action that opens the layer editor
+  ///
+  /// In en, this message translates to:
+  /// **'Edit layer…'**
+  String get edit_layer_action;
+
   /// edit layer dialog title
   ///
   /// In en, this message translates to:
@@ -6701,6 +6725,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This removes every command history line. It cannot be undone.'**
   String get clear_history_confirm_body;
+
+  /// layout menu action that opens the layout editor
+  ///
+  /// In en, this message translates to:
+  /// **'Edit layout…'**
+  String get edit_layout_action;
 
   /// edit layout dialog title
   ///

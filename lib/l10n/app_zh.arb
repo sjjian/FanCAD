@@ -1361,13 +1361,42 @@
   "@block_no_references": {
     "description": "block no references"
   },
-  "block_menu_properties": "块信息",
-  "@block_menu_properties": {
-    "description": "block menu properties"
+  "edit_block_info_action": "编辑块信息…",
+  "@edit_block_info_action": {
+    "description": "block menu action that opens the block info editor"
   },
-  "block_info": "块信息",
-  "@block_info": {
+  "edit_block_info": "编辑块信息",
+  "@edit_block_info": {
     "description": "block info dialog title"
+  },
+  "delete_block": "删除块",
+  "@delete_block": {
+    "description": "block menu action that deletes a definition"
+  },
+  "block_close_before_delete": "请先关闭块编辑器",
+  "@block_close_before_delete": {
+    "description": "disabled reason for deleting the block being edited"
+  },
+  "block_delete_approval_title": "删除块“{name}”？",
+  "@block_delete_approval_title": {
+    "description": "block delete confirmation title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "block_delete_approval_details": "这还会删除 {references} 个块参照和定义中的 {entities} 个对象。",
+  "@block_delete_approval_details": {
+    "description": "block delete confirmation details",
+    "placeholders": {
+      "references": {
+        "type": "int"
+      },
+      "entities": {
+        "type": "int"
+      }
+    }
   },
   "block_xref": "外部参照",
   "@block_xref": {
@@ -2662,9 +2691,13 @@
   "@command_edit_minsert": {
     "description": "command edit minsert"
   },
-  "command_block_update": "块信息",
+  "command_block_update": "编辑块信息",
   "@command_block_update": {
     "description": "command block update"
+  },
+  "command_block_delete": "删除块",
+  "@command_block_delete": {
+    "description": "command block delete"
   },
   "command_block_new": "新建块",
   "@command_block_new": {
@@ -3351,6 +3384,10 @@
   "command_block_update_desc": "修改块名称或描述。改名会更新所有引用并保留属性。外部参照和布局块只读。省略参数表示保持不变。",
   "@command_block_update_desc": {
     "description": "command block update desc"
+  },
+  "command_block_delete_desc": "删除块定义及其所有引用，包括嵌套在其他块定义里的引用。外部参照请用“拆离”。",
+  "@command_block_delete_desc": {
+    "description": "command block delete desc"
   },
   "command_block_new_desc": "创建一个空白块定义。交互调用会进入块编辑器；headless 调用只创建定义。",
   "@command_block_new_desc": {
@@ -4816,23 +4853,6 @@
   "@more_actions": {
     "description": "tooltip for a row more button"
   },
-  "edit_action": "编辑…",
-  "@edit_action": {
-    "description": "menu action that opens an editor"
-  },
-  "select_references_one": "选择引用",
-  "@select_references_one": {
-    "description": "select one block reference"
-  },
-  "select_references_many": "选择 {count} 个引用",
-  "@select_references_many": {
-    "description": "select block references",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "reveal_in_folder": "在文件夹中显示",
   "@reveal_in_folder": {
     "description": "show a file in the system file manager"
@@ -4898,6 +4918,10 @@
   "@block_create_note": {
     "description": "block editor explanation"
   },
+  "edit_layer_action": "编辑图层…",
+  "@edit_layer_action": {
+    "description": "layer menu action that opens the layer editor"
+  },
   "edit_layer": "编辑图层",
   "@edit_layer": {
     "description": "edit layer dialog title"
@@ -4954,6 +4978,10 @@
   "clear_history_confirm_body": "将删除所有命令历史记录，且无法撤销。",
   "@clear_history_confirm_body": {
     "description": "clear command history confirmation body"
+  },
+  "edit_layout_action": "编辑布局…",
+  "@edit_layout_action": {
+    "description": "layout menu action that opens the layout editor"
   },
   "edit_layout": "编辑布局",
   "@edit_layout": {

@@ -166,7 +166,7 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel>
                                         'select.query',
                                         args: {'block': block.name},
                                       ),
-                                onProperties: block.isXref
+                                onInfo: block.isXref
                                     ? null
                                     : () => _editInfo(block),
                                 onReload: block.isXref
@@ -187,6 +187,9 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel>
                                         args: {'name': block.name},
                                       )
                                     : null,
+                                onDelete: block.isXref
+                                    ? null
+                                    : () => _delete(block),
                               );
                             },
                           ),
@@ -249,7 +252,7 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel>
   Future<void> _editInfo(BlockRecord block) async {
     final tab = _workspace.active;
     if (tab == null) return;
-    final values = await showBlockPropertiesDialog(
+    final values = await showBlockInfoDialog(
       context,
       document: tab.document,
       block: block,
@@ -262,6 +265,10 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel>
     }
     if (args.length == 1) return;
     await _workspace.run('block.update', args: args);
+  }
+
+  Future<void> _delete(BlockRecord block) async {
+    await _workspace.run('block.delete', args: {'name': block.name});
   }
 
   Future<void> _insert(String name) async {
@@ -302,10 +309,11 @@ class _BlockRow extends StatelessWidget {
     required this.onEdit,
     required this.onInsert,
     required this.onSelect,
-    required this.onProperties,
+    required this.onInfo,
     required this.onReload,
     required this.onBind,
     required this.onDetach,
+    required this.onDelete,
   });
 
   final BlockRecord block;
@@ -314,10 +322,11 @@ class _BlockRow extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onInsert;
   final VoidCallback? onSelect;
-  final VoidCallback? onProperties;
+  final VoidCallback? onInfo;
   final VoidCallback? onReload;
   final VoidCallback? onBind;
   final VoidCallback? onDetach;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -381,6 +390,16 @@ class _BlockRow extends StatelessWidget {
               tooltip: l10n.more_actions,
               actions: [
                 PanelMenuAction(
+                  value: _BlockAction.info,
+                  key: const Key('block-menu-info'),
+                  label: l10n.edit_block_info_action,
+                  icon: Icons.edit_outlined,
+                  enabled: onInfo != null,
+                  disabledReason: block.isXref
+                      ? l10n.block_xref_info_read_only
+                      : null,
+                ),
+                PanelMenuAction(
                   value: _BlockAction.select,
                   label: onSelect == null
                       ? l10n.block_no_references
@@ -389,16 +408,6 @@ class _BlockRow extends StatelessWidget {
                       : l10n.block_select_references_many(count),
                   icon: Icons.select_all,
                   enabled: onSelect != null,
-                ),
-                PanelMenuAction(
-                  value: _BlockAction.properties,
-                  key: const Key('block-menu-properties'),
-                  label: l10n.block_menu_properties,
-                  icon: Icons.edit_outlined,
-                  enabled: onProperties != null,
-                  disabledReason: block.isXref
-                      ? l10n.block_xref_info_read_only
-                      : null,
                 ),
                 if (onReload != null)
                   PanelMenuAction(
@@ -412,6 +421,18 @@ class _BlockRow extends StatelessWidget {
                     label: l10n.bind_xref,
                     icon: Icons.link,
                   ),
+                if (onDelete != null)
+                  PanelMenuAction(
+                    value: _BlockAction.delete,
+                    key: const Key('block-menu-delete'),
+                    label: l10n.delete_block,
+                    icon: Icons.delete_outline,
+                    enabled: !selected,
+                    disabledReason: selected
+                        ? l10n.block_close_before_delete
+                        : null,
+                    danger: true,
+                  ),
                 if (onDetach != null)
                   PanelMenuAction(
                     value: _BlockAction.detach,
@@ -424,14 +445,16 @@ class _BlockRow extends StatelessWidget {
                 switch (action) {
                   case _BlockAction.select:
                     onSelect?.call();
-                  case _BlockAction.properties:
-                    onProperties?.call();
+                  case _BlockAction.info:
+                    onInfo?.call();
                   case _BlockAction.reload:
                     onReload?.call();
                   case _BlockAction.bind:
                     onBind?.call();
                   case _BlockAction.detach:
                     onDetach?.call();
+                  case _BlockAction.delete:
+                    onDelete?.call();
                 }
               },
             ),
@@ -442,4 +465,4 @@ class _BlockRow extends StatelessWidget {
   }
 }
 
-enum _BlockAction { select, properties, reload, bind, detach }
+enum _BlockAction { select, info, reload, bind, detach, delete }

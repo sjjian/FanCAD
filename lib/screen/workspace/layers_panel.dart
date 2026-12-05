@@ -408,6 +408,12 @@ class _LayerRow extends StatelessWidget {
               tooltip: l10n.more_actions,
               actions: [
                 PanelMenuAction(
+                  value: _LayerAction.edit,
+                  key: const Key('layer-menu-edit'),
+                  label: l10n.edit_layer_action,
+                  icon: Icons.edit_outlined,
+                ),
+                PanelMenuAction(
                   value: _LayerAction.isolate,
                   label: l10n.isolate_layer,
                   icon: Icons.filter_alt_outlined,
@@ -421,11 +427,6 @@ class _LayerRow extends StatelessWidget {
                       : l10n.select_objects_many(count),
                   icon: Icons.select_all,
                   enabled: count > 0,
-                ),
-                PanelMenuAction(
-                  value: _LayerAction.edit,
-                  label: l10n.edit_action,
-                  icon: Icons.edit_outlined,
                 ),
                 PanelMenuAction(
                   value: _LayerAction.delete,

@@ -1361,13 +1361,42 @@
   "@block_no_references": {
     "description": "block no references"
   },
-  "block_menu_properties": "Block info",
-  "@block_menu_properties": {
-    "description": "block menu properties"
+  "edit_block_info_action": "Edit block info…",
+  "@edit_block_info_action": {
+    "description": "block menu action that opens the block info editor"
   },
-  "block_info": "Block info",
-  "@block_info": {
+  "edit_block_info": "Edit block info",
+  "@edit_block_info": {
     "description": "block info dialog title"
+  },
+  "delete_block": "Delete block",
+  "@delete_block": {
+    "description": "block menu action that deletes a definition"
+  },
+  "block_close_before_delete": "Close the block editor first",
+  "@block_close_before_delete": {
+    "description": "disabled reason for deleting the block being edited"
+  },
+  "block_delete_approval_title": "Delete block “{name}”?",
+  "@block_delete_approval_title": {
+    "description": "block delete confirmation title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "block_delete_approval_details": "This also deletes {references} reference(s) and {entities} object(s) inside the definition.",
+  "@block_delete_approval_details": {
+    "description": "block delete confirmation details",
+    "placeholders": {
+      "references": {
+        "type": "int"
+      },
+      "entities": {
+        "type": "int"
+      }
+    }
   },
   "block_xref": "External reference",
   "@block_xref": {
@@ -2677,9 +2706,13 @@
   "@command_edit_minsert": {
     "description": "command edit minsert"
   },
-  "command_block_update": "Block Info",
+  "command_block_update": "Edit Block Info",
   "@command_block_update": {
     "description": "command block update"
+  },
+  "command_block_delete": "Delete Block",
+  "@command_block_delete": {
+    "description": "command block delete"
   },
   "command_block_new": "New Block",
   "@command_block_new": {
@@ -3371,6 +3404,10 @@
   "command_block_update_desc": "Changes a block name or description. A new name updates every reference and keeps its attributes. Xrefs and layout blocks are read-only. Omit a parameter to leave it unchanged.",
   "@command_block_update_desc": {
     "description": "command block update desc"
+  },
+  "command_block_delete_desc": "Deletes a block definition together with every reference to it, including references nested in other block definitions. Xrefs use Detach instead.",
+  "@command_block_delete_desc": {
+    "description": "command block delete desc"
   },
   "command_block_new_desc": "Creates an empty block definition. Interactive callers open it in the block editor; headless callers create the definition only.",
   "@command_block_new_desc": {
@@ -4836,23 +4873,6 @@
   "@more_actions": {
     "description": "tooltip for a row more button"
   },
-  "edit_action": "Edit…",
-  "@edit_action": {
-    "description": "menu action that opens an editor"
-  },
-  "select_references_one": "Select reference",
-  "@select_references_one": {
-    "description": "select one block reference"
-  },
-  "select_references_many": "Select {count} references",
-  "@select_references_many": {
-    "description": "select block references",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "reveal_in_folder": "Reveal in folder",
   "@reveal_in_folder": {
     "description": "show a file in the system file manager"
@@ -4918,6 +4938,10 @@
   "@block_create_note": {
     "description": "block editor explanation"
   },
+  "edit_layer_action": "Edit layer…",
+  "@edit_layer_action": {
+    "description": "layer menu action that opens the layer editor"
+  },
   "edit_layer": "Edit layer",
   "@edit_layer": {
     "description": "edit layer dialog title"
@@ -4974,6 +4998,10 @@
   "clear_history_confirm_body": "This removes every command history line. It cannot be undone.",
   "@clear_history_confirm_body": {
     "description": "clear command history confirmation body"
+  },
+  "edit_layout_action": "Edit layout…",
+  "@edit_layout_action": {
+    "description": "layout menu action that opens the layout editor"
   },
   "edit_layout": "Edit layout",
   "@edit_layout": {

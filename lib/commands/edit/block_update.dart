@@ -12,7 +12,7 @@ class BlockUpdateCommand extends FanCadCommand {
   @override
   String get id => 'block.update';
   @override
-  String get title => 'Block Info';
+  String get title => 'Edit Block Info';
   @override
   String get category => _category;
   @override
@@ -97,7 +97,7 @@ class BlockUpdateCommand extends FanCadCommand {
     }
 
     final inserts = insertsOfBlock(context.document, block.name);
-    final committed = context.edit('Block Info', (transaction) {
+    final committed = context.edit('Edit Block Info', (transaction) {
       if (renaming && !transaction.renameBlock(block.name, newName)) return;
       if (renaming) {
         for (final entity in inserts) {

@@ -1977,4 +1977,157 @@ void main() {
       expect(document.isEditingBlock, isFalse);
     });
   });
+
+  group('block delete', () {
+    test(
+      'removes the definition and every reference in one undo step',
+      () async {
+        approveAll();
+        document.putBlock(const BlockRecord(name: 'WIDGET'));
+        final member = document
+            .addEntity(
+              const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(4, 0)),
+              blockName: 'WIDGET',
+            )
+            .id;
+        final insert = document
+            .addEntity(
+              const InsertEntity(
+                id: 0,
+                blockName: 'WIDGET',
+                position: Vec2(10, 10),
+              ),
+            )
+            .id;
+
+        final deleted = await run('block.delete', {'name': 'widget'});
+        expect(deleted.status, CommandStatus.ok, reason: deleted.message);
+        expect(document.blocks.containsKey('WIDGET'), isFalse);
+        expect(document.entity(insert), isNull);
+        expect(document.entity(member), isNull);
+
+        workspace.active!.session.undo();
+        expect(document.blocks['WIDGET']!.entityIds, [member]);
+        expect(document.entity(member), isNotNull);
+        expect(document.entity(insert), isNotNull);
+      },
+    );
+
+    test(
+      'the confirmation states the references and objects it removes',
+      () async {
+        String? details;
+        final subscription = workspace.approvals.listen((request) {
+          details = request.request.details;
+          request.approve();
+        });
+        addTearDown(subscription.cancel);
+
+        document.putBlock(const BlockRecord(name: 'WIDGET'));
+        document
+          ..addEntity(
+            const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(1, 0)),
+            blockName: 'WIDGET',
+          )
+          ..addEntity(
+            const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(2, 0)),
+            blockName: 'WIDGET',
+          )
+          ..addEntity(
+            const InsertEntity(
+              id: 0,
+              blockName: 'WIDGET',
+              position: Vec2.zero(),
+            ),
+          )
+          ..addEntity(
+            const InsertEntity(
+              id: 0,
+              blockName: 'WIDGET',
+              position: Vec2(3, 3),
+            ),
+          );
+
+        final deleted = await run('block.delete', {'name': 'WIDGET'});
+
+        expect(deleted.status, CommandStatus.ok, reason: deleted.message);
+        expect(details, contains('2 reference'));
+        expect(details, contains('2 object'));
+      },
+    );
+
+    test('removes references nested in another definition', () async {
+      approveAll();
+      document.putBlock(const BlockRecord(name: 'INNER'));
+      document.addEntity(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(2, 0)),
+        blockName: 'INNER',
+      );
+      document.putBlock(const BlockRecord(name: 'OUTER'));
+      final nested = document
+          .addEntity(
+            const InsertEntity(id: 0, blockName: 'INNER', position: Vec2(5, 5)),
+            blockName: 'OUTER',
+          )
+          .id;
+
+      final deleted = await run('block.delete', {'name': 'INNER'});
+      expect(deleted.status, CommandStatus.ok, reason: deleted.message);
+      expect(document.blocks.containsKey('INNER'), isFalse);
+      expect(document.blocks.containsKey('OUTER'), isTrue);
+      expect(document.entity(nested), isNull);
+      expect(document.blocks['OUTER']!.entityIds, isEmpty);
+    });
+
+    test('refuses an xref and points at detach', () async {
+      document.putBlock(
+        const BlockRecord(name: 'XREF1', xrefPath: 'other.dwg'),
+      );
+
+      final refused = await run('block.delete', {'name': 'XREF1'});
+
+      expect(refused.status, CommandStatus.failed);
+      expect(refused.message, contains('detach'));
+      expect(document.blocks.containsKey('XREF1'), isTrue);
+    });
+
+    test('refuses the block that is open in the block editor', () async {
+      final id = await drawLine(0, 0, 10, 0);
+      final defined = await run('edit.block', {
+        'ids': [id],
+        'name': 'WIDGET',
+        'base': [0, 0],
+      });
+      expect(defined.status, CommandStatus.ok, reason: defined.message);
+      final opened = await run('block.edit', {'name': 'WIDGET'});
+      expect(opened.status, CommandStatus.ok, reason: opened.message);
+
+      final refused = await run('block.delete', {'name': 'WIDGET'});
+
+      expect(refused.status, CommandStatus.failed);
+      expect(refused.message, contains('Close the block editor'));
+      expect(document.blocks.containsKey('WIDGET'), isTrue);
+    });
+
+    test('refuses references on a locked layer and changes nothing', () async {
+      approveAll();
+      document.putLayer(const LayerDef(name: 'LOCK', locked: true));
+      document.putBlock(const BlockRecord(name: 'WIDGET'));
+      document.addEntity(
+        const InsertEntity(
+          id: 0,
+          blockName: 'WIDGET',
+          position: Vec2.zero(),
+          props: EntityProps(layer: 'LOCK'),
+        ),
+      );
+
+      final refused = await run('block.delete', {'name': 'WIDGET'});
+
+      expect(refused.status, CommandStatus.failed);
+      expect(refused.message, contains('Unlock'));
+      expect(document.blocks.containsKey('WIDGET'), isTrue);
+      expect(document.activeEntities.whereType<InsertEntity>(), hasLength(1));
+    });
+  });
 }
