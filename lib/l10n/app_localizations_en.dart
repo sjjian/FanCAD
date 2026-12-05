@@ -1292,6 +1292,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attribute_default => 'Default';
 
   @override
+  String get attribute_edit_block_hint =>
+      'Opens the block definition shared by every reference.';
+
+  @override
   String attdef_edit_title(String entity) {
     return 'Edit attribute definition $entity';
   }

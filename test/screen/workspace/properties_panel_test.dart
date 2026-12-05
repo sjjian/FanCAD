@@ -668,8 +668,6 @@ void main() {
     await tester.pumpAndSettle();
 
     final scale = find.byKey(const Key('hatch-scale'));
-    await tester.tap(scale);
-    await tester.pump();
     final editable = find.descendant(
       of: scale,
       matching: find.byType(EditableText),

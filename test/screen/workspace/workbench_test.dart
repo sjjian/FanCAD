@@ -1626,7 +1626,9 @@ void main() {
     expect(find.byKey(const Key('canvas-block-edit')), findsNothing);
   });
 
-  testWidgets('the properties block row opens that block', (tester) async {
+  testWidgets('the attribute editor opens the block definition', (
+    tester,
+  ) async {
     final container = await pumpWorkbench(
       tester,
       document: true,
@@ -1636,11 +1638,108 @@ void main() {
             .active!
             .document;
         document.addEntity(
+          const AttdefEntity(
+            id: 0,
+            position: Vec2.zero(),
+            tag: 'DWGNO',
+            prompt: 'Drawing number',
+            defaultValue: 'JS.001',
+          ),
+          blockName: 'WIDGET',
+        );
+        document.addEntity(
           const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
           blockName: 'WIDGET',
         );
         document.addEntity(
-          const InsertEntity(id: 0, blockName: 'WIDGET', position: Vec2(20, 0)),
+          const InsertEntity(
+            id: 0,
+            blockName: 'WIDGET',
+            position: Vec2(20, 0),
+            attributes: {'DWGNO': 'JS.014'},
+          ),
+        );
+      },
+    );
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final insert = tab.document.entities.whereType<InsertEntity>().firstWhere(
+      (entity) => entity.blockName == 'WIDGET',
+    );
+    tab.session.selection.replace([insert.id]);
+    await tester.pump();
+
+    // The properties panel no longer carries the block definition pencil.
+    expect(find.byKey(const Key('property-edit-block')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('property-edit-object')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('attribute-editor-card')), findsOneWidget);
+    final editBlock = find.byKey(const Key('attribute-edit-block'));
+    expect(editBlock, findsOneWidget);
+    expect(tester.widget(editBlock), isA<OutlinedButton>());
+    expect(
+      tester.widget(find.byKey(const Key('attribute-edit-cancel'))),
+      isA<OutlinedButton>(),
+    );
+    expect(
+      tester.widget(find.byKey(const Key('attribute-edit-save'))),
+      isA<FilledButton>(),
+    );
+    final blockRect = tester.getRect(editBlock);
+    final cancelRect = tester.getRect(
+      find.byKey(const Key('attribute-edit-cancel')),
+    );
+    final saveRect = tester.getRect(
+      find.byKey(const Key('attribute-edit-save')),
+    );
+    expect(blockRect.center.dy, closeTo(cancelRect.center.dy, 0.5));
+    expect(saveRect.center.dy, closeTo(blockRect.center.dy, 0.5));
+
+    // The window parks near the insert; lift it clear of the canvas HUD so
+    // the footer buttons are tappable in the test viewport.
+    await tester.drag(
+      find.byKey(const Key('attribute-editor-move')),
+      const Offset(0, -320),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('attribute-edit-DWGNO')),
+      'JS.020',
+    );
+    await tester.tap(editBlock);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('attribute-editor-card')), findsNothing);
+    expect(
+      (tab.document.entity(insert.id)! as InsertEntity).attributes['DWGNO'],
+      'JS.020',
+    );
+    expect(tab.document.editedBlockName, 'WIDGET');
+    expect(find.byKey(const Key('canvas-block-edit')), findsOneWidget);
+    expect(find.text('Editing block WIDGET'), findsOneWidget);
+  });
+
+  testWidgets('an anonymous block has no block definition button', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        final document = container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document;
+        document.addEntity(
+          const AttdefEntity(
+            id: 0,
+            position: Vec2.zero(),
+            tag: 'DWGNO',
+            prompt: 'Drawing number',
+            defaultValue: 'JS.001',
+          ),
+          blockName: '*U9',
         );
         document.addEntity(
           const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(1, 0)),
@@ -1648,59 +1747,26 @@ void main() {
         );
         document.putBlock(document.blocks['*U9']!.copyWith(isAnonymous: true));
         document.addEntity(
-          const InsertEntity(id: 0, blockName: '*U9', position: Vec2(1, 1)),
+          const InsertEntity(
+            id: 0,
+            blockName: '*U9',
+            position: Vec2(1, 1),
+            attributes: {'DWGNO': 'JS.014'},
+          ),
         );
       },
     );
     final tab = container.read(workspaceNotifierProvider.notifier).active!;
-    final widgetInsert = tab.document.entities
-        .whereType<InsertEntity>()
-        .firstWhere((entity) => entity.blockName == 'WIDGET');
-    tab.session.selection.replace([widgetInsert.id]);
-    await tester.pump();
-
-    final editButton = find.byKey(const Key('property-edit-block'));
-    expect(editButton, findsOneWidget);
-    expect(
-      tester.widget<FanCadIconButton>(editButton).size,
-      PropertyRow.accessorySlot,
+    final insert = tab.document.entities.whereType<InsertEntity>().firstWhere(
+      (entity) => entity.blockName == '*U9',
     );
-    final buttonRect = tester.getRect(editButton);
-    final chevronRect = tester.getRect(
-      find
-          .descendant(
-            of: find.byType(PropertiesPanel),
-            matching: find.byIcon(Icons.chevron_right),
-          )
-          .first,
-    );
-    expect(buttonRect.center.dx, closeTo(chevronRect.center.dx, 0.5));
-    final panelRect = tester.getRect(find.byType(PropertiesPanel));
-    expect(panelRect.right - buttonRect.right, closeTo(FanCadTokens.space1, 1));
-    await tester.tap(editButton);
-    await tester.pump();
+    tab.session.selection.replace([insert.id]);
     await tester.pump();
 
-    expect(tab.document.editedBlockName, 'WIDGET');
-    expect(find.byKey(const Key('canvas-block-edit')), findsOneWidget);
-    expect(find.text('Editing block WIDGET'), findsOneWidget);
-
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('canvas-block-edit')),
-        matching: find.text('Close'),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
-
-    final anonymous = tab.document.entities
-        .whereType<InsertEntity>()
-        .firstWhere((entity) => entity.blockName == '*U9');
-    tab.session.selection.replace([anonymous.id]);
-    await tester.pump();
-    expect(find.text('*U9'), findsOneWidget);
-    expect(find.byKey(const Key('property-edit-block')), findsNothing);
+    await tester.tap(find.byKey(const Key('property-edit-object')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('attribute-editor-card')), findsOneWidget);
+    expect(find.byKey(const Key('attribute-edit-block')), findsNothing);
   });
 
   testWidgets('properties show an attribute definition and its insert value', (

@@ -1853,6 +1853,10 @@
   "@attribute_default": {
     "description": "Attribute definition default value"
   },
+  "attribute_edit_block_hint": "打开块定义，所有同名块参照都会更新。",
+  "@attribute_edit_block_hint": {
+    "description": "attribute editor action that opens the block definition"
+  },
   "attdef_edit_title": "编辑属性定义 {entity}",
   "@attdef_edit_title": {
     "description": "Attribute definition editor window title",

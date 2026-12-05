@@ -2376,6 +2376,12 @@ abstract class AppLocalizations {
   /// **'Default'**
   String get attribute_default;
 
+  /// attribute editor action that opens the block definition
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the block definition shared by every reference.'**
+  String get attribute_edit_block_hint;
+
   /// Attribute definition editor window title
   ///
   /// In en, this message translates to:

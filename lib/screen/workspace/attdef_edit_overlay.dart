@@ -354,14 +354,16 @@ class _AttdefEditOverlayState extends State<AttdefEditOverlay> {
                     style: tokens.labelStyle.copyWith(color: tokens.danger),
                   ),
           ),
-          TextButton(
+          OutlinedButton(
             key: const Key('attdef-edit-cancel'),
+            style: fanCadSecondaryActionStyle(tokens),
             onPressed: _applying ? null : widget.onCancel,
-            child: Text(l10n.cancel),
+            child: Text(l10n.cancel, style: tokens.bodyStyle),
           ),
           const SizedBox(width: FanCadTokens.space2),
           FilledButton(
             key: const Key('attdef-edit-apply'),
+            style: fanCadPrimaryActionStyle(),
             onPressed: _applying ? null : _apply,
             child: _applying
                 ? const SizedBox(

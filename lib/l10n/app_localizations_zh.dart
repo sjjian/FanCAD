@@ -1270,6 +1270,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attribute_default => '默认值';
 
   @override
+  String get attribute_edit_block_hint => '打开块定义，所有同名块参照都会更新。';
+
+  @override
   String attdef_edit_title(String entity) {
     return '编辑属性定义 $entity';
   }

@@ -3,6 +3,7 @@ export 'badge.dart';
 export 'banner.dart';
 export 'canvas_window.dart';
 export 'chip.dart';
+export 'dialog_buttons.dart';
 export 'empty.dart';
 export 'field.dart';
 export 'file_name.dart';

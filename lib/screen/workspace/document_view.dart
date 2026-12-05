@@ -279,6 +279,16 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     );
   }
 
+  /// Saves the attribute edits, then opens the block they belong to.
+  Future<void> _editBlockFromAttributes(Map<String, String> values) async {
+    final insert = _editingInsert;
+    if (insert == null) return;
+    final name = insert.blockName;
+    await _commitAttributeEdit(values);
+    if (!mounted) return;
+    await widget.workspace.run('block.edit', args: {'name': name});
+  }
+
   void _beginHatchEdit(HatchEntity hatch, {Vec2? anchor}) {
     final tab = widget.tab;
     if (_editingHatch?.id != hatch.id) _restoreEditingHatch(notify: true);
@@ -1245,6 +1255,12 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
                         anchor: _editingAnchor,
                         onCommit: (values) =>
                             unawaited(_commitAttributeEdit(values)),
+                        onEditBlock:
+                            insertableBlock(tab.document, insert.blockName) ==
+                                null
+                            ? null
+                            : (values) =>
+                                  unawaited(_editBlockFromAttributes(values)),
                         onCancel: _cancelAttributeEdit,
                       ),
                     ),

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
+import '../widgets/dialog_buttons.dart';
 
 /// The pattern, scale, and angle a hatch editor commits.
 class HatchEditCommit {
@@ -57,6 +58,7 @@ class _HatchEditOverlayState extends State<HatchEditOverlay> {
   late String _pattern;
   late final TextEditingController _scale;
   late final TextEditingController _angle;
+  late final FocusNode _scaleFocus = FocusNode(debugLabel: 'hatch-scale');
   String? _error;
 
   @override
@@ -69,12 +71,18 @@ class _HatchEditOverlayState extends State<HatchEditOverlay> {
     _angle = TextEditingController(
       text: _numberText(widget.entity.patternAngle * 180 / math.pi),
     );
+    // The command line keeps focus after the window opens. Take it so typing
+    // goes to the value field, not to the command hub.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scaleFocus.requestFocus();
+    });
   }
 
   @override
   void dispose() {
     _scale.dispose();
     _angle.dispose();
+    _scaleFocus.dispose();
     super.dispose();
   }
 
@@ -194,6 +202,7 @@ class _HatchEditOverlayState extends State<HatchEditOverlay> {
           child: SettingsTextField(
             key: const Key('hatch-scale'),
             controller: _scale,
+            focusNode: _scaleFocus,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
@@ -237,14 +246,16 @@ class _HatchEditOverlayState extends State<HatchEditOverlay> {
                     style: tokens.labelStyle.copyWith(color: tokens.danger),
                   ),
           ),
-          TextButton(
+          OutlinedButton(
             key: const Key('hatch-edit-cancel'),
+            style: fanCadSecondaryActionStyle(tokens),
             onPressed: widget.onCancel,
-            child: Text(l10n.cancel),
+            child: Text(l10n.cancel, style: tokens.bodyStyle),
           ),
           const SizedBox(width: FanCadTokens.space2),
           FilledButton(
             key: const Key('hatch-edit-save'),
+            style: fanCadPrimaryActionStyle(),
             onPressed: _save,
             child: Text(l10n.save),
           ),

@@ -294,16 +294,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
       builder: (context) {
         // The stroke is painted inside the box, so the outline reads shorter
         // than the filled button unless the box is taller by the stroke.
-        final outlined = OutlinedButton.styleFrom(
-          foregroundColor: tokens.text,
-          minimumSize: const Size(0, 30),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space2),
-          side: BorderSide(color: tokens.borderStrong),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(FanCadTokens.radiusSmall),
-          ),
-        );
+        final outlined = fanCadSecondaryActionStyle(tokens);
         return Dialog(
           backgroundColor: tokens.surfaceOverlay,
           shape: RoundedRectangleBorder(
@@ -372,13 +363,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
                       ),
                       const SizedBox(width: FanCadTokens.space2),
                       FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 28),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: FanCadTokens.space2,
-                          ),
-                        ),
+                        style: fanCadPrimaryActionStyle(),
                         onPressed: () => Navigator.of(
                           context,
                         ).pop(unsaved ? 'save' : 'continue'),

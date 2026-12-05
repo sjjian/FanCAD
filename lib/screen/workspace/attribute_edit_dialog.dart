@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../widgets/dialog_buttons.dart';
 import '../widgets/tokens.dart';
 import 'attribute_edit_form.dart';
 
@@ -83,12 +84,14 @@ class _AttributeEditDialogState extends State<AttributeEditDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        OutlinedButton(
+          style: fanCadSecondaryActionStyle(tokens),
           onPressed: widget.onCancel,
           child: Text(l10n.cancel, style: tokens.bodyStyle),
         ),
         FilledButton(
           key: const Key('attribute-edit-save'),
+          style: fanCadPrimaryActionStyle(),
           onPressed: _save,
           child: Text(l10n.save),
         ),

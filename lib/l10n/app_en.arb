@@ -1853,6 +1853,10 @@
   "@attribute_default": {
     "description": "Attribute definition default value"
   },
+  "attribute_edit_block_hint": "Opens the block definition shared by every reference.",
+  "@attribute_edit_block_hint": {
+    "description": "attribute editor action that opens the block definition"
+  },
   "attdef_edit_title": "Edit attribute definition {entity}",
   "@attdef_edit_title": {
     "description": "Attribute definition editor window title",

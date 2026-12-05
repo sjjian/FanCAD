@@ -755,26 +755,8 @@ class PropertiesPanel extends ConsumerWidget {
       case TextLike():
         return _textGeometryRows(context, tab, entity);
       case InsertEntity(:final blockName, :final position):
-        final definition = insertableBlock(tab.document, blockName);
         return [
-          _read(
-            context,
-            l10n.block,
-            blockName,
-            trailing: definition == null
-                ? null
-                : FanCadIconButton(
-                    key: const Key('property-edit-block'),
-                    icon: Icons.edit_outlined,
-                    tooltip: l10n.edit_block_row_hint,
-                    size: PropertyRow.accessorySlot,
-                    iconSize: FanCadTokens.iconSmall,
-                    onPressed: () => workspace.run(
-                      'block.edit',
-                      args: {'name': definition.name},
-                    ),
-                  ),
-          ),
+          _read(context, l10n.block, blockName),
           ..._insertAttributeRows(context, tab, entity),
           _read(context, l10n.position, _point(position)),
           _read(
