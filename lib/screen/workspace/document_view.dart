@@ -630,285 +630,277 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     });
   }
 
-  /// A click, not a drag. Deferred a frame so the pointer-up does not
-  /// dismiss the menu as soon as it opens.
+  /// A click, not a drag. The canvas reports the release only after it
+  /// decides the gesture was not a pan, so the menu can open immediately.
   void _openContextMenu(Offset local) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final box = context.findRenderObject();
-      if (box is! RenderBox) return;
-      final global = box.localToGlobal(local);
-      final tab = widget.tab;
-      final l10n = context.l10n;
-      final selected = tab.selection.isNotEmpty;
-      final hasClip = !widget.workspace.clipboard.isEmpty;
-      final hasHidden = tab.document.activeEntities.any(
-        (entity) => !entity.props.visible,
-      );
-      // The menu follows the same all-or-nothing rule as the properties
-      // panel: one locked object makes the destructive entries read-only.
-      final selectionEditable =
-          !selected ||
-          tab.selection.ids.every((id) {
-            final entity = tab.document.entity(id);
-            return entity == null ||
-                tab.document.isLayerEditable(entity.props.layer);
-          });
-      Widget lockMark() => Tooltip(
-        message: l10n.layer_locked_hint,
-        child: Icon(
-          Icons.lock_outline,
-          size: FanCadTokens.iconSmall,
-          color: context.tokens.textFaint,
-        ),
-      );
-      final running = ref.read(workspaceNotifierProvider).runningCommand;
-      ObjectEditor? editEditor;
-      int? editEntityId;
-      if (running == null && tab.selection.ids.length == 1) {
-        final id = tab.selection.ids.first;
-        final entity = tab.document.entity(id);
-        if (entity != null) {
-          editEditor = objectEditorFor(entity, document: tab.document);
-          if (editEditor != null) editEntityId = id;
-        }
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox) return;
+    final global = box.localToGlobal(local);
+    final tab = widget.tab;
+    final l10n = context.l10n;
+    final selected = tab.selection.isNotEmpty;
+    final hasClip = !widget.workspace.clipboard.isEmpty;
+    final hasHidden = tab.document.activeEntities.any(
+      (entity) => !entity.props.visible,
+    );
+    // The menu follows the same all-or-nothing rule as the properties
+    // panel: one locked object makes the destructive entries read-only.
+    final selectionEditable =
+        !selected ||
+        tab.selection.ids.every((id) {
+          final entity = tab.document.entity(id);
+          return entity == null ||
+              tab.document.isLayerEditable(entity.props.layer);
+        });
+    Widget lockMark() => Tooltip(
+      message: l10n.layer_locked_hint,
+      child: Icon(
+        Icons.lock_outline,
+        size: FanCadTokens.iconSmall,
+        color: context.tokens.textFaint,
+      ),
+    );
+    final running = ref.read(workspaceNotifierProvider).runningCommand;
+    ObjectEditor? editEditor;
+    int? editEntityId;
+    if (running == null && tab.selection.ids.length == 1) {
+      final id = tab.selection.ids.first;
+      final entity = tab.document.entity(id);
+      if (entity != null) {
+        editEditor = objectEditorFor(entity, document: tab.document);
+        if (editEditor != null) editEntityId = id;
       }
-      final runningTitle = running == null
-          ? null
-          : () {
-              final descriptor = widget.workspace.commands.find(running);
-              if (descriptor == null) return running;
-              return l10n.commandTitle(descriptor.id, descriptor.title);
-            }();
-      String? chord(String id) =>
-          shortcutLabelForCommand(widget.workspace.commands, id);
-      showFanCadMenu<String>(
-        context: context,
-        position: RelativeRect.fromLTRB(
-          global.dx,
-          global.dy,
-          global.dx + 1,
-          global.dy + 1,
-        ),
-        placement: FanCadMenuPlacement.cursor,
-        popUpAnimationStyle: AnimationStyle.noAnimation,
-        items: [
-          if (runningTitle != null)
+    }
+    final runningTitle = running == null
+        ? null
+        : () {
+            final descriptor = widget.workspace.commands.find(running);
+            if (descriptor == null) return running;
+            return l10n.commandTitle(descriptor.id, descriptor.title);
+          }();
+    String? chord(String id) =>
+        shortcutLabelForCommand(widget.workspace.commands, id);
+    showFanCadMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        global.dx,
+        global.dy,
+        global.dx + 1,
+        global.dy + 1,
+      ),
+      placement: FanCadMenuPlacement.cursor,
+      popUpAnimationStyle: AnimationStyle.noAnimation,
+      items: [
+        if (runningTitle != null)
+          fanCadMenuItem(
+            context,
+            value: '__cancel__',
+            label: l10n.cancel_named(runningTitle),
+            shortcut: 'Esc',
+          ),
+        if (runningTitle != null) const PopupMenuDivider(),
+        if (selected) ...[
+          if (editEditor != null)
             fanCadMenuItem(
               context,
-              value: '__cancel__',
-              label: l10n.cancel_named(runningTitle),
-              shortcut: 'Esc',
-            ),
-          if (runningTitle != null) const PopupMenuDivider(),
-          if (selected) ...[
-            if (editEditor != null)
-              fanCadMenuItem(
-                context,
-                key: const Key('canvas-edit-object'),
-                value: '__edit_object__',
-                label: switch (editEditor) {
-                  ObjectEditor.text => l10n.command_edit_text_content,
-                  ObjectEditor.attdef => l10n.command_edit_attdef,
-                  ObjectEditor.attributes => l10n.command_edit_attedit,
-                  ObjectEditor.hatch => l10n.command_edit_hatch,
-                },
-                enabled: selectionEditable,
-                trailing: selectionEditable ? null : lockMark(),
-              ),
-            fanCadMenuItem(
-              context,
-              value: 'view.zoomSelected',
-              label: l10n.zoom_to_selection,
-            ),
-            fanCadMenuItem(
-              context,
-              key: const Key('canvas-find-text'),
-              value: '__find__',
-              label: l10n.find_text,
-              shortcut: formatKeybinding('ctrl+f'),
-            ),
-            if (widget.onAddSelectionToChat != null)
-              fanCadMenuItem(
-                context,
-                key: const Key('canvas-add-to-chat'),
-                value: '__add_to_chat__',
-                label: l10n.pin_into_chat,
-                shortcut: fanCadShortcut('U', shift: true),
-              ),
-            const PopupMenuDivider(),
-            fanCadMenuItem(
-              context,
-              key: const Key('canvas-erase'),
-              value: 'edit.erase',
-              label: l10n.erase,
-              shortcut: 'E',
+              key: const Key('canvas-edit-object'),
+              value: '__edit_object__',
+              label: switch (editEditor) {
+                ObjectEditor.text => l10n.command_edit_text_content,
+                ObjectEditor.attdef => l10n.command_edit_attdef,
+                ObjectEditor.attributes => l10n.command_edit_attedit,
+                ObjectEditor.hatch => l10n.command_edit_hatch,
+              },
               enabled: selectionEditable,
               trailing: selectionEditable ? null : lockMark(),
             ),
-            fanCadMenuItem(
-              context,
-              key: const Key('canvas-move'),
-              value: 'edit.move',
-              label: l10n.move,
-              shortcut: 'M',
-              enabled: selectionEditable,
-              trailing: selectionEditable ? null : lockMark(),
-            ),
-            fanCadMenuItem(
-              context,
-              key: const Key('canvas-copy'),
-              value: 'edit.copy',
-              label: l10n.copy,
-              shortcut: 'CO',
-            ),
-            fanCadMenuItem(
-              context,
-              value: 'edit.copyClip',
-              label: l10n.copy_to_clipboard,
-              shortcut: formatKeybinding('ctrl+c'),
-            ),
-            fanCadMenuItem(
-              context,
-              value: 'edit.copyBase',
-              label: l10n.copy_with_base,
-              shortcut: chord('edit.copyBase'),
-            ),
-            fanCadMenuItem(
-              context,
-              key: const Key('canvas-cut'),
-              value: 'edit.cutClip',
-              label: l10n.cut,
-              shortcut: chord('edit.cutClip'),
-              enabled: selectionEditable,
-              trailing: selectionEditable ? null : lockMark(),
-            ),
-            fanCadMenuItem(
-              context,
-              value: 'view.isolateObjects',
-              label: l10n.isolate,
-              shortcut: chord('view.isolateObjects'),
-            ),
-            fanCadMenuItem(
-              context,
-              key: const Key('canvas-hide'),
-              value: 'view.hideObjects',
-              label: l10n.hide,
-              shortcut: chord('view.hideObjects'),
-              enabled: selectionEditable,
-              trailing: selectionEditable ? null : lockMark(),
-            ),
-            fanCadMenuItem(context, value: 'select.none', label: l10n.deselect),
-          ] else ...[
-            fanCadMenuItem(
-              context,
-              value: 'select.all',
-              label: l10n.select_all,
-            ),
-            fanCadMenuItem(
-              context,
-              value: 'view.zoomExtents',
-              label: l10n.zoom_extents,
-            ),
-            fanCadMenuItem(
-              context,
-              value: 'view.zoomWindow',
-              label: l10n.zoom_window,
-            ),
-            fanCadMenuItem(
-              context,
-              key: const Key('canvas-find-text'),
-              value: '__find__',
-              label: l10n.find_text,
-              shortcut: formatKeybinding('ctrl+f'),
-            ),
-          ],
           fanCadMenuItem(
             context,
-            value: 'edit.pasteClip',
-            label: l10n.paste,
-            shortcut: chord('edit.pasteClip'),
-            enabled: hasClip,
+            value: 'view.zoomSelected',
+            label: l10n.zoom_to_selection,
           ),
           fanCadMenuItem(
             context,
-            value: 'edit.pasteOrig',
-            label: l10n.paste_to_original,
-            enabled: hasClip,
+            key: const Key('canvas-find-text'),
+            value: '__find__',
+            label: l10n.find_text,
+            shortcut: formatKeybinding('ctrl+f'),
           ),
-          fanCadMenuItem(
-            context,
-            value: 'edit.pasteBlock',
-            label: l10n.paste_as_block,
-            shortcut: chord('edit.pasteBlock'),
-            enabled: hasClip,
-          ),
-          fanCadMenuItem(
-            context,
-            value: 'view.unisolateObjects',
-            label: hasHidden
-                ? l10n.show_hidden_objects
-                : l10n.no_hidden_objects,
-            enabled: hasHidden,
-          ),
-          fanCadMenuItem(
-            context,
-            key: const Key('canvas-export'),
-            value: 'print.export',
-            label: l10n.export_menu,
-          ),
+          if (widget.onAddSelectionToChat != null)
+            fanCadMenuItem(
+              context,
+              key: const Key('canvas-add-to-chat'),
+              value: '__add_to_chat__',
+              label: l10n.pin_into_chat,
+              shortcut: fanCadShortcut('U', shift: true),
+            ),
           const PopupMenuDivider(),
           fanCadMenuItem(
             context,
-            value: 'edit.undo',
-            label: tab.history.nextUndoLabel == null
-                ? l10n.undo
-                : l10n.undo_named(tab.history.nextUndoLabel!),
-            shortcut: chord('edit.undo'),
-            enabled: tab.history.canUndo,
+            key: const Key('canvas-erase'),
+            value: 'edit.erase',
+            label: l10n.erase,
+            shortcut: 'E',
+            enabled: selectionEditable,
+            trailing: selectionEditable ? null : lockMark(),
           ),
           fanCadMenuItem(
             context,
-            value: 'edit.redo',
-            label: tab.history.nextRedoLabel == null
-                ? l10n.redo
-                : l10n.redo_named(tab.history.nextRedoLabel!),
-            shortcut: chord('edit.redo'),
-            enabled: tab.history.canRedo,
+            key: const Key('canvas-move'),
+            value: 'edit.move',
+            label: l10n.move,
+            shortcut: 'M',
+            enabled: selectionEditable,
+            trailing: selectionEditable ? null : lockMark(),
+          ),
+          fanCadMenuItem(
+            context,
+            key: const Key('canvas-copy'),
+            value: 'edit.copy',
+            label: l10n.copy,
+            shortcut: 'CO',
+          ),
+          fanCadMenuItem(
+            context,
+            value: 'edit.copyClip',
+            label: l10n.copy_to_clipboard,
+            shortcut: formatKeybinding('ctrl+c'),
+          ),
+          fanCadMenuItem(
+            context,
+            value: 'edit.copyBase',
+            label: l10n.copy_with_base,
+            shortcut: chord('edit.copyBase'),
+          ),
+          fanCadMenuItem(
+            context,
+            key: const Key('canvas-cut'),
+            value: 'edit.cutClip',
+            label: l10n.cut,
+            shortcut: chord('edit.cutClip'),
+            enabled: selectionEditable,
+            trailing: selectionEditable ? null : lockMark(),
+          ),
+          fanCadMenuItem(
+            context,
+            value: 'view.isolateObjects',
+            label: l10n.isolate,
+            shortcut: chord('view.isolateObjects'),
+          ),
+          fanCadMenuItem(
+            context,
+            key: const Key('canvas-hide'),
+            value: 'view.hideObjects',
+            label: l10n.hide,
+            shortcut: chord('view.hideObjects'),
+            enabled: selectionEditable,
+            trailing: selectionEditable ? null : lockMark(),
+          ),
+          fanCadMenuItem(context, value: 'select.none', label: l10n.deselect),
+        ] else ...[
+          fanCadMenuItem(context, value: 'select.all', label: l10n.select_all),
+          fanCadMenuItem(
+            context,
+            value: 'view.zoomExtents',
+            label: l10n.zoom_extents,
+          ),
+          fanCadMenuItem(
+            context,
+            value: 'view.zoomWindow',
+            label: l10n.zoom_window,
+          ),
+          fanCadMenuItem(
+            context,
+            key: const Key('canvas-find-text'),
+            value: '__find__',
+            label: l10n.find_text,
+            shortcut: formatKeybinding('ctrl+f'),
           ),
         ],
-      ).then((id) {
-        if (id == null || !mounted) return;
-        if (id == '__cancel__') {
-          widget.workspace.cancelActive();
-          return;
+        fanCadMenuItem(
+          context,
+          value: 'edit.pasteClip',
+          label: l10n.paste,
+          shortcut: chord('edit.pasteClip'),
+          enabled: hasClip,
+        ),
+        fanCadMenuItem(
+          context,
+          value: 'edit.pasteOrig',
+          label: l10n.paste_to_original,
+          enabled: hasClip,
+        ),
+        fanCadMenuItem(
+          context,
+          value: 'edit.pasteBlock',
+          label: l10n.paste_as_block,
+          shortcut: chord('edit.pasteBlock'),
+          enabled: hasClip,
+        ),
+        fanCadMenuItem(
+          context,
+          value: 'view.unisolateObjects',
+          label: hasHidden ? l10n.show_hidden_objects : l10n.no_hidden_objects,
+          enabled: hasHidden,
+        ),
+        fanCadMenuItem(
+          context,
+          key: const Key('canvas-export'),
+          value: 'print.export',
+          label: l10n.export_menu,
+        ),
+        const PopupMenuDivider(),
+        fanCadMenuItem(
+          context,
+          value: 'edit.undo',
+          label: tab.history.nextUndoLabel == null
+              ? l10n.undo
+              : l10n.undo_named(tab.history.nextUndoLabel!),
+          shortcut: chord('edit.undo'),
+          enabled: tab.history.canUndo,
+        ),
+        fanCadMenuItem(
+          context,
+          value: 'edit.redo',
+          label: tab.history.nextRedoLabel == null
+              ? l10n.redo
+              : l10n.redo_named(tab.history.nextRedoLabel!),
+          shortcut: chord('edit.redo'),
+          enabled: tab.history.canRedo,
+        ),
+      ],
+    ).then((id) {
+      if (id == null || !mounted) return;
+      if (id == '__cancel__') {
+        widget.workspace.cancelActive();
+        return;
+      }
+      if (id == '__edit_object__') {
+        final entityId = editEntityId;
+        final editor = editEditor;
+        if (entityId == null || editor == null) return;
+        switch (editor) {
+          case ObjectEditor.text:
+          case ObjectEditor.attdef:
+            widget.workspace.requestTextEdit(entityId);
+          case ObjectEditor.attributes:
+            widget.workspace.requestAttributeEdit(entityId);
+          case ObjectEditor.hatch:
+            widget.workspace.requestHatchEdit(entityId);
         }
-        if (id == '__edit_object__') {
-          final entityId = editEntityId;
-          final editor = editEditor;
-          if (entityId == null || editor == null) return;
-          switch (editor) {
-            case ObjectEditor.text:
-            case ObjectEditor.attdef:
-              widget.workspace.requestTextEdit(entityId);
-            case ObjectEditor.attributes:
-              widget.workspace.requestAttributeEdit(entityId);
-            case ObjectEditor.hatch:
-              widget.workspace.requestHatchEdit(entityId);
-          }
-          return;
-        }
-        if (id == '__find__') {
-          ref.read(commandLineNotifierProvider.notifier).setPaletteOpen(false);
-          tab.textSearch.request();
-          return;
-        }
-        if (id == '__add_to_chat__') {
-          widget.onAddSelectionToChat?.call();
-          return;
-        }
-        widget.workspace.run(id);
-      });
+        return;
+      }
+      if (id == '__find__') {
+        ref.read(commandLineNotifierProvider.notifier).setPaletteOpen(false);
+        tab.textSearch.request();
+        return;
+      }
+      if (id == '__add_to_chat__') {
+        widget.onAddSelectionToChat?.call();
+        return;
+      }
+      widget.workspace.run(id);
     });
   }
 

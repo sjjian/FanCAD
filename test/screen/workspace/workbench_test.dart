@@ -382,6 +382,31 @@ void main() {
     expect(find.text('Layers'), findsNothing);
   });
 
+  testWidgets('a right-click opens the menu without another pointer move', (
+    tester,
+  ) async {
+    await pumpWorkbench(tester, document: true);
+    await tester.pumpAndSettle();
+
+    final canvas = tester.getRect(find.byType(CadCanvas));
+    final viewport = tester.getRect(find.byKey(const Key('canvas-hud')));
+    final location = Offset(viewport.left + 40, canvas.top + 72);
+    final pointer = TestPointer(
+      1,
+      PointerDeviceKind.mouse,
+      null,
+      kSecondaryMouseButton,
+    );
+    await tester.sendEventToBinding(pointer.hover(location));
+    await tester.pumpAndSettle();
+    await tester.sendEventToBinding(pointer.down(location));
+    await tester.pumpAndSettle();
+    await tester.sendEventToBinding(pointer.up());
+    await tester.pump();
+
+    expect(find.byKey(const Key('canvas-export')), findsOneWidget);
+  });
+
   testWidgets('a right-click on a selection adds it to the assistant', (
     tester,
   ) async {
