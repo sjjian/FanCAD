@@ -297,10 +297,6 @@
   "@close_drawing": {
     "description": "close drawing"
   },
-  "command_palette": "命令面板",
-  "@command_palette": {
-    "description": "command palette"
-  },
   "hide_assistant": "隐藏助手",
   "@hide_assistant": {
     "description": "hide assistant"
@@ -343,38 +339,9 @@
   "@redo": {
     "description": "redo"
   },
-  "more_file_actions": "更多文件操作",
-  "@more_file_actions": {
-    "description": "more file actions"
-  },
   "recent": "最近",
   "@recent": {
     "description": "recent"
-  },
-  "remove_missing": "移除缺失项",
-  "@remove_missing": {
-    "description": "remove missing"
-  },
-  "clear_recent": "清空最近",
-  "@clear_recent": {
-    "description": "clear recent"
-  },
-  "recent_all_on_disk": "最近打开的文件都还在磁盘上。",
-  "@recent_all_on_disk": {
-    "description": "recent all on disk"
-  },
-  "recent_removed_one": "已从最近列表移除 1 个缺失文件。",
-  "@recent_removed_one": {
-    "description": "recent removed one"
-  },
-  "recent_removed_many": "已从最近列表移除 {count} 个缺失文件。",
-  "@recent_removed_many": {
-    "description": "recent removed many",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "missing_path": "缺失 — {path}",
   "@missing_path": {
@@ -741,9 +708,43 @@
   "@open_drawing_file": {
     "description": "open drawing file"
   },
-  "show_all_commands": "显示全部命令",
-  "@show_all_commands": {
-    "description": "show all commands"
+  "search_recent_files": "搜索最近打开的文件",
+  "@search_recent_files": {
+    "description": "search recent files"
+  },
+  "no_recent_files": "还没有最近打开的文件。",
+  "@no_recent_files": {
+    "description": "no recent files"
+  },
+  "no_recent_files_match": "没有匹配“{query}”的最近文件。",
+  "@no_recent_files_match": {
+    "description": "no recent files match",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "recent_file_count_one": "1 个文件",
+  "@recent_file_count_one": {
+    "description": "recent file count one"
+  },
+  "recent_file_count_many": "{count} 个文件",
+  "@recent_file_count_many": {
+    "description": "recent file count many",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recent_files_hints": "↑↓  移动   Enter  打开   Esc  关闭",
+  "@recent_files_hints": {
+    "description": "recent files palette hints"
+  },
+  "missing_file": "缺失",
+  "@missing_file": {
+    "description": "missing file marker"
   },
   "command_history_hint": "命令历史将显示在这里。点击一行可重用，或按 ↑ 调出上次输入。",
   "@command_history_hint": {
@@ -1197,15 +1198,40 @@
   "@show_all_layers": {
     "description": "show all layers"
   },
-  "current_layer_locked": "当前图层“{name}”已锁定",
-  "@current_layer_locked": {
-    "description": "current layer locked",
+  "object_layer_locked": "对象所在图层“{name}”已锁定",
+  "@object_layer_locked": {
+    "description": "selected object layer locked",
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
   },
+  "object_layers_locked_pair": "对象所在图层“{first}”、“{second}”已锁定",
+  "@object_layers_locked_pair": {
+    "description": "selected objects span two locked layers",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "object_layers_locked_more": "所选对象在 {count} 个锁定图层上，包括“{first}”",
+  "@object_layers_locked_more": {
+    "description": "selected objects span several locked layers",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "layer_locked_hint": "图层已锁定",
   "unlock": "解锁",
   "@unlock": {
     "description": "unlock"
@@ -1579,6 +1605,70 @@
   "@lineweight": {
     "description": "lineweight"
   },
+  "varies": "*多种*",
+  "@varies": {
+    "description": "value shared by a selection that differs across its objects"
+  },
+  "more_colours": "更多颜色…",
+  "@more_colours": {
+    "description": "open the full colour picker"
+  },
+  "search_options": "搜索选项",
+  "@search_options": {
+    "description": "filter a long property dropdown"
+  },
+  "no_options_match": "没有匹配的选项",
+  "@no_options_match": {
+    "description": "empty result in a filtered property dropdown"
+  },
+  "colour_picker_title": "选择颜色",
+  "@colour_picker_title": {
+    "description": "colour picker dialog title"
+  },
+  "colour_picker_aci": "AutoCAD 颜色索引",
+  "@colour_picker_aci": {
+    "description": "colour picker ACI section label"
+  },
+  "colour_picker_true_colour": "真彩色",
+  "@colour_picker_true_colour": {
+    "description": "colour picker true colour field label"
+  },
+  "colour_picker_hex_hint": "#RRGGBB",
+  "@colour_picker_hex_hint": {
+    "description": "colour picker hex field hint"
+  },
+  "colour_picker_invalid_hex": "请输入 #RRGGBB 格式的颜色。",
+  "@colour_picker_invalid_hex": {
+    "description": "colour picker invalid hex message"
+  },
+  "apply": "应用",
+  "@apply": {
+    "description": "confirm a field or dialog without closing a document"
+  },
+  "accept": "接受",
+  "@accept": {
+    "description": "accept the current canvas selection without pressing Enter"
+  },
+  "value_required": "此项必填。",
+  "@value_required": {
+    "description": "validation message for an empty required field"
+  },
+  "enter_a_number": "请输入数字。",
+  "@enter_a_number": {
+    "description": "validation message for a malformed numeric property"
+  },
+  "number_greater_than_zero": "请输入大于零的数字。",
+  "@number_greater_than_zero": {
+    "description": "validation message for a positive numeric property"
+  },
+  "number_zero_or_greater": "请输入大于或等于零的数字。",
+  "@number_zero_or_greater": {
+    "description": "validation message for a non-negative numeric property"
+  },
+  "new_name": "新名称",
+  "@new_name": {
+    "description": "label for a rename dialog field"
+  },
   "start": "起点",
   "@start": {
     "description": "start"
@@ -1655,6 +1745,54 @@
   "@style": {
     "description": "style"
   },
+  "new_style": "新建样式…",
+  "@new_style": {
+    "description": "create a named text or dimension style"
+  },
+  "font": "字体",
+  "@font": {
+    "description": "text style font family"
+  },
+  "big_font": "大字体",
+  "@big_font": {
+    "description": "secondary CJK font family in a text style"
+  },
+  "make_current": "设为当前",
+  "@make_current": {
+    "description": "make the edited text or dimension style current"
+  },
+  "text_height": "文字高度",
+  "@text_height": {
+    "description": "dimension style text height"
+  },
+  "arrow_size": "箭头大小",
+  "@arrow_size": {
+    "description": "dimension style arrowhead size"
+  },
+  "decimal_places": "小数位数",
+  "@decimal_places": {
+    "description": "dimension style precision"
+  },
+  "extension_offset": "延伸线偏移",
+  "@extension_offset": {
+    "description": "dimension extension line offset"
+  },
+  "extension_extend": "延伸线超出",
+  "@extension_extend": {
+    "description": "dimension extension line extension past the dimension line"
+  },
+  "text_gap": "文字间距",
+  "@text_gap": {
+    "description": "dimension text gap"
+  },
+  "text_style": "文字样式",
+  "@text_style": {
+    "description": "text style used by a dimension style"
+  },
+  "dimension_decimals_range": "小数位数必须在 0 到 8 之间。",
+  "@dimension_decimals_range": {
+    "description": "dimension style decimal places validation message"
+  },
   "justify": "对正",
   "@justify": {
     "description": "justify"
@@ -1670,6 +1808,30 @@
   "column_width": "列宽",
   "@column_width": {
     "description": "column width"
+  },
+  "array_columns": "列数",
+  "@array_columns": {
+    "description": "rectangular array form: column count"
+  },
+  "array_rows": "行数",
+  "@array_rows": {
+    "description": "rectangular array form: row count"
+  },
+  "array_column_spacing": "列间距",
+  "@array_column_spacing": {
+    "description": "rectangular array form: column distance"
+  },
+  "array_row_spacing": "行间距",
+  "@array_row_spacing": {
+    "description": "rectangular array form: row distance"
+  },
+  "array_invalid": "请输入至少一行一列以及数字间距。",
+  "@array_invalid": {
+    "description": "rectangular array form validation message"
+  },
+  "array_needs_repeat": "行数或列数至少有一个大于一。",
+  "@array_needs_repeat": {
+    "description": "rectangular array form validation message for a 1 by 1 array"
   },
   "block": "块",
   "@block": {
@@ -1691,9 +1853,95 @@
   "@attribute_default": {
     "description": "Attribute definition default value"
   },
+  "attdef_edit_title": "编辑属性定义 {entity}",
+  "@attdef_edit_title": {
+    "description": "Attribute definition editor window title",
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "attdef_section_definition": "定义",
+  "@attdef_section_definition": {
+    "description": "Attribute definition editor section"
+  },
+  "attdef_section_format": "文本格式",
+  "@attdef_section_format": {
+    "description": "Attribute definition text format section"
+  },
+  "attdef_mode": "模式",
+  "@attdef_mode": {
+    "description": "Attribute definition mode field"
+  },
+  "attdef_mode_normal": "普通",
+  "@attdef_mode_normal": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_mode_constant": "常量",
+  "@attdef_mode_constant": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_mode_invisible": "不可见",
+  "@attdef_mode_invisible": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_mode_verify": "校验",
+  "@attdef_mode_verify": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_mode_preset": "预设",
+  "@attdef_mode_preset": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_tag_duplicate": "标签“{tag}”已被此块使用。",
+  "@attdef_tag_duplicate": {
+    "description": "Duplicate attribute tag",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "attdef_tag_required": "属性定义需要一个标签。",
+  "@attdef_tag_required": {
+    "description": "Empty attribute tag"
+  },
   "scale": "比例",
   "@scale": {
     "description": "scale"
+  },
+  "paper_width": "纸张宽度",
+  "@paper_width": {
+    "description": "page setup sheet width field"
+  },
+  "paper_height": "纸张高度",
+  "@paper_height": {
+    "description": "page setup sheet height field"
+  },
+  "plot_rotation": "打印旋转",
+  "@plot_rotation": {
+    "description": "page setup plot rotation field"
+  },
+  "fit_to_sheet": "适合纸张",
+  "@fit_to_sheet": {
+    "description": "page setup scale mode"
+  },
+  "viewport": "视口",
+  "@viewport": {
+    "description": "paper viewport selector"
+  },
+  "freeze_layers": "冻结图层",
+  "@freeze_layers": {
+    "description": "viewport layer freeze action"
+  },
+  "freeze": "冻结",
+  "@freeze": {
+    "description": "freeze layers in a viewport"
+  },
+  "thaw": "解冻",
+  "@thaw": {
+    "description": "thaw layers in a viewport"
   },
   "pattern": "图案",
   "@pattern": {
@@ -2468,8 +2716,8 @@
   "@command_edit_text_object": {
     "description": "command edit text object"
   },
-  "edit_text_object_window": "编辑 {entity}",
-  "@edit_text_object_window": {
+  "edit_object_window": "编辑 {entity}",
+  "@edit_object_window": {
     "description": "floating editor title with entity kind and handle"
   },
   "command_edit_justify_text": "文字对正",
@@ -2809,6 +3057,10 @@
   "command_edit_attedit": "编辑属性",
   "@command_edit_attedit": {
     "description": "command edit attedit"
+  },
+  "command_edit_attdef": "编辑属性定义",
+  "@command_edit_attdef": {
+    "description": "command edit attdef"
   },
   "command_view_units": "单位",
   "@command_view_units": {
@@ -3209,6 +3461,10 @@
   "command_edit_attedit_desc": "更改块参照上的属性值。常量标签保持定义中的写法。",
   "@command_edit_attedit_desc": {
     "description": "command edit attedit desc"
+  },
+  "command_edit_attdef_desc": "更改属性定义的标签、提示、默认值、模式或文本格式。实例值保留在每个块参照上。",
+  "@command_edit_attdef_desc": {
+    "description": "command edit attdef desc"
   },
   "command_view_zoom_extents_desc": "使整个图形适应窗口。",
   "@command_view_zoom_extents_desc": {

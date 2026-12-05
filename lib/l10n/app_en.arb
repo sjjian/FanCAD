@@ -297,10 +297,6 @@
   "@close_drawing": {
     "description": "close drawing"
   },
-  "command_palette": "Command palette",
-  "@command_palette": {
-    "description": "command palette"
-  },
   "hide_assistant": "Hide assistant",
   "@hide_assistant": {
     "description": "hide assistant"
@@ -343,38 +339,9 @@
   "@redo": {
     "description": "redo"
   },
-  "more_file_actions": "More file actions",
-  "@more_file_actions": {
-    "description": "more file actions"
-  },
   "recent": "Recent",
   "@recent": {
     "description": "recent"
-  },
-  "remove_missing": "Remove missing",
-  "@remove_missing": {
-    "description": "remove missing"
-  },
-  "clear_recent": "Clear recent",
-  "@clear_recent": {
-    "description": "clear recent"
-  },
-  "recent_all_on_disk": "Every recent file is still on disk.",
-  "@recent_all_on_disk": {
-    "description": "recent all on disk"
-  },
-  "recent_removed_one": "Removed 1 missing file from Recent.",
-  "@recent_removed_one": {
-    "description": "recent removed one"
-  },
-  "recent_removed_many": "Removed {count} missing files from Recent.",
-  "@recent_removed_many": {
-    "description": "recent removed many",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "missing_path": "Missing — {path}",
   "@missing_path": {
@@ -741,9 +708,43 @@
   "@open_drawing_file": {
     "description": "open drawing file"
   },
-  "show_all_commands": "Show all commands",
-  "@show_all_commands": {
-    "description": "show all commands"
+  "search_recent_files": "Search recent files",
+  "@search_recent_files": {
+    "description": "search recent files"
+  },
+  "no_recent_files": "No recent drawings yet.",
+  "@no_recent_files": {
+    "description": "no recent files"
+  },
+  "no_recent_files_match": "No recent files match “{query}”.",
+  "@no_recent_files_match": {
+    "description": "no recent files match",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "recent_file_count_one": "1 file",
+  "@recent_file_count_one": {
+    "description": "recent file count one"
+  },
+  "recent_file_count_many": "{count} files",
+  "@recent_file_count_many": {
+    "description": "recent file count many",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recent_files_hints": "↑↓  move   Enter  open   Esc  close",
+  "@recent_files_hints": {
+    "description": "recent files palette hints"
+  },
+  "missing_file": "Missing",
+  "@missing_file": {
+    "description": "missing file marker"
   },
   "command_history_hint": "Command history will appear here. Click a line to reuse it, or press ↑ to recall the last thing you typed.",
   "@command_history_hint": {
@@ -1197,15 +1198,40 @@
   "@show_all_layers": {
     "description": "show all layers"
   },
-  "current_layer_locked": "Current layer \"{name}\" is locked",
-  "@current_layer_locked": {
-    "description": "current layer locked",
+  "object_layer_locked": "Object layer \"{name}\" is locked",
+  "@object_layer_locked": {
+    "description": "selected object layer locked",
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
   },
+  "object_layers_locked_pair": "Object layers \"{first}\" and \"{second}\" are locked",
+  "@object_layers_locked_pair": {
+    "description": "selected objects span two locked layers",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "object_layers_locked_more": "Selected objects are on {count} locked layers, including \"{first}\"",
+  "@object_layers_locked_more": {
+    "description": "selected objects span several locked layers",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "layer_locked_hint": "Layer is locked",
   "unlock": "Unlock",
   "@unlock": {
     "description": "unlock"
@@ -1579,6 +1605,70 @@
   "@lineweight": {
     "description": "lineweight"
   },
+  "varies": "*Varies*",
+  "@varies": {
+    "description": "value shared by a selection that differs across its objects"
+  },
+  "more_colours": "More Colours…",
+  "@more_colours": {
+    "description": "open the full colour picker"
+  },
+  "search_options": "Search options",
+  "@search_options": {
+    "description": "filter a long property dropdown"
+  },
+  "no_options_match": "No matching options",
+  "@no_options_match": {
+    "description": "empty result in a filtered property dropdown"
+  },
+  "colour_picker_title": "Select Colour",
+  "@colour_picker_title": {
+    "description": "colour picker dialog title"
+  },
+  "colour_picker_aci": "AutoCAD Color Index",
+  "@colour_picker_aci": {
+    "description": "colour picker ACI section label"
+  },
+  "colour_picker_true_colour": "True Colour",
+  "@colour_picker_true_colour": {
+    "description": "colour picker true colour field label"
+  },
+  "colour_picker_hex_hint": "#RRGGBB",
+  "@colour_picker_hex_hint": {
+    "description": "colour picker hex field hint"
+  },
+  "colour_picker_invalid_hex": "Enter a colour as #RRGGBB.",
+  "@colour_picker_invalid_hex": {
+    "description": "colour picker invalid hex message"
+  },
+  "apply": "Apply",
+  "@apply": {
+    "description": "confirm a field or dialog without closing a document"
+  },
+  "accept": "Accept",
+  "@accept": {
+    "description": "accept the current canvas selection without pressing Enter"
+  },
+  "value_required": "A value is required.",
+  "@value_required": {
+    "description": "validation message for an empty required field"
+  },
+  "enter_a_number": "Enter a number.",
+  "@enter_a_number": {
+    "description": "validation message for a malformed numeric property"
+  },
+  "number_greater_than_zero": "Enter a number greater than zero.",
+  "@number_greater_than_zero": {
+    "description": "validation message for a positive numeric property"
+  },
+  "number_zero_or_greater": "Enter zero or greater.",
+  "@number_zero_or_greater": {
+    "description": "validation message for a non-negative numeric property"
+  },
+  "new_name": "New name",
+  "@new_name": {
+    "description": "label for a rename dialog field"
+  },
   "start": "Start",
   "@start": {
     "description": "start"
@@ -1655,6 +1745,54 @@
   "@style": {
     "description": "style"
   },
+  "new_style": "New style…",
+  "@new_style": {
+    "description": "create a named text or dimension style"
+  },
+  "font": "Font",
+  "@font": {
+    "description": "text style font family"
+  },
+  "big_font": "Big font",
+  "@big_font": {
+    "description": "secondary CJK font family in a text style"
+  },
+  "make_current": "Make current",
+  "@make_current": {
+    "description": "make the edited text or dimension style current"
+  },
+  "text_height": "Text height",
+  "@text_height": {
+    "description": "dimension style text height"
+  },
+  "arrow_size": "Arrow size",
+  "@arrow_size": {
+    "description": "dimension style arrowhead size"
+  },
+  "decimal_places": "Decimal places",
+  "@decimal_places": {
+    "description": "dimension style precision"
+  },
+  "extension_offset": "Extension offset",
+  "@extension_offset": {
+    "description": "dimension extension line offset"
+  },
+  "extension_extend": "Extension extend",
+  "@extension_extend": {
+    "description": "dimension extension line extension past the dimension line"
+  },
+  "text_gap": "Text gap",
+  "@text_gap": {
+    "description": "dimension text gap"
+  },
+  "text_style": "Text style",
+  "@text_style": {
+    "description": "text style used by a dimension style"
+  },
+  "dimension_decimals_range": "Decimal places must be between 0 and 8.",
+  "@dimension_decimals_range": {
+    "description": "dimension style decimal places validation message"
+  },
   "justify": "Justify",
   "@justify": {
     "description": "justify"
@@ -1670,6 +1808,30 @@
   "column_width": "Column width",
   "@column_width": {
     "description": "column width"
+  },
+  "array_columns": "Columns",
+  "@array_columns": {
+    "description": "rectangular array form: column count"
+  },
+  "array_rows": "Rows",
+  "@array_rows": {
+    "description": "rectangular array form: row count"
+  },
+  "array_column_spacing": "Column spacing",
+  "@array_column_spacing": {
+    "description": "rectangular array form: column distance"
+  },
+  "array_row_spacing": "Row spacing",
+  "@array_row_spacing": {
+    "description": "rectangular array form: row distance"
+  },
+  "array_invalid": "Enter at least one column and one row with numeric spacing.",
+  "@array_invalid": {
+    "description": "rectangular array form validation message"
+  },
+  "array_needs_repeat": "At least one row or column must be greater than one.",
+  "@array_needs_repeat": {
+    "description": "rectangular array form validation message for a 1 by 1 array"
   },
   "block": "Block",
   "@block": {
@@ -1691,9 +1853,95 @@
   "@attribute_default": {
     "description": "Attribute definition default value"
   },
+  "attdef_edit_title": "Edit attribute definition {entity}",
+  "@attdef_edit_title": {
+    "description": "Attribute definition editor window title",
+    "placeholders": {
+      "entity": {
+        "type": "String"
+      }
+    }
+  },
+  "attdef_section_definition": "Definition",
+  "@attdef_section_definition": {
+    "description": "Attribute definition editor section"
+  },
+  "attdef_section_format": "Text format",
+  "@attdef_section_format": {
+    "description": "Attribute definition text format section"
+  },
+  "attdef_mode": "Mode",
+  "@attdef_mode": {
+    "description": "Attribute definition mode field"
+  },
+  "attdef_mode_normal": "Normal",
+  "@attdef_mode_normal": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_mode_constant": "Constant",
+  "@attdef_mode_constant": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_mode_invisible": "Invisible",
+  "@attdef_mode_invisible": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_mode_verify": "Verify",
+  "@attdef_mode_verify": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_mode_preset": "Preset",
+  "@attdef_mode_preset": {
+    "description": "Attribute definition mode"
+  },
+  "attdef_tag_duplicate": "Tag “{tag}” is already used in this block.",
+  "@attdef_tag_duplicate": {
+    "description": "Duplicate attribute tag",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "attdef_tag_required": "An attribute needs a tag.",
+  "@attdef_tag_required": {
+    "description": "Empty attribute tag"
+  },
   "scale": "Scale",
   "@scale": {
     "description": "scale"
+  },
+  "paper_width": "Paper width",
+  "@paper_width": {
+    "description": "page setup sheet width field"
+  },
+  "paper_height": "Paper height",
+  "@paper_height": {
+    "description": "page setup sheet height field"
+  },
+  "plot_rotation": "Plot rotation",
+  "@plot_rotation": {
+    "description": "page setup plot rotation field"
+  },
+  "fit_to_sheet": "Fit to sheet",
+  "@fit_to_sheet": {
+    "description": "page setup scale mode"
+  },
+  "viewport": "Viewport",
+  "@viewport": {
+    "description": "paper viewport selector"
+  },
+  "freeze_layers": "Freeze layers",
+  "@freeze_layers": {
+    "description": "viewport layer freeze action"
+  },
+  "freeze": "Freeze",
+  "@freeze": {
+    "description": "freeze layers in a viewport"
+  },
+  "thaw": "Thaw",
+  "@thaw": {
+    "description": "thaw layers in a viewport"
   },
   "pattern": "Pattern",
   "@pattern": {
@@ -2483,8 +2731,8 @@
   "@command_edit_text_object": {
     "description": "command edit text object"
   },
-  "edit_text_object_window": "Edit {entity}",
-  "@edit_text_object_window": {
+  "edit_object_window": "Edit {entity}",
+  "@edit_object_window": {
     "description": "floating editor title with entity kind and handle",
     "placeholders": {
       "entity": {
@@ -2829,6 +3077,10 @@
   "command_edit_attedit": "Edit Attributes",
   "@command_edit_attedit": {
     "description": "command edit attedit"
+  },
+  "command_edit_attdef": "Edit Attribute Definition",
+  "@command_edit_attdef": {
+    "description": "command edit attdef"
   },
   "command_view_units": "Units",
   "@command_view_units": {
@@ -3229,6 +3481,10 @@
   "command_edit_attedit_desc": "Changes the values on a block reference. Constant tags stay as the definition wrote them.",
   "@command_edit_attedit_desc": {
     "description": "command edit attedit desc"
+  },
+  "command_edit_attdef_desc": "Changes the tag, prompt, default value, mode or text format of an attribute definition. Instance values stay on each block reference.",
+  "@command_edit_attdef_desc": {
+    "description": "command edit attdef desc"
   },
   "command_view_zoom_extents_desc": "Fits the whole drawing in the window.",
   "@command_view_zoom_extents_desc": {

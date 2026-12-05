@@ -482,12 +482,6 @@ abstract class AppLocalizations {
   /// **'Close drawing'**
   String get close_drawing;
 
-  /// command palette
-  ///
-  /// In en, this message translates to:
-  /// **'Command palette'**
-  String get command_palette;
-
   /// hide assistant
   ///
   /// In en, this message translates to:
@@ -536,47 +530,11 @@ abstract class AppLocalizations {
   /// **'Redo'**
   String get redo;
 
-  /// more file actions
-  ///
-  /// In en, this message translates to:
-  /// **'More file actions'**
-  String get more_file_actions;
-
   /// recent
   ///
   /// In en, this message translates to:
   /// **'Recent'**
   String get recent;
-
-  /// remove missing
-  ///
-  /// In en, this message translates to:
-  /// **'Remove missing'**
-  String get remove_missing;
-
-  /// clear recent
-  ///
-  /// In en, this message translates to:
-  /// **'Clear recent'**
-  String get clear_recent;
-
-  /// recent all on disk
-  ///
-  /// In en, this message translates to:
-  /// **'Every recent file is still on disk.'**
-  String get recent_all_on_disk;
-
-  /// recent removed one
-  ///
-  /// In en, this message translates to:
-  /// **'Removed 1 missing file from Recent.'**
-  String get recent_removed_one;
-
-  /// recent removed many
-  ///
-  /// In en, this message translates to:
-  /// **'Removed {count} missing files from Recent.'**
-  String recent_removed_many(int count);
 
   /// missing path
   ///
@@ -1004,11 +962,47 @@ abstract class AppLocalizations {
   /// **'Open a DWG or DXF file'**
   String get open_drawing_file;
 
-  /// show all commands
+  /// search recent files
   ///
   /// In en, this message translates to:
-  /// **'Show all commands'**
-  String get show_all_commands;
+  /// **'Search recent files'**
+  String get search_recent_files;
+
+  /// no recent files
+  ///
+  /// In en, this message translates to:
+  /// **'No recent drawings yet.'**
+  String get no_recent_files;
+
+  /// no recent files match
+  ///
+  /// In en, this message translates to:
+  /// **'No recent files match “{query}”.'**
+  String no_recent_files_match(String query);
+
+  /// recent file count one
+  ///
+  /// In en, this message translates to:
+  /// **'1 file'**
+  String get recent_file_count_one;
+
+  /// recent file count many
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files'**
+  String recent_file_count_many(int count);
+
+  /// recent files palette hints
+  ///
+  /// In en, this message translates to:
+  /// **'↑↓  move   Enter  open   Esc  close'**
+  String get recent_files_hints;
+
+  /// missing file marker
+  ///
+  /// In en, this message translates to:
+  /// **'Missing'**
+  String get missing_file;
 
   /// command history hint
   ///
@@ -1548,11 +1542,29 @@ abstract class AppLocalizations {
   /// **'Show all layers'**
   String get show_all_layers;
 
-  /// current layer locked
+  /// selected object layer locked
   ///
   /// In en, this message translates to:
-  /// **'Current layer \"{name}\" is locked'**
-  String current_layer_locked(String name);
+  /// **'Object layer \"{name}\" is locked'**
+  String object_layer_locked(String name);
+
+  /// selected objects span two locked layers
+  ///
+  /// In en, this message translates to:
+  /// **'Object layers \"{first}\" and \"{second}\" are locked'**
+  String object_layers_locked_pair(String first, String second);
+
+  /// selected objects span several locked layers
+  ///
+  /// In en, this message translates to:
+  /// **'Selected objects are on {count} locked layers, including \"{first}\"'**
+  String object_layers_locked_more(int count, String first);
+
+  /// No description provided for @layer_locked_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer is locked'**
+  String get layer_locked_hint;
 
   /// unlock
   ///
@@ -1992,6 +2004,102 @@ abstract class AppLocalizations {
   /// **'Lineweight'**
   String get lineweight;
 
+  /// value shared by a selection that differs across its objects
+  ///
+  /// In en, this message translates to:
+  /// **'*Varies*'**
+  String get varies;
+
+  /// open the full colour picker
+  ///
+  /// In en, this message translates to:
+  /// **'More Colours…'**
+  String get more_colours;
+
+  /// filter a long property dropdown
+  ///
+  /// In en, this message translates to:
+  /// **'Search options'**
+  String get search_options;
+
+  /// empty result in a filtered property dropdown
+  ///
+  /// In en, this message translates to:
+  /// **'No matching options'**
+  String get no_options_match;
+
+  /// colour picker dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Select Colour'**
+  String get colour_picker_title;
+
+  /// colour picker ACI section label
+  ///
+  /// In en, this message translates to:
+  /// **'AutoCAD Color Index'**
+  String get colour_picker_aci;
+
+  /// colour picker true colour field label
+  ///
+  /// In en, this message translates to:
+  /// **'True Colour'**
+  String get colour_picker_true_colour;
+
+  /// colour picker hex field hint
+  ///
+  /// In en, this message translates to:
+  /// **'#RRGGBB'**
+  String get colour_picker_hex_hint;
+
+  /// colour picker invalid hex message
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a colour as #RRGGBB.'**
+  String get colour_picker_invalid_hex;
+
+  /// confirm a field or dialog without closing a document
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get apply;
+
+  /// accept the current canvas selection without pressing Enter
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get accept;
+
+  /// validation message for an empty required field
+  ///
+  /// In en, this message translates to:
+  /// **'A value is required.'**
+  String get value_required;
+
+  /// validation message for a malformed numeric property
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number.'**
+  String get enter_a_number;
+
+  /// validation message for a positive numeric property
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number greater than zero.'**
+  String get number_greater_than_zero;
+
+  /// validation message for a non-negative numeric property
+  ///
+  /// In en, this message translates to:
+  /// **'Enter zero or greater.'**
+  String get number_zero_or_greater;
+
+  /// label for a rename dialog field
+  ///
+  /// In en, this message translates to:
+  /// **'New name'**
+  String get new_name;
+
   /// start
   ///
   /// In en, this message translates to:
@@ -2106,6 +2214,78 @@ abstract class AppLocalizations {
   /// **'Style'**
   String get style;
 
+  /// create a named text or dimension style
+  ///
+  /// In en, this message translates to:
+  /// **'New style…'**
+  String get new_style;
+
+  /// text style font family
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get font;
+
+  /// secondary CJK font family in a text style
+  ///
+  /// In en, this message translates to:
+  /// **'Big font'**
+  String get big_font;
+
+  /// make the edited text or dimension style current
+  ///
+  /// In en, this message translates to:
+  /// **'Make current'**
+  String get make_current;
+
+  /// dimension style text height
+  ///
+  /// In en, this message translates to:
+  /// **'Text height'**
+  String get text_height;
+
+  /// dimension style arrowhead size
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow size'**
+  String get arrow_size;
+
+  /// dimension style precision
+  ///
+  /// In en, this message translates to:
+  /// **'Decimal places'**
+  String get decimal_places;
+
+  /// dimension extension line offset
+  ///
+  /// In en, this message translates to:
+  /// **'Extension offset'**
+  String get extension_offset;
+
+  /// dimension extension line extension past the dimension line
+  ///
+  /// In en, this message translates to:
+  /// **'Extension extend'**
+  String get extension_extend;
+
+  /// dimension text gap
+  ///
+  /// In en, this message translates to:
+  /// **'Text gap'**
+  String get text_gap;
+
+  /// text style used by a dimension style
+  ///
+  /// In en, this message translates to:
+  /// **'Text style'**
+  String get text_style;
+
+  /// dimension style decimal places validation message
+  ///
+  /// In en, this message translates to:
+  /// **'Decimal places must be between 0 and 8.'**
+  String get dimension_decimals_range;
+
   /// justify
   ///
   /// In en, this message translates to:
@@ -2129,6 +2309,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Column width'**
   String get column_width;
+
+  /// rectangular array form: column count
+  ///
+  /// In en, this message translates to:
+  /// **'Columns'**
+  String get array_columns;
+
+  /// rectangular array form: row count
+  ///
+  /// In en, this message translates to:
+  /// **'Rows'**
+  String get array_rows;
+
+  /// rectangular array form: column distance
+  ///
+  /// In en, this message translates to:
+  /// **'Column spacing'**
+  String get array_column_spacing;
+
+  /// rectangular array form: row distance
+  ///
+  /// In en, this message translates to:
+  /// **'Row spacing'**
+  String get array_row_spacing;
+
+  /// rectangular array form validation message
+  ///
+  /// In en, this message translates to:
+  /// **'Enter at least one column and one row with numeric spacing.'**
+  String get array_invalid;
+
+  /// rectangular array form validation message for a 1 by 1 array
+  ///
+  /// In en, this message translates to:
+  /// **'At least one row or column must be greater than one.'**
+  String get array_needs_repeat;
 
   /// block
   ///
@@ -2160,11 +2376,125 @@ abstract class AppLocalizations {
   /// **'Default'**
   String get attribute_default;
 
+  /// Attribute definition editor window title
+  ///
+  /// In en, this message translates to:
+  /// **'Edit attribute definition {entity}'**
+  String attdef_edit_title(String entity);
+
+  /// Attribute definition editor section
+  ///
+  /// In en, this message translates to:
+  /// **'Definition'**
+  String get attdef_section_definition;
+
+  /// Attribute definition text format section
+  ///
+  /// In en, this message translates to:
+  /// **'Text format'**
+  String get attdef_section_format;
+
+  /// Attribute definition mode field
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get attdef_mode;
+
+  /// Attribute definition mode
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get attdef_mode_normal;
+
+  /// Attribute definition mode
+  ///
+  /// In en, this message translates to:
+  /// **'Constant'**
+  String get attdef_mode_constant;
+
+  /// Attribute definition mode
+  ///
+  /// In en, this message translates to:
+  /// **'Invisible'**
+  String get attdef_mode_invisible;
+
+  /// Attribute definition mode
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get attdef_mode_verify;
+
+  /// Attribute definition mode
+  ///
+  /// In en, this message translates to:
+  /// **'Preset'**
+  String get attdef_mode_preset;
+
+  /// Duplicate attribute tag
+  ///
+  /// In en, this message translates to:
+  /// **'Tag “{tag}” is already used in this block.'**
+  String attdef_tag_duplicate(String tag);
+
+  /// Empty attribute tag
+  ///
+  /// In en, this message translates to:
+  /// **'An attribute needs a tag.'**
+  String get attdef_tag_required;
+
   /// scale
   ///
   /// In en, this message translates to:
   /// **'Scale'**
   String get scale;
+
+  /// page setup sheet width field
+  ///
+  /// In en, this message translates to:
+  /// **'Paper width'**
+  String get paper_width;
+
+  /// page setup sheet height field
+  ///
+  /// In en, this message translates to:
+  /// **'Paper height'**
+  String get paper_height;
+
+  /// page setup plot rotation field
+  ///
+  /// In en, this message translates to:
+  /// **'Plot rotation'**
+  String get plot_rotation;
+
+  /// page setup scale mode
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to sheet'**
+  String get fit_to_sheet;
+
+  /// paper viewport selector
+  ///
+  /// In en, this message translates to:
+  /// **'Viewport'**
+  String get viewport;
+
+  /// viewport layer freeze action
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze layers'**
+  String get freeze_layers;
+
+  /// freeze layers in a viewport
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze'**
+  String get freeze;
+
+  /// thaw layers in a viewport
+  ///
+  /// In en, this message translates to:
+  /// **'Thaw'**
+  String get thaw;
 
   /// pattern
   ///
@@ -3310,7 +3640,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Edit {entity}'**
-  String edit_text_object_window(String entity);
+  String edit_object_window(String entity);
 
   /// command edit justify text
   ///
@@ -3791,6 +4121,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit Attributes'**
   String get command_edit_attedit;
+
+  /// command edit attdef
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Attribute Definition'**
+  String get command_edit_attdef;
 
   /// command view units
   ///
@@ -4391,6 +4727,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Changes the values on a block reference. Constant tags stay as the definition wrote them.'**
   String get command_edit_attedit_desc;
+
+  /// command edit attdef desc
+  ///
+  /// In en, this message translates to:
+  /// **'Changes the tag, prompt, default value, mode or text format of an attribute definition. Instance values stay on each block reference.'**
+  String get command_edit_attdef_desc;
 
   /// command view zoom extents desc
   ///

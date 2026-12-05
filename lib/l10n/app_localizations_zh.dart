@@ -216,9 +216,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get close_drawing => '关闭图纸';
 
   @override
-  String get command_palette => '命令面板';
-
-  @override
   String get hide_assistant => '隐藏助手';
 
   @override
@@ -247,27 +244,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get redo => '重做';
 
   @override
-  String get more_file_actions => '更多文件操作';
-
-  @override
   String get recent => '最近';
-
-  @override
-  String get remove_missing => '移除缺失项';
-
-  @override
-  String get clear_recent => '清空最近';
-
-  @override
-  String get recent_all_on_disk => '最近打开的文件都还在磁盘上。';
-
-  @override
-  String get recent_removed_one => '已从最近列表移除 1 个缺失文件。';
-
-  @override
-  String recent_removed_many(int count) {
-    return '已从最近列表移除 $count 个缺失文件。';
-  }
 
   @override
   String missing_path(String path) {
@@ -513,7 +490,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get open_drawing_file => '打开 DWG 或 DXF 文件';
 
   @override
-  String get show_all_commands => '显示全部命令';
+  String get search_recent_files => '搜索最近打开的文件';
+
+  @override
+  String get no_recent_files => '还没有最近打开的文件。';
+
+  @override
+  String no_recent_files_match(String query) {
+    return '没有匹配“$query”的最近文件。';
+  }
+
+  @override
+  String get recent_file_count_one => '1 个文件';
+
+  @override
+  String recent_file_count_many(int count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String get recent_files_hints => '↑↓  移动   Enter  打开   Esc  关闭';
+
+  @override
+  String get missing_file => '缺失';
 
   @override
   String get command_history_hint => '命令历史将显示在这里。点击一行可重用，或按 ↑ 调出上次输入。';
@@ -818,9 +817,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get show_all_layers => '显示全部图层';
 
   @override
-  String current_layer_locked(String name) {
-    return '当前图层“$name”已锁定';
+  String object_layer_locked(String name) {
+    return '对象所在图层“$name”已锁定';
   }
+
+  @override
+  String object_layers_locked_pair(String first, String second) {
+    return '对象所在图层“$first”、“$second”已锁定';
+  }
+
+  @override
+  String object_layers_locked_more(int count, String first) {
+    return '所选对象在 $count 个锁定图层上，包括“$first”';
+  }
+
+  @override
+  String get layer_locked_hint => '图层已锁定';
 
   @override
   String get unlock => '解锁';
@@ -1072,6 +1084,54 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lineweight => '线宽';
 
   @override
+  String get varies => '*多种*';
+
+  @override
+  String get more_colours => '更多颜色…';
+
+  @override
+  String get search_options => '搜索选项';
+
+  @override
+  String get no_options_match => '没有匹配的选项';
+
+  @override
+  String get colour_picker_title => '选择颜色';
+
+  @override
+  String get colour_picker_aci => 'AutoCAD 颜色索引';
+
+  @override
+  String get colour_picker_true_colour => '真彩色';
+
+  @override
+  String get colour_picker_hex_hint => '#RRGGBB';
+
+  @override
+  String get colour_picker_invalid_hex => '请输入 #RRGGBB 格式的颜色。';
+
+  @override
+  String get apply => '应用';
+
+  @override
+  String get accept => '接受';
+
+  @override
+  String get value_required => '此项必填。';
+
+  @override
+  String get enter_a_number => '请输入数字。';
+
+  @override
+  String get number_greater_than_zero => '请输入大于零的数字。';
+
+  @override
+  String get number_zero_or_greater => '请输入大于或等于零的数字。';
+
+  @override
+  String get new_name => '新名称';
+
+  @override
   String get start => '起点';
 
   @override
@@ -1129,6 +1189,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get style => '样式';
 
   @override
+  String get new_style => '新建样式…';
+
+  @override
+  String get font => '字体';
+
+  @override
+  String get big_font => '大字体';
+
+  @override
+  String get make_current => '设为当前';
+
+  @override
+  String get text_height => '文字高度';
+
+  @override
+  String get arrow_size => '箭头大小';
+
+  @override
+  String get decimal_places => '小数位数';
+
+  @override
+  String get extension_offset => '延伸线偏移';
+
+  @override
+  String get extension_extend => '延伸线超出';
+
+  @override
+  String get text_gap => '文字间距';
+
+  @override
+  String get text_style => '文字样式';
+
+  @override
+  String get dimension_decimals_range => '小数位数必须在 0 到 8 之间。';
+
+  @override
   String get justify => '对正';
 
   @override
@@ -1139,6 +1235,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get column_width => '列宽';
+
+  @override
+  String get array_columns => '列数';
+
+  @override
+  String get array_rows => '行数';
+
+  @override
+  String get array_column_spacing => '列间距';
+
+  @override
+  String get array_row_spacing => '行间距';
+
+  @override
+  String get array_invalid => '请输入至少一行一列以及数字间距。';
+
+  @override
+  String get array_needs_repeat => '行数或列数至少有一个大于一。';
 
   @override
   String get block => '块';
@@ -1156,7 +1270,68 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attribute_default => '默认值';
 
   @override
+  String attdef_edit_title(String entity) {
+    return '编辑属性定义 $entity';
+  }
+
+  @override
+  String get attdef_section_definition => '定义';
+
+  @override
+  String get attdef_section_format => '文本格式';
+
+  @override
+  String get attdef_mode => '模式';
+
+  @override
+  String get attdef_mode_normal => '普通';
+
+  @override
+  String get attdef_mode_constant => '常量';
+
+  @override
+  String get attdef_mode_invisible => '不可见';
+
+  @override
+  String get attdef_mode_verify => '校验';
+
+  @override
+  String get attdef_mode_preset => '预设';
+
+  @override
+  String attdef_tag_duplicate(String tag) {
+    return '标签“$tag”已被此块使用。';
+  }
+
+  @override
+  String get attdef_tag_required => '属性定义需要一个标签。';
+
+  @override
   String get scale => '比例';
+
+  @override
+  String get paper_width => '纸张宽度';
+
+  @override
+  String get paper_height => '纸张高度';
+
+  @override
+  String get plot_rotation => '打印旋转';
+
+  @override
+  String get fit_to_sheet => '适合纸张';
+
+  @override
+  String get viewport => '视口';
+
+  @override
+  String get freeze_layers => '冻结图层';
+
+  @override
+  String get freeze => '冻结';
+
+  @override
+  String get thaw => '解冻';
 
   @override
   String get pattern => '图案';
@@ -1740,7 +1915,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_edit_text_object => '编辑文字对象';
 
   @override
-  String edit_text_object_window(String entity) {
+  String edit_object_window(String entity) {
     return '编辑 $entity';
   }
 
@@ -1989,6 +2164,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get command_edit_attedit => '编辑属性';
+
+  @override
+  String get command_edit_attdef => '编辑属性定义';
 
   @override
   String get command_view_units => '单位';
@@ -2342,6 +2520,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get command_edit_attedit_desc => '更改块参照上的属性值。常量标签保持定义中的写法。';
+
+  @override
+  String get command_edit_attdef_desc =>
+      '更改属性定义的标签、提示、默认值、模式或文本格式。实例值保留在每个块参照上。';
 
   @override
   String get command_view_zoom_extents_desc => '使整个图形适应窗口。';

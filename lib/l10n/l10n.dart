@@ -188,6 +188,7 @@ extension FanCadL10nLookups on AppLocalizations {
       'file.activate' => command_file_activate,
       'draw.attdef' => command_draw_attdef,
       'edit.attedit' => command_edit_attedit,
+      'edit.attdef' => command_edit_attdef,
       'view.units' => command_view_units,
       _ => fallback,
     };
@@ -295,6 +296,7 @@ extension FanCadL10nLookups on AppLocalizations {
       'edit.justifyText' => command_edit_justify_text_desc,
       'edit.matchProp' => command_edit_match_prop_desc,
       'edit.attedit' => command_edit_attedit_desc,
+      'edit.attdef' => command_edit_attdef_desc,
       'view.zoomExtents' => command_view_zoom_extents_desc,
       'view.zoomWindow' => command_view_zoom_window_desc,
       'view.zoomIn' => command_view_zoom_in_desc,
@@ -405,6 +407,9 @@ extension FanCadL10nLookups on AppLocalizations {
 
   String commandCount(int count) =>
       count == 1 ? commands_count_one : commands_count_many(count);
+
+  String recentFileCount(int count) =>
+      count == 1 ? recent_file_count_one : recent_file_count_many(count);
 
   String importWarningTitle(int count) =>
       count == 1 ? import_warning_title_one : import_warning_title_many(count);

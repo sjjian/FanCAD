@@ -222,9 +222,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close_drawing => 'Close drawing';
 
   @override
-  String get command_palette => 'Command palette';
-
-  @override
   String get hide_assistant => 'Hide assistant';
 
   @override
@@ -253,27 +250,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get redo => 'Redo';
 
   @override
-  String get more_file_actions => 'More file actions';
-
-  @override
   String get recent => 'Recent';
-
-  @override
-  String get remove_missing => 'Remove missing';
-
-  @override
-  String get clear_recent => 'Clear recent';
-
-  @override
-  String get recent_all_on_disk => 'Every recent file is still on disk.';
-
-  @override
-  String get recent_removed_one => 'Removed 1 missing file from Recent.';
-
-  @override
-  String recent_removed_many(int count) {
-    return 'Removed $count missing files from Recent.';
-  }
 
   @override
   String missing_path(String path) {
@@ -521,7 +498,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get open_drawing_file => 'Open a DWG or DXF file';
 
   @override
-  String get show_all_commands => 'Show all commands';
+  String get search_recent_files => 'Search recent files';
+
+  @override
+  String get no_recent_files => 'No recent drawings yet.';
+
+  @override
+  String no_recent_files_match(String query) {
+    return 'No recent files match “$query”.';
+  }
+
+  @override
+  String get recent_file_count_one => '1 file';
+
+  @override
+  String recent_file_count_many(int count) {
+    return '$count files';
+  }
+
+  @override
+  String get recent_files_hints => '↑↓  move   Enter  open   Esc  close';
+
+  @override
+  String get missing_file => 'Missing';
 
   @override
   String get command_history_hint =>
@@ -831,9 +830,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get show_all_layers => 'Show all layers';
 
   @override
-  String current_layer_locked(String name) {
-    return 'Current layer \"$name\" is locked';
+  String object_layer_locked(String name) {
+    return 'Object layer \"$name\" is locked';
   }
+
+  @override
+  String object_layers_locked_pair(String first, String second) {
+    return 'Object layers \"$first\" and \"$second\" are locked';
+  }
+
+  @override
+  String object_layers_locked_more(int count, String first) {
+    return 'Selected objects are on $count locked layers, including \"$first\"';
+  }
+
+  @override
+  String get layer_locked_hint => 'Layer is locked';
 
   @override
   String get unlock => 'Unlock';
@@ -1091,6 +1103,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineweight => 'Lineweight';
 
   @override
+  String get varies => '*Varies*';
+
+  @override
+  String get more_colours => 'More Colours…';
+
+  @override
+  String get search_options => 'Search options';
+
+  @override
+  String get no_options_match => 'No matching options';
+
+  @override
+  String get colour_picker_title => 'Select Colour';
+
+  @override
+  String get colour_picker_aci => 'AutoCAD Color Index';
+
+  @override
+  String get colour_picker_true_colour => 'True Colour';
+
+  @override
+  String get colour_picker_hex_hint => '#RRGGBB';
+
+  @override
+  String get colour_picker_invalid_hex => 'Enter a colour as #RRGGBB.';
+
+  @override
+  String get apply => 'Apply';
+
+  @override
+  String get accept => 'Accept';
+
+  @override
+  String get value_required => 'A value is required.';
+
+  @override
+  String get enter_a_number => 'Enter a number.';
+
+  @override
+  String get number_greater_than_zero => 'Enter a number greater than zero.';
+
+  @override
+  String get number_zero_or_greater => 'Enter zero or greater.';
+
+  @override
+  String get new_name => 'New name';
+
+  @override
   String get start => 'Start';
 
   @override
@@ -1148,6 +1208,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get style => 'Style';
 
   @override
+  String get new_style => 'New style…';
+
+  @override
+  String get font => 'Font';
+
+  @override
+  String get big_font => 'Big font';
+
+  @override
+  String get make_current => 'Make current';
+
+  @override
+  String get text_height => 'Text height';
+
+  @override
+  String get arrow_size => 'Arrow size';
+
+  @override
+  String get decimal_places => 'Decimal places';
+
+  @override
+  String get extension_offset => 'Extension offset';
+
+  @override
+  String get extension_extend => 'Extension extend';
+
+  @override
+  String get text_gap => 'Text gap';
+
+  @override
+  String get text_style => 'Text style';
+
+  @override
+  String get dimension_decimals_range =>
+      'Decimal places must be between 0 and 8.';
+
+  @override
   String get justify => 'Justify';
 
   @override
@@ -1158,6 +1255,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get column_width => 'Column width';
+
+  @override
+  String get array_columns => 'Columns';
+
+  @override
+  String get array_rows => 'Rows';
+
+  @override
+  String get array_column_spacing => 'Column spacing';
+
+  @override
+  String get array_row_spacing => 'Row spacing';
+
+  @override
+  String get array_invalid =>
+      'Enter at least one column and one row with numeric spacing.';
+
+  @override
+  String get array_needs_repeat =>
+      'At least one row or column must be greater than one.';
 
   @override
   String get block => 'Block';
@@ -1175,7 +1292,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attribute_default => 'Default';
 
   @override
+  String attdef_edit_title(String entity) {
+    return 'Edit attribute definition $entity';
+  }
+
+  @override
+  String get attdef_section_definition => 'Definition';
+
+  @override
+  String get attdef_section_format => 'Text format';
+
+  @override
+  String get attdef_mode => 'Mode';
+
+  @override
+  String get attdef_mode_normal => 'Normal';
+
+  @override
+  String get attdef_mode_constant => 'Constant';
+
+  @override
+  String get attdef_mode_invisible => 'Invisible';
+
+  @override
+  String get attdef_mode_verify => 'Verify';
+
+  @override
+  String get attdef_mode_preset => 'Preset';
+
+  @override
+  String attdef_tag_duplicate(String tag) {
+    return 'Tag “$tag” is already used in this block.';
+  }
+
+  @override
+  String get attdef_tag_required => 'An attribute needs a tag.';
+
+  @override
   String get scale => 'Scale';
+
+  @override
+  String get paper_width => 'Paper width';
+
+  @override
+  String get paper_height => 'Paper height';
+
+  @override
+  String get plot_rotation => 'Plot rotation';
+
+  @override
+  String get fit_to_sheet => 'Fit to sheet';
+
+  @override
+  String get viewport => 'Viewport';
+
+  @override
+  String get freeze_layers => 'Freeze layers';
+
+  @override
+  String get freeze => 'Freeze';
+
+  @override
+  String get thaw => 'Thaw';
 
   @override
   String get pattern => 'Pattern';
@@ -1765,7 +1943,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_edit_text_object => 'Edit Text Object';
 
   @override
-  String edit_text_object_window(String entity) {
+  String edit_object_window(String entity) {
     return 'Edit $entity';
   }
 
@@ -2016,6 +2194,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get command_edit_attedit => 'Edit Attributes';
+
+  @override
+  String get command_edit_attdef => 'Edit Attribute Definition';
 
   @override
   String get command_view_units => 'Units';
@@ -2409,6 +2590,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get command_edit_attedit_desc =>
       'Changes the values on a block reference. Constant tags stay as the definition wrote them.';
+
+  @override
+  String get command_edit_attdef_desc =>
+      'Changes the tag, prompt, default value, mode or text format of an attribute definition. Instance values stay on each block reference.';
 
   @override
   String get command_view_zoom_extents_desc =>
