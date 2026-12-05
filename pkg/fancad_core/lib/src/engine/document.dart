@@ -592,13 +592,16 @@ class CadDocument extends DrawingData
     final drawn = Bounds2.robustUnion(boxes);
     if (isEditingBlock) {
       final block = blockMap[_editedBlockName];
-      var box = drawn;
-      if (block != null) {
-        box = box.expandToInclude(block.basePoint.x, block.basePoint.y);
-      }
       // A point-sized definition would clamp the camera to maximum zoom.
-      if (box.isEmpty || (box.width < 1 && box.height < 1)) {
-        final origin = block?.basePoint ?? Vec2.zero();
+      //
+      // Frame the geometry itself, not the base point. Blocks imported from
+      // DWG often keep their members in world coordinates while the base point
+      // sits at the origin; including that point shrank the real content to a
+      // dot at the edge of a million-unit window.
+      if (drawn.isEmpty || (drawn.width < 1 && drawn.height < 1)) {
+        final origin = drawn.isNotEmpty
+            ? drawn.center
+            : (block?.basePoint ?? Vec2.zero());
         return Bounds2(
           origin.x - 100,
           origin.y - 100,
@@ -606,7 +609,7 @@ class CadDocument extends DrawingData
           origin.y + 100,
         );
       }
-      return box;
+      return drawn;
     }
     if (activeLayout.isModelSpace) return drawn;
     final sheet = Bounds2(

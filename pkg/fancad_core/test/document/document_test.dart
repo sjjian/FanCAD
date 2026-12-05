@@ -624,6 +624,28 @@ void main() {
       expect(document.currentBlockName, document.modelSpaceBlockName);
     });
 
+    test('extents frame the members, not a distant base point', () {
+      // DWG blocks often keep their members in world coordinates while the
+      // base point stays at the origin. Opening such a block must not frame
+      // the empty space between the two.
+      final document = CadDocument()
+        ..addEntity(
+          const LineEntity(
+            id: 0,
+            start: Vec2(1000000, 200000),
+            end: Vec2(1000100, 200100),
+          ),
+          blockName: 'WORLD',
+        );
+
+      expect(document.setEditedBlock('WORLD'), isTrue);
+      final extents = document.extents;
+      expect(extents.minX, closeTo(1000000, 1e-6));
+      expect(extents.minY, closeTo(200000, 1e-6));
+      expect(extents.maxX, closeTo(1000100, 1e-6));
+      expect(extents.maxY, closeTo(200100, 1e-6));
+    });
+
     test('renaming or deleting the open block keeps the target honest', () {
       final document = CadDocument()
         ..addEntity(
