@@ -15,6 +15,7 @@ Uint8List encodeBlockHeader({
   int layout = 0,
   double baseX = 0,
   double baseY = 0,
+  String description = '',
 }) {
   final data = DwgBitWriter();
   final bitsizePos = beginObject(data, 0x31);
@@ -36,7 +37,7 @@ Uint8List encodeBlockHeader({
   data.bd(0); // base point
   writeTv(data, ''); // xref path
   data.rc(0); // zero-terminated num_inserts list
-  writeTv(data, ''); // description
+  writeTv(data, description);
   data.bl(0); // preview size
 
   endObjectData(data, bitsizePos);

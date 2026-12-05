@@ -9,11 +9,10 @@ import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import 'block_editor_dialog.dart';
 import 'command_dialogs.dart';
-import 'property_edit_dialog.dart';
 
 /// Named block definitions for the drawing open in front.
 ///
-/// A row opens that definition on the canvas. Insert, select and rename go
+/// A row opens that definition on the canvas. Insert, select and block info go
 /// through the same commands as the command line, so a click here is undoable
 /// in the same way as typing the command.
 class BlocksPanel extends ConsumerStatefulWidget {
@@ -164,12 +163,12 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel>
                                 onSelect: count == 0
                                     ? null
                                     : () => _workspace.run(
-                                        'select.byBlock',
-                                        args: {'name': block.name},
+                                        'select.query',
+                                        args: {'block': block.name},
                                       ),
-                                onRename: block.isXref
+                                onProperties: block.isXref
                                     ? null
-                                    : () => _rename(block.name),
+                                    : () => _editInfo(block),
                                 onReload: block.isXref
                                     ? () => _workspace.run(
                                         'xref.reload',
@@ -239,25 +238,30 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel>
   Future<void> _createBlock() async {
     final tab = _workspace.active;
     if (tab == null) return;
-    final name = await showBlockCreateDialog(context, document: tab.document);
-    if (!mounted || name == null) return;
-    await _workspace.run('block.new', args: {'name': name});
+    final values = await showBlockCreateDialog(context, document: tab.document);
+    if (!mounted || values == null) return;
+    await _workspace.run(
+      'block.new',
+      args: {'name': values.name, 'description': values.description},
+    );
   }
 
-  Future<void> _rename(String name) async {
-    final next = await showPropertyNameDialog(
+  Future<void> _editInfo(BlockRecord block) async {
+    final tab = _workspace.active;
+    if (tab == null) return;
+    final values = await showBlockPropertiesDialog(
       context,
-      title: context.l10n.command_block_rename,
-      initialValue: name,
-      hintText: context.l10n.new_name,
+      document: tab.document,
+      block: block,
     );
-    if (!mounted || next == null) return;
-    final trimmed = next.trim();
-    if (trimmed.isEmpty || trimmed == name) return;
-    await _workspace.run(
-      'block.rename',
-      args: {'name': name, 'newName': trimmed},
-    );
+    if (!mounted || values == null) return;
+    final args = <String, Object?>{'name': block.name};
+    if (values.name != block.name) args['newName'] = values.name;
+    if (values.description != block.description) {
+      args['description'] = values.description;
+    }
+    if (args.length == 1) return;
+    await _workspace.run('block.update', args: args);
   }
 
   Future<void> _insert(String name) async {
@@ -298,7 +302,7 @@ class _BlockRow extends StatelessWidget {
     required this.onEdit,
     required this.onInsert,
     required this.onSelect,
-    required this.onRename,
+    required this.onProperties,
     required this.onReload,
     required this.onBind,
     required this.onDetach,
@@ -310,7 +314,7 @@ class _BlockRow extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onInsert;
   final VoidCallback? onSelect;
-  final VoidCallback? onRename;
+  final VoidCallback? onProperties;
   final VoidCallback? onReload;
   final VoidCallback? onBind;
   final VoidCallback? onDetach;
@@ -319,10 +323,12 @@ class _BlockRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final l10n = context.l10n;
+    final hint = selected
+        ? l10n.editing_block_row_hint
+        : l10n.edit_block_row_hint;
+    final description = block.description.trim();
     return Tooltip(
-      message: selected
-          ? l10n.editing_block_row_hint
-          : l10n.edit_block_row_hint,
+      message: description.isEmpty ? hint : '$description\n\n$hint',
       waitDuration: const Duration(milliseconds: 700),
       child: FanCadRow(
         key: Key('block-row-${block.name}'),
@@ -363,10 +369,10 @@ class _BlockRow extends StatelessWidget {
             const SizedBox(width: FanCadTokens.space2),
             FanCadIconButton(
               key: Key('block-insert-${block.name}'),
-              icon: Icons.add_box_outlined,
+              icon: Icons.open_in_new,
               tooltip: l10n.block_insert,
-              size: PanelHeader.actionSize,
-              visualSize: PanelHeader.rowActionSize,
+              size: PanelHeader.actionSize + 4,
+              visualSize: PanelHeader.rowActionSize + 2,
               iconSize: FanCadTokens.iconSmall,
               onPressed: onInsert,
             ),
@@ -385,13 +391,13 @@ class _BlockRow extends StatelessWidget {
                   enabled: onSelect != null,
                 ),
                 PanelMenuAction(
-                  value: _BlockAction.rename,
-                  key: const Key('block-menu-rename'),
-                  label: l10n.block_menu_rename,
+                  value: _BlockAction.properties,
+                  key: const Key('block-menu-properties'),
+                  label: l10n.block_menu_properties,
                   icon: Icons.edit_outlined,
-                  enabled: onRename != null,
+                  enabled: onProperties != null,
                   disabledReason: block.isXref
-                      ? l10n.block_xref_cannot_rename
+                      ? l10n.block_xref_info_read_only
                       : null,
                 ),
                 if (onReload != null)
@@ -418,8 +424,8 @@ class _BlockRow extends StatelessWidget {
                 switch (action) {
                   case _BlockAction.select:
                     onSelect?.call();
-                  case _BlockAction.rename:
-                    onRename?.call();
+                  case _BlockAction.properties:
+                    onProperties?.call();
                   case _BlockAction.reload:
                     onReload?.call();
                   case _BlockAction.bind:
@@ -436,4 +442,4 @@ class _BlockRow extends StatelessWidget {
   }
 }
 
-enum _BlockAction { select, rename, reload, bind, detach }
+enum _BlockAction { select, properties, reload, bind, detach }

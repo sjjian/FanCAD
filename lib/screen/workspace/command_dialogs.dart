@@ -5,8 +5,6 @@ import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
-import 'attribute_edit_dialog.dart';
-import 'attribute_edit_form.dart';
 
 /// One item in a [showCommandChoiceDialog].
 class CommandChoice<T> {
@@ -292,37 +290,18 @@ class _ArrayDialogState extends State<_ArrayDialog> {
   }
 }
 
-/// Values for every prompt-on-insert attribute, including defaults that were
-/// left alone, or null when the dialog is dismissed.
-Future<Map<String, String>?> collectInsertAttributes(
-  BuildContext context,
+/// Default values for every prompt-on-insert attribute.
+///
+/// The GUI inserts with these so the reference lands before anyone is asked
+/// for values; the attribute window opens on the placed reference afterwards.
+/// Constant and preset tags keep their definition defaults in the command.
+Map<String, String> insertAttributeDefaults(
   CadDocument document,
   String blockName,
-) async {
-  final definitions = [
-    for (final definition in document.attdefsOf(blockName))
-      if (definition.asksOnInsert) definition,
-  ];
-  if (definitions.isEmpty) return const {};
-  final fields = [
-    for (final definition in definitions)
-      AttributeEditField(
-        tag: definition.tag,
-        label: attributeEditLabel(definition),
-        value: definition.defaultValue,
-      ),
-  ];
-  final changed = await showAttributeEditDialog(
-    context,
-    blockName: blockName,
-    fields: fields,
-  );
-  if (changed == null) return null;
-  return {
-    for (final definition in definitions)
-      definition.tag: changed[definition.tag] ?? definition.defaultValue,
-  };
-}
+) => {
+  for (final definition in document.attdefsOf(blockName))
+    if (definition.asksOnInsert) definition.tag: definition.defaultValue,
+};
 
 Future<void> insertBlockFromGui(
   BuildContext context,
@@ -331,11 +310,24 @@ Future<void> insertBlockFromGui(
 ) async {
   final tab = workspace.activeDrawing;
   if (tab == null) return;
-  final attributes = await collectInsertAttributes(
-    context,
-    tab.document,
-    blockName,
+  final document = tab.document;
+  final result = await workspace.run(
+    'edit.insert',
+    args: {'name': blockName, ...insertAttributeDefaults(document, blockName)},
   );
-  if (attributes == null || !context.mounted) return;
-  await workspace.run('edit.insert', args: {'name': blockName, ...attributes});
+  if (!result.isOk || !context.mounted) return;
+  final ids = [
+    for (final id in (result.data?['ids'] as List?) ?? const [])
+      if (id is int) id,
+  ];
+  // A Multiple run leaves every reference with the definition defaults; one
+  // window per click would stack forms. Double-click a reference to fill it.
+  if (ids.length != 1) return;
+  final prompted = document
+      .attdefsOf(blockName)
+      .any((definition) => definition.asksOnInsert);
+  if (!prompted || workspace.activeDrawing?.session.id != tab.session.id) {
+    return;
+  }
+  workspace.requestAttributeEdit(ids.single);
 }

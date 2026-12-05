@@ -8,8 +8,11 @@ import '../../l10n/l10n.dart';
 import '../widgets/widgets.dart';
 import 'attribute_edit_form.dart';
 
-/// The block reference's attributes, edited in the same floating window as
-/// TEXT and ATTDEF. The form is shared with the modal insert prompt.
+/// A block reference's per-reference values, edited in the same floating
+/// window as TEXT and ATTDEF.
+///
+/// A definition with no ATTDEF still opens, with a short empty state, so a
+/// double-click always explains why there is nothing to fill.
 class AttributeEditOverlay extends StatefulWidget {
   const AttributeEditOverlay({
     super.key,
@@ -65,15 +68,19 @@ class _AttributeEditOverlayState extends State<AttributeEditOverlay> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final tokens = context.tokens;
+    final empty = _fields.isEmpty;
+    final name = widget.entity.blockName.trim();
     return FanCadCanvasWindow(
-      title: l10n.edit_object_window(widget.entity.displayId),
+      title: empty
+          ? (name.isEmpty ? l10n.block : l10n.block_reference_title(name))
+          : l10n.edit_object_window(widget.entity.displayId),
       origin: widget.viewport.toScreen(widget.anchor ?? widget.entity.position),
       bounds: widget.viewport.size,
-      initialSize: const Size(520, 380),
-      minSize: const Size(360, 220),
+      initialSize: empty ? const Size(420, 260) : const Size(520, 380),
+      minSize: empty ? const Size(340, 220) : const Size(360, 220),
       closeTooltip: l10n.close,
       onClose: widget.onCancel,
-      onBarrierTap: _save,
+      onBarrierTap: empty ? widget.onCancel : _save,
       name: 'attribute-editor',
       footer: _footer(l10n, tokens),
       child: Focus(
@@ -87,19 +94,26 @@ class _AttributeEditOverlayState extends State<AttributeEditOverlay> {
           }
           return KeyEventResult.ignored;
         },
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(FanCadTokens.space4),
-          child: AttributeEditForm(
-            key: _formKey,
-            fields: _fields,
-            autofocus: true,
-          ),
-        ),
+        child: empty
+            ? FanCadEmpty(
+                key: const Key('block-no-attributes'),
+                icon: Icons.widgets_outlined,
+                message: l10n.block_no_editable_attributes,
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(FanCadTokens.space4),
+                child: AttributeEditForm(
+                  key: _formKey,
+                  fields: _fields,
+                  autofocus: true,
+                ),
+              ),
       ),
     );
   }
 
   Widget _footer(AppLocalizations l10n, FanCadTokens tokens) {
+    final empty = _fields.isEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: FanCadTokens.space4,
@@ -122,15 +136,20 @@ class _AttributeEditOverlayState extends State<AttributeEditOverlay> {
             key: const Key('attribute-edit-cancel'),
             style: fanCadSecondaryActionStyle(tokens),
             onPressed: widget.onCancel,
-            child: Text(l10n.cancel, style: tokens.bodyStyle),
+            child: Text(
+              empty ? l10n.close : l10n.cancel,
+              style: tokens.bodyStyle,
+            ),
           ),
-          const SizedBox(width: FanCadTokens.space2),
-          FilledButton(
-            key: const Key('attribute-edit-save'),
-            style: fanCadPrimaryActionStyle(),
-            onPressed: _save,
-            child: Text(l10n.save),
-          ),
+          if (!empty) ...[
+            const SizedBox(width: FanCadTokens.space2),
+            FilledButton(
+              key: const Key('attribute-edit-save'),
+              style: fanCadPrimaryActionStyle(),
+              onPressed: _save,
+              child: Text(l10n.save),
+            ),
+          ],
         ],
       ),
     );

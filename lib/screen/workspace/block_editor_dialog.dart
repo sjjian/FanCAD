@@ -26,17 +26,29 @@ Future<Map<String, Object?>?> showBlockEditor(
   );
 }
 
-/// Asks for a name and creates a block in the block editor.
+/// Asks for a name and optional description, then creates an empty block.
 ///
 /// The visual flow currently only creates an empty definition; objects are
 /// added inside the block editor afterwards.
-Future<String?> showBlockCreateDialog(
+Future<({String name, String description})?> showBlockCreateDialog(
   BuildContext context, {
   required CadDocument document,
 }) {
-  return showFanCadFormWindow<String>(
+  return showFanCadFormWindow<({String name, String description})>(
     context: context,
     builder: (_) => _NewBlockDialog(document: document),
+  );
+}
+
+/// Edits a block name and description in one form.
+Future<({String name, String description})?> showBlockPropertiesDialog(
+  BuildContext context, {
+  required CadDocument document,
+  required BlockRecord block,
+}) {
+  return showFanCadFormWindow<({String name, String description})>(
+    context: context,
+    builder: (_) => _BlockPropertiesDialog(document: document, block: block),
   );
 }
 
@@ -53,17 +65,20 @@ class _NewBlockDialog extends StatefulWidget {
 
 class _NewBlockDialogState extends State<_NewBlockDialog> {
   late final TextEditingController _name;
+  late final TextEditingController _description;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _name = TextEditingController(text: _uniqueName());
+    _description = TextEditingController();
   }
 
   @override
   void dispose() {
     _name.dispose();
+    _description.dispose();
     super.dispose();
   }
 
@@ -80,22 +95,13 @@ class _NewBlockDialogState extends State<_NewBlockDialog> {
   void _submit() {
     final trimmed = _name.text.trim();
     final l10n = context.l10n;
-    if (trimmed.isEmpty) {
-      setState(() => _error = l10n.value_required);
+    final error = _blockNameError(l10n, widget.document, trimmed);
+    if (error != null) {
+      setState(() => _error = error);
       return;
     }
-    if (trimmed.startsWith('*')) {
-      setState(() => _error = l10n.block_name_reserved);
-      return;
-    }
-    final taken = widget.document.blocks.keys.any(
-      (name) => name.toUpperCase() == trimmed.toUpperCase(),
-    );
-    if (taken) {
-      setState(() => _error = l10n.block_already_exists(trimmed));
-      return;
-    }
-    Navigator.of(context).pop(trimmed);
+    final values = (name: trimmed, description: _description.text.trim());
+    Navigator.of(context).pop(values);
   }
 
   @override
@@ -104,9 +110,9 @@ class _NewBlockDialogState extends State<_NewBlockDialog> {
     return FanCadFormWindow(
       name: 'new-block-dialog',
       title: l10n.new_block,
-      initialSize: const Size(480, 220),
-      minSize: const Size(380, 180),
-      maxSize: const Size(620, 340),
+      initialSize: const Size(480, 260),
+      minSize: const Size(380, 220),
+      maxSize: const Size(620, 380),
       footer: FanCadFormFooter(
         cancelKey: const Key('new-block-cancel'),
         actionKey: const Key('new-block-save'),
@@ -128,6 +134,15 @@ class _NewBlockDialogState extends State<_NewBlockDialog> {
                 onChanged: (_) {
                   if (_error != null) setState(() => _error = null);
                 },
+              ),
+            ),
+            const SizedBox(height: FanCadTokens.space2),
+            SettingsLabeledRow(
+              label: l10n.block_description,
+              child: SettingsTextField(
+                key: const Key('new-block-description'),
+                controller: _description,
+                hintText: l10n.block_description_optional,
               ),
             ),
           ],
@@ -310,4 +325,117 @@ class _BlockEditorDialogState extends State<_BlockEditorDialog> {
   }
 
   Widget _gap() => const SizedBox(height: FanCadTokens.space2);
+}
+
+/// Shared name validation for creating a block and editing its info.
+String? _blockNameError(
+  AppLocalizations l10n,
+  CadDocument document,
+  String name, {
+  String? current,
+}) {
+  if (name.isEmpty) return l10n.value_required;
+  if (name.startsWith('*')) return l10n.block_name_reserved;
+  final key = name.toUpperCase();
+  final owned = current?.toUpperCase();
+  final taken = document.blocks.keys.any(
+    (existing) =>
+        existing.toUpperCase() == key && existing.toUpperCase() != owned,
+  );
+  if (taken) return l10n.block_already_exists(name);
+  return null;
+}
+
+class _BlockPropertiesDialog extends StatefulWidget {
+  const _BlockPropertiesDialog({required this.document, required this.block});
+
+  final CadDocument document;
+  final BlockRecord block;
+
+  @override
+  State<_BlockPropertiesDialog> createState() => _BlockPropertiesDialogState();
+}
+
+class _BlockPropertiesDialogState extends State<_BlockPropertiesDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _description;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.block.name);
+    _description = TextEditingController(text: widget.block.description);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _name.text.trim();
+    final l10n = context.l10n;
+    final error = _blockNameError(
+      l10n,
+      widget.document,
+      trimmed,
+      current: widget.block.name,
+    );
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    final values = (name: trimmed, description: _description.text.trim());
+    Navigator.of(context).pop(values);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return FanCadFormWindow(
+      name: 'block-info-dialog',
+      title: l10n.block_info,
+      initialSize: const Size(480, 260),
+      minSize: const Size(380, 220),
+      maxSize: const Size(620, 380),
+      footer: FanCadFormFooter(
+        cancelKey: const Key('block-info-cancel'),
+        actionKey: const Key('block-info-save'),
+        actionLabel: l10n.save,
+        onCancel: () => Navigator.of(context).pop(),
+        onAction: _submit,
+        error: _error,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(FanCadTokens.space4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsLabeledRow(
+              label: l10n.block_name,
+              child: SettingsTextField(
+                key: const Key('block-info-name'),
+                controller: _name,
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
+              ),
+            ),
+            const SizedBox(height: FanCadTokens.space2),
+            SettingsLabeledRow(
+              label: l10n.block_description,
+              child: SettingsTextField(
+                key: const Key('block-info-description'),
+                controller: _description,
+                hintText: l10n.block_description_optional,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

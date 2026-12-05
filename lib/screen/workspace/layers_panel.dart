@@ -184,7 +184,7 @@ class _LayersPanelState extends ConsumerState<LayersPanel>
                                   args: {'name': layer.name},
                                 ),
                                 onSelect: () => _workspace.run(
-                                  'select.byLayer',
+                                  'select.query',
                                   args: {'layer': layer.name},
                                 ),
                                 onEdit: () => _edit(layer),

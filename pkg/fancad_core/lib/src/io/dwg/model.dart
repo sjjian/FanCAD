@@ -389,12 +389,14 @@ final class DwgBlock {
     required this.name,
     required this.baseX,
     required this.baseY,
+    this.description = '',
   });
 
   final int handle;
   final String name;
   final double baseX;
   final double baseY;
+  final String description;
 }
 
 /// A parsed drawing.

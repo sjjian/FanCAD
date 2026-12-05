@@ -186,6 +186,7 @@ class PropertiesPanel extends ConsumerWidget {
             ObjectEditor.text => context.l10n.command_edit_text_content,
             ObjectEditor.attdef => context.l10n.command_edit_attdef,
             ObjectEditor.attributes => context.l10n.command_edit_attedit,
+            ObjectEditor.block => context.l10n.edit_block_reference,
             ObjectEditor.hatch => context.l10n.command_edit_hatch,
           };
     return FanCadIconButton(
@@ -200,6 +201,7 @@ class PropertiesPanel extends ConsumerWidget {
           : () {
               switch (editor) {
                 case ObjectEditor.attributes:
+                case ObjectEditor.block:
                   workspace.requestAttributeEdit(entity!.id);
                 case ObjectEditor.hatch:
                   workspace.requestHatchEdit(entity!.id);

@@ -63,58 +63,10 @@ Future<bool> _launchHandledCommand(
       await workspace.run(descriptor.id, args: {'units': '${unit.code}'});
       return true;
 
-    case 'select.byLayer':
-      final layer = await _chooseLayer(context, document, title);
-      if (layer == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: {'layer': layer});
-      return true;
-
-    case 'select.byColor':
-      final color = await showCadColorDialog(context);
-      if (color == null || !context.mounted) return true;
-      await workspace.run(
-        descriptor.id,
-        args: {'color': cadColorToJson(color)},
-      );
-      return true;
-
-    case 'select.byLinetype':
-      final lineType = await _chooseLineType(context, document, title);
-      if (lineType == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: {'linetype': lineType});
-      return true;
-
-    case 'select.byLineweight':
-      final weight = await _chooseLineWeight(context, title);
-      if (weight == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: {'weight': weight});
-      return true;
-
-    case 'select.byType':
-      final kinds = [
-        for (final kind in EntityKind.values)
-          if (kind != EntityKind.unknown) kind,
-      ]..sort((a, b) => a.name.compareTo(b.name));
-      final kind = await showCommandChoiceDialog<EntityKind>(
-        context,
-        title: title,
-        choices: [
-          for (final kind in kinds)
-            CommandChoice(
-              key: Key('command-entity-${kind.name}'),
-              value: kind,
-              label: kind.name.toUpperCase(),
-            ),
-        ],
-      );
-      if (kind == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: {'kind': kind.name});
-      return true;
-
-    case 'select.byBlock':
-      final block = await _chooseBlock(context, document, title);
-      if (block == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: {'name': block});
+    case 'select.query':
+      final args = await _chooseSelectQuery(context, document, title);
+      if (args == null || !context.mounted) return true;
+      await workspace.run(descriptor.id, args: args);
       return true;
 
     case 'edit.justifyText':
@@ -262,6 +214,40 @@ Future<bool> _launchHandledCommand(
       final block = await _chooseBlock(context, document, title);
       if (block == null || !context.mounted) return true;
       await insertBlockFromGui(context, workspace, block);
+      return true;
+
+    case 'block.new':
+      final values = await showBlockCreateDialog(context, document: document);
+      if (values == null || !context.mounted) return true;
+      await workspace.run(
+        descriptor.id,
+        args: {'name': values.name, 'description': values.description},
+      );
+      return true;
+
+    case 'block.update':
+      final block = await _chooseBlock(
+        context,
+        document,
+        title,
+        includeXref: false,
+      );
+      if (block == null || !context.mounted) return true;
+      final current = document.blocks[block];
+      if (current == null) return true;
+      final values = await showBlockPropertiesDialog(
+        context,
+        document: document,
+        block: current,
+      );
+      if (values == null || !context.mounted) return true;
+      final args = <String, Object?>{'name': current.name};
+      if (values.name != current.name) args['newName'] = values.name;
+      if (values.description != current.description) {
+        args['description'] = values.description;
+      }
+      if (args.length == 1) return true;
+      await workspace.run(descriptor.id, args: args);
       return true;
 
     case 'block.edit':
@@ -445,6 +431,94 @@ Future<bool> _launchHandledCommand(
   }
 }
 
+/// Asks for one filter field and then its value, so `select.query` opens the
+/// same kind of picker the old per-property select commands did.
+Future<Map<String, Object?>?> _chooseSelectQuery(
+  BuildContext context,
+  CadDocument document,
+  String title,
+) async {
+  final l10n = context.l10n;
+  final field = await showCommandChoiceDialog<String>(
+    context,
+    title: title,
+    choices: [
+      CommandChoice(
+        key: const Key('select-filter-layer'),
+        value: 'layer',
+        label: l10n.layer,
+      ),
+      CommandChoice(
+        key: const Key('select-filter-kind'),
+        value: 'kind',
+        label: l10n.type,
+      ),
+      CommandChoice(
+        key: const Key('select-filter-color'),
+        value: 'color',
+        label: l10n.colour,
+      ),
+      CommandChoice(
+        key: const Key('select-filter-linetype'),
+        value: 'linetype',
+        label: l10n.line_type,
+      ),
+      CommandChoice(
+        key: const Key('select-filter-lineweight'),
+        value: 'lineweight',
+        label: l10n.lineweight,
+      ),
+      CommandChoice(
+        key: const Key('select-filter-block'),
+        value: 'block',
+        label: l10n.block,
+      ),
+    ],
+  );
+  if (field == null || !context.mounted) return null;
+  switch (field) {
+    case 'layer':
+      final layer = await _chooseLayer(context, document, title);
+      return layer == null ? null : {'layer': layer};
+
+    case 'kind':
+      final kinds = [
+        for (final kind in EntityKind.values)
+          if (kind != EntityKind.unknown) kind,
+      ]..sort((a, b) => a.name.compareTo(b.name));
+      final kind = await showCommandChoiceDialog<EntityKind>(
+        context,
+        title: title,
+        choices: [
+          for (final kind in kinds)
+            CommandChoice(
+              key: Key('command-entity-${kind.name}'),
+              value: kind,
+              label: kind.name.toUpperCase(),
+            ),
+        ],
+      );
+      return kind == null ? null : {'kind': kind.name};
+
+    case 'color':
+      final color = await showCadColorDialog(context);
+      return color == null ? null : {'color': cadColorToJson(color)};
+
+    case 'linetype':
+      final lineType = await _chooseLineType(context, document, title);
+      return lineType == null ? null : {'linetype': lineType};
+
+    case 'lineweight':
+      final weight = await _chooseLineWeight(context, title);
+      return weight == null ? null : {'lineweight': weight};
+
+    case 'block':
+      final block = await _chooseBlock(context, document, title);
+      return block == null ? null : {'block': block};
+  }
+  return null;
+}
+
 Future<String?> _chooseLayer(
   BuildContext context,
   CadDocument document,
@@ -502,10 +576,14 @@ String _number(double value) {
 Future<String?> _chooseBlock(
   BuildContext context,
   CadDocument document,
-  String title,
-) {
-  final blocks = document.insertableBlocks.toList()
-    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  String title, {
+  bool includeXref = true,
+}) {
+  final blocks =
+      document.insertableBlocks
+          .where((block) => includeXref || !block.isXref)
+          .toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   if (blocks.isEmpty) return Future<String?>.value();
   return showCommandChoiceDialog<String>(
     context,

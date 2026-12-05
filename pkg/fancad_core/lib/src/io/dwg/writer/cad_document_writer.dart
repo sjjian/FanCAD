@@ -237,6 +237,10 @@ Uint8List writeR2000Document(DrawingData document) {
       if (writesBlock(block))
         block.name: (block.basePoint.x, block.basePoint.y),
   };
+  final blockDescriptions = <String, String>{
+    for (final block in document.blocks.values)
+      if (writesBlock(block)) block.name: block.description,
+  };
   R2000WriteItem? viewportItem(PaperViewport viewport) {
     final bounds = viewport.paperBounds;
     if (bounds.width <= 0 || bounds.height <= 0 || viewport.scale <= 0) {
@@ -490,6 +494,7 @@ Uint8List writeR2000Document(DrawingData document) {
     dimStyleDefs: dimStyleDefs,
     blocks: blocks,
     blockBasePoints: basePoints,
+    blockDescriptions: blockDescriptions,
     template: baseTemplate,
     headerValues: headerValues,
   );

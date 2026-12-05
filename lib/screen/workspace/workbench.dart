@@ -14,13 +14,11 @@ import '../../models/layout.dart';
 import '../../models/sidebar.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
-import '../../services/command_line.dart';
 import '../../services/fonts.dart';
 import '../../services/layout.dart';
 import '../../services/workspace.dart';
 import '../assistant/ai_panel.dart';
 import '../command_line/command_line.dart';
-import '../command_line/command_palette.dart';
 import '../extension/extensions_panel.dart';
 import '../settings/settings_dialog.dart';
 import '../widgets/activity_bar.dart';
@@ -179,7 +177,6 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
   bool _onHardwareEscape(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
-    if (ref.read(commandLineNotifierProvider).paletteOpen) return false;
     if (_focusInPanelFilter()) return true;
     final workspace = ref.read(workspaceNotifierProvider.notifier);
     final tab = workspace.active;
@@ -212,7 +209,6 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     final workspace = ref.read(workspaceNotifierProvider.notifier);
     final tab = workspace.active;
     if (tab == null || tab.isStartPage || tab.isOpeningShell) return false;
-    ref.read(commandLineNotifierProvider.notifier).setPaletteOpen(false);
     tab.textSearch.request();
     _commandFocus.requestFocus();
     return true;
@@ -470,9 +466,6 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
         ref.read(workspaceNotifierProvider.notifier).endExport();
       }
     });
-    final paletteOpen = ref.watch(
-      commandLineNotifierProvider.select((s) => s.paletteOpen),
-    );
     final recentFiles = ref.watch(
       workspaceNotifierProvider.select((s) => s.recentFiles),
     );
@@ -534,13 +527,6 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
                         ),
                       ],
                     ),
-                    if (paletteOpen)
-                      CommandPalette(
-                        workspace: workspace,
-                        onDismiss: () => ref
-                            .read(commandLineNotifierProvider.notifier)
-                            .setPaletteOpen(false),
-                      ),
                     if (_recentPaletteOpen)
                       RecentFilesPalette(
                         paths: recentFiles,
@@ -793,8 +779,8 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     };
   }
 
-  /// Chrome that is not a command: palette, sidebar, command-line focus, and
-  /// the F-key drawing aids.
+  /// Chrome that is not a command: sidebar, command-line focus, and the F-key
+  /// drawing aids.
   Map<ShortcutActivator, VoidCallback> _windowShortcuts(Workspace workspace) {
     Map<ShortcutActivator, VoidCallback> chord(
       LogicalKeyboardKey key,
@@ -805,10 +791,6 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
       SingleActivator(key, meta: true, shift: shift): run,
     };
     return {
-      ...chord(LogicalKeyboardKey.keyP, () {
-        workspace.active?.textSearch.close();
-        ref.read(commandLineNotifierProvider.notifier).togglePalette();
-      }, shift: true),
       ...chord(
         LogicalKeyboardKey.keyB,
         ref.read(layoutNotifierProvider.notifier).toggleSidebar,

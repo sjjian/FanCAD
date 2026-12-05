@@ -76,12 +76,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('new-block-dialog')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('new-block-name')), 'FRAME');
+    await tester.enterText(
+      find.byKey(const Key('new-block-description')),
+      'Frame block',
+    );
     await tester.tap(find.byKey(const Key('new-block-save')));
     await tester.pumpAndSettle();
 
     final name = tab.document.editedBlockName;
     expect(name, 'FRAME');
     expect(tab.document.currentBlockName, name);
+    expect(tab.document.blocks[name]!.description, 'Frame block');
     expect(tab.document.blocks[name]!.entityIds, isEmpty);
     expect(tab.document.entitiesOf(name!), isEmpty);
     expect(find.byKey(Key('block-row-$name')), findsOneWidget);
@@ -180,7 +185,33 @@ void main() {
     expect(find.byType(PopupMenuDivider), findsOneWidget);
   });
 
-  testWidgets('an xref rename says why it is disabled', (tester) async {
+  testWidgets('a block row tooltip shows its description', (tester) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document
+            .putBlock(
+              const BlockRecord(name: 'WIDGET', description: 'Door schedule'),
+            );
+      },
+    );
+    container.read(layoutNotifierProvider.notifier).reveal('blocks');
+    await tester.pump();
+
+    final tooltip = tester.widget<Tooltip>(
+      find.ancestor(
+        of: find.byKey(const Key('block-row-WIDGET')),
+        matching: find.byType(Tooltip),
+      ),
+    );
+    expect(tooltip.message, contains('Door schedule'));
+  });
+
+  testWidgets('an xref info item says why it is disabled', (tester) async {
     final container = await pumpWorkbench(
       tester,
       document: true,
@@ -198,7 +229,7 @@ void main() {
     await tester.tap(find.byKey(const Key('block-more-XREF1')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Xrefs cannot be renamed'), findsOneWidget);
+    expect(find.textContaining('Xref info is read-only'), findsOneWidget);
   });
 
   testWidgets(

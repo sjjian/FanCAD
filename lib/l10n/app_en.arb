@@ -664,25 +664,9 @@
   "@dismiss": {
     "description": "dismiss"
   },
-  "search_commands": "Search commands, aliases or categories",
-  "@search_commands": {
-    "description": "search commands"
-  },
   "clear_search": "Clear search",
   "@clear_search": {
     "description": "clear search"
-  },
-  "start_typing_command": "Start typing to find a command.",
-  "@start_typing_command": {
-    "description": "start typing command"
-  },
-  "try_alias_or_category": "Try an alias such as L, C or M, or a category like Draw.",
-  "@try_alias_or_category": {
-    "description": "try alias or category"
-  },
-  "palette_hints": "↑↓  move   Enter  run   Esc  close",
-  "@palette_hints": {
-    "description": "palette hints"
   },
   "last_badge": "Last",
   "@last_badge": {
@@ -1385,9 +1369,13 @@
   "@block_no_references": {
     "description": "block no references"
   },
-  "block_menu_rename": "Rename",
-  "@block_menu_rename": {
-    "description": "block menu rename"
+  "block_menu_properties": "Block info",
+  "@block_menu_properties": {
+    "description": "block menu properties"
+  },
+  "block_info": "Block info",
+  "@block_info": {
+    "description": "block info dialog title"
   },
   "block_xref": "External reference",
   "@block_xref": {
@@ -1460,6 +1448,23 @@
         "type": "String"
       }
     }
+  },
+  "block_reference_title": "Block reference {name}",
+  "@block_reference_title": {
+    "description": "title of the block reference editor window",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "edit_block_reference": "Edit Block Reference",
+  "@edit_block_reference": {
+    "description": "open the block reference window from a menu or properties"
+  },
+  "block_no_editable_attributes": "No editable attributes",
+  "@block_no_editable_attributes": {
+    "description": "empty block reference editor message"
   },
   "editing_xref_block": "Editing xref {name}. Reload replaces these changes.",
   "@editing_xref_block": {
@@ -2688,6 +2693,10 @@
   "@command_block_rename": {
     "description": "command block rename"
   },
+  "command_block_update": "Block Info",
+  "@command_block_update": {
+    "description": "command block update"
+  },
   "command_block_new": "New Block",
   "@command_block_new": {
     "description": "command block new"
@@ -2825,37 +2834,9 @@
   "@command_select_set": {
     "description": "command select set"
   },
-  "command_select_invert": "Invert Selection",
-  "@command_select_invert": {
-    "description": "command select invert"
-  },
-  "command_select_similar": "Select Similar",
-  "@command_select_similar": {
-    "description": "command select similar"
-  },
-  "command_select_by_layer": "Select by Layer",
-  "@command_select_by_layer": {
-    "description": "command select by layer"
-  },
-  "command_select_by_color": "Select by Colour",
-  "@command_select_by_color": {
-    "description": "command select by color"
-  },
-  "command_select_by_linetype": "Select by Linetype",
-  "@command_select_by_linetype": {
-    "description": "command select by linetype"
-  },
-  "command_select_by_lineweight": "Select by Lineweight",
-  "@command_select_by_lineweight": {
-    "description": "command select by lineweight"
-  },
-  "command_select_by_type": "Select by Type",
-  "@command_select_by_type": {
-    "description": "command select by type"
-  },
-  "command_select_by_block": "Select by Block",
-  "@command_select_by_block": {
-    "description": "command select by block"
+  "command_select_query": "Quick Select",
+  "@command_select_query": {
+    "description": "command select query"
   },
   "command_view_isolate_objects": "Isolate Objects",
   "@command_view_isolate_objects": {
@@ -3399,7 +3380,7 @@
   "@command_edit_block_desc": {
     "description": "command edit block desc"
   },
-  "command_edit_insert_desc": "Places one or more references to a named block. Scale is uniform; rotation is in degrees. Pass a points array to stamp the same block at several locations.",
+  "command_edit_insert_desc": "Places a reference to a named block at the picked point. Scale is uniform; rotation is in degrees. Choose Multiple to keep placing, or pass a points array to stamp the same block at several locations.",
   "@command_edit_insert_desc": {
     "description": "command edit insert desc"
   },
@@ -3411,7 +3392,11 @@
   "@command_block_rename_desc": {
     "description": "command block rename desc"
   },
-  "command_block_new_desc": "Creates an empty block definition and opens the block editor on it.",
+  "command_block_update_desc": "Changes a block name or description. A new name updates every reference and keeps its attributes. Xrefs and layout blocks are read-only. Omit a parameter to leave it unchanged.",
+  "@command_block_update_desc": {
+    "description": "command block update desc"
+  },
+  "command_block_new_desc": "Creates an empty block definition. Interactive callers open it in the block editor; headless callers create the definition only.",
   "@command_block_new_desc": {
     "description": "command block new desc"
   },
@@ -3551,37 +3536,9 @@
   "@command_select_set_desc": {
     "description": "command select set desc"
   },
-  "command_select_invert_desc": "Selects everything that is not currently selected.",
-  "@command_select_invert_desc": {
-    "description": "command select invert desc"
-  },
-  "command_select_similar_desc": "Extends the selection to every object of the same type and layer.",
-  "@command_select_similar_desc": {
-    "description": "command select similar desc"
-  },
-  "command_select_by_layer_desc": "Selects every object on a named layer.",
-  "@command_select_by_layer_desc": {
-    "description": "command select by layer desc"
-  },
-  "command_select_by_color_desc": "Selects every object whose stored colour matches an ACI, #rrggbb, ByLayer or ByBlock. Layer-inherited red is not the same as ACI 1.",
-  "@command_select_by_color_desc": {
-    "description": "command select by color desc"
-  },
-  "command_select_by_linetype_desc": "Selects every object whose stored linetype matches a name, ByLayer or ByBlock. Layer-inherited DASHED is not the same as DASHED.",
-  "@command_select_by_linetype_desc": {
-    "description": "command select by linetype desc"
-  },
-  "command_select_by_lineweight_desc": "Selects every object whose stored lineweight matches a millimetre value, hundredths, ByLayer, ByBlock, Default or hairline. Layer-inherited 0.25 mm is not the same as 25.",
-  "@command_select_by_lineweight_desc": {
-    "description": "command select by lineweight desc"
-  },
-  "command_select_by_type_desc": "Selects every object of one entity kind in the current space. LINE, CIRCLE, INSERT, DIMENSION and the other FanCAD kinds work; LWPOLYLINE and BLOCK are accepted as polyline and insert.",
-  "@command_select_by_type_desc": {
-    "description": "command select by type desc"
-  },
-  "command_select_by_block_desc": "Selects every insert of a named block in the current space. The name is case-insensitive, the same way INSERT and RENAME look it up.",
-  "@command_select_by_block_desc": {
-    "description": "command select by block desc"
+  "command_select_query_desc": "Selects objects matching any combination of layer, kind, colour, linetype, lineweight and block name. Filters are ANDed. At least one filter is required; use Select All to select everything.",
+  "@command_select_query_desc": {
+    "description": "command select query desc"
   },
   "command_view_isolate_objects_desc": "Hides every object in the current space except the selection, so the rest of the drawing is out of the way without being deleted.",
   "@command_view_isolate_objects_desc": {
@@ -3798,6 +3755,10 @@
   "prompt_specify_insertion_point": "Specify insertion point:",
   "@prompt_specify_insertion_point": {
     "description": "prompt specify insertion point"
+  },
+  "prompt_specify_insertion_point_or": "Specify insertion point or",
+  "@prompt_specify_insertion_point_or": {
+    "description": "prompt specify insertion point with keyword options"
   },
   "prompt_specify_next_insertion_esc": "Specify next insertion point (Escape to finish):",
   "@prompt_specify_next_insertion_esc": {
@@ -4976,6 +4937,10 @@
   "@block_description": {
     "description": "block editor description field label"
   },
+  "block_description_optional": "Optional, used by the blocks filter",
+  "@block_description_optional": {
+    "description": "block description optional hint"
+  },
   "block_base_point": "Base point",
   "@block_base_point": {
     "description": "block editor base point field label"
@@ -5174,9 +5139,9 @@
   "@current_layer_cannot_freeze": {
     "description": "current layer freeze reason"
   },
-  "block_xref_cannot_rename": "Xrefs cannot be renamed.",
-  "@block_xref_cannot_rename": {
-    "description": "xref rename reason"
+  "block_xref_info_read_only": "Xref info is read-only.",
+  "@block_xref_info_read_only": {
+    "description": "xref block info reason"
   },
   "path_unavailable_reason": "Path is unavailable.",
   "@path_unavailable_reason": {

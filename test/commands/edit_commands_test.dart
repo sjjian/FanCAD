@@ -1711,19 +1711,86 @@ void main() {
   });
 
   group('block edit', () {
-    test('a new empty block opens in the editor', () async {
-      final created = await run('block.new');
+    test('a headless new block stays in the layout', () async {
+      final created = await run('block.new', {
+        'name': 'EMPTY',
+        'description': 'Empty shell',
+      });
       expect(created.status, CommandStatus.ok, reason: created.message);
-      final name = created.data?['block'] as String?;
-      expect(name, isNotNull);
-      expect(document.editedBlockName, name);
-      expect(document.currentBlockName, name);
-      expect(document.blocks[name]!.entityIds, isEmpty);
-      expect(document.entitiesOf(name!), isEmpty);
+      expect(document.isEditingBlock, isFalse);
+      expect(document.blocks['EMPTY']!.description, 'Empty shell');
+      expect(document.blocks['EMPTY']!.entityIds, isEmpty);
+    });
 
-      final second = await run('block.new');
-      expect(second.status, CommandStatus.ok, reason: second.message);
-      expect(second.data?['block'], isNot(name));
+    test('block.update changes a description and is undoable', () async {
+      await run('block.new', {'name': 'PART', 'description': 'Old text'});
+
+      final updated = await run('block.update', {
+        'name': 'part',
+        'description': 'New text',
+      });
+      expect(updated.status, CommandStatus.ok, reason: updated.message);
+      expect(document.blocks['PART']!.description, 'New text');
+
+      workspace.active!.session.undo();
+      expect(document.blocks['PART']!.description, 'Old text');
+    });
+
+    test(
+      'block.update renames, keeps attributes and is one undo step',
+      () async {
+        document.putBlock(
+          const BlockRecord(name: 'OLD', description: 'Before'),
+        );
+        final insertId = document
+            .addEntity(
+              const InsertEntity(
+                id: 0,
+                blockName: 'OLD',
+                position: Vec2(1, 1),
+                attributes: {'TAG': 'VALUE'},
+              ),
+            )
+            .id;
+
+        final updated = await run('block.update', {
+          'name': 'OLD',
+          'newName': 'NEW',
+          'description': 'After',
+        });
+        expect(updated.status, CommandStatus.ok, reason: updated.message);
+        expect(document.blocks.containsKey('OLD'), isFalse);
+        expect(document.blocks['NEW']!.description, 'After');
+        final insert = document.entity(insertId)! as InsertEntity;
+        expect(insert.blockName, 'NEW');
+        expect(insert.attributes['TAG'], 'VALUE');
+
+        workspace.active!.session.undo();
+        expect(document.blocks['OLD']!.description, 'Before');
+        expect(document.blocks.containsKey('NEW'), isFalse);
+        final restored = document.entity(insertId)! as InsertEntity;
+        expect(restored.blockName, 'OLD');
+        expect(restored.attributes['TAG'], 'VALUE');
+      },
+    );
+
+    test('block.update refuses an xref', () async {
+      document.putBlock(
+        const BlockRecord(
+          name: 'XREF1',
+          xrefPath: 'other.dwg',
+          description: 'Xref other.dwg',
+        ),
+      );
+
+      final updated = await run('block.update', {
+        'name': 'XREF1',
+        'description': 'Changed',
+      });
+
+      expect(updated.status, CommandStatus.failed);
+      expect(updated.message, contains('read-only'));
+      expect(document.blocks['XREF1']!.description, 'Xref other.dwg');
     });
 
     test(

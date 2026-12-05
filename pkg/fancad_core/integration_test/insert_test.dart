@@ -334,7 +334,7 @@ void main() {
       expect(opened.entitiesOf('BLOB').whereType<SplineEntity>(), hasLength(1));
     });
 
-    test('a block description is not yet written', () async {
+    test('a block description survives a DWG round trip', () async {
       final opened = await rt.dwg(
         CadDocument()
           ..putBlock(
@@ -346,11 +346,7 @@ void main() {
         name: 'blkdesc',
       );
       expect(opened.blocks.containsKey('NOTE'), isTrue);
-      expect(
-        opened.blocks['NOTE']!.description,
-        isEmpty,
-        reason: 'dwg_add_BLOCK_HEADER does not copy the preview comment',
-      );
+      expect(opened.blocks['NOTE']!.description, 'title block');
     });
 
     test(

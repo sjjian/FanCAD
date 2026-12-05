@@ -140,18 +140,25 @@ extension on DwgReader {
     final y = br.bd();
     br.bd(); // z
     _text(br); // xref_pname
+    var description = '';
     if (_version >= 2000) {
       // num_inserts, description and the preview bitmap arrived with R2000.
       while (br.rc() != 0) {
         if (!br.ok) break;
       }
-      _text(br); // description
+      description = _text(br);
       final previewSize = br.bl();
       if (previewSize > br.bytes.length) return null;
       br.skip(previewSize * 8);
     }
     if (!br.ok || name.isEmpty) return null;
-    return DwgBlock(handle: handle, name: name, baseX: x, baseY: y);
+    return DwgBlock(
+      handle: handle,
+      name: name,
+      baseX: x,
+      baseY: y,
+      description: description,
+    );
   }
 
   /// The name a class object is known by.

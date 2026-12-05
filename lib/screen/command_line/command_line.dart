@@ -14,6 +14,7 @@ import '../../services/providers.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import '../workspace/gui_command_launcher.dart';
 import 'dynamic_input_hud.dart';
 
 /// Tells the search field that the highlighted hit moved.
@@ -751,9 +752,19 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final remaining = _model.submit(raw);
     _input.clear();
     if (remaining == null) return;
+    // A command typed in the hub takes the same GUI path as a suggestion
+    // click, so commands with a form open it instead of silently prompting.
+    final parsed = widget.workspace.commands.parseCommandLine(remaining);
+    if (parsed != null && parsed.isResolved && parsed.args.isEmpty) {
+      unawaited(
+        runCommandFromGui(context, widget.workspace, parsed.descriptor!),
+      );
+      return;
+    }
     // Not consumed by a prompt, so it is a command to run. An empty line
-    // repeats the previous command, which the workspace handles.
-    widget.workspace.submitCommandLine(remaining);
+    // repeats the previous command, which the workspace handles. Arguments
+    // and unknown commands keep the scriptable path.
+    unawaited(widget.workspace.submitCommandLine(remaining));
   }
 
   void _acceptSuggest() {
@@ -769,7 +780,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final descriptor = _suggest?.current;
     _input.clear();
     if (descriptor == null) return;
-    widget.workspace.run(descriptor.id);
+    unawaited(runCommandFromGui(context, widget.workspace, descriptor));
   }
 
   KeyEventResult _onSearchKey(KeyEvent event) {
@@ -1119,9 +1130,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
               }
               final tab = widget.workspace.active;
               if (tab == null || tab.isStartPage || tab.isOpeningShell) return;
-              ref
-                  .read(commandLineNotifierProvider.notifier)
-                  .setPaletteOpen(false);
               tab.textSearch.request();
             },
           ),

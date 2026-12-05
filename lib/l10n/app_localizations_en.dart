@@ -464,20 +464,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dismiss => 'Dismiss';
 
   @override
-  String get search_commands => 'Search commands, aliases or categories';
-
-  @override
   String get clear_search => 'Clear search';
-
-  @override
-  String get start_typing_command => 'Start typing to find a command.';
-
-  @override
-  String get try_alias_or_category =>
-      'Try an alias such as L, C or M, or a category like Draw.';
-
-  @override
-  String get palette_hints => '↑↓  move   Enter  run   Esc  close';
 
   @override
   String get last_badge => 'Last';
@@ -948,7 +935,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get block_no_references => 'No references in this space';
 
   @override
-  String get block_menu_rename => 'Rename';
+  String get block_menu_properties => 'Block info';
+
+  @override
+  String get block_info => 'Block info';
 
   @override
   String get block_xref => 'External reference';
@@ -992,6 +982,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String editing_block(String name) {
     return 'Editing block $name';
   }
+
+  @override
+  String block_reference_title(String name) {
+    return 'Block reference $name';
+  }
+
+  @override
+  String get edit_block_reference => 'Edit Block Reference';
+
+  @override
+  String get block_no_editable_attributes => 'No editable attributes';
 
   @override
   String editing_xref_block(String name) {
@@ -1903,6 +1904,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_block_rename => 'Rename Block';
 
   @override
+  String get command_block_update => 'Block Info';
+
+  @override
   String get command_block_new => 'New Block';
 
   @override
@@ -2004,28 +2008,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_select_set => 'Set Selection';
 
   @override
-  String get command_select_invert => 'Invert Selection';
-
-  @override
-  String get command_select_similar => 'Select Similar';
-
-  @override
-  String get command_select_by_layer => 'Select by Layer';
-
-  @override
-  String get command_select_by_color => 'Select by Colour';
-
-  @override
-  String get command_select_by_linetype => 'Select by Linetype';
-
-  @override
-  String get command_select_by_lineweight => 'Select by Lineweight';
-
-  @override
-  String get command_select_by_type => 'Select by Type';
-
-  @override
-  String get command_select_by_block => 'Select by Block';
+  String get command_select_query => 'Quick Select';
 
   @override
   String get command_view_isolate_objects => 'Isolate Objects';
@@ -2498,7 +2481,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get command_edit_insert_desc =>
-      'Places one or more references to a named block. Scale is uniform; rotation is in degrees. Pass a points array to stamp the same block at several locations.';
+      'Places a reference to a named block at the picked point. Scale is uniform; rotation is in degrees. Choose Multiple to keep placing, or pass a points array to stamp the same block at several locations.';
 
   @override
   String get command_edit_minsert_desc =>
@@ -2509,8 +2492,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Renames a block definition and every insert that still points at the old name. Layout blocks, anonymous blocks and xrefs cannot be renamed.';
 
   @override
+  String get command_block_update_desc =>
+      'Changes a block name or description. A new name updates every reference and keeps its attributes. Xrefs and layout blocks are read-only. Omit a parameter to leave it unchanged.';
+
+  @override
   String get command_block_new_desc =>
-      'Creates an empty block definition and opens the block editor on it.';
+      'Creates an empty block definition. Interactive callers open it in the block editor; headless callers create the definition only.';
 
   @override
   String get command_block_edit_desc =>
@@ -2646,36 +2633,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Replaces the selection with the given objects.';
 
   @override
-  String get command_select_invert_desc =>
-      'Selects everything that is not currently selected.';
-
-  @override
-  String get command_select_similar_desc =>
-      'Extends the selection to every object of the same type and layer.';
-
-  @override
-  String get command_select_by_layer_desc =>
-      'Selects every object on a named layer.';
-
-  @override
-  String get command_select_by_color_desc =>
-      'Selects every object whose stored colour matches an ACI, #rrggbb, ByLayer or ByBlock. Layer-inherited red is not the same as ACI 1.';
-
-  @override
-  String get command_select_by_linetype_desc =>
-      'Selects every object whose stored linetype matches a name, ByLayer or ByBlock. Layer-inherited DASHED is not the same as DASHED.';
-
-  @override
-  String get command_select_by_lineweight_desc =>
-      'Selects every object whose stored lineweight matches a millimetre value, hundredths, ByLayer, ByBlock, Default or hairline. Layer-inherited 0.25 mm is not the same as 25.';
-
-  @override
-  String get command_select_by_type_desc =>
-      'Selects every object of one entity kind in the current space. LINE, CIRCLE, INSERT, DIMENSION and the other FanCAD kinds work; LWPOLYLINE and BLOCK are accepted as polyline and insert.';
-
-  @override
-  String get command_select_by_block_desc =>
-      'Selects every insert of a named block in the current space. The name is case-insensitive, the same way INSERT and RENAME look it up.';
+  String get command_select_query_desc =>
+      'Selects objects matching any combination of layer, kind, colour, linetype, lineweight and block name. Filters are ANDed. At least one filter is required; use Select All to select everything.';
 
   @override
   String get command_view_isolate_objects_desc =>
@@ -2873,6 +2832,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prompt_specify_insertion_point => 'Specify insertion point:';
+
+  @override
+  String get prompt_specify_insertion_point_or => 'Specify insertion point or';
 
   @override
   String get prompt_specify_next_insertion_esc =>
@@ -3751,6 +3713,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get block_description => 'Description';
 
   @override
+  String get block_description_optional =>
+      'Optional, used by the blocks filter';
+
+  @override
   String get block_base_point => 'Base point';
 
   @override
@@ -3892,7 +3858,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The current layer cannot be frozen.';
 
   @override
-  String get block_xref_cannot_rename => 'Xrefs cannot be renamed.';
+  String get block_xref_info_read_only => 'Xref info is read-only.';
 
   @override
   String get path_unavailable_reason => 'Path is unavailable.';

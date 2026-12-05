@@ -273,7 +273,7 @@ mixin _$CommandLineModel {
 
  List<HistoryLineModel> get lines; CommandPromptModel? get prompt; String get status;/// Text a log click wants the command line to show, without submitting it.
  String? get offeredInput;/// Previously entered command text, for up-arrow recall.
- List<String> get entered; CommandPaneModel get pane; bool get paletteOpen;
+ List<String> get entered; CommandPaneModel get pane;
 /// Create a copy of CommandLineModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -284,16 +284,16 @@ $CommandLineModelCopyWith<CommandLineModel> get copyWith => _$CommandLineModelCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandLineModel&&const DeepCollectionEquality().equals(other.lines, lines)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.status, status) || other.status == status)&&(identical(other.offeredInput, offeredInput) || other.offeredInput == offeredInput)&&const DeepCollectionEquality().equals(other.entered, entered)&&(identical(other.pane, pane) || other.pane == pane)&&(identical(other.paletteOpen, paletteOpen) || other.paletteOpen == paletteOpen));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandLineModel&&const DeepCollectionEquality().equals(other.lines, lines)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.status, status) || other.status == status)&&(identical(other.offeredInput, offeredInput) || other.offeredInput == offeredInput)&&const DeepCollectionEquality().equals(other.entered, entered)&&(identical(other.pane, pane) || other.pane == pane));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(lines),prompt,status,offeredInput,const DeepCollectionEquality().hash(entered),pane,paletteOpen);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(lines),prompt,status,offeredInput,const DeepCollectionEquality().hash(entered),pane);
 
 @override
 String toString() {
-  return 'CommandLineModel(lines: $lines, prompt: $prompt, status: $status, offeredInput: $offeredInput, entered: $entered, pane: $pane, paletteOpen: $paletteOpen)';
+  return 'CommandLineModel(lines: $lines, prompt: $prompt, status: $status, offeredInput: $offeredInput, entered: $entered, pane: $pane)';
 }
 
 
@@ -304,7 +304,7 @@ abstract mixin class $CommandLineModelCopyWith<$Res>  {
   factory $CommandLineModelCopyWith(CommandLineModel value, $Res Function(CommandLineModel) _then) = _$CommandLineModelCopyWithImpl;
 @useResult
 $Res call({
- List<HistoryLineModel> lines, CommandPromptModel? prompt, String status, String? offeredInput, List<String> entered, CommandPaneModel pane, bool paletteOpen
+ List<HistoryLineModel> lines, CommandPromptModel? prompt, String status, String? offeredInput, List<String> entered, CommandPaneModel pane
 });
 
 
@@ -321,7 +321,7 @@ class _$CommandLineModelCopyWithImpl<$Res>
 
 /// Create a copy of CommandLineModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? lines = null,Object? prompt = freezed,Object? status = null,Object? offeredInput = freezed,Object? entered = null,Object? pane = null,Object? paletteOpen = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? lines = null,Object? prompt = freezed,Object? status = null,Object? offeredInput = freezed,Object? entered = null,Object? pane = null,}) {
   return _then(_self.copyWith(
 lines: null == lines ? _self.lines : lines // ignore: cast_nullable_to_non_nullable
 as List<HistoryLineModel>,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
@@ -329,8 +329,7 @@ as CommandPromptModel?,status: null == status ? _self.status : status // ignore:
 as String,offeredInput: freezed == offeredInput ? _self.offeredInput : offeredInput // ignore: cast_nullable_to_non_nullable
 as String?,entered: null == entered ? _self.entered : entered // ignore: cast_nullable_to_non_nullable
 as List<String>,pane: null == pane ? _self.pane : pane // ignore: cast_nullable_to_non_nullable
-as CommandPaneModel,paletteOpen: null == paletteOpen ? _self.paletteOpen : paletteOpen // ignore: cast_nullable_to_non_nullable
-as bool,
+as CommandPaneModel,
   ));
 }
 /// Create a copy of CommandLineModel
@@ -436,10 +435,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<HistoryLineModel> lines,  CommandPromptModel? prompt,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane,  bool paletteOpen)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<HistoryLineModel> lines,  CommandPromptModel? prompt,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CommandLineModel() when $default != null:
-return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.entered,_that.pane,_that.paletteOpen);case _:
+return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.entered,_that.pane);case _:
   return orElse();
 
 }
@@ -457,10 +456,10 @@ return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.e
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<HistoryLineModel> lines,  CommandPromptModel? prompt,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane,  bool paletteOpen)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<HistoryLineModel> lines,  CommandPromptModel? prompt,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane)  $default,) {final _that = this;
 switch (_that) {
 case _CommandLineModel():
-return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.entered,_that.pane,_that.paletteOpen);case _:
+return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.entered,_that.pane);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -477,10 +476,10 @@ return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.e
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<HistoryLineModel> lines,  CommandPromptModel? prompt,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane,  bool paletteOpen)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<HistoryLineModel> lines,  CommandPromptModel? prompt,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane)?  $default,) {final _that = this;
 switch (_that) {
 case _CommandLineModel() when $default != null:
-return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.entered,_that.pane,_that.paletteOpen);case _:
+return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.entered,_that.pane);case _:
   return null;
 
 }
@@ -492,7 +491,7 @@ return $default(_that.lines,_that.prompt,_that.status,_that.offeredInput,_that.e
 
 
 class _CommandLineModel implements CommandLineModel {
-  const _CommandLineModel({final  List<HistoryLineModel> lines = const [], this.prompt, this.status = '', this.offeredInput, final  List<String> entered = const [], this.pane = const CommandPaneModel(), this.paletteOpen = false}): _lines = lines,_entered = entered;
+  const _CommandLineModel({final  List<HistoryLineModel> lines = const [], this.prompt, this.status = '', this.offeredInput, final  List<String> entered = const [], this.pane = const CommandPaneModel()}): _lines = lines,_entered = entered;
   
 
  final  List<HistoryLineModel> _lines;
@@ -516,7 +515,6 @@ class _CommandLineModel implements CommandLineModel {
 }
 
 @override@JsonKey() final  CommandPaneModel pane;
-@override@JsonKey() final  bool paletteOpen;
 
 /// Create a copy of CommandLineModel
 /// with the given fields replaced by the non-null parameter values.
@@ -528,16 +526,16 @@ _$CommandLineModelCopyWith<_CommandLineModel> get copyWith => __$CommandLineMode
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommandLineModel&&const DeepCollectionEquality().equals(other._lines, _lines)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.status, status) || other.status == status)&&(identical(other.offeredInput, offeredInput) || other.offeredInput == offeredInput)&&const DeepCollectionEquality().equals(other._entered, _entered)&&(identical(other.pane, pane) || other.pane == pane)&&(identical(other.paletteOpen, paletteOpen) || other.paletteOpen == paletteOpen));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommandLineModel&&const DeepCollectionEquality().equals(other._lines, _lines)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.status, status) || other.status == status)&&(identical(other.offeredInput, offeredInput) || other.offeredInput == offeredInput)&&const DeepCollectionEquality().equals(other._entered, _entered)&&(identical(other.pane, pane) || other.pane == pane));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_lines),prompt,status,offeredInput,const DeepCollectionEquality().hash(_entered),pane,paletteOpen);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_lines),prompt,status,offeredInput,const DeepCollectionEquality().hash(_entered),pane);
 
 @override
 String toString() {
-  return 'CommandLineModel(lines: $lines, prompt: $prompt, status: $status, offeredInput: $offeredInput, entered: $entered, pane: $pane, paletteOpen: $paletteOpen)';
+  return 'CommandLineModel(lines: $lines, prompt: $prompt, status: $status, offeredInput: $offeredInput, entered: $entered, pane: $pane)';
 }
 
 
@@ -548,7 +546,7 @@ abstract mixin class _$CommandLineModelCopyWith<$Res> implements $CommandLineMod
   factory _$CommandLineModelCopyWith(_CommandLineModel value, $Res Function(_CommandLineModel) _then) = __$CommandLineModelCopyWithImpl;
 @override @useResult
 $Res call({
- List<HistoryLineModel> lines, CommandPromptModel? prompt, String status, String? offeredInput, List<String> entered, CommandPaneModel pane, bool paletteOpen
+ List<HistoryLineModel> lines, CommandPromptModel? prompt, String status, String? offeredInput, List<String> entered, CommandPaneModel pane
 });
 
 
@@ -565,7 +563,7 @@ class __$CommandLineModelCopyWithImpl<$Res>
 
 /// Create a copy of CommandLineModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? lines = null,Object? prompt = freezed,Object? status = null,Object? offeredInput = freezed,Object? entered = null,Object? pane = null,Object? paletteOpen = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? lines = null,Object? prompt = freezed,Object? status = null,Object? offeredInput = freezed,Object? entered = null,Object? pane = null,}) {
   return _then(_CommandLineModel(
 lines: null == lines ? _self._lines : lines // ignore: cast_nullable_to_non_nullable
 as List<HistoryLineModel>,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
@@ -573,8 +571,7 @@ as CommandPromptModel?,status: null == status ? _self.status : status // ignore:
 as String,offeredInput: freezed == offeredInput ? _self.offeredInput : offeredInput // ignore: cast_nullable_to_non_nullable
 as String?,entered: null == entered ? _self._entered : entered // ignore: cast_nullable_to_non_nullable
 as List<String>,pane: null == pane ? _self.pane : pane // ignore: cast_nullable_to_non_nullable
-as CommandPaneModel,paletteOpen: null == paletteOpen ? _self.paletteOpen : paletteOpen // ignore: cast_nullable_to_non_nullable
-as bool,
+as CommandPaneModel,
   ));
 }
 

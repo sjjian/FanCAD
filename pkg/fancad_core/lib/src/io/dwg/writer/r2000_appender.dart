@@ -704,6 +704,7 @@ final class R2000Appender {
     Map<String, R2000DimStyleDef> dimStyleDefs = const {},
     Map<String, List<R2000WriteItem>> blocks = const {},
     Map<String, (double, double)> blockBasePoints = const {},
+    Map<String, String> blockDescriptions = const {},
     Uint8List? template,
     Uint8List? headerSection,
     Map<String, Object?>? headerValues,
@@ -1480,6 +1481,7 @@ final class R2000Appender {
           lastEntity: plan.groups.isEmpty ? 0 : plan.groups.last.main,
           baseX: (blockBasePoints[plan.name] ?? (0.0, 0.0)).$1,
           baseY: (blockBasePoints[plan.name] ?? (0.0, 0.0)).$2,
+          description: blockDescriptions[plan.name] ?? '',
         ),
       );
       appendedHandles.add(plan.header);

@@ -566,6 +566,48 @@ void main() {
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 
+  testWidgets('an insert without attributes opens the empty reference window', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        final document = container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document;
+        document.addEntity(
+          const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+          blockName: 'WIDGET',
+        );
+        document.addEntity(
+          const InsertEntity(id: 0, blockName: 'WIDGET', position: Vec2.zero()),
+        );
+      },
+    );
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final insert = tab.document.entities.whereType<InsertEntity>().single;
+    tab.session.selection.replace([insert.id]);
+    await tester.pump();
+
+    final edit = tester.widget<FanCadIconButton>(
+      find.byKey(const Key('property-edit-object')),
+    );
+    expect(edit.enabled, isTrue);
+    expect(edit.tooltip, 'Edit Block Reference');
+
+    await tester.tap(find.byKey(const Key('property-edit-object')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('attribute-editor-card')), findsOneWidget);
+    expect(find.byKey(const Key('block-no-attributes')), findsOneWidget);
+    expect(find.byKey(const Key('attribute-edit-save')), findsNothing);
+    await tester.tap(find.byKey(const Key('attribute-edit-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('attribute-editor-card')), findsNothing);
+  });
+
   testWidgets('escape closes the insert attribute window without saving', (
     tester,
   ) async {

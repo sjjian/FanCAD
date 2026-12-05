@@ -88,7 +88,6 @@ class _PromptFinished {
 @Riverpod(keepAlive: true)
 class CommandLineNotifier extends _$CommandLineNotifier {
   /// Not persisted. Survives a settings-driven [build] rebuild.
-  bool _paletteOpen = false;
   bool _commandExpanded = false;
 
   /// Command panel filter text. Global because the command list is global.
@@ -100,7 +99,6 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     ref.onDispose(() => _pending?.cancel('Closed'));
     return CommandLineModel(
       pane: CommandPaneModel(isExpanded: _commandExpanded),
-      paletteOpen: _paletteOpen,
     );
   }
 
@@ -119,14 +117,6 @@ class CommandLineNotifier extends _$CommandLineNotifier {
               : CommandLineLayout.collapsedHeight,
         );
   }
-
-  void setPaletteOpen(bool value) {
-    if (_paletteOpen == value) return;
-    _paletteOpen = value;
-    state = state.copyWith(paletteOpen: value);
-  }
-
-  void togglePalette() => setPaletteOpen(!state.paletteOpen);
 
   late final int historyLimit;
 

@@ -38,8 +38,7 @@ abstract class CommandPaneModel with _$CommandPaneModel {
 
 /// The command line pane: history plus the in-flight typed prompt, if any.
 ///
-/// [pane] is whether the history is expanded. [paletteOpen] is not written
-/// to settings; it only lasts for the session. Pane height is workbench
+/// [pane] is whether the history is expanded. Pane height is workbench
 /// layout state.
 @freezed
 abstract class CommandLineModel with _$CommandLineModel {
@@ -54,7 +53,6 @@ abstract class CommandLineModel with _$CommandLineModel {
     /// Previously entered command text, for up-arrow recall.
     @Default([]) List<String> entered,
     @Default(CommandPaneModel()) CommandPaneModel pane,
-    @Default(false) bool paletteOpen,
   }) = _CommandLineModel;
 }
 

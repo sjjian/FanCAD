@@ -6,7 +6,7 @@ import 'helpers.dart';
 
 const _category = 'Modify';
 
-/// Creates an empty block definition and opens it in the block editor.
+/// Creates an empty block definition, optionally opening the block editor.
 class BlockNewCommand extends FanCadCommand {
   const BlockNewCommand();
 
@@ -20,13 +20,20 @@ class BlockNewCommand extends FanCadCommand {
   List<String> get aliases => const ['bnew'];
   @override
   String get description =>
-      'Creates an empty block definition and opens the block editor on it.';
+      'Creates an empty block definition. Interactive callers open it in the '
+      'block editor; headless callers create the definition only.';
   @override
   List<ParamSpec> get params => const [
     ParamSpec(
       name: 'name',
       type: ParamType.text,
       description: 'Optional block name; BlockN when omitted',
+      required: false,
+    ),
+    ParamSpec(
+      name: 'description',
+      type: ParamType.text,
+      description: 'Optional description shown in the blocks panel',
       required: false,
     ),
   ];
@@ -48,15 +55,16 @@ class BlockNewCommand extends FanCadCommand {
     if (taken) {
       return CommandResult.failed('A block named "$name" already exists.');
     }
+    final description = context.args.text('description')?.trim() ?? '';
     final committed = context.edit('Block', (transaction) {
       transaction.putBlock(
-        BlockRecord(name: name, entityIds: const [], description: ''),
+        BlockRecord(name: name, entityIds: const [], description: description),
       );
     });
     if (committed == null) {
       return const CommandResult.failed('The block was not created.');
     }
-    if (!_openBlockEditor(context, name)) {
+    if (context.input.isInteractive && !_openBlockEditor(context, name)) {
       return CommandResult.failed('Block "$name" cannot be edited.');
     }
     return CommandResult(

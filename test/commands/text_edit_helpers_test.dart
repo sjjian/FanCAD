@@ -807,7 +807,7 @@ void main() {
     );
   });
 
-  test('a constant-only block is not an attribute edit target', () {
+  test('a constant-only block opens the reference window, not attributes', () {
     final document = CadDocument();
     document.addEntity(
       const AttdefEntity(
@@ -828,8 +828,9 @@ void main() {
         entityId: insert.id,
         commandRunning: false,
       ),
-      isNull,
+      insert,
     );
+    expect(objectEditorFor(insert, document: document), ObjectEditor.block);
   });
 
   test('a locked block reference is not an attribute edit target', () {

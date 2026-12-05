@@ -41,8 +41,8 @@ Future<void> _openCanvasContextMenu(WidgetTester tester) async {
 /// Workbench layout tests.
 ///
 /// These check the wiring rather than the geometry: that the workbench mounts,
-/// that a command run from the palette reaches the document, and that the
-/// registry the palette shows is the same one an AI turn would call. The
+/// that a command run from the command hub reaches the document, and that the
+/// registry the command list shows is the same one an AI turn would call. The
 /// geometry itself is covered by the package tests.
 void main() {
   testWidgets('opening a file leaves the start page while it loads', (
@@ -1007,6 +1007,49 @@ void main() {
     expect(container.read(workspaceNotifierProvider).runningCommand, isNull);
   });
 
+  testWidgets('a block without attributes explains the empty window', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        final document = container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document;
+        document.addEntity(
+          const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+          blockName: 'WIDGET',
+        );
+        document.addEntity(
+          const InsertEntity(id: 0, blockName: 'WIDGET', position: Vec2.zero()),
+        );
+      },
+    );
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    await tester.pump();
+
+    final canvas = tester.getRect(find.byType(CadCanvas));
+    final screen = tab.viewport.viewport.toScreen(const Vec2(5, 0));
+    final point = Offset(canvas.left + screen.dx, canvas.top + screen.dy);
+    await tester.tapAt(point);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(point);
+    await tester.pumpAndSettle();
+
+    final card = find.byKey(const Key('attribute-editor-card'));
+    expect(card, findsOneWidget);
+    expect(find.byKey(const Key('block-no-attributes')), findsOneWidget);
+    expect(find.text('No editable attributes'), findsOneWidget);
+    expect(find.byKey(const Key('attribute-edit-save')), findsNothing);
+    expect(find.byKey(const Key('attribute-edit-block')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('attribute-edit-cancel')));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+  });
+
   testWidgets('a hidden layer uses the same floating canvas notice', (
     tester,
   ) async {
@@ -1202,29 +1245,6 @@ void main() {
       ),
       findsNothing,
     );
-  });
-
-  testWidgets('the command palette opens and lists built-in commands', (
-    tester,
-  ) async {
-    final container = await pumpWorkbench(tester);
-
-    container.read(commandLineNotifierProvider.notifier).setPaletteOpen(true);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Search commands, aliases or categories'), findsOneWidget);
-
-    // Searched rather than scrolled to, because the palette's list is lazily
-    // built and a command far down the alphabet would not be mounted yet.
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(CommandPalette),
-        matching: find.byType(TextField),
-      ),
-      'zoom ext',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Zoom Extents'), findsOneWidget);
   });
 
   test('a headless command run reaches the document', () async {
@@ -1927,7 +1947,7 @@ void main() {
     );
   });
 
-  testWidgets('a block rename asks for the new name in a dialog', (
+  testWidgets('block info edits the name and description in one dialog', (
     tester,
   ) async {
     final container = await pumpWorkbench(
@@ -1938,9 +1958,8 @@ void main() {
             .read(workspaceNotifierProvider.notifier)
             .active!
             .document
-            .addEntity(
-              const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
-              blockName: 'WIDGET',
+            .putBlock(
+              const BlockRecord(name: 'WIDGET', description: 'Old text'),
             );
       },
     );
@@ -1950,20 +1969,22 @@ void main() {
 
     await tester.tap(find.byKey(const Key('block-more-WIDGET')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('block-menu-rename')));
+    await tester.tap(find.byKey(const Key('block-menu-properties')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Rename Block'), findsOneWidget);
+    expect(find.text('Block info'), findsOneWidget);
+    expect(find.text('Old text'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('block-info-name')), 'PART');
     await tester.enterText(
-      find.byKey(const Key('property-edit-field')),
-      'PART',
+      find.byKey(const Key('block-info-description')),
+      'Part block',
     );
-    await tester.tap(find.byKey(const Key('property-edit-apply')));
+    await tester.tap(find.byKey(const Key('block-info-save')));
     await tester.pumpAndSettle();
 
     final document = workspace.active!.document;
     expect(document.blocks.containsKey('WIDGET'), isFalse);
-    expect(document.blocks.containsKey('PART'), isTrue);
+    expect(document.blocks['PART']!.description, 'Part block');
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 

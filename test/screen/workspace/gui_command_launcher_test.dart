@@ -1,39 +1,56 @@
+import 'dart:async';
+
 import 'package:fancad/fancad.dart';
+import 'package:fancad/screen/workspace/gui_command_launcher.dart';
 import 'package:fancad_core/fancad_core.dart';
+import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
 
-Future<void> _openPaletteCommand(
+/// Opens the same GUI form the command hub would open.
+Future<void> _openGuiCommand(
   WidgetTester tester,
   ProviderContainer container,
-  String query,
   String commandId,
 ) async {
-  container.read(commandLineNotifierProvider.notifier).setPaletteOpen(true);
-  await tester.pumpAndSettle();
-  await tester.enterText(
-    find.descendant(
-      of: find.byType(CommandPalette),
-      matching: find.byType(TextField),
+  final workspace = container.read(workspaceNotifierProvider.notifier);
+  final descriptor = workspace.commands.find(commandId);
+  expect(descriptor, isNotNull, reason: 'missing command $commandId');
+  // The form stays open until the test taps it, so do not await the dialog.
+  unawaited(
+    runCommandFromGui(
+      tester.element(find.byType(Workbench)),
+      workspace,
+      descriptor!,
     ),
-    query,
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(Key('palette-command-$commandId')));
+}
+
+/// Types into the canvas command line, as the command hub does.
+Future<void> _runCommandLine(WidgetTester tester, String text) async {
+  final field = find.descendant(
+    of: find.byKey(const Key('canvas-command-dock')),
+    matching: find.byType(TextField),
+  );
+  await tester.enterText(field, text);
+  await tester.pump();
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('the Units command opens a unit menu from the palette', (
+  testWidgets('the Units command opens a unit menu from the command launcher', (
     tester,
   ) async {
     final container = await pumpWorkbench(tester, document: true);
     final tab = container.read(workspaceNotifierProvider.notifier).active!;
 
-    await _openPaletteCommand(tester, container, 'units', 'view.units');
+    await _openGuiCommand(tester, container, 'view.units');
 
     expect(find.byKey(const Key('command-unit-4')), findsOneWidget);
     await tester.tap(find.byKey(const Key('command-unit-4')));
@@ -43,7 +60,24 @@ void main() {
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 
-  testWidgets('Select by Layer runs from a layer choice, not a prompt', (
+  testWidgets('New Block asks for a name from the command line', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+
+    await _runCommandLine(tester, 'bnew');
+
+    expect(find.byKey(const Key('new-block-dialog')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('new-block-name')), 'FRAME');
+    await tester.tap(find.byKey(const Key('new-block-save')));
+    await tester.pumpAndSettle();
+
+    expect(tab.document.blocks['FRAME'], isNotNull);
+    expect(tab.document.editedBlockName, 'FRAME');
+  });
+
+  testWidgets('Quick Select runs from a filter and layer choice', (
     tester,
   ) async {
     final container = await pumpWorkbench(tester, document: true);
@@ -62,12 +96,11 @@ void main() {
     );
     await tester.pump();
 
-    await _openPaletteCommand(
-      tester,
-      container,
-      'select by layer',
-      'select.byLayer',
-    );
+    await _openGuiCommand(tester, container, 'select.query');
+
+    expect(find.byKey(const Key('select-filter-layer')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('select-filter-layer')));
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('command-layer-A')), findsOneWidget);
     await tester.tap(find.byKey(const Key('command-layer-A')));
@@ -75,6 +108,33 @@ void main() {
 
     expect(tab.selection.ids, {onA.id});
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('Block Info edits a description from the command launcher', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    tab.document.putBlock(
+      const BlockRecord(name: 'PART', description: 'Old text'),
+    );
+    await tester.pump();
+
+    await _openGuiCommand(tester, container, 'block.update');
+
+    expect(find.byKey(const Key('command-block-PART')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('command-block-PART')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('block-info-dialog')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('block-info-description')),
+      'New text',
+    );
+    await tester.tap(find.byKey(const Key('block-info-save')));
+    await tester.pumpAndSettle();
+
+    expect(tab.document.blocks['PART']!.description, 'New text');
   });
 
   testWidgets('Rectangular Array collects its numbers in a form', (
@@ -88,12 +148,7 @@ void main() {
     tab.session.selection.replace([line.id]);
     await tester.pump();
 
-    await _openPaletteCommand(
-      tester,
-      container,
-      'rectangular array',
-      'edit.array',
-    );
+    await _openGuiCommand(tester, container, 'edit.array');
 
     expect(find.byKey(const Key('array-form-apply')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('array-columns')), '2');
@@ -133,12 +188,7 @@ void main() {
     );
     await tester.pump();
 
-    await _openPaletteCommand(
-      tester,
-      container,
-      'edit layout',
-      'layout.update',
-    );
+    await _openGuiCommand(tester, container, 'layout.update');
 
     expect(find.byKey(const Key('layout-editor-width')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('layout-editor-width')), '420');
@@ -162,7 +212,7 @@ void main() {
     final container = await pumpWorkbench(tester, document: true);
     final tab = container.read(workspaceNotifierProvider.notifier).active!;
 
-    await _openPaletteCommand(tester, container, 'new layer', 'layer.new');
+    await _openGuiCommand(tester, container, 'layer.new');
     await tester.enterText(find.byKey(const Key('layer-editor-name')), 'RED');
     await tester.tap(find.byKey(const Key('layer-editor-colour')));
     await tester.pumpAndSettle();
@@ -188,12 +238,7 @@ void main() {
     tab.session.selection.replace([text.id]);
     await tester.pump();
 
-    await _openPaletteCommand(
-      tester,
-      container,
-      'justify text',
-      'edit.justifyText',
-    );
+    await _openGuiCommand(tester, container, 'edit.justifyText');
 
     await tester.tap(find.byKey(const Key('command-justify-mc')));
     await tester.pumpAndSettle();
@@ -208,12 +253,7 @@ void main() {
     final container = await pumpWorkbench(tester, document: true);
     final tab = container.read(workspaceNotifierProvider.notifier).active!;
 
-    await _openPaletteCommand(
-      tester,
-      container,
-      'text style',
-      'annot.textstyle',
-    );
+    await _openGuiCommand(tester, container, 'annot.textstyle');
 
     expect(find.byKey(const Key('style-choice-Standard')), findsOneWidget);
     await tester.tap(find.byKey(const Key('style-choice-Standard')));
@@ -233,12 +273,7 @@ void main() {
     final container = await pumpWorkbench(tester, document: true);
     final tab = container.read(workspaceNotifierProvider.notifier).active!;
 
-    await _openPaletteCommand(
-      tester,
-      container,
-      'dimension style',
-      'annot.dimstyle',
-    );
+    await _openGuiCommand(tester, container, 'annot.dimstyle');
 
     expect(find.byKey(const Key('style-choice-Standard')), findsOneWidget);
     await tester.tap(find.byKey(const Key('style-choice-Standard')));
@@ -252,7 +287,7 @@ void main() {
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 
-  testWidgets('block insert collects attributes before asking for a point', (
+  testWidgets('block insert previews, places once, then asks for attributes', (
     tester,
   ) async {
     final container = await pumpWorkbench(
@@ -276,13 +311,30 @@ void main() {
       },
     );
     final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
     await tester.tap(find.byKey(const Key('activity-blocks')));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('block-insert-WIDGET')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('attribute-edit-DWGNO')), findsOneWidget);
+    // The old flow collected attributes before there was anything to place.
+    expect(find.byKey(const Key('attribute-editor-dialog')), findsNothing);
+    expect(
+      container.read(commandLineNotifierProvider).prompt?.message,
+      contains('insertion point'),
+    );
+
+    final canvas = tester.getRect(find.byType(CadCanvas));
+    await tester.tapAt(canvas.center);
+    await tester.pumpAndSettle();
+
+    final insert = tab.document.entities.whereType<InsertEntity>().singleWhere(
+      (entity) => entity.blockName == 'WIDGET',
+    );
+    expect(insert.attributes['DWGNO'], 'JS.001');
+    expect(find.byKey(const Key('attribute-editor-card')), findsOneWidget);
+
     await tester.enterText(
       find.byKey(const Key('attribute-edit-DWGNO')),
       'JS.123',
@@ -291,9 +343,49 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      container.read(commandLineNotifierProvider).prompt?.message,
-      contains('insertion point'),
+      (tab.document.entity(insert.id)! as InsertEntity).attributes['DWGNO'],
+      'JS.123',
     );
+    expect(find.byKey(const Key('attribute-editor-card')), findsNothing);
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('block insert Multiple keeps placing until Escape', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        final document = container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document;
+        document.addEntity(
+          const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+          blockName: 'WIDGET',
+        );
+      },
+    );
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    await tester.tap(find.byKey(const Key('activity-blocks')));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('block-insert-WIDGET')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Multiple').first);
+    await tester.pumpAndSettle();
+
+    final canvas = tester.getRect(find.byType(CadCanvas));
+    await tester.tapAt(canvas.center - const Offset(80, 0));
+    await tester.pumpAndSettle();
+    await tester.tapAt(canvas.center + const Offset(80, 0));
+    await tester.pumpAndSettle();
     workspace.cancelActive();
+    await tester.pumpAndSettle();
+
+    expect(tab.document.entities.whereType<InsertEntity>(), hasLength(2));
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 }

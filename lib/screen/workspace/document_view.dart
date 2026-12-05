@@ -710,6 +710,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
                 ObjectEditor.text => l10n.command_edit_text_content,
                 ObjectEditor.attdef => l10n.command_edit_attdef,
                 ObjectEditor.attributes => l10n.command_edit_attedit,
+                ObjectEditor.block => l10n.edit_block_reference,
                 ObjectEditor.hatch => l10n.command_edit_hatch,
               },
               enabled: selectionEditable,
@@ -885,6 +886,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
           case ObjectEditor.attdef:
             widget.workspace.requestTextEdit(entityId);
           case ObjectEditor.attributes:
+          case ObjectEditor.block:
             widget.workspace.requestAttributeEdit(entityId);
           case ObjectEditor.hatch:
             widget.workspace.requestHatchEdit(entityId);
@@ -892,7 +894,6 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
         return;
       }
       if (id == '__find__') {
-        ref.read(commandLineNotifierProvider.notifier).setPaletteOpen(false);
         tab.textSearch.request();
         return;
       }

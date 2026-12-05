@@ -236,17 +236,17 @@ void main() {
       expect(workspace.active!.selection.length, 2);
     });
 
-    test('select by layer filters correctly', () async {
+    test('query filters by layer', () async {
       await drawLine(0, 0, 1, 0);
       await run('layer.new', {'name': 'OTHER'});
       await drawLine(0, 1, 1, 1);
 
-      await run('select.byLayer', {'layer': 'OTHER'});
+      await run('select.query', {'layer': 'OTHER'});
 
       expect(workspace.active!.selection.length, 1);
     });
 
-    test('select by colour matches the stored colour only', () async {
+    test('query matches the stored colour only', () async {
       await drawLine(0, 0, 1, 0);
       final painted = await drawLine(0, 1, 1, 1);
       await run('edit.changeColor', {
@@ -254,13 +254,13 @@ void main() {
         'color': '1',
       });
 
-      final result = await run('select.byColor', {'color': '1'});
+      final result = await run('select.query', {'color': '1'});
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(workspace.active!.selection.ids, [painted]);
     });
 
-    test('select by linetype matches the stored linetype only', () async {
+    test('query matches the stored linetype only', () async {
       await drawLine(0, 0, 1, 0);
       final dashed = await drawLine(0, 1, 1, 1);
       await run('edit.changeLinetype', {
@@ -268,13 +268,13 @@ void main() {
         'linetype': 'DASHED',
       });
 
-      final result = await run('select.byLinetype', {'linetype': 'dashed'});
+      final result = await run('select.query', {'linetype': 'dashed'});
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(workspace.active!.selection.ids, [dashed]);
     });
 
-    test('select by lineweight matches the stored weight only', () async {
+    test('query matches the stored lineweight only', () async {
       await drawLine(0, 0, 1, 0);
       final thick = await drawLine(0, 1, 1, 1);
       await run('edit.changeLineweight', {
@@ -282,13 +282,13 @@ void main() {
         'weight': '0.25',
       });
 
-      final result = await run('select.byLineweight', {'weight': '25'});
+      final result = await run('select.query', {'lineweight': '25'});
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(workspace.active!.selection.ids, [thick]);
     });
 
-    test('select by type keeps only that kind of object', () async {
+    test('query keeps only the requested kind of object', () async {
       await drawLine(0, 0, 1, 0);
       final circle = await run('draw.circle', {
         'center': [0, 0],
@@ -296,13 +296,13 @@ void main() {
       });
       final circleId = (circle.data!['ids']! as List).first as int;
 
-      final result = await run('select.byType', {'kind': 'CIRCLE'});
+      final result = await run('select.query', {'kind': 'CIRCLE'});
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(workspace.active!.selection.ids, [circleId]);
     });
 
-    test('select by type accepts a polyline alias', () async {
+    test('query accepts a polyline alias', () async {
       await drawLine(0, 0, 1, 0);
       final created = await run('draw.polyline', {
         'points': [
@@ -313,20 +313,20 @@ void main() {
       });
       final id = (created.data!['ids']! as List).first as int;
 
-      final result = await run('select.byType', {'kind': 'lwpolyline'});
+      final result = await run('select.query', {'kind': 'lwpolyline'});
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(workspace.active!.selection.ids, [id]);
     });
 
-    test('select by type refuses an unknown kind', () async {
-      final result = await run('select.byType', {'kind': 'widget'});
+    test('query refuses an unknown kind', () async {
+      final result = await run('select.query', {'kind': 'widget'});
 
       expect(result.status, CommandStatus.failed);
       expect(result.message, contains('not an object type'));
     });
 
-    test('select by block keeps only inserts of that definition', () async {
+    test('query by block keeps only inserts of that definition', () async {
       final a = await drawLine(0, 0, 2, 0);
       final created = await run('edit.block', {
         'ids': [a],
@@ -346,17 +346,47 @@ void main() {
         'base': [0, 4],
       });
 
-      final result = await run('select.byBlock', {'name': 'stud'});
+      final result = await run('select.query', {'block': 'stud'});
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(workspace.active!.selection.ids.toSet(), {first, second});
     });
 
-    test('select by block refuses an unknown name', () async {
-      final result = await run('select.byBlock', {'name': 'MISSING'});
+    test('query refuses an unknown block name', () async {
+      final result = await run('select.query', {'block': 'MISSING'});
 
       expect(result.status, CommandStatus.failed);
       expect(result.message, contains('no insertable block'));
+    });
+
+    test('query ANDs its filters', () async {
+      await run('layer.new', {'name': 'WALLS'});
+      final wall = await drawLine(0, 0, 1, 0);
+      await run('draw.circle', {
+        'center': [0, 2],
+        'radius': 1,
+      });
+      await run('layer.setCurrent', {'name': '0'});
+      await drawLine(0, 4, 1, 4);
+
+      final result = await run('select.query', {
+        'layer': 'WALLS',
+        'kind': 'line',
+      });
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      expect(workspace.active!.selection.ids, [wall]);
+    });
+
+    test('query needs a filter and does not guess', () async {
+      await drawLine(0, 0, 1, 0);
+      await run('select.none');
+
+      final result = await run('select.query');
+
+      expect(result.status, CommandStatus.failed);
+      expect(result.message, contains('at least one filter'));
+      expect(workspace.active!.selection.ids, isEmpty);
     });
 
     test('deselect clears a leftover pick', () async {
@@ -370,64 +400,6 @@ void main() {
       expect(result.status, CommandStatus.ok);
       expect(workspace.active!.session.selection.ids, isEmpty);
     });
-
-    test('invert swaps the leftover pick for everything else', () async {
-      final first = await run('draw.line', {
-        'start': [0, 0],
-        'end': [1, 0],
-      });
-      final second = await run('draw.circle', {
-        'center': [0, 0],
-        'radius': 2,
-      });
-      final a = (first.data!['ids']! as List).first as int;
-      final b = (second.data!['ids']! as List).first as int;
-      workspace.active!.session.selection.replace([a]);
-
-      final result = await run('select.invert');
-      expect(result.status, CommandStatus.ok);
-      expect(workspace.active!.session.selection.ids.toSet(), {b});
-    });
-
-    test(
-      'similar grows the selection by kind and layer, not by a missing pick',
-      () async {
-        expect((await run('select.similar')).status, CommandStatus.failed);
-
-        await run('layer.new', {'name': 'WALLS'});
-        await run('layer.setCurrent', {'name': '0'});
-        final seed = await run('draw.line', {
-          'start': [0, 0],
-          'end': [1, 0],
-        });
-        await run('draw.line', {
-          'start': [2, 0],
-          'end': [3, 0],
-        });
-        await run('layer.setCurrent', {'name': 'WALLS'});
-        await run('draw.line', {
-          'start': [4, 0],
-          'end': [5, 0],
-        });
-        await run('draw.circle', {
-          'center': [0, 0],
-          'radius': 1,
-        });
-
-        final id = (seed.data!['ids']! as List).first as int;
-        workspace.active!.session.selection.replace([id]);
-        final result = await run('select.similar');
-        expect(result.status, CommandStatus.ok);
-        expect(workspace.active!.session.selection.ids, hasLength(2));
-        expect(
-          workspace.active!.session.selection.ids.every((each) {
-            final entity = document.entity(each);
-            return entity is LineEntity && entity.props.layer == '0';
-          }),
-          isTrue,
-        );
-      },
-    );
   });
 
   group('zoom', () {

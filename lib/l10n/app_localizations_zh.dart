@@ -457,19 +457,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dismiss => '关闭';
 
   @override
-  String get search_commands => '搜索命令、别名或类别';
-
-  @override
   String get clear_search => '清除搜索';
-
-  @override
-  String get start_typing_command => '输入以查找命令。';
-
-  @override
-  String get try_alias_or_category => '可试别名 L、C、M，或类别如“绘图”。';
-
-  @override
-  String get palette_hints => '↑↓  移动   Enter  运行   Esc  关闭';
 
   @override
   String get last_badge => '最近';
@@ -933,7 +921,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get block_no_references => '当前空间没有引用';
 
   @override
-  String get block_menu_rename => '重命名';
+  String get block_menu_properties => '块信息';
+
+  @override
+  String get block_info => '块信息';
 
   @override
   String get block_xref => '外部参照';
@@ -977,6 +968,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String editing_block(String name) {
     return '正在编辑块 $name';
   }
+
+  @override
+  String block_reference_title(String name) {
+    return '块参照 $name';
+  }
+
+  @override
+  String get edit_block_reference => '编辑块参照';
+
+  @override
+  String get block_no_editable_attributes => '无可编辑属性';
 
   @override
   String editing_xref_block(String name) {
@@ -1877,6 +1879,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_block_rename => '重命名块';
 
   @override
+  String get command_block_update => '块信息';
+
+  @override
   String get command_block_new => '新建块';
 
   @override
@@ -1978,28 +1983,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_select_set => '设置选择';
 
   @override
-  String get command_select_invert => '反向选择';
-
-  @override
-  String get command_select_similar => '选择类似';
-
-  @override
-  String get command_select_by_layer => '按图层选择';
-
-  @override
-  String get command_select_by_color => '按颜色选择';
-
-  @override
-  String get command_select_by_linetype => '按线型选择';
-
-  @override
-  String get command_select_by_lineweight => '按线宽选择';
-
-  @override
-  String get command_select_by_type => '按类型选择';
-
-  @override
-  String get command_select_by_block => '按块选择';
+  String get command_select_query => '快速选择';
 
   @override
   String get command_view_isolate_objects => '隔离对象';
@@ -2438,7 +2422,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get command_edit_insert_desc =>
-      '放置一个或多个命名块参照。缩放为均匀缩放；旋转以度为单位。传入点数组可在多处盖同一块。';
+      '在拾取点放置一个命名块参照。缩放为均匀缩放；旋转以度为单位。选择 Multiple 可继续放置，或传入点数组在多处盖同一块。';
 
   @override
   String get command_edit_minsert_desc =>
@@ -2449,7 +2433,12 @@ class AppLocalizationsZh extends AppLocalizations {
       '重命名块定义，并更新仍指向旧名的所有插入。布局块、匿名块和外部参照不能重命名。';
 
   @override
-  String get command_block_new_desc => '创建一个空白块定义并进入块编辑。';
+  String get command_block_update_desc =>
+      '修改块名称或描述。改名会更新所有引用并保留属性。外部参照和布局块只读。省略参数表示保持不变。';
+
+  @override
+  String get command_block_new_desc =>
+      '创建一个空白块定义。交互调用会进入块编辑器；headless 调用只创建定义。';
 
   @override
   String get command_block_edit_desc =>
@@ -2569,33 +2558,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_select_set_desc => '用给定的对象替换当前选择。';
 
   @override
-  String get command_select_invert_desc => '选择当前未选中的所有对象。';
-
-  @override
-  String get command_select_similar_desc => '把选择扩展到同一类型和图层的每个对象。';
-
-  @override
-  String get command_select_by_layer_desc => '选择指定图层上的每个对象。';
-
-  @override
-  String get command_select_by_color_desc =>
-      '选择存储颜色匹配 ACI、#rrggbb、ByLayer 或 ByBlock 的每个对象。图层继承的红与 ACI 1 不是一回事。';
-
-  @override
-  String get command_select_by_linetype_desc =>
-      '选择存储线型匹配给定名称、ByLayer 或 ByBlock 的每个对象。';
-
-  @override
-  String get command_select_by_lineweight_desc =>
-      '选择存储线宽匹配毫米值、百分之一毫米、ByLayer、ByBlock、Default 或 hairline 的每个对象。图层继承的 0.25 mm 与 25 不是一回事。';
-
-  @override
-  String get command_select_by_type_desc =>
-      '选择当前空间中某一种实体。LINE、CIRCLE、INSERT、DIMENSION 及其他 FanCAD 类型可用；LWPOLYLINE 和 BLOCK 分别当作多段线和插入。';
-
-  @override
-  String get command_select_by_block_desc =>
-      '选择当前空间中某个命名块的每一次插入。名称不区分大小写，与 INSERT 和 RENAME 的查找方式相同。';
+  String get command_select_query_desc =>
+      '按图层、类型、颜色、线型、线宽和块名组合筛选对象，条件之间为且关系。至少需要一个条件；全选请用“全部选择”。';
 
   @override
   String get command_view_isolate_objects_desc =>
@@ -2774,6 +2738,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get prompt_specify_insertion_point => '指定插入点:';
+
+  @override
+  String get prompt_specify_insertion_point_or => '指定插入点或';
 
   @override
   String get prompt_specify_next_insertion_esc => '指定下一插入点（按 Escape 结束）:';
@@ -3604,6 +3571,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get block_description => '描述';
 
   @override
+  String get block_description_optional => '可选，用于块面板筛选';
+
+  @override
   String get block_base_point => '基点';
 
   @override
@@ -3740,7 +3710,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get current_layer_cannot_freeze => '当前图层不能冻结。';
 
   @override
-  String get block_xref_cannot_rename => '外部参照不能重命名。';
+  String get block_xref_info_read_only => '外部参照信息只读。';
 
   @override
   String get path_unavailable_reason => '路径不可用。';

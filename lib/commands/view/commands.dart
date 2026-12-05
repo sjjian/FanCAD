@@ -12,15 +12,8 @@ import 'layer_update.dart';
 import 'preferences.dart';
 import 'regen.dart';
 import 'select_all.dart';
-import 'select_by_block.dart';
-import 'select_by_color.dart';
-import 'select_by_layer.dart';
-import 'select_by_linetype.dart';
-import 'select_by_lineweight.dart';
-import 'select_by_type.dart';
-import 'select_invert.dart';
+import 'select_query.dart';
 import 'select_set.dart';
-import 'select_similar.dart';
 import 'unisolate.dart';
 import 'units.dart';
 import 'zoom.dart';
@@ -48,14 +41,7 @@ class ViewCommands {
     SelectAllCommand().toDescriptor(),
     SelectNoneCommand().toDescriptor(),
     SelectSetCommand().toDescriptor(),
-    SelectInvertCommand().toDescriptor(),
-    SelectSimilarCommand().toDescriptor(),
-    SelectByLayerCommand().toDescriptor(),
-    SelectByColorCommand().toDescriptor(),
-    SelectByLinetypeCommand().toDescriptor(),
-    SelectByLineweightCommand().toDescriptor(),
-    SelectByTypeCommand().toDescriptor(),
-    SelectByBlockCommand().toDescriptor(),
+    SelectQueryCommand().toDescriptor(),
     ViewIsolateObjectsCommand().toDescriptor(),
     ViewHideObjectsCommand().toDescriptor(),
     ViewUnisolateObjectsCommand().toDescriptor(),

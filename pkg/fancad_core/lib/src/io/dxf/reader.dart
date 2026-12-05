@@ -238,6 +238,7 @@ class DxfReader {
     for (final entry in blockEntities.entries) {
       final values = blockDefs[entry.key] ?? const {};
       final path = values[1] ?? '';
+      final storedDescription = values[4]?.trim() ?? '';
       document.putBlock(
         BlockRecord(
           name: entry.key,
@@ -252,7 +253,9 @@ class DxfReader {
               entry.key == document.modelSpaceBlockName,
           isAnonymous: entry.key.startsWith('*'),
           xrefPath: path,
-          description: path.isEmpty ? '' : 'Xref $path',
+          description: storedDescription.isNotEmpty
+              ? storedDescription
+              : (path.isEmpty ? '' : 'Xref $path'),
         ),
       );
     }

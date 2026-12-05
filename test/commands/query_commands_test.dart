@@ -194,7 +194,7 @@ void main() {
       },
     );
 
-    test('query.selection is palette-visible and read_skill is not', () {
+    test('query.selection is searchable and read_skill is not', () {
       expect(
         workspace.commands.find('query.selection')?.title,
         'Query Selection',

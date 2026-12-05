@@ -1,5 +1,4 @@
 import 'package:fancad_command/fancad_command.dart';
-import 'package:fancad_core/fancad_core.dart';
 
 import '../command_base.dart';
 import 'helpers.dart';
@@ -82,30 +81,12 @@ class BlockRenameCommand extends FanCadCommand {
         message: 'Block "$newName" is already named that.',
       );
     }
-    final inserts = [
-      for (final entity in context.document.entities)
-        if (entity is InsertEntity &&
-            entity.blockName.toUpperCase() == block.name.toUpperCase())
-          entity,
-    ];
+    final inserts = insertsOfBlock(context.document, block.name);
     final committed = context.edit('Rename Block', (transaction) {
       if (!transaction.renameBlock(block.name, newName)) return;
       for (final entity in inserts) {
         if (entity.blockName == newName) continue;
-        transaction.modify(
-          InsertEntity(
-            id: entity.id,
-            props: entity.props,
-            blockName: newName,
-            position: entity.position,
-            scale: entity.scale,
-            rotation: entity.rotation,
-            columnCount: entity.columnCount,
-            rowCount: entity.rowCount,
-            columnSpacing: entity.columnSpacing,
-            rowSpacing: entity.rowSpacing,
-          ),
-        );
+        transaction.modify(insertWithBlockName(entity, newName));
       }
     });
     if (committed == null) {

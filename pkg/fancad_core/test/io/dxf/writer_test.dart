@@ -301,6 +301,18 @@ void main() {
     expect(insert.position, const Vec2(5, 6));
   });
 
+  test('a block description survives DXF', () {
+    final original = drawing(
+      blocks: const [BlockRecord(name: 'NOTE', description: '标题块')],
+    );
+
+    final dxf = const DxfWriter().writeString(original);
+    expect(dxf, contains('标题块'));
+
+    final restored = CadDocument.fromData(const DxfReader().readString(dxf));
+    expect(restored.blocks['NOTE']!.description, '标题块');
+  });
+
   test('dimension styles survive DXF', () {
     final original = drawing(
       dimStyles: const [

@@ -896,35 +896,11 @@ abstract class AppLocalizations {
   /// **'Dismiss'**
   String get dismiss;
 
-  /// search commands
-  ///
-  /// In en, this message translates to:
-  /// **'Search commands, aliases or categories'**
-  String get search_commands;
-
   /// clear search
   ///
   /// In en, this message translates to:
   /// **'Clear search'**
   String get clear_search;
-
-  /// start typing command
-  ///
-  /// In en, this message translates to:
-  /// **'Start typing to find a command.'**
-  String get start_typing_command;
-
-  /// try alias or category
-  ///
-  /// In en, this message translates to:
-  /// **'Try an alias such as L, C or M, or a category like Draw.'**
-  String get try_alias_or_category;
-
-  /// palette hints
-  ///
-  /// In en, this message translates to:
-  /// **'↑↓  move   Enter  run   Esc  close'**
-  String get palette_hints;
 
   /// last badge
   ///
@@ -1734,11 +1710,17 @@ abstract class AppLocalizations {
   /// **'No references in this space'**
   String get block_no_references;
 
-  /// block menu rename
+  /// block menu properties
   ///
   /// In en, this message translates to:
-  /// **'Rename'**
-  String get block_menu_rename;
+  /// **'Block info'**
+  String get block_menu_properties;
+
+  /// block info dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Block info'**
+  String get block_info;
 
   /// block xref
   ///
@@ -1805,6 +1787,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Editing block {name}'**
   String editing_block(String name);
+
+  /// title of the block reference editor window
+  ///
+  /// In en, this message translates to:
+  /// **'Block reference {name}'**
+  String block_reference_title(String name);
+
+  /// open the block reference window from a menu or properties
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Block Reference'**
+  String get edit_block_reference;
+
+  /// empty block reference editor message
+  ///
+  /// In en, this message translates to:
+  /// **'No editable attributes'**
+  String get block_no_editable_attributes;
 
   /// editing xref block
   ///
@@ -3552,6 +3552,12 @@ abstract class AppLocalizations {
   /// **'Rename Block'**
   String get command_block_rename;
 
+  /// command block update
+  ///
+  /// In en, this message translates to:
+  /// **'Block Info'**
+  String get command_block_update;
+
   /// command block new
   ///
   /// In en, this message translates to:
@@ -3750,53 +3756,11 @@ abstract class AppLocalizations {
   /// **'Set Selection'**
   String get command_select_set;
 
-  /// command select invert
+  /// command select query
   ///
   /// In en, this message translates to:
-  /// **'Invert Selection'**
-  String get command_select_invert;
-
-  /// command select similar
-  ///
-  /// In en, this message translates to:
-  /// **'Select Similar'**
-  String get command_select_similar;
-
-  /// command select by layer
-  ///
-  /// In en, this message translates to:
-  /// **'Select by Layer'**
-  String get command_select_by_layer;
-
-  /// command select by color
-  ///
-  /// In en, this message translates to:
-  /// **'Select by Colour'**
-  String get command_select_by_color;
-
-  /// command select by linetype
-  ///
-  /// In en, this message translates to:
-  /// **'Select by Linetype'**
-  String get command_select_by_linetype;
-
-  /// command select by lineweight
-  ///
-  /// In en, this message translates to:
-  /// **'Select by Lineweight'**
-  String get command_select_by_lineweight;
-
-  /// command select by type
-  ///
-  /// In en, this message translates to:
-  /// **'Select by Type'**
-  String get command_select_by_type;
-
-  /// command select by block
-  ///
-  /// In en, this message translates to:
-  /// **'Select by Block'**
-  String get command_select_by_block;
+  /// **'Quick Select'**
+  String get command_select_query;
 
   /// command view isolate objects
   ///
@@ -4587,7 +4551,7 @@ abstract class AppLocalizations {
   /// command edit insert desc
   ///
   /// In en, this message translates to:
-  /// **'Places one or more references to a named block. Scale is uniform; rotation is in degrees. Pass a points array to stamp the same block at several locations.'**
+  /// **'Places a reference to a named block at the picked point. Scale is uniform; rotation is in degrees. Choose Multiple to keep placing, or pass a points array to stamp the same block at several locations.'**
   String get command_edit_insert_desc;
 
   /// command edit minsert desc
@@ -4602,10 +4566,16 @@ abstract class AppLocalizations {
   /// **'Renames a block definition and every insert that still points at the old name. Layout blocks, anonymous blocks and xrefs cannot be renamed.'**
   String get command_block_rename_desc;
 
+  /// command block update desc
+  ///
+  /// In en, this message translates to:
+  /// **'Changes a block name or description. A new name updates every reference and keeps its attributes. Xrefs and layout blocks are read-only. Omit a parameter to leave it unchanged.'**
+  String get command_block_update_desc;
+
   /// command block new desc
   ///
   /// In en, this message translates to:
-  /// **'Creates an empty block definition and opens the block editor on it.'**
+  /// **'Creates an empty block definition. Interactive callers open it in the block editor; headless callers create the definition only.'**
   String get command_block_new_desc;
 
   /// command block edit desc
@@ -4812,53 +4782,11 @@ abstract class AppLocalizations {
   /// **'Replaces the selection with the given objects.'**
   String get command_select_set_desc;
 
-  /// command select invert desc
+  /// command select query desc
   ///
   /// In en, this message translates to:
-  /// **'Selects everything that is not currently selected.'**
-  String get command_select_invert_desc;
-
-  /// command select similar desc
-  ///
-  /// In en, this message translates to:
-  /// **'Extends the selection to every object of the same type and layer.'**
-  String get command_select_similar_desc;
-
-  /// command select by layer desc
-  ///
-  /// In en, this message translates to:
-  /// **'Selects every object on a named layer.'**
-  String get command_select_by_layer_desc;
-
-  /// command select by color desc
-  ///
-  /// In en, this message translates to:
-  /// **'Selects every object whose stored colour matches an ACI, #rrggbb, ByLayer or ByBlock. Layer-inherited red is not the same as ACI 1.'**
-  String get command_select_by_color_desc;
-
-  /// command select by linetype desc
-  ///
-  /// In en, this message translates to:
-  /// **'Selects every object whose stored linetype matches a name, ByLayer or ByBlock. Layer-inherited DASHED is not the same as DASHED.'**
-  String get command_select_by_linetype_desc;
-
-  /// command select by lineweight desc
-  ///
-  /// In en, this message translates to:
-  /// **'Selects every object whose stored lineweight matches a millimetre value, hundredths, ByLayer, ByBlock, Default or hairline. Layer-inherited 0.25 mm is not the same as 25.'**
-  String get command_select_by_lineweight_desc;
-
-  /// command select by type desc
-  ///
-  /// In en, this message translates to:
-  /// **'Selects every object of one entity kind in the current space. LINE, CIRCLE, INSERT, DIMENSION and the other FanCAD kinds work; LWPOLYLINE and BLOCK are accepted as polyline and insert.'**
-  String get command_select_by_type_desc;
-
-  /// command select by block desc
-  ///
-  /// In en, this message translates to:
-  /// **'Selects every insert of a named block in the current space. The name is case-insensitive, the same way INSERT and RENAME look it up.'**
-  String get command_select_by_block_desc;
+  /// **'Selects objects matching any combination of layer, kind, colour, linetype, lineweight and block name. Filters are ANDed. At least one filter is required; use Select All to select everything.'**
+  String get command_select_query_desc;
 
   /// command view isolate objects desc
   ///
@@ -5171,6 +5099,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Specify insertion point:'**
   String get prompt_specify_insertion_point;
+
+  /// prompt specify insertion point with keyword options
+  ///
+  /// In en, this message translates to:
+  /// **'Specify insertion point or'**
+  String get prompt_specify_insertion_point_or;
 
   /// prompt specify next insertion esc
   ///
@@ -6726,6 +6660,12 @@ abstract class AppLocalizations {
   /// **'Description'**
   String get block_description;
 
+  /// block description optional hint
+  ///
+  /// In en, this message translates to:
+  /// **'Optional, used by the blocks filter'**
+  String get block_description_optional;
+
   /// block editor base point field label
   ///
   /// In en, this message translates to:
@@ -6966,11 +6906,11 @@ abstract class AppLocalizations {
   /// **'The current layer cannot be frozen.'**
   String get current_layer_cannot_freeze;
 
-  /// xref rename reason
+  /// xref block info reason
   ///
   /// In en, this message translates to:
-  /// **'Xrefs cannot be renamed.'**
-  String get block_xref_cannot_rename;
+  /// **'Xref info is read-only.'**
+  String get block_xref_info_read_only;
 
   /// extension path unavailable reason
   ///

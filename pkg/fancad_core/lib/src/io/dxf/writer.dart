@@ -167,6 +167,7 @@ class DxfWriter {
       pair(20, block.basePoint.y);
       pair(30, 0);
       if (block.xrefPath.isNotEmpty) pair(1, block.xrefPath);
+      if (block.description.isNotEmpty) pair(4, block.description);
       // Model-space entities live in ENTITIES. Paper-space entities and
       // viewports stay in their layout block so a reader that walks both
       // sections does not double the model.

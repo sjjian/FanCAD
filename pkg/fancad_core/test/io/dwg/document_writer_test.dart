@@ -246,7 +246,12 @@ void main() {
     test('writes block definitions and inserts', () {
       final document = drawing(
         blocks: const [
-          BlockRecord(name: 'B', basePoint: Vec2(1, 2), entityIds: []),
+          BlockRecord(
+            name: 'B',
+            basePoint: Vec2(1, 2),
+            entityIds: [],
+            description: 'Bracket',
+          ),
         ],
         entities: const [
           InsertEntity(
@@ -296,6 +301,7 @@ void main() {
       final reopened = dwgToDocument(parsed);
       expect(reopened.blocks.keys, contains('B'));
       expect(reopened.blocks['B']!.basePoint, Vec2(1, 2));
+      expect(reopened.blocks['B']!.description, 'Bracket');
       expect(reopened.entitiesOf('B'), hasLength(3));
       final reopenedInsert = reopened.entities.whereType<InsertEntity>().single;
       expect(reopenedInsert.attributes['TAG'], 'Custom');

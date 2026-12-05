@@ -1403,7 +1403,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (find != null) {
       final tab = active;
       if (tab != null && !tab.isStartPage && !tab.isOpeningShell) {
-        commandLine.setPaletteOpen(false);
         tab.textSearch.request(query: find.isEmpty ? null : find);
       }
       return null;

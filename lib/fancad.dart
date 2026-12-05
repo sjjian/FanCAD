@@ -29,7 +29,6 @@ export 'screen/assistant/ai_panel.dart';
 export 'screen/assistant/assistant_markdown.dart';
 export 'screen/assistant/object_pin_chip.dart';
 export 'screen/command_line/command_line.dart';
-export 'screen/command_line/command_palette.dart';
 export 'screen/command_line/dynamic_input_hud.dart';
 export 'screen/extension/extension_editor.dart';
 export 'screen/extension/extensions_panel.dart';

@@ -68,6 +68,7 @@ DrawingData dwgToDocument(DwgDrawing decoded) {
       block.name: BlockRecord(
         name: block.name,
         basePoint: Vec2(block.baseX, block.baseY),
+        description: block.description,
         isLayoutBlock: block.name.toUpperCase().startsWith('*PAPER_SPACE'),
         isAnonymous:
             block.name.startsWith('*') &&
@@ -1204,6 +1205,7 @@ DwgDrawing _withUniqueBlockNames(DwgDrawing drawing) {
             name: name,
             baseX: block.baseX,
             baseY: block.baseY,
+            description: block.description,
           );
   }
   return DwgDrawing(

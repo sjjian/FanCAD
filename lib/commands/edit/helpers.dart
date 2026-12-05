@@ -391,10 +391,13 @@ CadEntity? canvasTextEditTarget({
   return entity;
 }
 
-/// A block reference whose attributes a double-click can edit.
+/// A block reference a double-click can open.
 ///
-/// Constant-only definitions, a locked layer, and a command already running
-/// leave the click for selection.
+/// [ObjectEditor.attributes] when the definition has attributes that may
+/// differ per reference; [ObjectEditor.block] otherwise, so a block without
+/// ATTDEF still answers with a short explanation instead of doing nothing.
+/// A locked layer and a command already running leave the click for
+/// selection.
 InsertEntity? canvasAttributeEditTarget({
   required CadDocument document,
   required int? entityId,
@@ -403,7 +406,8 @@ InsertEntity? canvasAttributeEditTarget({
   if (commandRunning || entityId == null) return null;
   final entity = document.entity(entityId);
   if (entity is! InsertEntity) return null;
-  if (objectEditorFor(entity, document: document) != ObjectEditor.attributes) {
+  final editor = objectEditorFor(entity, document: document);
+  if (editor != ObjectEditor.attributes && editor != ObjectEditor.block) {
     return null;
   }
   if (!document.isLayerEditable(entity.props.layer)) return null;
@@ -430,7 +434,10 @@ HatchEntity? canvasHatchEditTarget({
 
 /// The dedicated editor a single object uses, ignoring layer locks and any
 /// running command. Callers decide whether the editor may open right now.
-enum ObjectEditor { text, attdef, attributes, hatch }
+///
+/// [block] is the same window as [attributes], opened on a definition with no
+/// per-reference values; it explains why there is nothing to fill.
+enum ObjectEditor { text, attdef, attributes, block, hatch }
 
 ObjectEditor? objectEditorFor(
   CadEntity entity, {
@@ -440,9 +447,10 @@ ObjectEditor? objectEditorFor(
   if (isTextEditTarget(entity)) {
     return entity is AttdefEntity ? ObjectEditor.attdef : ObjectEditor.text;
   }
-  if (entity is InsertEntity &&
-      document.attdefsOf(entity.blockName).any((def) => !def.constant)) {
-    return ObjectEditor.attributes;
+  if (entity is InsertEntity) {
+    return document.attdefsOf(entity.blockName).any((def) => !def.constant)
+        ? ObjectEditor.attributes
+        : ObjectEditor.block;
   }
   return null;
 }
@@ -454,6 +462,32 @@ BlockRecord? insertableBlock(CadDocument document, String name) {
   }
   return null;
 }
+
+/// Every reference to [blockName], in every space and nested definition.
+List<InsertEntity> insertsOfBlock(CadDocument document, String blockName) {
+  final key = blockName.toUpperCase();
+  return [
+    for (final entity in document.entities)
+      if (entity is InsertEntity && entity.blockName.toUpperCase() == key)
+        entity,
+  ];
+}
+
+/// The same reference pointing at [newName], keeping attributes and arrays.
+InsertEntity insertWithBlockName(InsertEntity entity, String newName) =>
+    InsertEntity(
+      id: entity.id,
+      props: entity.props,
+      blockName: newName,
+      position: entity.position,
+      scale: entity.scale,
+      rotation: entity.rotation,
+      columnCount: entity.columnCount,
+      rowCount: entity.rowCount,
+      columnSpacing: entity.columnSpacing,
+      rowSpacing: entity.rowSpacing,
+      attributes: entity.attributes,
+    );
 
 // -------------------------------------------------------------------------
 // Shared implementations

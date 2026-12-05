@@ -21,9 +21,9 @@ class EditInsertCommand extends FanCadCommand {
   List<String> get aliases => const ['i', 'insert'];
   @override
   String get description =>
-      'Places one or more references to a named block. Scale is uniform; '
-      'rotation is in degrees. Pass a points array to stamp the same '
-      'block at several locations.';
+      'Places a reference to a named block at the picked point. Scale is '
+      'uniform; rotation is in degrees. Choose Multiple to keep placing, or '
+      'pass a points array to stamp the same block at several locations.';
   @override
   List<ParamSpec> get params => const [
     ParamSpec(
@@ -78,29 +78,20 @@ class EditInsertCommand extends FanCadCommand {
       ?context.args.point('at'),
       ...editPointList(context.args['points']),
     ];
-    if (points.isEmpty) {
-      context.input.setPreview(_insertMark);
-      final at = await context.input.pointOrNull(
-        context.commandPrompt(
-          'INSERT',
-          context.l10n.prompt_specify_insertion_point,
-        ),
+    if (points.isEmpty && context.input.isInteractive) {
+      context.input.setPreview(
+        _insertPreview(context, block.name, scale: scale, rotation: rotation),
       );
-      context.input.setPreview(null);
-      if (at == null) return const CommandResult.cancelled();
-      points = [at];
-      while (context.input.isInteractive) {
-        context.input.setPreview(_insertMark);
-        final next = await context.input.pointOrNull(
-          context.commandPrompt(
-            'INSERT',
-            context.l10n.prompt_specify_next_insertion_esc,
-          ),
-        );
-        if (next == null) break;
-        points.add(next);
+      try {
+        final picked = await _pickInsertionPoints(context);
+        if (picked == null) return const CommandResult.cancelled();
+        points = picked;
+      } finally {
+        context.input.setPreview(null);
       }
-      context.input.setPreview(null);
+    }
+    if (points.isEmpty) {
+      return const CommandResult.cancelled();
     }
     final layer = EntityProps(layer: context.document.currentLayer);
     final attributes = await attributeValues(context, block.name);
@@ -131,9 +122,72 @@ class EditInsertCommand extends FanCadCommand {
       transaction: committed,
     );
   }
+
+  /// One insertion point, or a run of them when the user asks for Multiple.
+  ///
+  /// A single click ends the command, the way INSERT works after its dialog.
+  /// The repeat loop only starts when the first prompt takes the Multiple
+  /// keyword, so a stray second click cannot place another reference.
+  Future<List<Vec2>?> _pickInsertionPoints(CommandContext context) async {
+    var multiple = false;
+    final points = <Vec2>[];
+    while (points.isEmpty) {
+      final pick = await context.input.pointOrKeyword(
+        context.commandPrompt(
+          'INSERT',
+          multiple
+              ? context.l10n.prompt_specify_insertion_point
+              : context.l10n.prompt_specify_insertion_point_or,
+        ),
+        keywords: multiple ? const [] : const ['Multiple'],
+      );
+      if (pick == null) return null;
+      if (pick.keyword == 'Multiple') {
+        multiple = true;
+        continue;
+      }
+      if (pick.point case final point?) points.add(point);
+    }
+    if (!multiple) return points;
+    while (true) {
+      final next = await context.input.pointOrNull(
+        context.commandPrompt(
+          'INSERT',
+          context.l10n.prompt_specify_next_insertion_esc,
+        ),
+      );
+      if (next == null) break;
+      points.add(next);
+    }
+    return points;
+  }
 }
 
-List<OverlayShape> _insertMark(Vec2 cursor) => [
-  OverlayLine(cursor - const Vec2(2, 0), cursor + const Vec2(2, 0)),
-  OverlayLine(cursor - const Vec2(0, 2), cursor + const Vec2(0, 2)),
-];
+/// A ghost of [block] at the origin under the cursor, flattened once.
+///
+/// The preview builder only translates these shapes on every move, the same
+/// way [installTransformPreview] and the paste ghost do. [InsertEntity.emit]
+/// resolves nested blocks and shows attribute defaults, so the outline looks
+/// like the reference that is about to land.
+PreviewBuilder _insertPreview(
+  CommandContext context,
+  String blockName, {
+  required double scale,
+  required double rotation,
+}) {
+  final ghost = editOutline(
+    context.document,
+    InsertEntity(
+      id: 0,
+      blockName: blockName,
+      position: Vec2.zero(),
+      scale: Vec2(scale, scale),
+      rotation: rotation,
+    ),
+    shxFonts: context.services.shxFontsFor(context.session),
+  );
+  return (cursor) => [
+    OverlayPoint(cursor),
+    for (final shape in ghost) shape.translated(cursor),
+  ];
+}
