@@ -493,6 +493,17 @@ class ToolController extends ChangeNotifier
     return consumed;
   }
 
+  /// Accepts a selection prompt with the picks already made.
+  ///
+  /// This is the mouse-only equivalent of Enter on the selection tool. It
+  /// returns false for tools that have no accept step.
+  bool acceptCurrentPrompt() {
+    final tool = _tool;
+    if (tool is! SelectionPromptTool) return false;
+    tool.accept(this);
+    return true;
+  }
+
   // -------------------------------------------------------------------------
   // Overlay
   // -------------------------------------------------------------------------
@@ -782,12 +793,15 @@ class SelectionPromptTool extends PromptTool<List<int>> {
     host.prompt(promptText);
   }
 
+  /// Completes with the current picks, as Enter does.
+  void accept(ToolHost host) => complete(host, List.of(_picked));
+
   @override
   bool onKey(ToolHost host, LogicalKeyboardKey key) {
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter ||
         key == LogicalKeyboardKey.space) {
-      complete(host, List.of(_picked));
+      accept(host);
       return true;
     }
     if (key == LogicalKeyboardKey.keyA &&

@@ -172,6 +172,15 @@ class CommandArgs {
   CommandArgs.empty() : _values = {};
 
   final Map<String, Object?> _values;
+  final Set<String> _consumed = {};
+
+  /// Whether a command already answered [name].
+  ///
+  /// The context and input share one [CommandArgs], so a value resolved through
+  /// either side is not offered again to the next prompt.
+  bool isConsumed(String name) => _consumed.contains(name);
+
+  void consume(String name) => _consumed.add(name);
 
   Map<String, Object?> get raw => Map.unmodifiable(_values);
   bool get isEmpty => _values.isEmpty;

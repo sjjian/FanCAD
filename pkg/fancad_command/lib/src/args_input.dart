@@ -31,7 +31,6 @@ class ArgsCommandInput implements CommandInput {
   final void Function(String message)? log;
 
   final List<String> transcript = [];
-  final Set<String> _consumed = {};
 
   bool _cancelled = false;
   Vec2? _lastPick;
@@ -51,7 +50,7 @@ class ArgsCommandInput implements CommandInput {
   /// The next unconsumed parameter of one of [types], or null.
   ParamSpec? _nextParam(Set<ParamType> types) {
     for (final param in _params) {
-      if (_consumed.contains(param.name)) continue;
+      if (args.isConsumed(param.name)) continue;
       if (!types.contains(param.type)) continue;
       return param;
     }
@@ -61,7 +60,7 @@ class ArgsCommandInput implements CommandInput {
   Object? _take(Set<ParamType> types) {
     final param = _nextParam(types);
     if (param == null) return null;
-    _consumed.add(param.name);
+    args.consume(param.name);
     final value = args[param.name];
     return value ?? param.defaultValue;
   }
@@ -97,7 +96,7 @@ class ArgsCommandInput implements CommandInput {
   }) async {
     final pointParam = _nextParam({ParamType.point});
     if (pointParam != null) {
-      _consumed.add(pointParam.name);
+      args.consume(pointParam.name);
       final value = args[pointParam.name] ?? pointParam.defaultValue;
       final parsed = CommandArgs.parsePoint(value);
       if (parsed != null) {
@@ -195,7 +194,7 @@ class ArgsCommandInput implements CommandInput {
   }) async {
     final param = _nextParam({ParamType.selection, ParamType.entity});
     if (param != null) {
-      _consumed.add(param.name);
+      args.consume(param.name);
       final ids = args.ids(param.name);
       if (ids != null && ids.isNotEmpty) return ids;
     }

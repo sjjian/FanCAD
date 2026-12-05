@@ -98,6 +98,10 @@ abstract class CommandPromptModel with _$CommandPromptModel {
     required String message,
     @Default([]) List<String> keywords,
     @Default(false) bool allowEmpty,
+
+    /// The prompt can be ended with no value, as when a continuous point
+    /// command is finished without supplying another point.
+    @Default(false) bool allowFinish,
     @Default(CommandPromptKind.point) CommandPromptKind kind,
   }) = _CommandPromptModel;
 }

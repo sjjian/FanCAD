@@ -465,7 +465,10 @@ class CommandContext {
     Vec2? basePoint,
   }) async {
     final provided = args.point(name);
-    if (provided != null) return provided;
+    if (provided != null) {
+      args.consume(name);
+      return provided;
+    }
     return input.point(prompt, basePoint: basePoint);
   }
 
@@ -475,7 +478,10 @@ class CommandContext {
     double? defaultValue,
   }) async {
     final provided = args.number(name);
-    if (provided != null) return provided;
+    if (provided != null) {
+      args.consume(name);
+      return provided;
+    }
     return input.number(prompt, defaultValue: defaultValue);
   }
 
@@ -485,7 +491,10 @@ class CommandContext {
     String? defaultValue,
   }) async {
     final provided = args.text(name);
-    if (provided != null && provided.isNotEmpty) return provided;
+    if (provided != null && provided.isNotEmpty) {
+      args.consume(name);
+      return provided;
+    }
     return input.text(prompt, defaultValue: defaultValue);
   }
 
@@ -498,7 +507,10 @@ class CommandContext {
     bool single = false,
   }) async {
     final provided = args.ids(name);
-    if (provided != null && provided.isNotEmpty) return provided;
+    if (provided != null && provided.isNotEmpty) {
+      args.consume(name);
+      return provided;
+    }
     if (input.isInteractive && selection.isNotEmpty) {
       return selection.ids.toList();
     }

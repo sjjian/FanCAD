@@ -55,6 +55,33 @@ void main() {
     expect(signal.handleEscape(), isFalse);
   });
 
+  test(
+    'resolved command arguments are not consumed again by a prompt',
+    () async {
+      final ws = workspace();
+      final tab = ws.newDocument(title: 'COPY');
+      final line = tab.document.addEntity(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(1, 0)),
+      );
+
+      final pending = ws.run(
+        'edit.copy',
+        args: {
+          'ids': [line.id],
+          'from': [0, 0],
+          'to': [10, 0],
+        },
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(ws.commandLine.pending, isNotNull);
+      expect(ws.acceptActivePrompt(), isTrue);
+
+      final result = await pending;
+      expect(result.isOk, isTrue, reason: result.message);
+      expect(tab.document.entities, hasLength(2));
+    },
+  );
+
   test('tabs activate, refuse a dirty close, and force-close the last one', () {
     final ws = workspace();
     final first = ws.newDocument(title: 'A');
@@ -244,25 +271,30 @@ void main() {
     expect(app.workspace.locale, FanCadLanguage.chinese);
   });
 
-  test(
-    'missing recent files are pruned and the leftover list can be cleared',
-    () {
-      final dir = tempDir(prefix: 'fancad-recent');
-      final kept = File('${dir.path}/keep.dxf')
-        ..writeAsStringSync('0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n');
-      final ws = workspace(
-        settings: SettingsStore.inMemory({
-          SettingsKeys.recentFiles: [kept.path, '${dir.path}/missing.dxf'],
-        }),
-      );
-      expect(ws.state.recentFiles, hasLength(2));
-      expect(ws.pruneMissingRecentFiles(), 1);
-      expect(ws.state.recentFiles, [kept.path]);
-      expect(ws.pruneMissingRecentFiles(), 0);
-      ws.clearRecentFiles();
-      expect(ws.state.recentFiles, isEmpty);
-    },
-  );
+  test('recent files cache in memory and write once on exit', () async {
+    final dir = tempDir(prefix: 'fancad-recent-cap');
+    final newest = File('${dir.path}/newest.dxf')
+      ..writeAsStringSync('0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n');
+    final old = [
+      for (var index = 0; index < 120; index++) '${dir.path}/old$index.dxf',
+    ];
+    final settings = SettingsStore.inMemory({SettingsKeys.recentFiles: old});
+    final ws = workspace(settings: settings);
+
+    await ws.openFile(newest.path);
+
+    expect(ws.state.recentFiles, hasLength(WorkspaceNotifier.maxRecentFiles));
+    expect(ws.state.recentFiles.first, endsWith('/newest.dxf'));
+    expect(ws.state.recentFiles, isNot(contains('${dir.path}/old119.dxf')));
+    // Opening a drawing is not worth a settings write.
+    expect(settings.getStringList(SettingsKeys.recentFiles), old);
+
+    await ws.flushSettings();
+    expect(
+      settings.getStringList(SettingsKeys.recentFiles),
+      ws.state.recentFiles,
+    );
+  });
 
   test('selecting an object reveals the properties panel', () async {
     final ws = workspace();

@@ -68,6 +68,9 @@ WorkspaceFileCommandsFactory? workspaceFileCommandsOverride(Ref ref) => null;
 @Riverpod(keepAlive: true)
 class WorkspaceNotifier extends _$WorkspaceNotifier
     implements CommandServices, RenderStatsSource {
+  /// How many paths Open Recent and the start-page history keep.
+  static const int maxRecentFiles = 100;
+
   @override
   WorkspaceModel build() {
     commands = ref.read(commandRegistryProvider);
@@ -205,6 +208,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       StreamController<String>.broadcast();
   final StreamController<ShxFontPromptModel> _shxFontPrompts =
       StreamController<ShxFontPromptModel>.broadcast();
+  final StreamController<int> _textEditRequests =
+      StreamController<int>.broadcast();
+  final StreamController<int> _attributeEditRequests =
+      StreamController<int>.broadcast();
 
   /// The interactive input of the in-flight [run], when there is one.
   InteractiveCommandInput? _activeInput;
@@ -223,6 +230,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   /// The active tab when it is a real drawing, not the start screen or a file
   /// that is still opening.
+  /// Recent drawing paths in most-recent-first order.
+  List<String> get recentFiles => List.unmodifiable(_draft.recentFiles);
+
   DocumentTab? get activeDrawing {
     final tab = active;
     if (tab == null || tab.isStartPage || tab.isOpeningShell) return null;
@@ -255,6 +265,24 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// Fires when an open drawing is missing SHX fonts that a discovered CAD
   /// folder can supply.
   Stream<ShxFontPromptModel> get shxFontPrompts => _shxFontPrompts.stream;
+
+  /// Fires when a property row asks for the canvas text editor.
+  Stream<int> get textEditRequests => _textEditRequests.stream;
+
+  /// Opens the canvas text editor for [entityId] on the active drawing.
+  void requestTextEdit(int entityId) {
+    if (_textEditRequests.isClosed) return;
+    _textEditRequests.add(entityId);
+  }
+
+  /// Fires when a property row asks to edit a block reference's attributes.
+  Stream<int> get attributeEditRequests => _attributeEditRequests.stream;
+
+  /// Opens the attribute editor for [entityId] on the active drawing.
+  void requestAttributeEdit(int entityId) {
+    if (_attributeEditRequests.isClosed) return;
+    _attributeEditRequests.add(entityId);
+  }
 
   /// Points collected by the in-flight interactive command.
   int get collectedPointCount =>
@@ -504,7 +532,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     _swapHost(index, tab, _openRecord(engine, diagnostics: result.diagnostics));
     tab.viewport.zoomToExtents(engine.session.document);
     _rememberRecent(stored);
-    _syncRecent();
     if (identical(tab, active)) unawaited(reloadShxFonts());
     commandLine.writeSuccess(
       'Opened ${result.entityCount} entities in '
@@ -595,7 +622,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       if (outcome.usedFallback && outcome.reason.isNotEmpty) {
         notify(outcome.reason);
       }
-      _syncRecent();
       if (previousPath != tab.filePath && identical(tab, active)) {
         unawaited(reloadShxFonts());
       }
@@ -816,29 +842,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     return closeTab(index, force: force);
   }
 
-  /// Drops the recent-files list. Missing paths otherwise stay in the File
-  /// menu and on the empty workspace until the user restarts.
+  /// Mirrors the cached list into the workspace state the UI watches.
   void _syncRecent() {
     _setStore(state.copyWith(recentFiles: List<String>.of(_draft.recentFiles)));
-  }
-
-  void clearRecentFiles() {
-    _saveDraft(_draft.copyWith(recentFiles: const []));
-    _syncRecent();
-  }
-
-  /// Drops recent paths whose files are gone, so the File menu and empty
-  /// workspace stop offering drawings that cannot be opened.
-  int pruneMissingRecentFiles() {
-    final recent = _draft.recentFiles;
-    final kept = [
-      for (final path in recent)
-        if (File(path).existsSync()) path,
-    ];
-    if (kept.length == recent.length) return 0;
-    _saveDraft(_draft.copyWith(recentFiles: kept));
-    _syncRecent();
-    return recent.length - kept.length;
   }
 
   void _dropRecent(String path) {
@@ -849,8 +855,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         if (_fileIdentity(item) != identity) item,
     ];
     if (kept.length == recent.length) return;
-    _saveDraft(_draft.copyWith(recentFiles: kept));
-    _syncRecent();
+    _cacheRecent(kept);
   }
 
   /// Closes a tab. Returns false when the caller should ask about unsaved
@@ -1017,23 +1022,25 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     _setStore(_store.copyWith(runningCommand: descriptor.id));
 
     InteractiveCommandInput? input;
+    CommandStatus? status;
     try {
       final result = await commands.run(
         descriptor.id,
         args: args,
         source: source,
         contextBuilder: (each) {
+          final commandArgs = CommandArgs(args);
           input = InteractiveCommandInput(
             tools: tab.tools,
             commandLine: commandLine,
-            args: CommandArgs(args),
+            args: commandArgs,
             params: each.params,
             locale: locale,
           );
           _activeInput = input;
           return CommandContext(
             session: tab.session,
-            args: CommandArgs(args),
+            args: commandArgs,
             input: input!,
             services: this,
             source: source,
@@ -1041,12 +1048,20 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
           );
         },
       );
+      status = result.status;
       _report(descriptor, result);
       _rememberResult(result);
       return result;
     } finally {
       if (identical(_activeInput, input)) _activeInput = null;
-      input?.cancel();
+      // A completed command keeps the selection it produced, such as the
+      // result of SELECT BYLAYER or a property change. Cancelling the input
+      // would call the select tool's cancel, which clears it.
+      if (status == CommandStatus.ok) {
+        input?.finish();
+      } else {
+        input?.cancel();
+      }
       _setStore(_store.copyWith(runningCommand: null));
     }
   }
@@ -1093,6 +1108,21 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       return;
     }
     tab?.tools.cancel();
+  }
+
+  /// Accepts the current prompt without touching the keyboard.
+  ///
+  /// A selection prompt completes with its picks, exactly as Enter does. A
+  /// prompt that explicitly allows an empty answer is submitted as such.
+  bool acceptActivePrompt() {
+    final tab = active;
+    if (tab != null && tab.tools.acceptCurrentPrompt()) return true;
+    if (commandLine.finishPending()) return true;
+    if (commandLine.pending?.allowEmpty == true) {
+      commandLine.submit('');
+      return true;
+    }
+    return false;
   }
 
   /// Runs a command non-interactively from a supplied argument map.
@@ -1214,11 +1244,12 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
           args: args,
           source: source,
           contextBuilder: (each) {
+            final commandArgs = CommandArgs(args);
             return CommandContext(
               session: _transient().session,
-              args: CommandArgs(args),
+              args: commandArgs,
               input: ArgsCommandInput(
-                args: CommandArgs(args),
+                args: commandArgs,
                 params: each.params,
                 log: log ?? commandLine.write,
               ),
@@ -1240,8 +1271,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         args: args,
         source: source,
         contextBuilder: (each) {
+          final commandArgs = CommandArgs(args);
           final argsInput = ArgsCommandInput(
-            args: CommandArgs(args),
+            args: commandArgs,
             params: each.params,
             log: log ?? commandLine.write,
           );
@@ -1254,7 +1286,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
                 handed = InteractiveCommandInput(
                   tools: host.tools,
                   commandLine: commandLine,
-                  args: CommandArgs(args),
+                  args: commandArgs,
                   params: each.params,
                   locale: locale,
                 );
@@ -1268,7 +1300,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
           }
           return CommandContext(
             session: target,
-            args: CommandArgs(args),
+            args: commandArgs,
             input: input,
             services: this,
             source: source,
@@ -1436,17 +1468,31 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     _saveDraft(_draft.copyWith(polarIncrement: radians));
   }
 
-  /// Adds [path] to the front of the saved recent list, ignoring a blank path.
+  /// Adds [path] to the front of the recent list, ignoring a blank path.
   void _rememberRecent(String path) {
     final trimmed = path.trim();
     if (trimmed.isEmpty) return;
     final existing = [..._draft.recentFiles]
       ..remove(trimmed)
       ..insert(0, trimmed);
-    while (existing.length > 12) {
+    while (existing.length > maxRecentFiles) {
       existing.removeLast();
     }
-    _saveDraft(_draft.copyWith(recentFiles: existing));
+    _cacheRecent(existing);
+  }
+
+  /// Recent paths stay in the in-memory draft: opening or saving a drawing is
+  /// not worth a settings write. [flushRecentFiles] persists them on exit.
+  void _cacheRecent(List<String> recent) {
+    _draft = _draft.copyWith(recentFiles: recent);
+    _syncRecent();
+  }
+
+  /// Persists the cached recent list, plus any other pending settings, once
+  /// when the window closes.
+  Future<void> flushSettings() async {
+    _drawing.save(_draft);
+    await ref.read(settingsProvider).flush();
   }
 
   void _saveDraft(DrawingModel next) {
@@ -1985,6 +2031,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (!_approvals.isClosed) _approvals.close();
     if (!_panelReveals.isClosed) _panelReveals.close();
     if (!_shxFontPrompts.isClosed) _shxFontPrompts.close();
+    if (!_textEditRequests.isClosed) _textEditRequests.close();
+    if (!_attributeEditRequests.isClosed) _attributeEditRequests.close();
   }
 
   static bool _sameDrawingFile(String? existing, String incoming) {
@@ -2359,7 +2407,6 @@ class InteractiveCommandInput implements CommandInput {
   final CommandArgs args;
 
   final List<ParamSpec> _params;
-  final Set<String> _consumed = {};
 
   bool _cancelled = false;
 
@@ -2397,10 +2444,20 @@ class InteractiveCommandInput implements CommandInput {
     tools.cancel();
   }
 
+  /// Releases a command that completed normally.
+  ///
+  /// Drops any leftover prompt and returns to the default tool without calling
+  /// the select tool's cancel, so a selection the command just made survives.
+  void finish() {
+    _cancelled = true;
+    commandLine.cancelPending();
+    tools.finishTool();
+  }
+
   /// The next declared parameter of one of [types] that has not been used yet.
   ParamSpec? _nextParam(Set<ParamType> types) {
     for (final param in _params) {
-      if (_consumed.contains(param.name)) continue;
+      if (args.isConsumed(param.name)) continue;
       if (!types.contains(param.type)) continue;
       return param;
     }
@@ -2411,7 +2468,7 @@ class InteractiveCommandInput implements CommandInput {
   Object? _preSupplied(Set<ParamType> types) {
     final param = _nextParam(types);
     if (param == null) return null;
-    _consumed.add(param.name);
+    args.consume(param.name);
     return args[param.name] ?? param.defaultValue;
   }
 
@@ -2421,13 +2478,24 @@ class InteractiveCommandInput implements CommandInput {
 
   @override
   Future<Vec2> point(String message, {Vec2? basePoint}) async {
-    final result = await pointOrNull(message, basePoint: basePoint);
+    final result = await _pointOrNull(
+      message,
+      basePoint: basePoint,
+      allowFinish: false,
+    );
     if (result == null) throw const CommandCancelled();
     return result;
   }
 
   @override
-  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint}) async {
+  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint}) =>
+      _pointOrNull(message, basePoint: basePoint, allowFinish: true);
+
+  Future<Vec2?> _pointOrNull(
+    String message, {
+    Vec2? basePoint,
+    required bool allowFinish,
+  }) async {
     final supplied = CommandArgs.parsePoint(_preSupplied({ParamType.point}));
     if (supplied != null) {
       lastPoint = supplied;
@@ -2444,6 +2512,7 @@ class InteractiveCommandInput implements CommandInput {
     final typed = commandLine.request(
       PendingEntry(
         message: message,
+        allowFinish: allowFinish,
         completer: Completer<Object?>(),
         accept: (raw) => CoordinateParser.parse(raw, base: anchor),
       ),
@@ -2487,6 +2556,7 @@ class InteractiveCommandInput implements CommandInput {
     final typed = commandLine.request(
       PendingEntry(
         message: label,
+        allowFinish: true,
         completer: Completer<Object?>(),
         keywords: keywords,
         accept: (raw) {
@@ -2748,7 +2818,7 @@ class InteractiveCommandInput implements CommandInput {
   }) async {
     final param = _nextParam({ParamType.selection, ParamType.entity});
     if (param != null) {
-      _consumed.add(param.name);
+      args.consume(param.name);
       final ids = args.ids(param.name);
       if (ids != null && ids.isNotEmpty) return ids;
     }
@@ -2768,6 +2838,7 @@ class InteractiveCommandInput implements CommandInput {
       PendingEntry(
         message: message,
         kind: CommandPromptKind.selection,
+        allowFinish: true,
         completer: Completer<Object?>(),
         keywords: const ['All', 'Last'],
         accept: (raw) {

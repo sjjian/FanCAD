@@ -925,6 +925,12 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       prompt: searching ? '' : promptState.$1?.message ?? promptState.$2,
       keywords: searching ? const [] : promptState.$1?.keywords ?? const [],
       awaiting: searching ? false : promptState.$1 != null,
+      canAccept:
+          !searching &&
+          promptState.$1 != null &&
+          (promptState.$1!.kind == CommandPromptKind.selection ||
+              promptState.$1!.allowFinish ||
+              promptState.$1!.allowEmpty),
       hint: promptState.$1 == null
           ? null
           : commandLineHint(context.l10n, promptState.$1!.kind),
@@ -938,6 +944,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     required String prompt,
     required List<String> keywords,
     required bool awaiting,
+    required bool canAccept,
     required String? hint,
     required bool running,
   }) {
@@ -1059,6 +1066,20 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
                           child: PromptKeywordChip(
                             label: keyword,
                             onPressed: () => _submit(keyword),
+                          ),
+                        ),
+                      if (canAccept)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            left: FanCadTokens.space1,
+                          ),
+                          child: PromptKeywordChip(
+                            key: const Key('command-prompt-accept'),
+                            label: context.l10n.accept,
+                            onPressed: () {
+                              widget.workspace.acceptActivePrompt();
+                              _input.clear();
+                            },
                           ),
                         ),
                       if (awaiting || running)

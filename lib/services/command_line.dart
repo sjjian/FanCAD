@@ -26,11 +26,13 @@ class PendingEntry {
     required this.accept,
     List<String> keywords = const [],
     bool allowEmpty = false,
+    bool allowFinish = false,
     CommandPromptKind kind = CommandPromptKind.point,
   }) : prompt = CommandPromptModel(
          message: message,
          keywords: keywords,
          allowEmpty: allowEmpty,
+         allowFinish: allowFinish,
          kind: kind,
        );
 
@@ -44,6 +46,9 @@ class PendingEntry {
 
   /// Whether pressing Enter with no text is meaningful, as it is for "finish".
   bool get allowEmpty => prompt.allowEmpty;
+
+  /// Whether the prompt accepts an explicit finish with no value.
+  bool get allowFinish => prompt.allowFinish;
 
   final Completer<Object?> completer;
 
@@ -62,6 +67,17 @@ class PendingEntry {
     if (completer.isCompleted) return;
     completer.completeError(CommandCancelled(reason));
   }
+
+  void finish() {
+    if (completer.isCompleted) return;
+    completer.complete(const _PromptFinished());
+  }
+}
+
+/// Sentinel handed to an optional prompt when the user asks to finish rather
+/// than to cancel. Input implementations convert it to their "no value" case.
+class _PromptFinished {
+  const _PromptFinished();
 }
 
 /// The state behind the command line and command history.
@@ -188,6 +204,16 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     entry.cancel(reason);
     write('*Cancel*', level: HistoryLevel.warning);
     _setStore(_store.copyWith(prompt: null));
+  }
+
+  /// Ends an optional prompt without cancelling the command.
+  bool finishPending() {
+    final entry = _pending;
+    if (entry == null || !entry.allowFinish) return false;
+    _pending = null;
+    entry.finish();
+    _setStore(_store.copyWith(prompt: null));
+    return true;
   }
 
   /// Satisfies the outstanding request from the pointer rather than the
