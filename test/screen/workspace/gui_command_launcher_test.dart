@@ -122,7 +122,7 @@ void main() {
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 
-  testWidgets('Page Setup edits the current paper size in a form', (
+  testWidgets('Edit Layout changes the current paper size in a form', (
     tester,
   ) async {
     final container = await pumpWorkbench(tester, document: true);
@@ -136,15 +136,18 @@ void main() {
     await _openPaletteCommand(
       tester,
       container,
-      'page setup',
-      'layout.pagesetup',
+      'edit layout',
+      'layout.update',
     );
 
-    expect(find.byKey(const Key('page-setup-width')), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('page-setup-width')), '420');
-    await tester.enterText(find.byKey(const Key('page-setup-height')), '297');
+    expect(find.byKey(const Key('layout-editor-width')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('layout-editor-width')), '420');
+    await tester.enterText(
+      find.byKey(const Key('layout-editor-height')),
+      '297',
+    );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('page-setup-apply')));
+    await tester.tap(find.byKey(const Key('layout-editor-save')));
     await tester.pumpAndSettle();
 
     final layout = workspace.active!.document.activeLayout;
@@ -160,14 +163,16 @@ void main() {
     final tab = container.read(workspaceNotifierProvider.notifier).active!;
 
     await _openPaletteCommand(tester, container, 'new layer', 'layer.new');
-    await tester.enterText(find.byKey(const Key('property-edit-field')), 'RED');
-    await tester.tap(find.byKey(const Key('property-edit-apply')));
+    await tester.enterText(find.byKey(const Key('layer-editor-name')), 'RED');
+    await tester.tap(find.byKey(const Key('layer-editor-colour')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('colour-picker-swatch-42')), findsOneWidget);
     await tester.tap(find.byKey(const Key('colour-picker-swatch-42')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('colour-picker-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('layer-editor-save')));
     await tester.pumpAndSettle();
 
     expect(tab.document.layer('RED')?.color, const CadColor.indexed(42));

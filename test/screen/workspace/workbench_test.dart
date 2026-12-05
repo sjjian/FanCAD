@@ -1948,9 +1948,7 @@ void main() {
     await tester.tap(find.byKey(const Key('activity-blocks')));
     await tester.pump();
 
-    tester
-        .widget<FanCadRow>(find.byKey(const Key('block-row-WIDGET')))
-        .onSecondaryTap!();
+    await tester.tap(find.byKey(const Key('block-more-WIDGET')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('block-menu-rename')));
     await tester.pumpAndSettle();
@@ -1969,7 +1967,7 @@ void main() {
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 
-  testWidgets('a layout rename asks for the new name in a dialog', (
+  testWidgets('a layout edit asks for the new name in the editor', (
     tester,
   ) async {
     final container = await pumpWorkbench(tester, document: true);
@@ -1982,19 +1980,17 @@ void main() {
     );
     await tester.pump();
 
-    tester
-        .widget<FanCadTab>(find.byKey(const Key('layout-tab-Layout1')))
-        .onSecondaryTap!();
+    await tester.tap(find.byKey(const Key('layout-more-Layout1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('layout-menu-rename')));
+    await tester.tap(find.byKey(const Key('layout-menu-edit')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Rename Layout'), findsOneWidget);
+    expect(find.byKey(const Key('layout-editor')), findsOneWidget);
     await tester.enterText(
-      find.byKey(const Key('property-edit-field')),
+      find.byKey(const Key('layout-editor-name')),
       'SHEET',
     );
-    await tester.tap(find.byKey(const Key('property-edit-apply')));
+    await tester.tap(find.byKey(const Key('layout-editor-save')));
     await tester.pumpAndSettle();
 
     final names = workspace.active!.document.layouts.map((item) => item.name);

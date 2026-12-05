@@ -88,6 +88,26 @@ void main() {
     expect(free.point, const Vec2(1.2, 0.4));
   });
 
+  test('the block origin snaps even with no object modes on', () {
+    final engine = SnapEngine(modes: {});
+    final hit = engine.resolve(
+      CadDocument(),
+      view,
+      const Vec2(0.3, -0.2),
+      origin: Vec2.zero(),
+    );
+    expect(hit.marker!.kind, SnapMarkerKind.origin);
+    expect(hit.point, Vec2.zero());
+
+    final miss = engine.resolve(
+      CadDocument(),
+      view,
+      const Vec2(50, 50),
+      origin: Vec2.zero(),
+    );
+    expect(miss.isSnapped, isFalse);
+  });
+
   test(
     'ortho tracking projects the cursor and intersection wins on a crossing',
     () {

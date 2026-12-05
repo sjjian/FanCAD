@@ -1,0 +1,185 @@
+import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
+
+import '../command_base.dart';
+
+const _layers = 'Layers';
+
+/// Updates one layer in a single transaction.
+///
+/// This replaces the one-property-at-a-time menu edits: the layer editor sends
+/// every changed field here, and a rename migrates entity props in the same
+/// undo step.
+class LayerUpdateCommand extends FanCadCommand {
+  const LayerUpdateCommand();
+
+  @override
+  String get id => 'layer.update';
+  @override
+  String get title => 'Edit Layer';
+  @override
+  String get category => _layers;
+  @override
+  String get description =>
+      'Changes a layer name, colour, linetype, lineweight, visibility, freeze, '
+      'lock, transparency or plot flag. Renaming moves every object on the '
+      'layer, including block definitions.';
+  @override
+  List<ParamSpec> get params => const [
+    ParamSpec(name: 'name', type: ParamType.layer),
+    ParamSpec(name: 'newName', type: ParamType.text, required: false),
+    ParamSpec(
+      name: 'color',
+      type: ParamType.text,
+      description: 'ACI index or #rrggbb',
+      required: false,
+    ),
+    ParamSpec(name: 'lineType', type: ParamType.text, required: false),
+    ParamSpec(name: 'lineWeight', type: ParamType.text, required: false),
+    ParamSpec(name: 'plottable', type: ParamType.boolean, required: false),
+    ParamSpec(name: 'transparency', type: ParamType.integer, required: false),
+    ParamSpec(name: 'visible', type: ParamType.boolean, required: false),
+    ParamSpec(name: 'frozen', type: ParamType.boolean, required: false),
+    ParamSpec(name: 'locked', type: ParamType.boolean, required: false),
+    ParamSpec(name: 'makeCurrent', type: ParamType.boolean, required: false),
+  ];
+
+  @override
+  Future<CommandResult> run(CommandContext context) async {
+    final source = context.document.layer(context.args.text('name') ?? '');
+    if (source == null) {
+      return CommandResult.failed(
+        'There is no layer named "${context.args.text('name') ?? ''}".',
+      );
+    }
+    final reserved = _isReservedName(source.name);
+    final requestedName = context.args.text('newName')?.trim() ?? '';
+    final newName = requestedName.isEmpty ? source.name : requestedName;
+    if (newName != source.name && _hasInvalidCharacters(newName)) {
+      return const CommandResult.failed(
+        'Layer names cannot contain < > / \\ " : ; ? * | =',
+      );
+    }
+    if (newName != source.name) {
+      if (reserved) {
+        return CommandResult.failed(
+          'Layer "${source.name}" cannot be renamed.',
+        );
+      }
+      if (newName.toLowerCase() == 'model') {
+        return const CommandResult.failed('Model is reserved.');
+      }
+      final clash = context.document.layers.keys.any(
+        (name) =>
+            name.toLowerCase() == newName.toLowerCase() &&
+            name.toLowerCase() != source.name.toLowerCase(),
+      );
+      if (clash) {
+        return CommandResult.failed('Layer "$newName" already exists.');
+      }
+    }
+
+    final color = context.args.text('color');
+    final lineType = context.args.text('lineType')?.trim();
+    if (lineType != null &&
+        lineType.isNotEmpty &&
+        !_lineTypeExists(context.document, lineType)) {
+      return CommandResult.failed('Unknown linetype "$lineType".');
+    }
+    final lineWeightRaw = context.args.text('lineWeight')?.trim();
+    final lineWeight = lineWeightRaw == null || lineWeightRaw.isEmpty
+        ? null
+        : LineWeight.tryParse(lineWeightRaw);
+    if (lineWeightRaw != null &&
+        lineWeightRaw.isNotEmpty &&
+        lineWeight == null) {
+      return CommandResult.failed('Unknown lineweight "$lineWeightRaw".');
+    }
+    final transparency = context.args.integer('transparency');
+    if (transparency != null && (transparency < 0 || transparency > 90)) {
+      return const CommandResult.failed(
+        'Transparency must be between 0 and 90.',
+      );
+    }
+    final visible = context.args.boolean('visible') ?? source.visible;
+    final frozen = context.args.boolean('frozen') ?? source.frozen;
+    final locked = context.args.boolean('locked') ?? source.locked;
+    final plottable = context.args.boolean('plottable') ?? source.plottable;
+    final makeCurrent = context.args.boolean('makeCurrent') ?? false;
+    final wasCurrent = context.document.currentLayer == source.name;
+    if (frozen && (wasCurrent || makeCurrent)) {
+      return const CommandResult.failed('A frozen layer cannot be current.');
+    }
+
+    final updated = source.copyWith(
+      name: newName,
+      color: color == null ? source.color : cadColorFromJson(color),
+      lineType: lineType == null || lineType.isEmpty
+          ? source.lineType
+          : lineType,
+      lineWeight: lineWeight ?? source.lineWeight,
+      visible: visible,
+      frozen: frozen,
+      locked: locked,
+      plottable: plottable,
+      transparency: transparency ?? source.transparency,
+    );
+    final shouldRename = newName != source.name;
+    final shouldPut = !_sameProperties(source, updated);
+    final shouldSwitch =
+        makeCurrent && context.document.currentLayer != newName;
+    if (!shouldRename && !shouldPut && !shouldSwitch) {
+      return CommandResult.ok(
+        message: 'Layer "${source.name}" is unchanged.',
+        data: {'name': source.name},
+      );
+    }
+
+    final committed = context.edit('Edit Layer', (transaction) {
+      if (shouldRename) {
+        transaction.renameLayer(source.name, newName);
+      }
+      if (shouldPut) {
+        transaction.putLayer(updated);
+      }
+      if (shouldSwitch) {
+        transaction.setCurrentLayer(newName);
+      }
+    });
+    if (committed == null && (shouldRename || shouldPut || shouldSwitch)) {
+      return const CommandResult.failed('The layer was not changed.');
+    }
+    return CommandResult(
+      status: CommandStatus.ok,
+      message: shouldRename
+          ? 'Layer "${source.name}" is now "$newName".'
+          : 'Layer "$newName" updated.',
+      data: {'name': newName, 'from': source.name},
+      transaction: committed,
+    );
+  }
+
+  static bool _isReservedName(String name) =>
+      name == '0' || name.toLowerCase() == 'defpoints';
+
+  static bool _hasInvalidCharacters(String name) =>
+      RegExp(r'[<>/\\":;?*|=]').hasMatch(name);
+
+  static bool _lineTypeExists(CadDocument document, String name) {
+    final needle = name.toLowerCase();
+    if (document.lineTypes.keys.any((it) => it.toLowerCase() == needle)) {
+      return true;
+    }
+    return LineTypeDef.builtins.any((it) => it.name.toLowerCase() == needle);
+  }
+
+  static bool _sameProperties(LayerDef a, LayerDef b) =>
+      a.color == b.color &&
+      a.lineType == b.lineType &&
+      a.lineWeight == b.lineWeight &&
+      a.visible == b.visible &&
+      a.frozen == b.frozen &&
+      a.locked == b.locked &&
+      a.plottable == b.plottable &&
+      a.transparency == b.transparency;
+}

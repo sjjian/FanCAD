@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../commands/extension/header.dart';
@@ -11,6 +12,7 @@ import '../../services/extension.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import '../workspace/reveal_path.dart';
 import 'extension_editor.dart';
 
 /// Saved extensions. One row is one `.js` file. Tapping the row opens it. The
@@ -94,22 +96,32 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
         PanelHeader(
           title: context.l10n.extensions,
           actions: [
-            if (available)
-              FanCadIconButton(
-                icon: Icons.folder_open_outlined,
-                tooltip: context.l10n.open_extensions_folder,
-                onPressed: () => _openExtensionsFolder(
-                  widget.workspace,
-                  directory,
-                  context.l10n,
-                ),
-              ),
-            if (available)
-              FanCadIconButton(
-                icon: Icons.add,
-                tooltip: context.l10n.new_extension,
-                onPressed: () => unawaited(_create()),
-              ),
+            FanCadIconButton(
+              icon: Icons.folder_open_outlined,
+              size: PanelHeader.actionSize,
+              iconSize: PanelHeader.compactActionIconSize,
+              tooltip: available
+                  ? context.l10n.open_extensions_folder
+                  : context.l10n.extensions_unavailable,
+              enabled: available,
+              onPressed: available
+                  ? () => _openExtensionsFolder(
+                      widget.workspace,
+                      directory,
+                      context.l10n,
+                    )
+                  : null,
+            ),
+            FanCadIconButton(
+              icon: Icons.add,
+              size: PanelHeader.actionSize,
+              iconSize: PanelHeader.actionIconSize,
+              tooltip: available
+                  ? context.l10n.new_extension
+                  : context.l10n.extensions_unavailable,
+              enabled: available,
+              onPressed: available ? () => unawaited(_create()) : null,
+            ),
           ],
         ),
         if (_error != null)
@@ -128,10 +140,14 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
           ),
         Expanded(
           child: !available
-              ? FanCadEmpty(message: context.l10n.extensions_unavailable)
+              ? FanCadEmpty(
+                  message: context.l10n.extensions_unavailable,
+                  icon: Icons.folder_off_outlined,
+                )
               : _entries.isEmpty
               ? FanCadEmpty(
                   message: context.l10n.no_extensions,
+                  icon: Icons.extension_outlined,
                   actionLabel: context.l10n.new_extension,
                   onAction: () => unawaited(_create()),
                 )
@@ -144,10 +160,18 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
                       description: script.description,
                       error: script.error,
                       enabled: script.enabled,
+                      path: resolveInside(directory, '${script.name}.js')?.path,
                       onOpen: () => unawaited(_edit(script.name)),
+                      onRun: script.enabled
+                          ? () => unawaited(
+                              widget.workspace.run('extension.${script.name}'),
+                            )
+                          : null,
                       onEnable: (enabled) => ref
                           .read(extensionNotifierProvider.notifier)
                           .setEnabled(script.name, enabled),
+                      onReveal: () => _reveal(directory, script.name),
+                      onCopyPath: () => _copyPath(directory, script.name),
                       onDelete: () => unawaited(_delete(script.name)),
                     );
                   },
@@ -194,18 +218,35 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
   Future<void> _edit(String name) async {
     await showExtensionEditor(context, name: name, workspace: widget.workspace);
   }
+
+  void _reveal(String directory, String name) {
+    final file = resolveInside(directory, '$name.js');
+    if (file == null) return;
+    unawaited(revealPathOnDisk(file.path));
+  }
+
+  void _copyPath(String directory, String name) {
+    final file = resolveInside(directory, '$name.js');
+    if (file == null) return;
+    Clipboard.setData(ClipboardData(text: file.path));
+    widget.workspace.notify(context.l10n.copied_text(file.path));
+  }
 }
 
-enum _ExtensionMenuAction { enable, disable, delete }
+enum _ExtensionMenuAction { run, enable, disable, reveal, copyPath, delete }
 
-class _ExtensionRow extends StatefulWidget {
+class _ExtensionRow extends StatelessWidget {
   const _ExtensionRow({
     required this.name,
     required this.description,
     required this.error,
     required this.enabled,
+    required this.path,
     required this.onOpen,
+    required this.onRun,
     required this.onEnable,
+    required this.onReveal,
+    required this.onCopyPath,
     required this.onDelete,
   });
 
@@ -213,37 +254,37 @@ class _ExtensionRow extends StatefulWidget {
   final String? description;
   final String? error;
   final bool enabled;
+  final String? path;
   final VoidCallback onOpen;
+  final VoidCallback? onRun;
   final ValueChanged<bool> onEnable;
+  final VoidCallback onReveal;
+  final VoidCallback onCopyPath;
   final VoidCallback onDelete;
-
-  @override
-  State<_ExtensionRow> createState() => _ExtensionRowState();
-}
-
-class _ExtensionRowState extends State<_ExtensionRow> {
-  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final l10n = context.l10n;
-    final titleColor = widget.enabled ? tokens.text : tokens.textMuted;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
+    final titleColor = enabled ? tokens.text : tokens.textMuted;
+    return FanCadFocusable(
+      onActivate: onOpen,
+      mouseCursor: SystemMouseCursors.click,
+      debugLabel: 'extension-row',
+      builder: (context, hovered, focused) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onOpen,
+        onTap: onOpen,
         child: Container(
           decoration: BoxDecoration(
-            color: _hovered ? tokens.hover : Colors.transparent,
-            border: Border(bottom: BorderSide(color: tokens.border)),
+            color: hovered ? tokens.hover : Colors.transparent,
+            border: focused
+                ? Border.all(color: tokens.focusRing, width: 2)
+                : Border(bottom: BorderSide(color: tokens.border)),
           ),
           padding: const EdgeInsets.fromLTRB(
             FanCadTokens.space3,
             FanCadTokens.space2,
-            FanCadTokens.space1,
+            FanCadTokens.space2,
             FanCadTokens.space2,
           ),
           child: Row(
@@ -254,7 +295,7 @@ class _ExtensionRowState extends State<_ExtensionRow> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.name,
+                      name,
                       style: tokens.bodyStyle.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -263,23 +304,23 @@ class _ExtensionRowState extends State<_ExtensionRow> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (!widget.enabled) ...[
+                    if (!enabled) ...[
                       const SizedBox(height: FanCadTokens.space1),
                       Text(l10n.extension_disabled, style: tokens.labelStyle),
                     ],
-                    if (widget.description != null) ...[
+                    if (description != null) ...[
                       const SizedBox(height: FanCadTokens.space1),
                       Text(
-                        widget.description!,
+                        description!,
                         style: tokens.labelStyle.copyWith(color: titleColor),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    if (widget.error != null) ...[
+                    if (error != null) ...[
                       const SizedBox(height: FanCadTokens.space1),
                       Text(
-                        widget.error!,
+                        error!,
                         style: tokens.labelStyle.copyWith(color: tokens.danger),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
@@ -288,80 +329,75 @@ class _ExtensionRowState extends State<_ExtensionRow> {
                   ],
                 ),
               ),
-              FanCadMenuButton<_ExtensionMenuAction>(
-                key: Key('extension-configure-${widget.name}'),
-                tooltip: l10n.configure_extension,
-                placement: FanCadMenuPlacement.auto,
-                onSelected: (action) {
-                  switch (action) {
-                    case _ExtensionMenuAction.enable:
-                      widget.onEnable(true);
-                    case _ExtensionMenuAction.disable:
-                      widget.onEnable(false);
-                    case _ExtensionMenuAction.delete:
-                      widget.onDelete();
-                  }
-                },
-                itemBuilder: (context) => [
-                  if (!widget.enabled)
-                    fanCadMenuItem(
-                      context,
+              PanelMoreButton<_ExtensionMenuAction>(
+                key: Key('extension-more-$name'),
+                tooltip: l10n.more_actions,
+                actions: [
+                  PanelMenuAction(
+                    value: _ExtensionMenuAction.run,
+                    label: l10n.run_extension,
+                    icon: Icons.play_arrow_outlined,
+                    enabled: onRun != null,
+                    disabledReason: onRun == null
+                        ? l10n.extension_disabled
+                        : null,
+                  ),
+                  if (enabled)
+                    PanelMenuAction(
+                      value: _ExtensionMenuAction.disable,
+                      label: l10n.disable_extension,
+                      icon: Icons.pause_outlined,
+                    )
+                  else
+                    PanelMenuAction(
                       value: _ExtensionMenuAction.enable,
                       label: l10n.enable_extension,
                       icon: Icons.play_arrow_outlined,
                     ),
-                  if (widget.enabled)
-                    fanCadMenuItem(
-                      context,
-                      value: _ExtensionMenuAction.disable,
-                      label: l10n.disable_extension,
-                      icon: Icons.pause_outlined,
-                    ),
-                  fanCadMenuItem(
-                    context,
+                  PanelMenuAction(
+                    value: _ExtensionMenuAction.reveal,
+                    label: l10n.reveal_in_folder,
+                    icon: Icons.folder_open_outlined,
+                    enabled: path != null,
+                    disabledReason: path == null
+                        ? l10n.path_unavailable_reason
+                        : null,
+                  ),
+                  PanelMenuAction(
+                    value: _ExtensionMenuAction.copyPath,
+                    label: l10n.copy_path,
+                    icon: Icons.copy_outlined,
+                    enabled: path != null,
+                    disabledReason: path == null
+                        ? l10n.path_unavailable_reason
+                        : null,
+                  ),
+                  PanelMenuAction(
                     value: _ExtensionMenuAction.delete,
                     label: l10n.delete_extension,
                     icon: Icons.delete_outline,
+                    danger: true,
                   ),
                 ],
-                child: const _ExtensionGear(),
+                onSelected: (action) {
+                  switch (action) {
+                    case _ExtensionMenuAction.run:
+                      onRun?.call();
+                    case _ExtensionMenuAction.enable:
+                      onEnable(true);
+                    case _ExtensionMenuAction.disable:
+                      onEnable(false);
+                    case _ExtensionMenuAction.reveal:
+                      onReveal();
+                    case _ExtensionMenuAction.copyPath:
+                      onCopyPath();
+                    case _ExtensionMenuAction.delete:
+                      onDelete();
+                  }
+                },
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ExtensionGear extends StatefulWidget {
-  const _ExtensionGear();
-
-  @override
-  State<_ExtensionGear> createState() => _ExtensionGearState();
-}
-
-class _ExtensionGearState extends State<_ExtensionGear> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Container(
-        width: 28,
-        height: 28,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _hovered ? tokens.pressed : Colors.transparent,
-          borderRadius: BorderRadius.circular(FanCadTokens.radius),
-        ),
-        child: Icon(
-          Icons.settings_outlined,
-          size: FanCadTokens.iconMedium,
-          color: _hovered ? tokens.text : tokens.textMuted,
         ),
       ),
     );

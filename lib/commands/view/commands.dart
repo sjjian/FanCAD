@@ -4,11 +4,11 @@ import 'isolate.dart';
 import 'layer_delete.dart';
 import 'layer_isolate.dart';
 import 'layer_new.dart';
-import 'layer_purge.dart';
 import 'layer_set_current.dart';
 import 'layer_show_all.dart';
 import 'layer_toggle_lock.dart';
 import 'layer_toggle_visible.dart';
+import 'layer_update.dart';
 import 'preferences.dart';
 import 'regen.dart';
 import 'select_all.dart';
@@ -60,12 +60,12 @@ class ViewCommands {
     ViewHideObjectsCommand().toDescriptor(),
     ViewUnisolateObjectsCommand().toDescriptor(),
     LayerNewCommand().toDescriptor(),
+    LayerUpdateCommand().toDescriptor(),
     LayerSetCurrentCommand().toDescriptor(),
     LayerToggleVisibleCommand().toDescriptor(),
     LayerIsolateCommand().toDescriptor(),
     LayerShowAllCommand().toDescriptor(),
     LayerToggleLockCommand().toDescriptor(),
     LayerDeleteCommand().toDescriptor(),
-    LayerPurgeCommand().toDescriptor(),
   ];
 }

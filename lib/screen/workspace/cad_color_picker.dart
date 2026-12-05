@@ -17,10 +17,9 @@ Future<CadColor?> showCadColorDialog(
   CadColor? initial,
 }) {
   final tokens = context.tokens;
-  return showDialog<CadColor>(
+  return showFanCadFormWindow<CadColor>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.4),
-    builder: (context) => _CadColorDialog(initial: initial, tokens: tokens),
+    builder: (_) => _CadColorDialog(initial: initial, tokens: tokens),
   );
 }
 
@@ -220,21 +219,23 @@ class _CadColorDialogState extends State<_CadColorDialog> {
     final content = _content(tokens, l10n);
     final actions = _actions(tokens, l10n);
     if (!widget.inline) {
-      return AlertDialog(
-        backgroundColor: tokens.surfaceOverlay,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(FanCadTokens.radiusLarge),
-          side: BorderSide(color: tokens.borderStrong),
+      return FanCadFormWindow(
+        name: 'colour-picker',
+        title: l10n.colour_picker_title,
+        initialSize: const Size(620, 600),
+        minSize: const Size(480, 420),
+        maxSize: const Size(720, 760),
+        footer: FanCadFormFooter(
+          cancelKey: const Key('colour-picker-cancel'),
+          actionKey: const Key('colour-picker-apply'),
+          actionLabel: l10n.apply,
+          onCancel: () => Navigator.of(context).pop(),
+          onAction: _hexInvalid ? null : _apply,
         ),
-        title: Text(
-          l10n.colour_picker_title,
-          style: tokens.bodyStyle.copyWith(fontSize: 15),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(FanCadTokens.space4),
+          child: content,
         ),
-        content: SizedBox(
-          width: 560,
-          child: SingleChildScrollView(child: content),
-        ),
-        actions: actions,
       );
     }
     return SizedBox(

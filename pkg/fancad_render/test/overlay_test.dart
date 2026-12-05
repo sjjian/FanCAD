@@ -53,6 +53,11 @@ void main() {
         ),
         empty: false,
       ),
+      (
+        name: 'a UCS origin lands in the overlay',
+        model: const OverlayModel(ucsOrigin: Vec2(2, 3)),
+        empty: false,
+      ),
     ],
     (row) {
       expect(row.model.isEmpty, row.empty);
@@ -269,6 +274,7 @@ void main() {
       hotGripIndex: 0,
       cursor: const Vec2(5, 0),
       snap: const SnapMarker(kind: SnapMarkerKind.endpoint, point: Vec2.zero()),
+      ucsOrigin: Vec2.zero(),
       shapes: const [
         OverlayLine(Vec2.zero(), Vec2(4, 0)),
         OverlayPolyline([Vec2(0, 2), Vec2(4, 2), Vec2(4, 4)], closed: true),

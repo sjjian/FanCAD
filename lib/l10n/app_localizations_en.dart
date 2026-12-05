@@ -453,9 +453,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get commands_matching => ' matching';
-
-  @override
   String alias_named(String alias) {
     return 'Alias $alias';
   }
@@ -876,9 +873,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get circle_alias => 'Circle  C';
 
   @override
-  String get restore_viewport => 'Restore viewport';
-
-  @override
   String get rename => 'Rename';
 
   @override
@@ -910,8 +904,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewport_maximised => 'Viewport maximised — click to restore';
 
   @override
-  String get layout_right_click =>
-      'Right-click for rename, duplicate or delete';
+  String get layout_more_hint => 'More actions at the row end';
 
   @override
   String get delete_layout => 'Delete layout';
@@ -928,9 +921,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String click_to_copy_label(String label) {
     return 'Click to copy $label';
   }
-
-  @override
-  String get blocks_empty_workspace => 'Open a drawing to see its blocks.';
 
   @override
   String get no_blocks => 'This drawing has no blocks.';
@@ -962,12 +952,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get block_xref => 'External reference';
-
-  @override
-  String get block_purge_unused => 'Purge unused blocks';
-
-  @override
-  String get block_purge_none => 'No unused blocks';
 
   @override
   String get blocks_count_one => '1 block';
@@ -1015,15 +999,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get layers_empty_workspace => 'Open a drawing to see its layers.';
-
-  @override
-  String get layouts_empty_workspace => 'Open a drawing to see its layouts.';
-
-  @override
-  String get new_layer_current => 'New layer (made current)';
-
-  @override
   String get all_layers_on => 'All layers are on';
 
   @override
@@ -1066,28 +1041,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get layer_0_cannot_delete => 'Layer 0 cannot be deleted';
-
-  @override
   String get delete_layer => 'Delete layer';
 
   @override
-  String get current_layer_row_hint =>
-      'Current layer — double-click to isolate, right-click for more';
+  String get current_layer_row_hint => 'Current layer';
 
   @override
   String get make_current_row_hint =>
-      'Click to make current — double-click to isolate';
-
-  @override
-  String get properties_empty_workspace =>
-      'Open a drawing to inspect its objects.';
-
-  @override
-  String get clear_selection => 'Clear selection';
-
-  @override
-  String get list_selection => 'List the selection in the command history';
+      'Click to make current; more actions at the row end';
 
   @override
   String get geometry => 'Geometry';
@@ -1202,6 +1163,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get position => 'Position';
+
+  @override
+  String get insertion_point => 'Insertion point';
 
   @override
   String get height => 'Height';
@@ -1395,9 +1359,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paper_height => 'Paper height';
-
-  @override
-  String get plot_rotation => 'Plot rotation';
 
   @override
   String get fit_to_sheet => 'Fit to sheet';
@@ -1939,10 +1900,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_edit_minsert => 'MInsert';
 
   @override
-  String get command_block_purge => 'Purge Unused Blocks';
+  String get command_block_rename => 'Rename Block';
 
   @override
-  String get command_block_rename => 'Rename Block';
+  String get command_block_new => 'New Block';
 
   @override
   String get command_block_edit => 'Edit Block';
@@ -2097,9 +2058,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_layer_delete => 'Delete Layer';
 
   @override
-  String get command_layer_purge => 'Purge Unused Layers';
-
-  @override
   String get command_query_fonts => 'Fonts';
 
   @override
@@ -2139,9 +2097,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_layout_list => 'List Layouts';
 
   @override
-  String get command_layout_set => 'Set Layout';
-
-  @override
   String get command_layout_new => 'New Layout';
 
   @override
@@ -2151,13 +2106,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_layout_copy => 'Copy Layout';
 
   @override
-  String get command_layout_rename => 'Rename Layout';
-
-  @override
   String get command_layout_order => 'Layout Order';
-
-  @override
-  String get command_layout_pagesetup => 'Page Setup';
 
   @override
   String get command_layout_mview => 'Make Viewport';
@@ -2556,12 +2505,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Places a rectangular array of a named block as one insert. The copies stay one object, so moving the insert moves the whole grid.';
 
   @override
-  String get command_block_purge_desc =>
-      'Deletes named block definitions that no insert references. Nested unused definitions are removed in the same pass, so a block that only existed inside another unused block is cleared too. Xrefs and layout blocks are left alone.';
-
-  @override
   String get command_block_rename_desc =>
       'Renames a block definition and every insert that still points at the old name. Layout blocks, anonymous blocks and xrefs cannot be renamed.';
+
+  @override
+  String get command_block_new_desc =>
+      'Creates an empty block definition and opens the block editor on it.';
 
   @override
   String get command_block_edit_desc =>
@@ -2741,7 +2690,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows every object that Isolate or Hide had turned off in the current space.';
 
   @override
-  String get command_layer_new_desc => 'Creates a layer and makes it current.';
+  String get command_layer_new_desc =>
+      'Creates a layer with the given properties and, by default, makes it current.';
 
   @override
   String get command_layer_set_current_desc =>
@@ -2764,10 +2714,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get command_layer_delete_desc =>
       'Deletes a layer and everything on it. The layer named 0 cannot be deleted.';
-
-  @override
-  String get command_layer_purge_desc =>
-      'Deletes layers that no object uses. Layer 0 is kept, and if the current layer is empty it is switched back to 0 before the purge.';
 
   @override
   String get command_query_fonts_desc =>
@@ -2822,12 +2768,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lists model and paper-space layouts and their viewports.';
 
   @override
-  String get command_layout_set_desc =>
-      'Switches the active layout (Model or a paper tab).';
-
-  @override
   String get command_layout_new_desc =>
-      'Adds a paper-space layout tab and opens it. The sheet defaults to A4 landscape; pass width and height in millimetres to override.';
+      'Adds a paper-space layout tab and opens it. The sheet defaults to A4 landscape; pass width and height in millimetres to override, or makeActive=false to keep the current layout open.';
 
   @override
   String get command_layout_delete_desc =>
@@ -2838,16 +2780,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Duplicates a paper layout: sheet size, viewports, and the entities on that sheet. Model cannot be copied.';
 
   @override
-  String get command_layout_rename_desc =>
-      'Renames a paper layout tab. The sheet, viewports and paper entities stay put. Model cannot be renamed.';
-
-  @override
   String get command_layout_order_desc =>
       'Moves a paper tab in the layout strip. Model stays first. index is the destination among paper tabs (0 = first paper). Or pass before / after another tab name.';
-
-  @override
-  String get command_layout_pagesetup_desc =>
-      'Changes the paper size of a layout, in millimetres, the plot rotation (0, 90, 180 or 270), scale or fit-to-sheet, an offset, and an optional plot window. Omit the name to edit the current paper tab. Model has no sheet.';
 
   @override
   String get command_layout_mview_desc =>
@@ -3047,9 +2981,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prompt_enter_layer_name => 'Enter layer name:';
 
   @override
-  String get prompt_enter_a_layer_name => 'Enter a layer name:';
-
-  @override
   String get prompt_enter_block_name => 'Enter block name:';
 
   @override
@@ -3075,9 +3006,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prompt_pdf_path => 'PDF path:';
 
   @override
-  String get prompt_layout_name => 'Layout name:';
-
-  @override
   String get prompt_layout_to_copy => 'Layout to copy:';
 
   @override
@@ -3085,9 +3013,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prompt_layout_to_move => 'Layout to move:';
-
-  @override
-  String get prompt_layout_to_rename => 'Layout to rename:';
 
   @override
   String get prompt_drawing_to_attach => 'Drawing to attach:';
@@ -3480,16 +3405,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Scale objects based on alignment points?';
 
   @override
-  String get prompt_sheet_width => 'Sheet width (mm):';
-
-  @override
-  String get prompt_sheet_height => 'Sheet height (mm):';
-
-  @override
   String get prompt_viewport_scale => 'Viewport scale (model / paper):';
-
-  @override
-  String get prompt_new_layout_name => 'New layout name:';
 
   @override
   String get prompt_open_recent => 'Open recent:';
@@ -3523,9 +3439,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get edit_extension => 'Edit';
-
-  @override
-  String get configure_extension => 'Configure';
 
   @override
   String get enable_extension => 'Enable';
@@ -3786,4 +3699,206 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get about_not_checked => 'Not checked yet';
+
+  @override
+  String get no_drawing_open => 'No drawing open';
+
+  @override
+  String get no_history => 'No history yet';
+
+  @override
+  String get select_objects_first => 'Select objects first';
+
+  @override
+  String get select_single_editable_object => 'Select a single editable object';
+
+  @override
+  String get more_actions => 'More actions';
+
+  @override
+  String get edit_action => 'Edit…';
+
+  @override
+  String get select_references_one => 'Select reference';
+
+  @override
+  String select_references_many(int count) {
+    return 'Select $count references';
+  }
+
+  @override
+  String get reveal_in_folder => 'Reveal in folder';
+
+  @override
+  String get new_viewport => 'New viewport';
+
+  @override
+  String get bind_xref => 'Bind';
+
+  @override
+  String get detach_xref => 'Detach';
+
+  @override
+  String get new_layer => 'New layer';
+
+  @override
+  String get new_block => 'New block';
+
+  @override
+  String get block_name => 'Block name';
+
+  @override
+  String get block_description => 'Description';
+
+  @override
+  String get block_base_point => 'Base point';
+
+  @override
+  String get block_base_selection_center => 'Selection center';
+
+  @override
+  String get block_base_pick => 'Pick on canvas';
+
+  @override
+  String get block_name_reserved =>
+      'Block names that start with * are reserved.';
+
+  @override
+  String block_already_exists(String name) {
+    return 'A block named “$name” already exists.';
+  }
+
+  @override
+  String get block_create_note =>
+      'The selected objects become this block and are replaced by one reference.';
+
+  @override
+  String get edit_layer => 'Edit layer';
+
+  @override
+  String get layer_name => 'Name';
+
+  @override
+  String get layer_visible => 'Visible';
+
+  @override
+  String get layer_frozen => 'Frozen';
+
+  @override
+  String get transparency_range => 'Transparency must be between 0 and 90.';
+
+  @override
+  String get layer_transparency => 'Transparency';
+
+  @override
+  String get layer_plottable => 'Plot';
+
+  @override
+  String get layer_cannot_delete => 'This layer cannot be deleted';
+
+  @override
+  String get layer_reserved_name => 'Layer 0 and Defpoints cannot be renamed.';
+
+  @override
+  String get layer_name_invalid =>
+      'Layer names cannot contain < > / \\ \" : ; ? * | =';
+
+  @override
+  String layer_already_exists(String name) {
+    return 'Layer “$name” already exists.';
+  }
+
+  @override
+  String get frozen_layer_not_current => 'A frozen layer cannot be current.';
+
+  @override
+  String get clear_history_confirm_body =>
+      'This removes every command history line. It cannot be undone.';
+
+  @override
+  String get edit_layout => 'Edit layout';
+
+  @override
+  String get orientation => 'Orientation';
+
+  @override
+  String get portrait => 'Portrait';
+
+  @override
+  String get landscape => 'Landscape';
+
+  @override
+  String get set_active_layout => 'Set as active layout';
+
+  @override
+  String get already_active_layout => 'This layout is already active';
+
+  @override
+  String layout_already_exists(String name) {
+    return 'Layout “$name” already exists.';
+  }
+
+  @override
+  String get model_is_reserved => 'Model is reserved.';
+
+  @override
+  String get command_layer_update => 'Edit Layer';
+
+  @override
+  String get command_layer_update_desc =>
+      'Changes a layer name, colour, linetype, lineweight, visibility, freeze, lock, transparency or plot flag. Renaming moves every object on the layer, including block definitions.';
+
+  @override
+  String get command_layout_update => 'Edit Layout';
+
+  @override
+  String get command_layout_update_desc =>
+      'Renames a paper layout, changes its sheet size or plot placement, or switches the active layout. Model can be activated but not resized.';
+
+  @override
+  String get layers_count_one => '1 layer';
+
+  @override
+  String layers_count_many(int count) {
+    return '$count layers';
+  }
+
+  @override
+  String layers_shown_of(int shown, int total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String get layers_hidden_one => '1 hidden';
+
+  @override
+  String layers_hidden_many(int count) {
+    return '$count hidden';
+  }
+
+  @override
+  String get layers_locked_one => '1 locked';
+
+  @override
+  String layers_locked_many(int count) {
+    return '$count locked';
+  }
+
+  @override
+  String get layout_name => 'Layout name';
+
+  @override
+  String get current_layer_cannot_freeze =>
+      'The current layer cannot be frozen.';
+
+  @override
+  String get block_xref_cannot_rename => 'Xrefs cannot be renamed.';
+
+  @override
+  String get path_unavailable_reason => 'Path is unavailable.';
+
+  @override
+  String commands_shown_of(int shown, int total) {
+    return '$shown of $total';
+  }
 }

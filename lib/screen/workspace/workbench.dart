@@ -180,6 +180,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
     if (ref.read(commandLineNotifierProvider).paletteOpen) return false;
+    if (_focusInPanelFilter()) return true;
     final workspace = ref.read(workspaceNotifierProvider.notifier);
     final tab = workspace.active;
     if (tab != null &&
@@ -223,8 +224,23 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     return nodeContext.findAncestorStateOfType<EditableTextState>() != null;
   }
 
+  bool _focusInPanelFilter() {
+    final nodeContext = FocusManager.instance.primaryFocus?.context;
+    if (nodeContext == null) return false;
+    var found = false;
+    nodeContext.visitAncestorElements((element) {
+      if (element.widget is PanelFilterField) {
+        found = true;
+        return false;
+      }
+      return true;
+    });
+    return found;
+  }
+
   Future<void> _onNativeEscape(MethodCall call) async {
     if (call.method != 'escape') return;
+    if (_focusInPanelFilter()) return;
     final workspace = ref.read(workspaceNotifierProvider.notifier);
     final tab = workspace.active;
     if (tab != null &&
@@ -472,6 +488,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
           if (event.logicalKey != LogicalKeyboardKey.escape) {
             return KeyEventResult.ignored;
           }
+          if (_focusInPanelFilter()) return KeyEventResult.handled;
           ref.read(assistantNotifierProvider.notifier).stopBboxPick();
           final tab = workspace.active;
           if (tab != null &&
@@ -746,16 +763,28 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     return body;
   }
 
-  Widget _sidebarBody(String viewId, Workspace workspace) => switch (viewId) {
-    'layers' => LayersPanel(workspace: workspace),
-    'blocks' => BlocksPanel(workspace: workspace),
-    'properties' => PropertiesPanel(workspace: workspace),
-    'layouts' => LayoutsPanel(workspace: workspace),
-    'history' => CommandLogPanel(workspace: workspace),
-    'commands' => _CommandListPanel(workspace: workspace),
-    'extensions' => ExtensionsPanel(workspace: workspace),
-    _ => LayersPanel(workspace: workspace),
-  };
+  Widget _sidebarBody(String viewId, Workspace workspace) {
+    final body = switch (viewId) {
+      'layers' => LayersPanel(workspace: workspace),
+      'blocks' => BlocksPanel(workspace: workspace),
+      'properties' => PropertiesPanel(workspace: workspace),
+      'layouts' => LayoutsPanel(workspace: workspace),
+      'history' => CommandLogPanel(workspace: workspace),
+      'commands' => _CommandListPanel(workspace: workspace),
+      'extensions' => ExtensionsPanel(workspace: workspace),
+      _ => LayersPanel(workspace: workspace),
+    };
+    // Layer and block filters belong to one drawing. Recreating the panel
+    // State when the active drawing changes lets it load that drawing's text
+    // instead of carrying the previous one over.
+    if (viewId == 'layers' || viewId == 'blocks') {
+      return KeyedSubtree(
+        key: ValueKey('$viewId-${workspace.active?.session.id}'),
+        child: body,
+      );
+    }
+    return body;
+  }
 
   Map<ShortcutActivator, VoidCallback> _shortcuts(Workspace workspace) {
     return {
@@ -816,61 +845,33 @@ class _CommandListPanel extends ConsumerStatefulWidget {
   ConsumerState<_CommandListPanel> createState() => _CommandListPanelState();
 }
 
-class _CommandListPanelState extends ConsumerState<_CommandListPanel> {
-  final TextEditingController _filter = TextEditingController();
+class _CommandListPanelState extends ConsumerState<_CommandListPanel>
+    with PanelFilterState<_CommandListPanel> {
+  @override
+  String loadFilter() => widget.workspace.commandLine.commandFilter;
 
   @override
-  void dispose() {
-    _filter.dispose();
-    super.dispose();
-  }
+  void storeFilter(String text) =>
+      widget.workspace.commandLine.commandFilter = text;
 
   @override
   Widget build(BuildContext context) {
     final running = ref.watch(
       workspaceNotifierProvider.select((s) => s.runningCommand),
     );
-    final tokens = context.tokens;
     final l10n = context.l10n;
 
     return Column(
       children: [
         PanelHeader(title: l10n.commands),
-        Container(
-          height: FanCadTokens.filterBarHeight,
-          padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space3),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: tokens.border)),
-          ),
-          child: FanCadTextField(
-            controller: _filter,
-            hintText: l10n.filter_commands,
-            style: tokens.bodyStyle,
-            prefix: Padding(
-              padding: const EdgeInsets.only(right: FanCadTokens.space2),
-              child: Icon(
-                Icons.search,
-                size: FanCadTokens.iconSmall,
-                color: tokens.textFaint,
-              ),
-            ),
-            suffix: ListenableBuilder(
-              listenable: _filter,
-              builder: (context, _) => _filter.text.isEmpty
-                  ? const SizedBox.shrink()
-                  : FanCadIconButton(
-                      icon: Icons.close,
-                      size: 18,
-                      iconSize: FanCadTokens.iconSmall,
-                      tooltip: l10n.clear_filter,
-                      onPressed: _filter.clear,
-                    ),
-            ),
-          ),
+        PanelFilterField(
+          key: const Key('commands-filter'),
+          controller: filterController,
+          hintText: l10n.filter_commands,
         ),
         Expanded(
           child: _CommandMatchList(
-            filter: _filter,
+            filter: filterController,
             workspace: widget.workspace,
             running: running,
           ),
@@ -898,7 +899,7 @@ class _CommandMatchList extends StatefulWidget {
 }
 
 class _CommandMatchListState extends State<_CommandMatchList> {
-  String _query = '';
+  late String _query = widget.filter.text;
   bool _scheduled = false;
   StreamSubscription<CommandRegistry>? _registry;
 
@@ -949,12 +950,27 @@ class _CommandMatchListState extends State<_CommandMatchList> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final l10n = context.l10n;
-    final commands = searchCommandsLocalized(
-      widget.workspace.commands,
-      _query,
-      l10n,
-      limit: 500,
-    );
+    final all = widget.workspace.commands.all.toList()
+      ..sort((a, b) {
+        final category = a.category.compareTo(b.category);
+        if (category != 0) return category;
+        return l10n
+            .commandTitle(a.id, a.title)
+            .toLowerCase()
+            .compareTo(l10n.commandTitle(b.id, b.title).toLowerCase());
+      });
+    final commands = _query.trim().isEmpty
+        ? all
+        : [
+            for (final descriptor in all)
+              if (panelFilterMatches(_query, [
+                descriptor.id,
+                l10n.commandTitle(descriptor.id, descriptor.title),
+                l10n.commandDescription(descriptor.id, descriptor.description),
+                descriptor.aliases.join(' '),
+              ]))
+                descriptor,
+          ];
     final lastId = widget.workspace.commands.lastCommandId;
     final last = _query.trim().isEmpty && lastId != null
         ? widget.workspace.commands.find(lastId)
@@ -1012,8 +1028,9 @@ class _CommandMatchListState extends State<_CommandMatchList> {
             border: Border(top: BorderSide(color: tokens.border)),
           ),
           child: Text(
-            '${l10n.commandCount(commands.length)}'
-            '${_query.trim().isEmpty ? '' : l10n.commands_matching}',
+            _query.trim().isEmpty
+                ? l10n.commandCount(all.length)
+                : l10n.commands_shown_of(commands.length, all.length),
             style: tokens.labelStyle,
           ),
         ),

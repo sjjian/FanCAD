@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
+import 'icon_button.dart';
 import 'row.dart';
 import 'tokens.dart';
 
@@ -12,6 +13,25 @@ class PanelHeader extends StatelessWidget {
   final String title;
   final List<Widget> actions;
 
+  /// The shared hit area and glyph size for a panel-header icon action.
+  static const double actionSize = 24;
+  static const double actionIconSize = FanCadTokens.iconMedium;
+
+  /// A slightly smaller glyph for actions whose shape fills the icon box,
+  /// such as the eye, pencil, copy, clear and folder.
+  static const double compactActionIconSize = 14;
+
+  /// The gap between the panel edge and a trailing action.
+  ///
+  /// Header actions, row "more" buttons, filter clears and property-row
+  /// accessories all use this inset and [actionSize], so their glyphs share
+  /// one right-hand column.
+  static const double actionInset = FanCadTokens.space2;
+
+  /// The drawn surface of a row action. The 24px hit area still aligns with
+  /// header actions, but the visible box keeps clear of the 26px row edge.
+  static const double rowActionSize = 20;
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
@@ -19,7 +39,7 @@ class PanelHeader extends StatelessWidget {
       height: FanCadTokens.tabBarHeight,
       padding: const EdgeInsets.only(
         left: FanCadTokens.space3,
-        right: FanCadTokens.space1,
+        right: actionInset,
       ),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: tokens.borderMuted)),
@@ -90,7 +110,6 @@ class PropertyRow extends StatelessWidget {
     this.locked = false,
     this.copyText,
     this.onCopied,
-    this.trailing,
   });
 
   final String label;
@@ -103,21 +122,12 @@ class PropertyRow extends StatelessWidget {
   /// loses its edit affordance and shows a lock instead.
   final bool locked;
 
-  /// Copied on right-click, or on a left-click when the row is not editable.
+  /// Copied on a left-click when the row is not editable.
   final String? copyText;
   final ValueChanged<String>? onCopied;
 
-  /// Sits after the value, outside the row tap, so its own press is not a copy.
-  ///
-  /// Laid out in the same column as the edit chevron: an 18px slot, then
-  /// [FanCadTokens.space1] before the panel edge.
-  final Widget? trailing;
-
   /// Width of the label column, before the row's left padding.
   static const double labelWidth = 104;
-
-  /// Width of the column shared by the chevron and [trailing].
-  static const double accessorySlot = 18;
 
   void _copy(BuildContext context) {
     final text = copyText;
@@ -129,22 +139,25 @@ class PropertyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final tooltip = locked
+    final tooltip = locked && onTap != null
         ? context.l10n.layer_locked_hint
         : onTap != null
         ? context.l10n.click_to_change(label)
         : copyText != null
         ? context.l10n.click_to_copy_label(label)
         : null;
+    final copy = copyText == null ? null : () => _copy(context);
+    final accessory = isEditable && !locked
+        ? Icons.chevron_right
+        : locked
+        ? Icons.lock_outline
+        : null;
     final Widget row = FanCadRow(
-      onTap: locked
-          ? null
-          : (onTap ?? (copyText == null ? null : () => _copy(context))),
-      onSecondaryTap: copyText == null ? null : () => _copy(context),
+      onTap: locked && onTap != null ? null : (onTap ?? copy),
       height: FanCadTokens.rowHeight,
-      padding: EdgeInsets.only(
+      padding: const EdgeInsets.only(
         left: FanCadTokens.space3,
-        right: trailing == null ? FanCadTokens.space1 : 0,
+        right: PanelHeader.actionInset,
       ),
       child: Row(
         children: [
@@ -166,52 +179,23 @@ class PropertyRow extends StatelessWidget {
               child: value,
             ),
           ),
-          if (isEditable && !locked)
-            SizedBox(
-              width: accessorySlot,
-              child: Center(
-                child: Icon(
-                  Icons.chevron_right,
-                  size: FanCadTokens.iconSmall,
-                  color: tokens.textFaint,
-                ),
-              ),
-            )
-          else if (locked)
-            SizedBox(
-              width: accessorySlot,
-              child: Center(
-                child: Icon(
-                  Icons.lock_outline,
-                  size: FanCadTokens.iconSmall,
-                  color: tokens.textFaint,
-                ),
-              ),
+          if (accessory != null)
+            FanCadIconButton(
+              icon: accessory,
+              onPressed: null,
+              enabled: false,
+              size: PanelHeader.actionSize,
+              visualSize: PanelHeader.rowActionSize,
+              iconSize: FanCadTokens.iconSmall,
             ),
         ],
       ),
     );
-    final labeled = tooltip == null
-        ? row
-        : Tooltip(
-            message: tooltip,
-            waitDuration: const Duration(milliseconds: 600),
-            child: row,
-          );
-    final extra = trailing;
-    if (extra == null) return labeled;
-    return Row(
-      children: [
-        Expanded(child: labeled),
-        Padding(
-          padding: const EdgeInsets.only(right: FanCadTokens.space1),
-          child: SizedBox(
-            width: accessorySlot,
-            height: FanCadTokens.rowHeight,
-            child: Center(child: extra),
-          ),
-        ),
-      ],
+    if (tooltip == null) return row;
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 600),
+      child: row,
     );
   }
 }

@@ -127,6 +127,7 @@ void main() {
           SnapMarkerKind.node: 'Node',
           SnapMarkerKind.extension: 'Extension',
           SnapMarkerKind.grid: 'Grid',
+          SnapMarkerKind.origin: 'Origin',
         },
       );
     },

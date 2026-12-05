@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fancad_widget/fancad_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -134,7 +135,7 @@ class EmptyWorkspace extends ConsumerWidget {
   }
 }
 
-class _StartAction extends StatefulWidget {
+class _StartAction extends StatelessWidget {
   const _StartAction({
     super.key,
     this.icon,
@@ -151,61 +152,43 @@ class _StartAction extends StatefulWidget {
   final bool emphasized;
 
   @override
-  State<_StartAction> createState() => _StartActionState();
-}
-
-class _StartActionState extends State<_StartAction> {
-  var _hovered = false;
-  var _focused = false;
-
-  @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final fill = widget.emphasized
-        ? tokens.accent
-        : _hovered
-        ? tokens.hover
-        : Colors.transparent;
-    final iconColor = widget.emphasized ? tokens.accentText : tokens.textMuted;
-    final borderColor = widget.emphasized ? tokens.accent : tokens.border;
+    final borderColor = emphasized ? tokens.accent : tokens.border;
     return Tooltip(
-      message: widget.tooltip,
+      message: tooltip,
       waitDuration: const Duration(milliseconds: 500),
-      child: FocusableActionDetector(
+      child: FanCadFocusable(
+        onActivate: onPressed,
         mouseCursor: SystemMouseCursors.click,
-        onShowHoverHighlight: (show) => setState(() => _hovered = show),
-        onShowFocusHighlight: (show) => setState(() => _focused = show),
-        actions: <Type, Action<Intent>>{
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.onPressed();
-              return null;
-            },
-          ),
-        },
-        child: GestureDetector(
-          onTap: widget.onPressed,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(FanCadTokens.radiusSmall),
-              border: Border.all(
-                color: _focused ? tokens.focusRing : borderColor,
-                width: _focused ? 2 : 1,
-              ),
-            ),
-            alignment: Alignment.center,
-            child:
-                widget.iconBuilder?.call(iconColor) ??
-                Icon(
-                  widget.icon,
-                  size: FanCadTokens.iconLarge,
-                  color: iconColor,
+        debugLabel: 'start-action',
+        builder: (context, hovered, focused) {
+          final fill = emphasized
+              ? tokens.accent
+              : hovered
+              ? tokens.hover
+              : Colors.transparent;
+          final iconColor = emphasized ? tokens.accentText : tokens.textMuted;
+          return GestureDetector(
+            onTap: onPressed,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(FanCadTokens.radiusSmall),
+                border: Border.all(
+                  color: focused ? tokens.focusRing : borderColor,
+                  width: focused ? 2 : 1,
                 ),
-          ),
-        ),
+              ),
+              alignment: Alignment.center,
+              child:
+                  iconBuilder?.call(iconColor) ??
+                  Icon(icon, size: FanCadTokens.iconLarge, color: iconColor),
+            ),
+          );
+        },
       ),
     );
   }

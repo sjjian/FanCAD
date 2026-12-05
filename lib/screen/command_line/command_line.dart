@@ -1272,7 +1272,7 @@ class _CommandSuggestRow extends StatelessWidget {
 
 /// One command-history row. A click puts the text back in the input so a
 /// previous verb or coordinate does not have to be retyped from memory.
-class _HistoryLine extends StatefulWidget {
+class _HistoryLine extends StatelessWidget {
   const _HistoryLine({
     required this.line,
     required this.tokens,
@@ -1284,30 +1284,27 @@ class _HistoryLine extends StatefulWidget {
   final VoidCallback onReuse;
 
   @override
-  State<_HistoryLine> createState() => _HistoryLineState();
-}
-
-class _HistoryLineState extends State<_HistoryLine> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final tokens = widget.tokens;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: widget.onReuse,
-        child: ColoredBox(
-          color: _hovered ? tokens.hover : Colors.transparent,
+    return FanCadFocusable(
+      onActivate: onReuse,
+      mouseCursor: SystemMouseCursors.click,
+      debugLabel: 'history-line',
+      builder: (context, hovered, focused) => GestureDetector(
+        onTap: onReuse,
+        child: Container(
+          decoration: BoxDecoration(
+            color: hovered ? tokens.hover : Colors.transparent,
+            border: focused
+                ? Border.all(color: tokens.focusRing, width: 2)
+                : null,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: FanCadTokens.space1,
             ),
             child: Row(
               children: [
-                if (_historyDot(widget.line.level, tokens) case final dot?) ...[
+                if (_historyDot(line.level, tokens) case final dot?) ...[
                   Container(
                     width: 6,
                     height: 6,
@@ -1320,10 +1317,10 @@ class _HistoryLineState extends State<_HistoryLine> {
                 ],
                 Expanded(
                   child: Text(
-                    widget.line.text,
+                    line.text,
                     style: tokens.monoStyle.copyWith(
                       fontSize: 11.5,
-                      color: widget.line.level == HistoryLevel.prompt
+                      color: line.level == HistoryLevel.prompt
                           ? tokens.text
                           : tokens.textMuted,
                     ),
@@ -1346,62 +1343,6 @@ Color? _historyDot(HistoryLevel level, FanCadTokens tokens) => switch (level) {
   HistoryLevel.error => tokens.danger,
   HistoryLevel.normal || HistoryLevel.prompt => null,
 };
-
-/// Copy and clear sit behind one control so the input row can stay a command
-/// line rather than a toolbar.
-class _HistoryOverflow extends StatelessWidget {
-  const _HistoryOverflow({
-    required this.onCopy,
-    required this.onClear,
-    this.enabled = true,
-  });
-
-  final VoidCallback onCopy;
-  final VoidCallback onClear;
-
-  /// The command row leaves this on. The log panel passes its own line list.
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    return FanCadMenuButton<String>(
-      tooltip: context.l10n.command_history,
-      enabled: enabled,
-      onSelected: (value) {
-        switch (value) {
-          case 'copy':
-            onCopy();
-          case 'clear':
-            onClear();
-        }
-      },
-      itemBuilder: (context) => [
-        fanCadMenuItem(
-          context,
-          value: 'copy',
-          label: context.l10n.copy_history,
-          enabled: enabled,
-        ),
-        fanCadMenuItem(
-          context,
-          value: 'clear',
-          label: context.l10n.clear_history,
-          enabled: enabled,
-        ),
-      ],
-      child: SizedBox(
-        width: 20,
-        height: 20,
-        child: Icon(
-          Icons.more_vert,
-          size: FanCadTokens.iconSmall,
-          color: enabled ? tokens.textMuted : tokens.textFaint,
-        ),
-      ),
-    );
-  }
-}
 
 /// The command log in the left sidebar.
 ///
@@ -1447,6 +1388,45 @@ class _CommandLogPanelState extends ConsumerState<CommandLogPanel> {
     widget.workspace.notify(context.l10n.copied_history);
   }
 
+  Future<void> _confirmClear() async {
+    final l10n = context.l10n;
+    final tokens = context.tokens;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.4),
+      builder: (context) => AlertDialog(
+        key: const Key('history-clear-dialog'),
+        backgroundColor: tokens.surfaceOverlay,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FanCadTokens.radiusLarge),
+          side: BorderSide(color: tokens.borderStrong),
+        ),
+        title: Text(
+          l10n.clear_history,
+          style: tokens.bodyStyle.copyWith(fontSize: 15),
+        ),
+        content: Text(l10n.clear_history_confirm_body, style: tokens.bodyStyle),
+        actions: [
+          TextButton(
+            key: const Key('history-clear-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel, style: tokens.bodyStyle),
+          ),
+          FilledButton(
+            key: const Key('history-clear-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: tokens.danger,
+              foregroundColor: tokens.accentText,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.clear_history),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) _model.clear();
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(
@@ -1462,10 +1442,28 @@ class _CommandLogPanelState extends ConsumerState<CommandLogPanel> {
         PanelHeader(
           title: context.l10n.command_history,
           actions: [
-            _HistoryOverflow(
+            FanCadIconButton(
+              key: const Key('history-copy'),
+              icon: Icons.copy_all,
+              size: PanelHeader.actionSize,
+              iconSize: PanelHeader.compactActionIconSize,
+              tooltip: lines.isEmpty
+                  ? context.l10n.no_history
+                  : context.l10n.copy_history,
               enabled: lines.isNotEmpty,
-              onCopy: _copy,
-              onClear: _model.clear,
+              onPressed: lines.isEmpty ? null : _copy,
+            ),
+            FanCadIconButton(
+              key: const Key('history-clear'),
+              icon: Icons.delete_sweep,
+              size: PanelHeader.actionSize,
+              iconSize: PanelHeader.compactActionIconSize,
+              tooltip: lines.isEmpty
+                  ? context.l10n.no_history
+                  : context.l10n.clear_history,
+              enabled: lines.isNotEmpty,
+              destructive: true,
+              onPressed: lines.isEmpty ? null : _confirmClear,
             ),
           ],
         ),

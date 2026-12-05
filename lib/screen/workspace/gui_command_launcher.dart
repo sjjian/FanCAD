@@ -7,9 +7,11 @@ import '../../commands/file/dialog.dart';
 import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
+import 'block_editor_dialog.dart';
 import 'cad_color_picker.dart';
 import 'command_dialogs.dart';
-import 'layout_command_dialog.dart';
+import 'layer_editor_dialog.dart';
+import 'layout_editor_dialog.dart';
 import 'property_edit_dialog.dart';
 import 'style_edit_dialog.dart';
 
@@ -166,25 +168,36 @@ Future<bool> _launchHandledCommand(
       );
       return true;
 
+    case 'edit.block':
+      final ids = tab.selection.ids.toList();
+      if (ids.isEmpty) return false;
+      final args = await showBlockEditor(
+        context,
+        document: document,
+        selection: ids,
+      );
+      if (args == null || !context.mounted) return true;
+      await workspace.run(descriptor.id, args: {...args, 'ids': ids});
+      return true;
+
     case 'layer.new':
-      final name = await showPropertyNameDialog(
+      final args = await showLayerEditor(context, document: document);
+      if (args == null || !context.mounted) return true;
+      await workspace.run(descriptor.id, args: args);
+      return true;
+
+    case 'layer.update':
+      final layerName = await _chooseLayer(context, document, title);
+      if (layerName == null || !context.mounted) return true;
+      final layer = document.layer(layerName);
+      if (layer == null) return true;
+      final args = await showLayerEditor(
         context,
-        title: title,
-        initialValue: _uniqueLayerName(document),
-        hintText: l10n.new_name,
+        document: document,
+        layer: layer,
       );
-      if (name == null || !context.mounted) return true;
-      final trimmedName = name.trim();
-      if (trimmedName.isEmpty) return true;
-      final color = await showCadColorDialog(
-        context,
-        initial: const CadColor.indexed(7),
-      );
-      if (color == null || !context.mounted) return true;
-      await workspace.run(
-        descriptor.id,
-        args: {'name': trimmedName, 'color': cadColorToJson(color)},
-      );
+      if (args == null || !context.mounted) return true;
+      await workspace.run(descriptor.id, args: args);
       return true;
 
     case 'file.openRecent':
@@ -275,7 +288,13 @@ Future<bool> _launchHandledCommand(
       );
       return true;
 
-    case 'layout.pagesetup':
+    case 'layout.new':
+      final args = await showLayoutEditor(context, document: document);
+      if (args == null || !context.mounted) return true;
+      await workspace.run(descriptor.id, args: args);
+      return true;
+
+    case 'layout.update':
       final paperLayouts = [
         for (final layout in document.layouts)
           if (!layout.isModelSpace) layout,
@@ -300,9 +319,9 @@ Future<bool> _launchHandledCommand(
             )
           : document.activeLayout;
       if (layout == null || !context.mounted) return true;
-      final args = await showPageSetupDialog(
+      final args = await showLayoutEditor(
         context,
-        title: title,
+        document: document,
         layout: layout,
       );
       if (args == null || !context.mounted) return true;
@@ -379,43 +398,6 @@ Future<bool> _launchHandledCommand(
       );
       return true;
 
-    case 'layout.set':
-    case 'layout.rename':
-      final layouts = [
-        for (final layout in document.layouts)
-          if (descriptor.id != 'layout.rename' || !layout.isModelSpace) layout,
-      ]..sort((a, b) => a.tabOrder.compareTo(b.tabOrder));
-      final layout = await showCommandChoiceDialog<String>(
-        context,
-        title: title,
-        selected: document.activeLayoutName,
-        choices: [
-          for (final layout in layouts)
-            CommandChoice(
-              key: Key('command-layout-${layout.name}'),
-              value: layout.name,
-              label: layout.name,
-            ),
-        ],
-      );
-      if (layout == null || !context.mounted) return true;
-      if (descriptor.id == 'layout.set') {
-        if (layout == document.activeLayoutName) return true;
-        await workspace.run(descriptor.id, args: {'name': layout});
-        return true;
-      }
-      final next = await showPropertyNameDialog(
-        context,
-        title: title,
-        initialValue: layout,
-        hintText: l10n.new_name,
-      );
-      if (next == null || !context.mounted) return true;
-      final trimmed = next.trim();
-      if (trimmed.isEmpty || trimmed == layout) return true;
-      await workspace.run(descriptor.id, args: {'name': layout, 'to': trimmed});
-      return true;
-
     case 'layer.setCurrent':
     case 'layer.toggleVisible':
     case 'layer.toggleLock':
@@ -460,13 +442,6 @@ Future<bool> _launchHandledCommand(
 
     default:
       return false;
-  }
-}
-
-String _uniqueLayerName(CadDocument document) {
-  for (var index = 1; ; index++) {
-    final name = 'Layer$index';
-    if (document.layer(name) == null) return name;
   }
 }
 

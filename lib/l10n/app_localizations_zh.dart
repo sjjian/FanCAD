@@ -446,9 +446,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get commands_matching => ' 匹配';
-
-  @override
   String alias_named(String alias) {
     return '别名 $alias';
   }
@@ -861,9 +858,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get circle_alias => '圆  C';
 
   @override
-  String get restore_viewport => '恢复视口';
-
-  @override
   String get rename => '重命名';
 
   @override
@@ -895,7 +889,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get viewport_maximised => '视口已最大化 — 点击还原';
 
   @override
-  String get layout_right_click => '右键可重命名、复制或删除';
+  String get layout_more_hint => '更多操作在行尾';
 
   @override
   String get delete_layout => '删除布局';
@@ -912,9 +906,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String click_to_copy_label(String label) {
     return '点击复制$label';
   }
-
-  @override
-  String get blocks_empty_workspace => '打开图纸以查看块。';
 
   @override
   String get no_blocks => '这张图没有块。';
@@ -946,12 +937,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get block_xref => '外部参照';
-
-  @override
-  String get block_purge_unused => '清理未使用的块';
-
-  @override
-  String get block_purge_none => '没有未使用的块';
 
   @override
   String get blocks_count_one => '1 个块';
@@ -999,15 +984,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get layers_empty_workspace => '打开图纸以查看图层。';
-
-  @override
-  String get layouts_empty_workspace => '打开图纸以查看布局。';
-
-  @override
-  String get new_layer_current => '新建图层（并置为当前）';
-
-  @override
   String get all_layers_on => '全部图层已打开';
 
   @override
@@ -1050,25 +1026,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get layer_0_cannot_delete => '图层 0 不能删除';
-
-  @override
   String get delete_layer => '删除图层';
 
   @override
-  String get current_layer_row_hint => '当前图层 — 双击隔离，右键查看更多';
+  String get current_layer_row_hint => '当前图层';
 
   @override
-  String get make_current_row_hint => '点击设为当前 — 双击隔离';
-
-  @override
-  String get properties_empty_workspace => '打开图纸以查看对象特性。';
-
-  @override
-  String get clear_selection => '清除选择';
-
-  @override
-  String get list_selection => '在命令历史中列出选择集';
+  String get make_current_row_hint => '点击设为当前；更多操作在行尾';
 
   @override
   String get geometry => '几何';
@@ -1183,6 +1147,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get position => '位置';
+
+  @override
+  String get insertion_point => '插入点';
 
   @override
   String get height => '高度';
@@ -1372,9 +1339,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get paper_height => '纸张高度';
-
-  @override
-  String get plot_rotation => '打印旋转';
 
   @override
   String get fit_to_sheet => '适合纸张';
@@ -1910,10 +1874,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_edit_minsert => '阵列插入';
 
   @override
-  String get command_block_purge => '清理未用块';
+  String get command_block_rename => '重命名块';
 
   @override
-  String get command_block_rename => '重命名块';
+  String get command_block_new => '新建块';
 
   @override
   String get command_block_edit => '编辑块';
@@ -2068,9 +2032,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_layer_delete => '删除图层';
 
   @override
-  String get command_layer_purge => '清理未用图层';
-
-  @override
   String get command_query_fonts => '字体';
 
   @override
@@ -2110,9 +2071,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_layout_list => '列出布局';
 
   @override
-  String get command_layout_set => '设置布局';
-
-  @override
   String get command_layout_new => '新建布局';
 
   @override
@@ -2122,13 +2080,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_layout_copy => '复制布局';
 
   @override
-  String get command_layout_rename => '重命名布局';
-
-  @override
   String get command_layout_order => '布局顺序';
-
-  @override
-  String get command_layout_pagesetup => '页面设置';
 
   @override
   String get command_layout_mview => '创建视口';
@@ -2493,12 +2445,11 @@ class AppLocalizationsZh extends AppLocalizations {
       '将命名块的矩形阵列作为一次插入放置。这些副本仍是一个对象，移动插入即移动整组。';
 
   @override
-  String get command_block_purge_desc =>
-      '删除没有任何插入引用的命名块定义。同一轮也会清掉套在其中的未用定义。外部参照和布局块不动。';
-
-  @override
   String get command_block_rename_desc =>
       '重命名块定义，并更新仍指向旧名的所有插入。布局块、匿名块和外部参照不能重命名。';
+
+  @override
+  String get command_block_new_desc => '创建一个空白块定义并进入块编辑。';
 
   @override
   String get command_block_edit_desc =>
@@ -2657,7 +2608,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_view_unisolate_objects_desc => '显示当前空间中被隔离或隐藏关掉的每个对象。';
 
   @override
-  String get command_layer_new_desc => '创建图层并设为当前。';
+  String get command_layer_new_desc => '按给定属性创建图层，默认设为当前。';
 
   @override
   String get command_layer_set_current_desc => '选择新建对象所在的图层。';
@@ -2676,10 +2627,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get command_layer_delete_desc => '删除图层及其上的所有对象。名为 0 的图层不能删除。';
-
-  @override
-  String get command_layer_purge_desc =>
-      '删除没有任何对象使用的图层。图层 0 保留；若当前图层为空，先切回 0 再清理。';
 
   @override
   String get command_query_fonts_desc =>
@@ -2727,11 +2674,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_layout_list_desc => '列出模型和图纸空间布局及其视口。';
 
   @override
-  String get command_layout_set_desc => '切换活动布局（模型或图纸标签）。';
-
-  @override
   String get command_layout_new_desc =>
-      '添加图纸空间布局标签页并打开。图纸默认为 A4 横向；可传入宽高（毫米）覆盖。';
+      '添加图纸空间布局标签页并打开。图纸默认为 A4 横向；可传入宽高（毫米）覆盖，或传 makeActive=false 保持当前布局不变。';
 
   @override
   String get command_layout_delete_desc =>
@@ -2741,15 +2685,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_layout_copy_desc => '复制图纸空间布局：图纸尺寸、视口以及该页上的实体。不能复制模型。';
 
   @override
-  String get command_layout_rename_desc => '重命名图纸布局标签。图纸、视口和图纸实体不动。不能重命名模型。';
-
-  @override
   String get command_layout_order_desc =>
       '在布局条中移动图纸标签。模型始终第一。index 是在图纸标签中的目标位置（0 为第一张图纸）。也可传入 before / after 另一标签名。';
-
-  @override
-  String get command_layout_pagesetup_desc =>
-      '更改布局的图纸尺寸（毫米）、打印旋转（0、90、180 或 270）、比例或适应图纸、偏移以及可选打印窗口。省略名称则编辑当前图纸标签。模型没有图纸。';
 
   @override
   String get command_layout_mview_desc =>
@@ -2938,9 +2875,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get prompt_enter_layer_name => '输入图层名:';
 
   @override
-  String get prompt_enter_a_layer_name => '输入图层名:';
-
-  @override
   String get prompt_enter_block_name => '输入块名:';
 
   @override
@@ -2965,9 +2899,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get prompt_pdf_path => 'PDF 路径:';
 
   @override
-  String get prompt_layout_name => '布局名:';
-
-  @override
   String get prompt_layout_to_copy => '要复制的布局:';
 
   @override
@@ -2975,9 +2906,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get prompt_layout_to_move => '要移动的布局:';
-
-  @override
-  String get prompt_layout_to_rename => '要重命名的布局:';
 
   @override
   String get prompt_drawing_to_attach => '要附着的图形:';
@@ -3338,16 +3266,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get prompt_scale_objects_align => '根据对齐点缩放对象？';
 
   @override
-  String get prompt_sheet_width => '图纸宽度 (mm):';
-
-  @override
-  String get prompt_sheet_height => '图纸高度 (mm):';
-
-  @override
   String get prompt_viewport_scale => '视口比例（模型 / 图纸）:';
-
-  @override
-  String get prompt_new_layout_name => '新布局名称:';
 
   @override
   String get prompt_open_recent => '打开最近的文件:';
@@ -3381,9 +3300,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get edit_extension => '编辑';
-
-  @override
-  String get configure_extension => '配置';
 
   @override
   String get enable_extension => '启用';
@@ -3636,4 +3552,201 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get about_not_checked => '尚未检查';
+
+  @override
+  String get no_drawing_open => '未打开图纸';
+
+  @override
+  String get no_history => '还没有历史记录';
+
+  @override
+  String get select_objects_first => '请先选择对象';
+
+  @override
+  String get select_single_editable_object => '请选择单个可编辑对象';
+
+  @override
+  String get more_actions => '更多操作';
+
+  @override
+  String get edit_action => '编辑…';
+
+  @override
+  String get select_references_one => '选择引用';
+
+  @override
+  String select_references_many(int count) {
+    return '选择 $count 个引用';
+  }
+
+  @override
+  String get reveal_in_folder => '在文件夹中显示';
+
+  @override
+  String get new_viewport => '新建视口';
+
+  @override
+  String get bind_xref => '绑定';
+
+  @override
+  String get detach_xref => '拆离';
+
+  @override
+  String get new_layer => '新建图层';
+
+  @override
+  String get new_block => '新建块';
+
+  @override
+  String get block_name => '块名称';
+
+  @override
+  String get block_description => '描述';
+
+  @override
+  String get block_base_point => '基点';
+
+  @override
+  String get block_base_selection_center => '选择集中心';
+
+  @override
+  String get block_base_pick => '在画布上拾取';
+
+  @override
+  String get block_name_reserved => '以 * 开头的块名是保留名称。';
+
+  @override
+  String block_already_exists(String name) {
+    return '块“$name”已存在。';
+  }
+
+  @override
+  String get block_create_note => '选中对象将成为该块，并替换为一个块参照。';
+
+  @override
+  String get edit_layer => '编辑图层';
+
+  @override
+  String get layer_name => '名称';
+
+  @override
+  String get layer_visible => '可见';
+
+  @override
+  String get layer_frozen => '冻结';
+
+  @override
+  String get transparency_range => '透明度必须在 0 到 90 之间。';
+
+  @override
+  String get layer_transparency => '透明度';
+
+  @override
+  String get layer_plottable => '打印';
+
+  @override
+  String get layer_cannot_delete => '该图层不能删除';
+
+  @override
+  String get layer_reserved_name => '层 0 和 Defpoints 不能改名。';
+
+  @override
+  String get layer_name_invalid => '图层名称不能包含 < > / \\ \" : ; ? * | =';
+
+  @override
+  String layer_already_exists(String name) {
+    return '图层“$name”已存在。';
+  }
+
+  @override
+  String get frozen_layer_not_current => '冻结图层不能设为当前层。';
+
+  @override
+  String get clear_history_confirm_body => '将删除所有命令历史记录，且无法撤销。';
+
+  @override
+  String get edit_layout => '编辑布局';
+
+  @override
+  String get orientation => '方向';
+
+  @override
+  String get portrait => '纵向';
+
+  @override
+  String get landscape => '横向';
+
+  @override
+  String get set_active_layout => '设为活动布局';
+
+  @override
+  String get already_active_layout => '该布局已经是活动布局';
+
+  @override
+  String layout_already_exists(String name) {
+    return '布局“$name”已存在。';
+  }
+
+  @override
+  String get model_is_reserved => 'Model 是保留名称。';
+
+  @override
+  String get command_layer_update => '编辑图层';
+
+  @override
+  String get command_layer_update_desc =>
+      '修改图层名称、颜色、线型、线宽、可见性、冻结、锁定、透明度或打印属性。改名会同步移动该层上的所有对象，包括块定义。';
+
+  @override
+  String get command_layout_update => '编辑布局';
+
+  @override
+  String get command_layout_update_desc =>
+      '重命名图纸布局、修改纸张尺寸或打印设置，或切换活动布局。模型空间可以激活，但不能调整纸张。';
+
+  @override
+  String get layers_count_one => '1 个图层';
+
+  @override
+  String layers_count_many(int count) {
+    return '$count 个图层';
+  }
+
+  @override
+  String layers_shown_of(int shown, int total) {
+    return '显示 $shown / $total';
+  }
+
+  @override
+  String get layers_hidden_one => '1 个隐藏';
+
+  @override
+  String layers_hidden_many(int count) {
+    return '$count 个隐藏';
+  }
+
+  @override
+  String get layers_locked_one => '1 个锁定';
+
+  @override
+  String layers_locked_many(int count) {
+    return '$count 个锁定';
+  }
+
+  @override
+  String get layout_name => '布局名称';
+
+  @override
+  String get current_layer_cannot_freeze => '当前图层不能冻结。';
+
+  @override
+  String get block_xref_cannot_rename => '外部参照不能重命名。';
+
+  @override
+  String get path_unavailable_reason => '路径不可用。';
+
+  @override
+  String commands_shown_of(int shown, int total) {
+    return '显示 $shown / $total';
+  }
 }

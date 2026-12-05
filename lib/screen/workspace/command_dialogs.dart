@@ -128,10 +128,9 @@ Future<ArrayCommandValues?> showArrayDialog(
   required String title,
 }) {
   final tokens = context.tokens;
-  return showDialog<ArrayCommandValues>(
+  return showFanCadFormWindow<ArrayCommandValues>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.4),
-    builder: (context) => _ArrayDialog(title: title, tokens: tokens),
+    builder: (_) => _ArrayDialog(title: title, tokens: tokens),
   );
 }
 
@@ -212,17 +211,34 @@ class _ArrayDialogState extends State<_ArrayDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = widget.tokens;
     final l10n = context.l10n;
-    return AlertDialog(
-      backgroundColor: tokens.surfaceOverlay,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(FanCadTokens.radiusLarge),
-        side: BorderSide(color: tokens.borderStrong),
+    final error = !_valid
+        ? l10n.array_invalid
+        : !_repeats
+        ? l10n.array_needs_repeat
+        : null;
+    return FanCadFormWindow(
+      name: 'array-form',
+      title: widget.title,
+      initialSize: const Size(520, 520),
+      minSize: const Size(420, 340),
+      maxSize: const Size(620, 620),
+      footer: FanCadFormFooter(
+        cancelKey: const Key('array-form-cancel'),
+        actionKey: const Key('array-form-apply'),
+        actionLabel: l10n.apply,
+        onCancel: () => Navigator.of(context).pop(),
+        onAction: _valid && _repeats
+            ? () {
+                final values = _values;
+                if (values == null) return;
+                Navigator.of(context).pop(values);
+              }
+            : null,
+        error: error,
       ),
-      title: Text(widget.title, style: tokens.bodyStyle.copyWith(fontSize: 15)),
-      content: SizedBox(
-        width: 460,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(FanCadTokens.space4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -269,34 +285,9 @@ class _ArrayDialogState extends State<_ArrayDialog> {
                 ),
               ),
             ),
-            if (!_valid || !_repeats) ...[
-              const SizedBox(height: FanCadTokens.space2),
-              Text(
-                _valid ? l10n.array_needs_repeat : l10n.array_invalid,
-                style: tokens.labelStyle.copyWith(color: tokens.danger),
-              ),
-            ],
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          key: const Key('array-form-cancel'),
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel, style: tokens.bodyStyle),
-        ),
-        FilledButton(
-          key: const Key('array-form-apply'),
-          onPressed: _valid && _repeats
-              ? () {
-                  final values = _values;
-                  if (values == null) return;
-                  Navigator.of(context).pop(values);
-                }
-              : null,
-          child: Text(l10n.apply),
-        ),
-      ],
     );
   }
 }

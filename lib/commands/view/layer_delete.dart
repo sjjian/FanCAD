@@ -32,8 +32,8 @@ class LayerDeleteCommand extends FanCadCommand {
       'name',
       context.l10n.prompt_enter_layer_to_delete,
     );
-    if (name == '0') {
-      return const CommandResult.failed('Layer 0 cannot be deleted.');
+    if (name == '0' || name.toLowerCase() == 'defpoints') {
+      return const CommandResult.failed('This layer cannot be deleted.');
     }
     if (context.document.layer(name) == null) {
       return CommandResult.failed('There is no layer named "$name".');

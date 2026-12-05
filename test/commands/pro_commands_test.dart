@@ -41,17 +41,39 @@ void main() {
   });
 
   group('layouts', () {
-    test('set layout switches to a paper tab and frames the sheet', () async {
+    test(
+      'layout.update makeActive switches to a paper tab and frames the sheet',
+      () async {
+        document.addLayout(
+          const Layout(name: 'Layout1', blockName: '*Paper_Space', tabOrder: 1),
+        );
+
+        final result = await run('layout.update', {
+          'name': 'Layout1',
+          'makeActive': true,
+        });
+
+        expect(result.status, CommandStatus.ok, reason: result.message);
+        expect(document.activeLayoutName, 'Layout1');
+        expect(document.activeLayout.isModelSpace, isFalse);
+        expect(document.extents.width, closeTo(297, 1e-9));
+      },
+    );
+
+    test('makeActive switches a layout without an undo entry', () async {
       document.addLayout(
         const Layout(name: 'Layout1', blockName: '*Paper_Space', tabOrder: 1),
       );
+      final depth = workspace.active!.session.history.depth;
 
-      final result = await run('layout.set', {'name': 'Layout1'});
+      final result = await run('layout.update', {
+        'name': 'Layout1',
+        'makeActive': true,
+      });
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(document.activeLayoutName, 'Layout1');
-      expect(document.activeLayout.isModelSpace, isFalse);
-      expect(document.extents.width, closeTo(297, 1e-9));
+      expect(workspace.active!.session.history.depth, depth);
     });
 
     test('new layout opens a paper tab and frames the sheet', () async {
@@ -82,6 +104,18 @@ void main() {
       expect(document.activeLayout.paperHeight, closeTo(297, 1e-9));
     });
 
+    test('new layout can stay in the background', () async {
+      final before = document.activeLayoutName;
+      final result = await run('layout.new', {
+        'name': 'Background',
+        'makeActive': false,
+      });
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      expect(document.layouts.any((item) => item.name == 'Background'), isTrue);
+      expect(document.activeLayoutName, before);
+    });
+
     test('new layout refuses a duplicate name', () async {
       await run('layout.new');
       final result = await run('layout.new', {'name': 'Layout1'});
@@ -110,7 +144,7 @@ void main() {
       'copy layout duplicates the sheet, viewports and paper entities',
       () async {
         await run('layout.new');
-        await run('layout.pagesetup', {'width': 420, 'height': 297});
+        await run('layout.update', {'width': 420, 'height': 297});
         await run('layout.mview', {
           'corner1': [10, 10],
           'corner2': [200, 150],
@@ -153,7 +187,7 @@ void main() {
 
     test('rename layout keeps the sheet and paper entities', () async {
       await run('layout.new');
-      await run('layout.pagesetup', {'width': 420, 'height': 297});
+      await run('layout.update', {'width': 420, 'height': 297});
       await run('layout.mview', {
         'corner1': [10, 10],
         'corner2': [200, 150],
@@ -161,7 +195,7 @@ void main() {
       });
       await drawLine(10, 10, 40, 10);
 
-      final result = await run('layout.rename', {'to': 'Title'});
+      final result = await run('layout.update', {'newName': 'Title'});
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(document.activeLayoutName, 'Title');
@@ -177,10 +211,27 @@ void main() {
       expect(document.entitiesOf('*Paper_Space'), hasLength(1));
     });
 
+    test('renaming a layout leaves the camera alone', () async {
+      await run('layout.new');
+      final tab = workspace.active!;
+      tab.viewport.setSize(const ui.Size(800, 600), 1);
+      tab.viewport.zoomTo(
+        Bounds2.fromCorners(const Vec2(0, 0), const Vec2(5, 5)),
+      );
+      final scale = tab.viewport.viewport.scale;
+      final center = tab.viewport.viewport.center;
+
+      final result = await run('layout.update', {'newName': 'Renamed'});
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      expect(tab.viewport.viewport.scale, scale);
+      expect(tab.viewport.viewport.center, center);
+    });
+
     test('rename layout refuses the model tab', () async {
-      final result = await run('layout.rename', {
+      final result = await run('layout.update', {
         'name': 'Model',
-        'to': 'World',
+        'newName': 'World',
       });
       expect(result.status, CommandStatus.failed);
       expect(document.activeLayoutName, 'Model');
@@ -253,9 +304,9 @@ void main() {
     test('rename layout refuses a duplicate name', () async {
       await run('layout.new');
       await run('layout.new');
-      final result = await run('layout.rename', {
+      final result = await run('layout.update', {
         'name': 'Layout1',
-        'to': 'Layout2',
+        'newName': 'Layout2',
       });
       expect(result.status, CommandStatus.failed);
       expect(document.layouts.any((item) => item.name == 'Layout1'), isTrue);
@@ -284,12 +335,9 @@ void main() {
       expect(document.layouts.any((item) => item.name == 'Layout1'), isFalse);
     });
 
-    test('page setup changes the current sheet size', () async {
+    test('layout.update changes the current sheet size', () async {
       await run('layout.new');
-      final result = await run('layout.pagesetup', {
-        'width': 420,
-        'height': 297,
-      });
+      final result = await run('layout.update', {'width': 420, 'height': 297});
 
       expect(result.status, CommandStatus.ok, reason: result.message);
       expect(document.activeLayout.paperWidth, closeTo(420, 1e-9));
@@ -301,9 +349,9 @@ void main() {
       expect(document.activeLayout.paperHeight, closeTo(210, 1e-9));
     });
 
-    test('page setup stores a plot rotation', () async {
+    test('layout.update stores a plot rotation', () async {
       await run('layout.new');
-      final result = await run('layout.pagesetup', {
+      final result = await run('layout.update', {
         'width': 297,
         'height': 210,
         'rotation': 90,
@@ -316,9 +364,9 @@ void main() {
       expect(document.activeLayout.plotRotation, 0);
     });
 
-    test('page setup stores a plot window', () async {
+    test('layout.update stores a plot window', () async {
       await run('layout.new');
-      final result = await run('layout.pagesetup', {
+      final result = await run('layout.update', {
         'width': 297,
         'height': 210,
         'corner1': [10, 20],
@@ -332,9 +380,9 @@ void main() {
       expect(document.activeLayout.plotWindow, isNull);
     });
 
-    test('page setup stores plot scale, fit and offset', () async {
+    test('layout.update stores plot scale, fit and offset', () async {
       await run('layout.new');
-      final result = await run('layout.pagesetup', {
+      final result = await run('layout.update', {
         'width': 297,
         'height': 210,
         'scale': 0.5,
@@ -347,7 +395,7 @@ void main() {
       expect(document.activeLayout.plotOffsetY, closeTo(20, 1e-9));
       expect(document.activeLayout.plotFit, isFalse);
 
-      final fitted = await run('layout.pagesetup', {
+      final fitted = await run('layout.update', {
         'width': 297,
         'height': 210,
         'fit': true,
@@ -356,8 +404,8 @@ void main() {
       expect(document.activeLayout.plotFit, isTrue);
     });
 
-    test('page setup refuses Model', () async {
-      final result = await run('layout.pagesetup', {
+    test('layout.update refuses page setup on Model', () async {
+      final result = await run('layout.update', {
         'name': 'Model',
         'width': 420,
         'height': 297,
@@ -400,7 +448,7 @@ void main() {
       document.addLayout(
         const Layout(name: 'Layout1', blockName: '*Paper_Space', tabOrder: 1),
       );
-      await run('layout.set', {'name': 'Layout1'});
+      await run('layout.update', {'name': 'Layout1', 'makeActive': true});
 
       final result = await run('layout.mview', {
         'corner1': [10, 10],
@@ -615,7 +663,7 @@ void main() {
       document.addLayout(
         const Layout(name: 'Layout1', blockName: '*Paper_Space', tabOrder: 1),
       );
-      await run('layout.set', {'name': 'Layout1'});
+      await run('layout.update', {'name': 'Layout1', 'makeActive': true});
 
       final result = await run('layout.mview', {
         'corner1': [0, 0],
@@ -631,7 +679,7 @@ void main() {
   group('plot', () {
     test('plots a named paper layout without switching tabs', () async {
       await run('layout.new', {'name': 'A3', 'width': 420, 'height': 297});
-      await run('layout.set', {'name': 'Model'});
+      await run('layout.update', {'name': 'Model', 'makeActive': true});
       final dir = tempDir(prefix: 'fancad_plot');
       final path = '${dir.path}/sheet.svg';
 
@@ -1015,7 +1063,7 @@ void main() {
       () async {
         expect((await run('layout.new')).status, CommandStatus.ok);
         expect(
-          (await run('layout.pagesetup', {
+          (await run('layout.update', {
             'width': 420,
             'height': 297,
             'rotation': 90,

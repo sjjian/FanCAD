@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'focusable.dart';
 import 'tokens.dart';
 
 /// A dense selectable row, the building block of every panel list.
-class FanCadRow extends StatefulWidget {
+class FanCadRow extends StatelessWidget {
   const FanCadRow({
     super.key,
     required this.child,
@@ -24,53 +25,40 @@ class FanCadRow extends StatefulWidget {
   final EdgeInsets padding;
 
   @override
-  State<FanCadRow> createState() => _FanCadRowState();
-}
-
-class _FanCadRowState extends State<FanCadRow> {
-  bool _hovered = false;
-  bool _focused = false;
-
-  @override
   Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    final tappable = widget.onTap != null;
-    return FocusableActionDetector(
-      enabled: tappable,
+    final tappable = onTap != null;
+    return FanCadFocusable(
+      focusable: tappable,
+      trackHover: tappable,
       mouseCursor: tappable
           ? SystemMouseCursors.click
           : SystemMouseCursors.basic,
-      onShowHoverHighlight: (show) => setState(() => _hovered = show),
-      onShowFocusHighlight: (show) => setState(() => _focused = show),
-      actions: <Type, Action<Intent>>{
-        ActivateIntent: CallbackAction<ActivateIntent>(
-          onInvoke: (_) {
-            widget.onTap?.call();
-            return null;
-          },
-        ),
-      },
-      child: GestureDetector(
-        onTap: widget.onTap,
-        onDoubleTap: widget.onDoubleTap,
-        onSecondaryTap: widget.onSecondaryTap,
-        child: Container(
-          height: widget.height,
-          padding: widget.padding,
-          decoration: BoxDecoration(
-            color: widget.isSelected
-                ? tokens.selection
-                : _hovered
-                ? tokens.hover
-                : Colors.transparent,
-            border: _focused
-                ? Border.all(color: tokens.focusRing, width: 2)
-                : null,
+      onActivate: onTap,
+      debugLabel: 'fan-cad-row',
+      builder: (context, hovered, focused) {
+        final tokens = context.tokens;
+        return GestureDetector(
+          onTap: onTap,
+          onDoubleTap: onDoubleTap,
+          onSecondaryTap: onSecondaryTap,
+          child: Container(
+            height: height,
+            padding: padding,
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? tokens.selection
+                  : hovered
+                  ? tokens.hover
+                  : Colors.transparent,
+              border: focused
+                  ? Border.all(color: tokens.focusRing, width: 2)
+                  : null,
+            ),
+            alignment: Alignment.centerLeft,
+            child: child,
           ),
-          alignment: Alignment.centerLeft,
-          child: widget.child,
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -27,10 +27,9 @@ Future<Map<String, Object?>?> showTextStyleEditor(
   final existing = document.namedTextStyle(name);
   final style = existing ?? TextStyleDef(name: name);
   final tokens = context.tokens;
-  return showDialog<Map<String, Object?>>(
+  return showFanCadFormWindow<Map<String, Object?>>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.4),
-    builder: (context) => _TextStyleDialog(
+    builder: (_) => _TextStyleDialog(
       title: title,
       style: style,
       makeCurrent: existing == null || document.currentTextStyle == style.name,
@@ -55,10 +54,9 @@ Future<Map<String, Object?>?> showDimStyleEditor(
   final existing = document.namedDimStyle(name);
   final style = existing ?? DimStyleDef(name: name);
   final tokens = context.tokens;
-  return showDialog<Map<String, Object?>>(
+  return showFanCadFormWindow<Map<String, Object?>>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.4),
-    builder: (context) => _DimStyleDialog(
+    builder: (_) => _DimStyleDialog(
       title: title,
       style: style,
       textStyles: [
@@ -194,104 +192,90 @@ class _TextStyleDialogState extends State<_TextStyleDialog> {
   Widget build(BuildContext context) {
     final tokens = widget.tokens;
     final l10n = context.l10n;
-    return AlertDialog(
-      backgroundColor: tokens.surfaceOverlay,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(FanCadTokens.radiusLarge),
-        side: BorderSide(color: tokens.borderStrong),
+    return FanCadFormWindow(
+      name: 'text-style-editor',
+      title: widget.title,
+      initialSize: const Size(520, 560),
+      minSize: const Size(420, 340),
+      maxSize: const Size(620, 700),
+      footer: FanCadFormFooter(
+        cancelKey: const Key('text-style-cancel'),
+        actionKey: const Key('text-style-apply'),
+        actionLabel: l10n.apply,
+        onCancel: () => Navigator.of(context).pop(),
+        onAction: _error == null ? _apply : null,
+        error: _error,
       ),
-      title: Text(widget.title, style: tokens.bodyStyle.copyWith(fontSize: 15)),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SettingsLabeledRow(
-                label: l10n.style,
-                child: Text(widget.style.name, style: tokens.monoStyle),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(FanCadTokens.space4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsLabeledRow(
+              label: l10n.style,
+              child: Text(widget.style.name, style: tokens.monoStyle),
+            ),
+            _gap(),
+            SettingsLabeledRow(
+              label: l10n.font,
+              child: SettingsTextField(
+                key: const Key('text-style-font'),
+                controller: _font,
               ),
-              _gap(),
-              SettingsLabeledRow(
-                label: l10n.font,
-                child: SettingsTextField(
-                  key: const Key('text-style-font'),
-                  controller: _font,
+            ),
+            _gap(),
+            SettingsLabeledRow(
+              label: l10n.big_font,
+              child: SettingsTextField(
+                key: const Key('text-style-big-font'),
+                controller: _bigFont,
+              ),
+            ),
+            _gap(),
+            SettingsLabeledRow(
+              label: l10n.height,
+              child: SettingsTextField(
+                key: const Key('text-style-height'),
+                controller: _height,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
               ),
-              _gap(),
-              SettingsLabeledRow(
-                label: l10n.big_font,
-                child: SettingsTextField(
-                  key: const Key('text-style-big-font'),
-                  controller: _bigFont,
+            ),
+            _gap(),
+            SettingsLabeledRow(
+              label: l10n.width_factor,
+              child: SettingsTextField(
+                key: const Key('text-style-width-factor'),
+                controller: _widthFactor,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
               ),
-              _gap(),
-              SettingsLabeledRow(
-                label: l10n.height,
-                child: SettingsTextField(
-                  key: const Key('text-style-height'),
-                  controller: _height,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
+            ),
+            _gap(),
+            SettingsLabeledRow(
+              label: l10n.oblique,
+              child: SettingsTextField(
+                key: const Key('text-style-oblique'),
+                controller: _oblique,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
                 ),
               ),
-              _gap(),
-              SettingsLabeledRow(
-                label: l10n.width_factor,
-                child: SettingsTextField(
-                  key: const Key('text-style-width-factor'),
-                  controller: _widthFactor,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                ),
-              ),
-              _gap(),
-              SettingsLabeledRow(
-                label: l10n.oblique,
-                child: SettingsTextField(
-                  key: const Key('text-style-oblique'),
-                  controller: _oblique,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                    signed: true,
-                  ),
-                ),
-              ),
-              _gap(),
-              SettingsToggle(
-                key: const Key('text-style-current'),
-                label: l10n.make_current,
-                value: _current,
-                onChanged: (value) => setState(() => _current = value),
-              ),
-              if (_error != null) ...[
-                _gap(),
-                Text(
-                  _error!,
-                  style: tokens.labelStyle.copyWith(color: tokens.danger),
-                ),
-              ],
-            ],
-          ),
+            ),
+            _gap(),
+            SettingsToggle(
+              key: const Key('text-style-current'),
+              label: l10n.make_current,
+              value: _current,
+              onChanged: (value) => setState(() => _current = value),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          key: const Key('text-style-cancel'),
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel, style: tokens.bodyStyle),
-        ),
-        FilledButton(
-          key: const Key('text-style-apply'),
-          onPressed: _error == null ? _apply : null,
-          child: Text(l10n.apply),
-        ),
-      ],
     );
   }
 
@@ -421,113 +405,96 @@ class _DimStyleDialogState extends State<_DimStyleDialog> {
   Widget build(BuildContext context) {
     final tokens = widget.tokens;
     final l10n = context.l10n;
-    return AlertDialog(
-      backgroundColor: tokens.surfaceOverlay,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(FanCadTokens.radiusLarge),
-        side: BorderSide(color: tokens.borderStrong),
+    return FanCadFormWindow(
+      name: 'dim-style-editor',
+      title: widget.title,
+      initialSize: const Size(520, 720),
+      minSize: const Size(420, 360),
+      maxSize: const Size(660, 780),
+      footer: FanCadFormFooter(
+        cancelKey: const Key('dim-style-cancel'),
+        actionKey: const Key('dim-style-apply'),
+        actionLabel: l10n.apply,
+        onCancel: () => Navigator.of(context).pop(),
+        onAction: _error == null ? _apply : null,
+        error: _error,
       ),
-      title: Text(widget.title, style: tokens.bodyStyle.copyWith(fontSize: 15)),
-      content: SizedBox(
-        width: 500,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 560),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SettingsLabeledRow(
-                  label: l10n.style,
-                  child: Text(widget.style.name, style: tokens.monoStyle),
-                ),
-                _gap(),
-                _numberRow(
-                  keyName: 'dim-style-text-height',
-                  label: l10n.text_height,
-                  controller: _textHeight,
-                ),
-                _gap(),
-                _numberRow(
-                  keyName: 'dim-style-arrow-size',
-                  label: l10n.arrow_size,
-                  controller: _arrowSize,
-                ),
-                _gap(),
-                _numberRow(
-                  keyName: 'dim-style-decimals',
-                  label: l10n.decimal_places,
-                  controller: _decimals,
-                  integer: true,
-                ),
-                _gap(),
-                _numberRow(
-                  keyName: 'dim-style-scale',
-                  label: l10n.scale,
-                  controller: _scale,
-                ),
-                _gap(),
-                _numberRow(
-                  keyName: 'dim-style-extension-offset',
-                  label: l10n.extension_offset,
-                  controller: _extensionOffset,
-                ),
-                _gap(),
-                _numberRow(
-                  keyName: 'dim-style-extension-extend',
-                  label: l10n.extension_extend,
-                  controller: _extensionExtend,
-                ),
-                _gap(),
-                _numberRow(
-                  keyName: 'dim-style-text-gap',
-                  label: l10n.text_gap,
-                  controller: _textGap,
-                ),
-                _gap(),
-                SettingsLabeledRow(
-                  label: l10n.text_style,
-                  child: SettingsDropdown<String>(
-                    key: const Key('dim-style-text-style'),
-                    value: _textStyle,
-                    options: [
-                      for (final name in widget.textStyles)
-                        SettingsDropdownOption(value: name, label: name),
-                    ],
-                    onChanged: (name) => setState(() => _textStyle = name),
-                  ),
-                ),
-                _gap(),
-                SettingsToggle(
-                  key: const Key('dim-style-current'),
-                  label: l10n.make_current,
-                  value: _current,
-                  onChanged: (value) => setState(() => _current = value),
-                ),
-                if (_error != null) ...[
-                  _gap(),
-                  Text(
-                    _error!,
-                    style: tokens.labelStyle.copyWith(color: tokens.danger),
-                  ),
-                ],
-              ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(FanCadTokens.space4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsLabeledRow(
+              label: l10n.style,
+              child: Text(widget.style.name, style: tokens.monoStyle),
             ),
-          ),
+            _gap(),
+            _numberRow(
+              keyName: 'dim-style-text-height',
+              label: l10n.text_height,
+              controller: _textHeight,
+            ),
+            _gap(),
+            _numberRow(
+              keyName: 'dim-style-arrow-size',
+              label: l10n.arrow_size,
+              controller: _arrowSize,
+            ),
+            _gap(),
+            _numberRow(
+              keyName: 'dim-style-decimals',
+              label: l10n.decimal_places,
+              controller: _decimals,
+              integer: true,
+            ),
+            _gap(),
+            _numberRow(
+              keyName: 'dim-style-scale',
+              label: l10n.scale,
+              controller: _scale,
+            ),
+            _gap(),
+            _numberRow(
+              keyName: 'dim-style-extension-offset',
+              label: l10n.extension_offset,
+              controller: _extensionOffset,
+            ),
+            _gap(),
+            _numberRow(
+              keyName: 'dim-style-extension-extend',
+              label: l10n.extension_extend,
+              controller: _extensionExtend,
+            ),
+            _gap(),
+            _numberRow(
+              keyName: 'dim-style-text-gap',
+              label: l10n.text_gap,
+              controller: _textGap,
+            ),
+            _gap(),
+            SettingsLabeledRow(
+              label: l10n.text_style,
+              child: SettingsDropdown<String>(
+                key: const Key('dim-style-text-style'),
+                value: _textStyle,
+                options: [
+                  for (final name in widget.textStyles)
+                    SettingsDropdownOption(value: name, label: name),
+                ],
+                onChanged: (name) => setState(() => _textStyle = name),
+              ),
+            ),
+            _gap(),
+            SettingsToggle(
+              key: const Key('dim-style-current'),
+              label: l10n.make_current,
+              value: _current,
+              onChanged: (value) => setState(() => _current = value),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          key: const Key('dim-style-cancel'),
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel, style: tokens.bodyStyle),
-        ),
-        FilledButton(
-          key: const Key('dim-style-apply'),
-          onPressed: _error == null ? _apply : null,
-          child: Text(l10n.apply),
-        ),
-      ],
     );
   }
 

@@ -647,10 +647,6 @@
       }
     }
   },
-  "commands_matching": " 匹配",
-  "@commands_matching": {
-    "description": "commands matching"
-  },
   "alias_named": "别名 {alias}",
   "@alias_named": {
     "description": "alias named",
@@ -1272,10 +1268,6 @@
   "@circle_alias": {
     "description": "circle alias"
   },
-  "restore_viewport": "恢复视口",
-  "@restore_viewport": {
-    "description": "restore viewport"
-  },
   "rename": "重命名",
   "@rename": {
     "description": "rename"
@@ -1325,9 +1317,9 @@
   "@viewport_maximised": {
     "description": "viewport maximised"
   },
-  "layout_right_click": "右键可重命名、复制或删除",
-  "@layout_right_click": {
-    "description": "layout right click"
+  "layout_more_hint": "更多操作在行尾",
+  "@layout_more_hint": {
+    "description": "layout row hint"
   },
   "delete_layout": "删除布局",
   "@delete_layout": {
@@ -1354,10 +1346,6 @@
         "type": "String"
       }
     }
-  },
-  "blocks_empty_workspace": "打开图纸以查看块。",
-  "@blocks_empty_workspace": {
-    "description": "blocks empty workspace"
   },
   "no_blocks": "这张图没有块。",
   "@no_blocks": {
@@ -1404,14 +1392,6 @@
   "block_xref": "外部参照",
   "@block_xref": {
     "description": "block xref"
-  },
-  "block_purge_unused": "清理未使用的块",
-  "@block_purge_unused": {
-    "description": "block purge unused"
-  },
-  "block_purge_none": "没有未使用的块",
-  "@block_purge_none": {
-    "description": "block purge none"
   },
   "blocks_count_one": "1 个块",
   "@blocks_count_one": {
@@ -1490,18 +1470,6 @@
       }
     }
   },
-  "layers_empty_workspace": "打开图纸以查看图层。",
-  "@layers_empty_workspace": {
-    "description": "layers empty workspace"
-  },
-  "layouts_empty_workspace": "打开图纸以查看布局。",
-  "@layouts_empty_workspace": {
-    "description": "layouts empty workspace"
-  },
-  "new_layer_current": "新建图层（并置为当前）",
-  "@new_layer_current": {
-    "description": "new layer current"
-  },
   "all_layers_on": "全部图层已打开",
   "@all_layers_on": {
     "description": "all layers on"
@@ -1565,33 +1533,17 @@
       }
     }
   },
-  "layer_0_cannot_delete": "图层 0 不能删除",
-  "@layer_0_cannot_delete": {
-    "description": "layer 0 cannot delete"
-  },
   "delete_layer": "删除图层",
   "@delete_layer": {
     "description": "delete layer"
   },
-  "current_layer_row_hint": "当前图层 — 双击隔离，右键查看更多",
+  "current_layer_row_hint": "当前图层",
   "@current_layer_row_hint": {
     "description": "current layer row hint"
   },
-  "make_current_row_hint": "点击设为当前 — 双击隔离",
+  "make_current_row_hint": "点击设为当前；更多操作在行尾",
   "@make_current_row_hint": {
     "description": "make current row hint"
-  },
-  "properties_empty_workspace": "打开图纸以查看对象特性。",
-  "@properties_empty_workspace": {
-    "description": "properties empty workspace"
-  },
-  "clear_selection": "清除选择",
-  "@clear_selection": {
-    "description": "clear selection"
-  },
-  "list_selection": "在命令历史中列出选择集",
-  "@list_selection": {
-    "description": "list selection"
   },
   "geometry": "几何",
   "@geometry": {
@@ -1744,6 +1696,10 @@
   "position": "位置",
   "@position": {
     "description": "position"
+  },
+  "insertion_point": "插入点",
+  "@insertion_point": {
+    "description": "insertion point of a block reference"
   },
   "height": "高度",
   "@height": {
@@ -2003,10 +1959,6 @@
   "paper_height": "纸张高度",
   "@paper_height": {
     "description": "page setup sheet height field"
-  },
-  "plot_rotation": "打印旋转",
-  "@plot_rotation": {
-    "description": "page setup plot rotation field"
   },
   "fit_to_sheet": "适合纸张",
   "@fit_to_sheet": {
@@ -2717,13 +2669,13 @@
   "@command_edit_minsert": {
     "description": "command edit minsert"
   },
-  "command_block_purge": "清理未用块",
-  "@command_block_purge": {
-    "description": "command block purge"
-  },
   "command_block_rename": "重命名块",
   "@command_block_rename": {
     "description": "command block rename"
+  },
+  "command_block_new": "新建块",
+  "@command_block_new": {
+    "description": "command block new"
   },
   "command_block_edit": "编辑块",
   "@command_block_edit": {
@@ -2925,10 +2877,6 @@
   "@command_layer_delete": {
     "description": "command layer delete"
   },
-  "command_layer_purge": "清理未用图层",
-  "@command_layer_purge": {
-    "description": "command layer purge"
-  },
   "command_query_fonts": "字体",
   "@command_query_fonts": {
     "description": "command query fonts"
@@ -2981,10 +2929,6 @@
   "@command_layout_list": {
     "description": "command layout list"
   },
-  "command_layout_set": "设置布局",
-  "@command_layout_set": {
-    "description": "command layout set"
-  },
   "command_layout_new": "新建布局",
   "@command_layout_new": {
     "description": "command layout new"
@@ -2997,17 +2941,9 @@
   "@command_layout_copy": {
     "description": "command layout copy"
   },
-  "command_layout_rename": "重命名布局",
-  "@command_layout_rename": {
-    "description": "command layout rename"
-  },
   "command_layout_order": "布局顺序",
   "@command_layout_order": {
     "description": "command layout order"
-  },
-  "command_layout_pagesetup": "页面设置",
-  "@command_layout_pagesetup": {
-    "description": "command layout pagesetup"
   },
   "command_layout_mview": "创建视口",
   "@command_layout_mview": {
@@ -3451,13 +3387,13 @@
   "@command_edit_minsert_desc": {
     "description": "command edit minsert desc"
   },
-  "command_block_purge_desc": "删除没有任何插入引用的命名块定义。同一轮也会清掉套在其中的未用定义。外部参照和布局块不动。",
-  "@command_block_purge_desc": {
-    "description": "command block purge desc"
-  },
   "command_block_rename_desc": "重命名块定义，并更新仍指向旧名的所有插入。布局块、匿名块和外部参照不能重命名。",
   "@command_block_rename_desc": {
     "description": "command block rename desc"
+  },
+  "command_block_new_desc": "创建一个空白块定义并进入块编辑。",
+  "@command_block_new_desc": {
+    "description": "command block new desc"
   },
   "command_block_edit_desc": "在画布上打开块定义。新画的和改过的对象都属于这个块，已有的插入会立刻换成新内容。布局块和匿名块不能打开。",
   "@command_block_edit_desc": {
@@ -3639,7 +3575,7 @@
   "@command_view_unisolate_objects_desc": {
     "description": "command view unisolate objects desc"
   },
-  "command_layer_new_desc": "创建图层并设为当前。",
+  "command_layer_new_desc": "按给定属性创建图层，默认设为当前。",
   "@command_layer_new_desc": {
     "description": "command layer new desc"
   },
@@ -3666,10 +3602,6 @@
   "command_layer_delete_desc": "删除图层及其上的所有对象。名为 0 的图层不能删除。",
   "@command_layer_delete_desc": {
     "description": "command layer delete desc"
-  },
-  "command_layer_purge_desc": "删除没有任何对象使用的图层。图层 0 保留；若当前图层为空，先切回 0 再清理。",
-  "@command_layer_purge_desc": {
-    "description": "command layer purge desc"
   },
   "command_query_fonts_desc": "列出已加载的 SHX 字体，以及每个文字样式的主字体和大字体是否能解析。文字回退到系统字体时用它排查。",
   "@command_query_fonts_desc": {
@@ -3723,11 +3655,7 @@
   "@command_layout_list_desc": {
     "description": "command layout list desc"
   },
-  "command_layout_set_desc": "切换活动布局（模型或图纸标签）。",
-  "@command_layout_set_desc": {
-    "description": "command layout set desc"
-  },
-  "command_layout_new_desc": "添加图纸空间布局标签页并打开。图纸默认为 A4 横向；可传入宽高（毫米）覆盖。",
+  "command_layout_new_desc": "添加图纸空间布局标签页并打开。图纸默认为 A4 横向；可传入宽高（毫米）覆盖，或传 makeActive=false 保持当前布局不变。",
   "@command_layout_new_desc": {
     "description": "command layout new desc"
   },
@@ -3739,17 +3667,9 @@
   "@command_layout_copy_desc": {
     "description": "command layout copy desc"
   },
-  "command_layout_rename_desc": "重命名图纸布局标签。图纸、视口和图纸实体不动。不能重命名模型。",
-  "@command_layout_rename_desc": {
-    "description": "command layout rename desc"
-  },
   "command_layout_order_desc": "在布局条中移动图纸标签。模型始终第一。index 是在图纸标签中的目标位置（0 为第一张图纸）。也可传入 before / after 另一标签名。",
   "@command_layout_order_desc": {
     "description": "command layout order desc"
-  },
-  "command_layout_pagesetup_desc": "更改布局的图纸尺寸（毫米）、打印旋转（0、90、180 或 270）、比例或适应图纸、偏移以及可选打印窗口。省略名称则编辑当前图纸标签。模型没有图纸。",
-  "@command_layout_pagesetup_desc": {
-    "description": "command layout pagesetup desc"
   },
   "command_layout_mview_desc": "在当前图纸布局上开一个看向模型空间的窗口。除非提供比例，否则模型会框进该矩形。",
   "@command_layout_mview_desc": {
@@ -3991,10 +3911,6 @@
   "@prompt_enter_layer_name": {
     "description": "prompt enter layer name"
   },
-  "prompt_enter_a_layer_name": "输入图层名:",
-  "@prompt_enter_a_layer_name": {
-    "description": "prompt enter a layer name"
-  },
   "prompt_enter_block_name": "输入块名:",
   "@prompt_enter_block_name": {
     "description": "prompt enter block name"
@@ -4027,10 +3943,6 @@
   "@prompt_pdf_path": {
     "description": "prompt pdf path"
   },
-  "prompt_layout_name": "布局名:",
-  "@prompt_layout_name": {
-    "description": "prompt layout name"
-  },
   "prompt_layout_to_copy": "要复制的布局:",
   "@prompt_layout_to_copy": {
     "description": "prompt layout to copy"
@@ -4042,10 +3954,6 @@
   "prompt_layout_to_move": "要移动的布局:",
   "@prompt_layout_to_move": {
     "description": "prompt layout to move"
-  },
-  "prompt_layout_to_rename": "要重命名的布局:",
-  "@prompt_layout_to_rename": {
-    "description": "prompt layout to rename"
   },
   "prompt_drawing_to_attach": "要附着的图形:",
   "@prompt_drawing_to_attach": {
@@ -4544,21 +4452,9 @@
   "@prompt_scale_objects_align": {
     "description": "prompt scale objects align"
   },
-  "prompt_sheet_width": "图纸宽度 (mm):",
-  "@prompt_sheet_width": {
-    "description": "prompt sheet width"
-  },
-  "prompt_sheet_height": "图纸高度 (mm):",
-  "@prompt_sheet_height": {
-    "description": "prompt sheet height"
-  },
   "prompt_viewport_scale": "视口比例（模型 / 图纸）:",
   "@prompt_viewport_scale": {
     "description": "prompt viewport scale"
-  },
-  "prompt_new_layout_name": "新布局名称:",
-  "@prompt_new_layout_name": {
-    "description": "prompt new layout name"
   },
   "prompt_open_recent": "打开最近的文件:",
   "@prompt_open_recent": {
@@ -4603,10 +4499,6 @@
   "edit_extension": "编辑",
   "@edit_extension": {
     "description": "edit extension"
-  },
-  "configure_extension": "配置",
-  "@configure_extension": {
-    "description": "configure extension"
   },
   "enable_extension": "启用",
   "@enable_extension": {
@@ -4994,5 +4886,292 @@
   "about_not_checked": "尚未检查",
   "@about_not_checked": {
     "description": "about not checked yet"
+  },
+  "no_drawing_open": "未打开图纸",
+  "@no_drawing_open": {
+    "description": "empty state when no drawing is open"
+  },
+  "no_history": "还没有历史记录",
+  "@no_history": {
+    "description": "tooltip when command history is empty"
+  },
+  "select_objects_first": "请先选择对象",
+  "@select_objects_first": {
+    "description": "disabled reason for a selection action"
+  },
+  "select_single_editable_object": "请选择单个可编辑对象",
+  "@select_single_editable_object": {
+    "description": "disabled reason for the property editor pencil"
+  },
+  "more_actions": "更多操作",
+  "@more_actions": {
+    "description": "tooltip for a row more button"
+  },
+  "edit_action": "编辑…",
+  "@edit_action": {
+    "description": "menu action that opens an editor"
+  },
+  "select_references_one": "选择引用",
+  "@select_references_one": {
+    "description": "select one block reference"
+  },
+  "select_references_many": "选择 {count} 个引用",
+  "@select_references_many": {
+    "description": "select block references",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reveal_in_folder": "在文件夹中显示",
+  "@reveal_in_folder": {
+    "description": "show a file in the system file manager"
+  },
+  "new_viewport": "新建视口",
+  "@new_viewport": {
+    "description": "create a paper-space viewport"
+  },
+  "bind_xref": "绑定",
+  "@bind_xref": {
+    "description": "bind an external reference"
+  },
+  "detach_xref": "拆离",
+  "@detach_xref": {
+    "description": "detach an external reference"
+  },
+  "new_layer": "新建图层",
+  "@new_layer": {
+    "description": "new layer dialog title"
+  },
+  "new_block": "新建块",
+  "@new_block": {
+    "description": "blocks panel header action"
+  },
+  "block_name": "块名称",
+  "@block_name": {
+    "description": "block editor name field label"
+  },
+  "block_description": "描述",
+  "@block_description": {
+    "description": "block editor description field label"
+  },
+  "block_base_point": "基点",
+  "@block_base_point": {
+    "description": "block editor base point field label"
+  },
+  "block_base_selection_center": "选择集中心",
+  "@block_base_selection_center": {
+    "description": "base point taken from the selection bounds"
+  },
+  "block_base_pick": "在画布上拾取",
+  "@block_base_pick": {
+    "description": "pick the base point in the drawing"
+  },
+  "block_name_reserved": "以 * 开头的块名是保留名称。",
+  "@block_name_reserved": {
+    "description": "block editor reserved prefix"
+  },
+  "block_already_exists": "块“{name}”已存在。",
+  "@block_already_exists": {
+    "description": "duplicate block name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "block_create_note": "选中对象将成为该块，并替换为一个块参照。",
+  "@block_create_note": {
+    "description": "block editor explanation"
+  },
+  "edit_layer": "编辑图层",
+  "@edit_layer": {
+    "description": "edit layer dialog title"
+  },
+  "layer_name": "名称",
+  "@layer_name": {
+    "description": "layer name field label"
+  },
+  "layer_visible": "可见",
+  "@layer_visible": {
+    "description": "layer visible field label"
+  },
+  "layer_frozen": "冻结",
+  "@layer_frozen": {
+    "description": "layer frozen field label"
+  },
+  "transparency_range": "透明度必须在 0 到 90 之间。",
+  "@transparency_range": {
+    "description": "layer transparency range error"
+  },
+  "layer_transparency": "透明度",
+  "@layer_transparency": {
+    "description": "layer transparency field label"
+  },
+  "layer_plottable": "打印",
+  "@layer_plottable": {
+    "description": "layer plottable field label"
+  },
+  "layer_cannot_delete": "该图层不能删除",
+  "@layer_cannot_delete": {
+    "description": "protected layer delete refusal"
+  },
+  "layer_reserved_name": "层 0 和 Defpoints 不能改名。",
+  "@layer_reserved_name": {
+    "description": "rename refusal for protected layers"
+  },
+  "layer_name_invalid": "图层名称不能包含 < > / \\ \" : ; ? * | =",
+  "@layer_name_invalid": {
+    "description": "invalid characters in a layer name"
+  },
+  "layer_already_exists": "图层“{name}”已存在。",
+  "@layer_already_exists": {
+    "description": "duplicate layer name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "frozen_layer_not_current": "冻结图层不能设为当前层。",
+  "@frozen_layer_not_current": {
+    "description": "frozen layer cannot be current"
+  },
+  "clear_history_confirm_body": "将删除所有命令历史记录，且无法撤销。",
+  "@clear_history_confirm_body": {
+    "description": "clear command history confirmation body"
+  },
+  "edit_layout": "编辑布局",
+  "@edit_layout": {
+    "description": "edit layout dialog title"
+  },
+  "orientation": "方向",
+  "@orientation": {
+    "description": "paper orientation field label"
+  },
+  "portrait": "纵向",
+  "@portrait": {
+    "description": "portrait paper orientation"
+  },
+  "landscape": "横向",
+  "@landscape": {
+    "description": "landscape paper orientation"
+  },
+  "set_active_layout": "设为活动布局",
+  "@set_active_layout": {
+    "description": "make a layout the active tab"
+  },
+  "already_active_layout": "该布局已经是活动布局",
+  "@already_active_layout": {
+    "description": "tooltip when editing the active layout"
+  },
+  "layout_already_exists": "布局“{name}”已存在。",
+  "@layout_already_exists": {
+    "description": "duplicate layout name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "model_is_reserved": "Model 是保留名称。",
+  "@model_is_reserved": {
+    "description": "model space name is reserved"
+  },
+  "command_layer_update": "编辑图层",
+  "@command_layer_update": {
+    "description": "command title for layer.update"
+  },
+  "command_layer_update_desc": "修改图层名称、颜色、线型、线宽、可见性、冻结、锁定、透明度或打印属性。改名会同步移动该层上的所有对象，包括块定义。",
+  "@command_layer_update_desc": {
+    "description": "command description for layer.update"
+  },
+  "command_layout_update": "编辑布局",
+  "@command_layout_update": {
+    "description": "command title for layout.update"
+  },
+  "command_layout_update_desc": "重命名图纸布局、修改纸张尺寸或打印设置，或切换活动布局。模型空间可以激活，但不能调整纸张。",
+  "@command_layout_update_desc": {
+    "description": "command description for layout.update"
+  },
+  "layers_count_one": "1 个图层",
+  "@layers_count_one": {
+    "description": "layer count one"
+  },
+  "layers_count_many": "{count} 个图层",
+  "@layers_count_many": {
+    "description": "layer count many",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "layers_shown_of": "显示 {shown} / {total}",
+  "@layers_shown_of": {
+    "description": "layers shown of",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "layers_hidden_one": "1 个隐藏",
+  "@layers_hidden_one": {
+    "description": "layers hidden one"
+  },
+  "layers_hidden_many": "{count} 个隐藏",
+  "@layers_hidden_many": {
+    "description": "layers hidden many",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "layers_locked_one": "1 个锁定",
+  "@layers_locked_one": {
+    "description": "layers locked one"
+  },
+  "layers_locked_many": "{count} 个锁定",
+  "@layers_locked_many": {
+    "description": "layers locked many",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "layout_name": "布局名称",
+  "@layout_name": {
+    "description": "layout editor name field"
+  },
+  "current_layer_cannot_freeze": "当前图层不能冻结。",
+  "@current_layer_cannot_freeze": {
+    "description": "current layer freeze reason"
+  },
+  "block_xref_cannot_rename": "外部参照不能重命名。",
+  "@block_xref_cannot_rename": {
+    "description": "xref rename reason"
+  },
+  "path_unavailable_reason": "路径不可用。",
+  "@path_unavailable_reason": {
+    "description": "extension path unavailable reason"
+  },
+  "commands_shown_of": "显示 {shown} / {total}",
+  "@commands_shown_of": {
+    "description": "commands shown of",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   }
 }

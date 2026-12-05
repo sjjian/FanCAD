@@ -20,7 +20,8 @@ class LayoutNewCommand extends FanCadCommand {
   @override
   String get description =>
       'Adds a paper-space layout tab and opens it. The sheet defaults '
-      'to A4 landscape; pass width and height in millimetres to override.';
+      'to A4 landscape; pass width and height in millimetres to override, or '
+      'makeActive=false to keep the current layout open.';
   @override
   List<ParamSpec> get params => const [
     ParamSpec(
@@ -39,6 +40,12 @@ class LayoutNewCommand extends FanCadCommand {
       name: 'height',
       type: ParamType.distance,
       description: 'Sheet height in millimetres',
+      required: false,
+    ),
+    ParamSpec(
+      name: 'makeActive',
+      type: ParamType.boolean,
+      description: 'Open the new layout. Defaults to true.',
       required: false,
     ),
   ];
@@ -63,6 +70,7 @@ class LayoutNewCommand extends FanCadCommand {
     if (width <= 0 || height <= 0) {
       return const CommandResult.failed('The sheet needs a positive size.');
     }
+    final makeActive = context.args.boolean('makeActive') ?? true;
     var tabOrder = 0;
     for (final layout in context.document.layouts) {
       if (layout.tabOrder > tabOrder) tabOrder = layout.tabOrder;
@@ -75,22 +83,24 @@ class LayoutNewCommand extends FanCadCommand {
       paperHeight: height,
     );
     final committed = context.edit('New Layout', (transaction) {
-      transaction
-        ..putLayout(layout)
-        ..setActiveLayout(name);
+      transaction.putLayout(layout);
+      if (makeActive) transaction.setActiveLayout(name);
     });
     if (committed == null) {
       return const CommandResult.failed('The layout was not created.');
     }
     context.services.invalidate();
-    context.services.zoomTo(null);
+    if (makeActive) context.services.zoomTo(null);
     return CommandResult(
       status: CommandStatus.ok,
-      message: 'Layout "$name" created.',
+      message: makeActive
+          ? 'Layout "$name" created and opened.'
+          : 'Layout "$name" created.',
       data: {
         'name': name,
         'block': layout.blockName,
         'paper': [width, height],
+        'active': makeActive,
       },
       transaction: committed,
     );

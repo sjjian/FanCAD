@@ -173,6 +173,43 @@ final class RemoveLayerPatch extends Patch {
   String describe() => 'Delete layer "$name"';
 }
 
+/// Renames a layer and every reference to it.
+///
+/// Entity property edits are recorded on the same patch so entity props on
+/// locked layers move too; a rename is a table migration, not an editable
+/// geometry change. The inverse swaps the names, which restores both the table
+/// entry and the entity props.
+final class RenameLayerPatch extends Patch {
+  const RenameLayerPatch(this.from, this.to);
+
+  final String from;
+  final String to;
+
+  @override
+  DocumentChange applyTo(CadDocument document) {
+    final layer = document.layer(from);
+    if (layer == null) return const DocumentChange();
+    document.removeLayer(from);
+    document.putLayer(layer.copyWith(name: to));
+    final moved = <int>[];
+    for (final entity in document.entities.toList()) {
+      if (entity.props.layer != from) continue;
+      document.replaceEntity(
+        entity.withProps(entity.props.copyWith(layer: to)),
+      );
+      moved.add(entity.id);
+    }
+    if (document.currentLayer == from) document.currentLayer = to;
+    return DocumentChange(modified: moved, tablesChanged: true);
+  }
+
+  @override
+  Patch inverse(CadDocument document) => RenameLayerPatch(to, from);
+
+  @override
+  String describe() => 'Rename layer "$from" to "$to"';
+}
+
 /// Creates or updates a line type definition.
 final class PutLineTypePatch extends Patch {
   const PutLineTypePatch(this.lineType, this.previous);
@@ -1000,6 +1037,20 @@ class Transaction {
   // -------------------------------------------------------------------------
 
   void putLayer(LayerDef layer) => _run(PutLayerPatch(layer));
+
+  /// Renames a layer and updates every entity that uses it.
+  bool renameLayer(String from, String to) {
+    if (from == to || to.isEmpty) return false;
+    if (document.layer(from) == null) return false;
+    final clash = document.layers.keys.any(
+      (name) =>
+          name.toLowerCase() == to.toLowerCase() &&
+          name.toLowerCase() != from.toLowerCase(),
+    );
+    if (clash) return false;
+    _run(RenameLayerPatch(from, to));
+    return true;
+  }
 
   /// Sets the layer new entities are created on.
   void setCurrentLayer(String name) {

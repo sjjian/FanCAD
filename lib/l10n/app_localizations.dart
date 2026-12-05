@@ -878,12 +878,6 @@ abstract class AppLocalizations {
   /// **'{count} commands'**
   String commands_count_many(int count);
 
-  /// commands matching
-  ///
-  /// In en, this message translates to:
-  /// **' matching'**
-  String get commands_matching;
-
   /// alias named
   ///
   /// In en, this message translates to:
@@ -1614,12 +1608,6 @@ abstract class AppLocalizations {
   /// **'Circle  C'**
   String get circle_alias;
 
-  /// restore viewport
-  ///
-  /// In en, this message translates to:
-  /// **'Restore viewport'**
-  String get restore_viewport;
-
   /// rename
   ///
   /// In en, this message translates to:
@@ -1674,11 +1662,11 @@ abstract class AppLocalizations {
   /// **'Viewport maximised — click to restore'**
   String get viewport_maximised;
 
-  /// layout right click
+  /// layout row hint
   ///
   /// In en, this message translates to:
-  /// **'Right-click for rename, duplicate or delete'**
-  String get layout_right_click;
+  /// **'More actions at the row end'**
+  String get layout_more_hint;
 
   /// delete layout
   ///
@@ -1703,12 +1691,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click to copy {label}'**
   String click_to_copy_label(String label);
-
-  /// blocks empty workspace
-  ///
-  /// In en, this message translates to:
-  /// **'Open a drawing to see its blocks.'**
-  String get blocks_empty_workspace;
 
   /// no blocks
   ///
@@ -1763,18 +1745,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'External reference'**
   String get block_xref;
-
-  /// block purge unused
-  ///
-  /// In en, this message translates to:
-  /// **'Purge unused blocks'**
-  String get block_purge_unused;
-
-  /// block purge none
-  ///
-  /// In en, this message translates to:
-  /// **'No unused blocks'**
-  String get block_purge_none;
 
   /// blocks count one
   ///
@@ -1841,24 +1811,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Editing xref {name}. Reload replaces these changes.'**
   String editing_xref_block(String name);
-
-  /// layers empty workspace
-  ///
-  /// In en, this message translates to:
-  /// **'Open a drawing to see its layers.'**
-  String get layers_empty_workspace;
-
-  /// layouts empty workspace
-  ///
-  /// In en, this message translates to:
-  /// **'Open a drawing to see its layouts.'**
-  String get layouts_empty_workspace;
-
-  /// new layer current
-  ///
-  /// In en, this message translates to:
-  /// **'New layer (made current)'**
-  String get new_layer_current;
 
   /// all layers on
   ///
@@ -1932,12 +1884,6 @@ abstract class AppLocalizations {
   /// **'Select {count} objects'**
   String select_objects_many(int count);
 
-  /// layer 0 cannot delete
-  ///
-  /// In en, this message translates to:
-  /// **'Layer 0 cannot be deleted'**
-  String get layer_0_cannot_delete;
-
   /// delete layer
   ///
   /// In en, this message translates to:
@@ -1947,32 +1893,14 @@ abstract class AppLocalizations {
   /// current layer row hint
   ///
   /// In en, this message translates to:
-  /// **'Current layer — double-click to isolate, right-click for more'**
+  /// **'Current layer'**
   String get current_layer_row_hint;
 
   /// make current row hint
   ///
   /// In en, this message translates to:
-  /// **'Click to make current — double-click to isolate'**
+  /// **'Click to make current; more actions at the row end'**
   String get make_current_row_hint;
-
-  /// properties empty workspace
-  ///
-  /// In en, this message translates to:
-  /// **'Open a drawing to inspect its objects.'**
-  String get properties_empty_workspace;
-
-  /// clear selection
-  ///
-  /// In en, this message translates to:
-  /// **'Clear selection'**
-  String get clear_selection;
-
-  /// list selection
-  ///
-  /// In en, this message translates to:
-  /// **'List the selection in the command history'**
-  String get list_selection;
 
   /// geometry
   ///
@@ -2201,6 +2129,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Position'**
   String get position;
+
+  /// insertion point of a block reference
+  ///
+  /// In en, this message translates to:
+  /// **'Insertion point'**
+  String get insertion_point;
 
   /// height
   ///
@@ -2567,12 +2501,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paper height'**
   String get paper_height;
-
-  /// page setup plot rotation field
-  ///
-  /// In en, this message translates to:
-  /// **'Plot rotation'**
-  String get plot_rotation;
 
   /// page setup scale mode
   ///
@@ -3618,17 +3546,17 @@ abstract class AppLocalizations {
   /// **'MInsert'**
   String get command_edit_minsert;
 
-  /// command block purge
-  ///
-  /// In en, this message translates to:
-  /// **'Purge Unused Blocks'**
-  String get command_block_purge;
-
   /// command block rename
   ///
   /// In en, this message translates to:
   /// **'Rename Block'**
   String get command_block_rename;
+
+  /// command block new
+  ///
+  /// In en, this message translates to:
+  /// **'New Block'**
+  String get command_block_new;
 
   /// command block edit
   ///
@@ -3930,12 +3858,6 @@ abstract class AppLocalizations {
   /// **'Delete Layer'**
   String get command_layer_delete;
 
-  /// command layer purge
-  ///
-  /// In en, this message translates to:
-  /// **'Purge Unused Layers'**
-  String get command_layer_purge;
-
   /// command query fonts
   ///
   /// In en, this message translates to:
@@ -4014,12 +3936,6 @@ abstract class AppLocalizations {
   /// **'List Layouts'**
   String get command_layout_list;
 
-  /// command layout set
-  ///
-  /// In en, this message translates to:
-  /// **'Set Layout'**
-  String get command_layout_set;
-
   /// command layout new
   ///
   /// In en, this message translates to:
@@ -4038,23 +3954,11 @@ abstract class AppLocalizations {
   /// **'Copy Layout'**
   String get command_layout_copy;
 
-  /// command layout rename
-  ///
-  /// In en, this message translates to:
-  /// **'Rename Layout'**
-  String get command_layout_rename;
-
   /// command layout order
   ///
   /// In en, this message translates to:
   /// **'Layout Order'**
   String get command_layout_order;
-
-  /// command layout pagesetup
-  ///
-  /// In en, this message translates to:
-  /// **'Page Setup'**
-  String get command_layout_pagesetup;
 
   /// command layout mview
   ///
@@ -4692,17 +4596,17 @@ abstract class AppLocalizations {
   /// **'Places a rectangular array of a named block as one insert. The copies stay one object, so moving the insert moves the whole grid.'**
   String get command_edit_minsert_desc;
 
-  /// command block purge desc
-  ///
-  /// In en, this message translates to:
-  /// **'Deletes named block definitions that no insert references. Nested unused definitions are removed in the same pass, so a block that only existed inside another unused block is cleared too. Xrefs and layout blocks are left alone.'**
-  String get command_block_purge_desc;
-
   /// command block rename desc
   ///
   /// In en, this message translates to:
   /// **'Renames a block definition and every insert that still points at the old name. Layout blocks, anonymous blocks and xrefs cannot be renamed.'**
   String get command_block_rename_desc;
+
+  /// command block new desc
+  ///
+  /// In en, this message translates to:
+  /// **'Creates an empty block definition and opens the block editor on it.'**
+  String get command_block_new_desc;
 
   /// command block edit desc
   ///
@@ -4977,7 +4881,7 @@ abstract class AppLocalizations {
   /// command layer new desc
   ///
   /// In en, this message translates to:
-  /// **'Creates a layer and makes it current.'**
+  /// **'Creates a layer with the given properties and, by default, makes it current.'**
   String get command_layer_new_desc;
 
   /// command layer set current desc
@@ -5015,12 +4919,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deletes a layer and everything on it. The layer named 0 cannot be deleted.'**
   String get command_layer_delete_desc;
-
-  /// command layer purge desc
-  ///
-  /// In en, this message translates to:
-  /// **'Deletes layers that no object uses. Layer 0 is kept, and if the current layer is empty it is switched back to 0 before the purge.'**
-  String get command_layer_purge_desc;
 
   /// command query fonts desc
   ///
@@ -5100,16 +4998,10 @@ abstract class AppLocalizations {
   /// **'Lists model and paper-space layouts and their viewports.'**
   String get command_layout_list_desc;
 
-  /// command layout set desc
-  ///
-  /// In en, this message translates to:
-  /// **'Switches the active layout (Model or a paper tab).'**
-  String get command_layout_set_desc;
-
   /// command layout new desc
   ///
   /// In en, this message translates to:
-  /// **'Adds a paper-space layout tab and opens it. The sheet defaults to A4 landscape; pass width and height in millimetres to override.'**
+  /// **'Adds a paper-space layout tab and opens it. The sheet defaults to A4 landscape; pass width and height in millimetres to override, or makeActive=false to keep the current layout open.'**
   String get command_layout_new_desc;
 
   /// command layout delete desc
@@ -5124,23 +5016,11 @@ abstract class AppLocalizations {
   /// **'Duplicates a paper layout: sheet size, viewports, and the entities on that sheet. Model cannot be copied.'**
   String get command_layout_copy_desc;
 
-  /// command layout rename desc
-  ///
-  /// In en, this message translates to:
-  /// **'Renames a paper layout tab. The sheet, viewports and paper entities stay put. Model cannot be renamed.'**
-  String get command_layout_rename_desc;
-
   /// command layout order desc
   ///
   /// In en, this message translates to:
   /// **'Moves a paper tab in the layout strip. Model stays first. index is the destination among paper tabs (0 = first paper). Or pass before / after another tab name.'**
   String get command_layout_order_desc;
-
-  /// command layout pagesetup desc
-  ///
-  /// In en, this message translates to:
-  /// **'Changes the paper size of a layout, in millimetres, the plot rotation (0, 90, 180 or 270), scale or fit-to-sheet, an offset, and an optional plot window. Omit the name to edit the current paper tab. Model has no sheet.'**
-  String get command_layout_pagesetup_desc;
 
   /// command layout mview desc
   ///
@@ -5490,12 +5370,6 @@ abstract class AppLocalizations {
   /// **'Enter layer name:'**
   String get prompt_enter_layer_name;
 
-  /// prompt enter a layer name
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a layer name:'**
-  String get prompt_enter_a_layer_name;
-
   /// prompt enter block name
   ///
   /// In en, this message translates to:
@@ -5544,12 +5418,6 @@ abstract class AppLocalizations {
   /// **'PDF path:'**
   String get prompt_pdf_path;
 
-  /// prompt layout name
-  ///
-  /// In en, this message translates to:
-  /// **'Layout name:'**
-  String get prompt_layout_name;
-
   /// prompt layout to copy
   ///
   /// In en, this message translates to:
@@ -5567,12 +5435,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Layout to move:'**
   String get prompt_layout_to_move;
-
-  /// prompt layout to rename
-  ///
-  /// In en, this message translates to:
-  /// **'Layout to rename:'**
-  String get prompt_layout_to_rename;
 
   /// prompt drawing to attach
   ///
@@ -6258,29 +6120,11 @@ abstract class AppLocalizations {
   /// **'Scale objects based on alignment points?'**
   String get prompt_scale_objects_align;
 
-  /// prompt sheet width
-  ///
-  /// In en, this message translates to:
-  /// **'Sheet width (mm):'**
-  String get prompt_sheet_width;
-
-  /// prompt sheet height
-  ///
-  /// In en, this message translates to:
-  /// **'Sheet height (mm):'**
-  String get prompt_sheet_height;
-
   /// prompt viewport scale
   ///
   /// In en, this message translates to:
   /// **'Viewport scale (model / paper):'**
   String get prompt_viewport_scale;
-
-  /// prompt new layout name
-  ///
-  /// In en, this message translates to:
-  /// **'New layout name:'**
-  String get prompt_new_layout_name;
 
   /// prompt open recent
   ///
@@ -6347,12 +6191,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit'**
   String get edit_extension;
-
-  /// configure extension
-  ///
-  /// In en, this message translates to:
-  /// **'Configure'**
-  String get configure_extension;
 
   /// enable extension
   ///
@@ -6791,6 +6629,360 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not checked yet'**
   String get about_not_checked;
+
+  /// empty state when no drawing is open
+  ///
+  /// In en, this message translates to:
+  /// **'No drawing open'**
+  String get no_drawing_open;
+
+  /// tooltip when command history is empty
+  ///
+  /// In en, this message translates to:
+  /// **'No history yet'**
+  String get no_history;
+
+  /// disabled reason for a selection action
+  ///
+  /// In en, this message translates to:
+  /// **'Select objects first'**
+  String get select_objects_first;
+
+  /// disabled reason for the property editor pencil
+  ///
+  /// In en, this message translates to:
+  /// **'Select a single editable object'**
+  String get select_single_editable_object;
+
+  /// tooltip for a row more button
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get more_actions;
+
+  /// menu action that opens an editor
+  ///
+  /// In en, this message translates to:
+  /// **'Edit…'**
+  String get edit_action;
+
+  /// select one block reference
+  ///
+  /// In en, this message translates to:
+  /// **'Select reference'**
+  String get select_references_one;
+
+  /// select block references
+  ///
+  /// In en, this message translates to:
+  /// **'Select {count} references'**
+  String select_references_many(int count);
+
+  /// show a file in the system file manager
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal in folder'**
+  String get reveal_in_folder;
+
+  /// create a paper-space viewport
+  ///
+  /// In en, this message translates to:
+  /// **'New viewport'**
+  String get new_viewport;
+
+  /// bind an external reference
+  ///
+  /// In en, this message translates to:
+  /// **'Bind'**
+  String get bind_xref;
+
+  /// detach an external reference
+  ///
+  /// In en, this message translates to:
+  /// **'Detach'**
+  String get detach_xref;
+
+  /// new layer dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'New layer'**
+  String get new_layer;
+
+  /// blocks panel header action
+  ///
+  /// In en, this message translates to:
+  /// **'New block'**
+  String get new_block;
+
+  /// block editor name field label
+  ///
+  /// In en, this message translates to:
+  /// **'Block name'**
+  String get block_name;
+
+  /// block editor description field label
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get block_description;
+
+  /// block editor base point field label
+  ///
+  /// In en, this message translates to:
+  /// **'Base point'**
+  String get block_base_point;
+
+  /// base point taken from the selection bounds
+  ///
+  /// In en, this message translates to:
+  /// **'Selection center'**
+  String get block_base_selection_center;
+
+  /// pick the base point in the drawing
+  ///
+  /// In en, this message translates to:
+  /// **'Pick on canvas'**
+  String get block_base_pick;
+
+  /// block editor reserved prefix
+  ///
+  /// In en, this message translates to:
+  /// **'Block names that start with * are reserved.'**
+  String get block_name_reserved;
+
+  /// duplicate block name
+  ///
+  /// In en, this message translates to:
+  /// **'A block named “{name}” already exists.'**
+  String block_already_exists(String name);
+
+  /// block editor explanation
+  ///
+  /// In en, this message translates to:
+  /// **'The selected objects become this block and are replaced by one reference.'**
+  String get block_create_note;
+
+  /// edit layer dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Edit layer'**
+  String get edit_layer;
+
+  /// layer name field label
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get layer_name;
+
+  /// layer visible field label
+  ///
+  /// In en, this message translates to:
+  /// **'Visible'**
+  String get layer_visible;
+
+  /// layer frozen field label
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen'**
+  String get layer_frozen;
+
+  /// layer transparency range error
+  ///
+  /// In en, this message translates to:
+  /// **'Transparency must be between 0 and 90.'**
+  String get transparency_range;
+
+  /// layer transparency field label
+  ///
+  /// In en, this message translates to:
+  /// **'Transparency'**
+  String get layer_transparency;
+
+  /// layer plottable field label
+  ///
+  /// In en, this message translates to:
+  /// **'Plot'**
+  String get layer_plottable;
+
+  /// protected layer delete refusal
+  ///
+  /// In en, this message translates to:
+  /// **'This layer cannot be deleted'**
+  String get layer_cannot_delete;
+
+  /// rename refusal for protected layers
+  ///
+  /// In en, this message translates to:
+  /// **'Layer 0 and Defpoints cannot be renamed.'**
+  String get layer_reserved_name;
+
+  /// invalid characters in a layer name
+  ///
+  /// In en, this message translates to:
+  /// **'Layer names cannot contain < > / \\ \" : ; ? * | ='**
+  String get layer_name_invalid;
+
+  /// duplicate layer name
+  ///
+  /// In en, this message translates to:
+  /// **'Layer “{name}” already exists.'**
+  String layer_already_exists(String name);
+
+  /// frozen layer cannot be current
+  ///
+  /// In en, this message translates to:
+  /// **'A frozen layer cannot be current.'**
+  String get frozen_layer_not_current;
+
+  /// clear command history confirmation body
+  ///
+  /// In en, this message translates to:
+  /// **'This removes every command history line. It cannot be undone.'**
+  String get clear_history_confirm_body;
+
+  /// edit layout dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Edit layout'**
+  String get edit_layout;
+
+  /// paper orientation field label
+  ///
+  /// In en, this message translates to:
+  /// **'Orientation'**
+  String get orientation;
+
+  /// portrait paper orientation
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait'**
+  String get portrait;
+
+  /// landscape paper orientation
+  ///
+  /// In en, this message translates to:
+  /// **'Landscape'**
+  String get landscape;
+
+  /// make a layout the active tab
+  ///
+  /// In en, this message translates to:
+  /// **'Set as active layout'**
+  String get set_active_layout;
+
+  /// tooltip when editing the active layout
+  ///
+  /// In en, this message translates to:
+  /// **'This layout is already active'**
+  String get already_active_layout;
+
+  /// duplicate layout name
+  ///
+  /// In en, this message translates to:
+  /// **'Layout “{name}” already exists.'**
+  String layout_already_exists(String name);
+
+  /// model space name is reserved
+  ///
+  /// In en, this message translates to:
+  /// **'Model is reserved.'**
+  String get model_is_reserved;
+
+  /// command title for layer.update
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Layer'**
+  String get command_layer_update;
+
+  /// command description for layer.update
+  ///
+  /// In en, this message translates to:
+  /// **'Changes a layer name, colour, linetype, lineweight, visibility, freeze, lock, transparency or plot flag. Renaming moves every object on the layer, including block definitions.'**
+  String get command_layer_update_desc;
+
+  /// command title for layout.update
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Layout'**
+  String get command_layout_update;
+
+  /// command description for layout.update
+  ///
+  /// In en, this message translates to:
+  /// **'Renames a paper layout, changes its sheet size or plot placement, or switches the active layout. Model can be activated but not resized.'**
+  String get command_layout_update_desc;
+
+  /// layer count one
+  ///
+  /// In en, this message translates to:
+  /// **'1 layer'**
+  String get layers_count_one;
+
+  /// layer count many
+  ///
+  /// In en, this message translates to:
+  /// **'{count} layers'**
+  String layers_count_many(int count);
+
+  /// layers shown of
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String layers_shown_of(int shown, int total);
+
+  /// layers hidden one
+  ///
+  /// In en, this message translates to:
+  /// **'1 hidden'**
+  String get layers_hidden_one;
+
+  /// layers hidden many
+  ///
+  /// In en, this message translates to:
+  /// **'{count} hidden'**
+  String layers_hidden_many(int count);
+
+  /// layers locked one
+  ///
+  /// In en, this message translates to:
+  /// **'1 locked'**
+  String get layers_locked_one;
+
+  /// layers locked many
+  ///
+  /// In en, this message translates to:
+  /// **'{count} locked'**
+  String layers_locked_many(int count);
+
+  /// layout editor name field
+  ///
+  /// In en, this message translates to:
+  /// **'Layout name'**
+  String get layout_name;
+
+  /// current layer freeze reason
+  ///
+  /// In en, this message translates to:
+  /// **'The current layer cannot be frozen.'**
+  String get current_layer_cannot_freeze;
+
+  /// xref rename reason
+  ///
+  /// In en, this message translates to:
+  /// **'Xrefs cannot be renamed.'**
+  String get block_xref_cannot_rename;
+
+  /// extension path unavailable reason
+  ///
+  /// In en, this message translates to:
+  /// **'Path is unavailable.'**
+  String get path_unavailable_reason;
+
+  /// commands shown of
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String commands_shown_of(int shown, int total);
 }
 
 class _AppLocalizationsDelegate

@@ -91,6 +91,9 @@ class CommandLineNotifier extends _$CommandLineNotifier {
   bool _paletteOpen = false;
   bool _commandExpanded = false;
 
+  /// Command panel filter text. Global because the command list is global.
+  String commandFilter = '';
+
   @override
   CommandLineModel build() {
     historyLimit = ref.read(commandLineHistoryLimitOverrideProvider) ?? 500;

@@ -26,6 +26,12 @@ class EditBlockCommand extends FanCadCommand {
     ParamSpec.selection('ids'),
     ParamSpec(name: 'name', type: ParamType.text, description: 'Block name'),
     ParamSpec.point('base', description: 'Insertion base point'),
+    ParamSpec(
+      name: 'description',
+      type: ParamType.text,
+      description: 'Optional description shown in the blocks panel',
+      required: false,
+    ),
   ];
 
   @override
@@ -73,13 +79,21 @@ class EditBlockCommand extends FanCadCommand {
         'None of the selected objects can be turned into a block.',
       );
     }
+    // Store the definition with its base point at the origin, exactly as the
+    // block editor shows it. The insert still lands on the picked base, so the
+    // drawing looks unchanged.
+    final shift = Mat3.translation(-base.x, -base.y);
     final committed = context.edit('Block', (transaction) {
       transaction.putBlock(
-        BlockRecord(name: name, basePoint: base, entityIds: const []),
+        BlockRecord(
+          name: name,
+          entityIds: const [],
+          description: context.args.text('description')?.trim() ?? '',
+        ),
       );
       for (final entity in members) {
         transaction
-          ..add(entity.withId(0), blockName: name)
+          ..add(entity.transformed(shift).withId(0), blockName: name)
           ..erase(entity.id);
       }
       transaction.add(

@@ -34,16 +34,24 @@ class PropertiesPanel extends ConsumerWidget {
       workspaceNotifierProvider.select((s) => s.active?.id),
     );
     final tab = workspace.active;
-    if (tab == null || tab.isOpeningShell) {
+    if (tab == null || tab.isStartPage || tab.isOpeningShell) {
       return Column(
         children: [
-          PanelHeader(title: context.l10n.properties),
-          Expanded(
-            child: _placeholder(
-              context,
-              context.l10n.properties_empty_workspace,
-            ),
+          PanelHeader(
+            title: context.l10n.properties,
+            actions: [
+              FanCadIconButton(
+                key: const Key('property-edit-object'),
+                icon: Icons.edit_outlined,
+                size: PanelHeader.actionSize,
+                iconSize: PanelHeader.compactActionIconSize,
+                tooltip: context.l10n.no_drawing_open,
+                enabled: false,
+                onPressed: null,
+              ),
+            ],
           ),
+          Expanded(child: _placeholder(context, context.l10n.no_drawing_open)),
         ],
       );
     }
@@ -75,38 +83,20 @@ class PropertiesPanel extends ConsumerWidget {
         PanelHeader(
           title: context.l10n.properties,
           actions: [
-            ?_objectEditAction(
+            _objectEditAction(
               context,
               tab,
               entities,
               commandRunning: commandRunning,
-            ),
-            if (entities.isNotEmpty) ...[
-              FanCadIconButton(
-                icon: Icons.center_focus_strong,
-                tooltip: context.l10n.zoom_to_selection,
-                iconSize: FanCadTokens.iconMedium,
-                onPressed: () => workspace.run('view.zoomSelected'),
-              ),
-              FanCadIconButton(
-                icon: Icons.deselect,
-                tooltip: context.l10n.clear_selection,
-                iconSize: FanCadTokens.iconMedium,
-                onPressed: () => workspace.run('select.none'),
-              ),
-            ],
-            FanCadIconButton(
-              icon: Icons.info_outline,
-              tooltip: context.l10n.list_selection,
-              iconSize: FanCadTokens.iconMedium,
-              enabled: entities.isNotEmpty,
-              onPressed: () => workspace.run('query.list'),
             ),
           ],
         ),
         Expanded(
           child: entities.isEmpty
               ? FanCadEmpty(
+                  icon: tab.document.entityCount == 0
+                      ? Icons.inbox_outlined
+                      : Icons.touch_app_outlined,
                   message: tab.document.entityCount == 0
                       ? context.l10n.drawing_empty_inspect
                       : context.l10n.click_object_inspect,
@@ -117,12 +107,6 @@ class PropertiesPanel extends ConsumerWidget {
                       : context.l10n.objects_in_drawing_many(
                           tab.document.entityCount,
                         ),
-                  actionLabel: tab.document.entityCount == 0
-                      ? null
-                      : context.l10n.select_all,
-                  onAction: tab.document.entityCount == 0
-                      ? null
-                      : () => workspace.run('select.all'),
                 )
               : ListView(
                   padding: const EdgeInsets.only(bottom: FanCadTokens.space4),
@@ -184,38 +168,46 @@ class PropertiesPanel extends ConsumerWidget {
   ///
   /// Text-like objects and dimensions share the canvas text editor; a block
   /// reference opens the same attribute window as a canvas double-click.
-  Widget? _objectEditAction(
+  Widget _objectEditAction(
     BuildContext context,
     DocumentTab tab,
     List<CadEntity> entities, {
     required bool commandRunning,
   }) {
-    if (entities.length != 1 || commandRunning) return null;
-    final entity = entities.first;
-    if (!tab.document.isLayerEditable(entity.props.layer)) return null;
-    final editor = objectEditorFor(entity, document: tab.document);
-    if (editor == null) return null;
+    final entity = entities.length == 1 ? entities.first : null;
+    final editor = entity == null || commandRunning
+        ? null
+        : tab.document.isLayerEditable(entity.props.layer)
+        ? objectEditorFor(entity, document: tab.document)
+        : null;
+    final tooltip = editor == null
+        ? context.l10n.select_single_editable_object
+        : switch (editor) {
+            ObjectEditor.text => context.l10n.command_edit_text_content,
+            ObjectEditor.attdef => context.l10n.command_edit_attdef,
+            ObjectEditor.attributes => context.l10n.command_edit_attedit,
+            ObjectEditor.hatch => context.l10n.command_edit_hatch,
+          };
     return FanCadIconButton(
       key: const Key('property-edit-object'),
       icon: Icons.edit_outlined,
-      iconSize: FanCadTokens.iconMedium,
-      tooltip: switch (editor) {
-        ObjectEditor.text => context.l10n.command_edit_text_content,
-        ObjectEditor.attdef => context.l10n.command_edit_attdef,
-        ObjectEditor.attributes => context.l10n.command_edit_attedit,
-        ObjectEditor.hatch => context.l10n.command_edit_hatch,
-      },
-      onPressed: () {
-        switch (editor) {
-          case ObjectEditor.attributes:
-            workspace.requestAttributeEdit(entity.id);
-          case ObjectEditor.hatch:
-            workspace.requestHatchEdit(entity.id);
-          case ObjectEditor.text:
-          case ObjectEditor.attdef:
-            workspace.requestTextEdit(entity.id);
-        }
-      },
+      size: PanelHeader.actionSize,
+      iconSize: PanelHeader.compactActionIconSize,
+      tooltip: tooltip,
+      enabled: editor != null,
+      onPressed: editor == null
+          ? null
+          : () {
+              switch (editor) {
+                case ObjectEditor.attributes:
+                  workspace.requestAttributeEdit(entity!.id);
+                case ObjectEditor.hatch:
+                  workspace.requestHatchEdit(entity!.id);
+                case ObjectEditor.text:
+                case ObjectEditor.attdef:
+                  workspace.requestTextEdit(entity!.id);
+              }
+            },
     );
   }
 
@@ -291,7 +283,12 @@ class PropertiesPanel extends ConsumerWidget {
               CadColorSwatch(swatch, size: 10),
               const SizedBox(width: FanCadTokens.space2),
             ],
-            Text(colorLabel ?? l10n.varies),
+            Flexible(
+              child: Text(
+                colorLabel ?? l10n.varies,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         searchable: false,
@@ -570,7 +567,6 @@ class PropertiesPanel extends ConsumerWidget {
     BuildContext context,
     String label,
     String text, {
-    Widget? trailing,
     String? key,
     bool locked = false,
   }) => PropertyRow(
@@ -580,7 +576,6 @@ class PropertiesPanel extends ConsumerWidget {
     copyText: text,
     locked: locked,
     onCopied: (value) => _copied(context, value),
-    trailing: trailing,
   );
 
   /// Attribute tags and values often still carry MTEXT or `\U+` codes. The
@@ -899,7 +894,7 @@ class PropertiesPanel extends ConsumerWidget {
         return [
           _read(context, l10n.block, blockName),
           ..._insertAttributeRows(context, tab, entity),
-          _read(context, l10n.position, _point(position)),
+          _read(context, l10n.insertion_point, _point(position)),
           _read(
             context,
             l10n.scale,

@@ -7,6 +7,7 @@ import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import 'layer_editor_dialog.dart';
 
 /// The layer manager.
 ///
@@ -23,14 +24,14 @@ class LayersPanel extends ConsumerStatefulWidget {
   ConsumerState<LayersPanel> createState() => _LayersPanelState();
 }
 
-class _LayersPanelState extends ConsumerState<LayersPanel> {
-  final TextEditingController _filterController = TextEditingController();
+class _LayersPanelState extends ConsumerState<LayersPanel>
+    with PanelFilterState<LayersPanel> {
+  @override
+  String loadFilter() => widget.workspace.active?.panelFilter('layers') ?? '';
 
   @override
-  void dispose() {
-    _filterController.dispose();
-    super.dispose();
-  }
+  void storeFilter(String text) =>
+      widget.workspace.active?.setPanelFilter('layers', text);
 
   Workspace get _workspace => widget.workspace;
 
@@ -41,15 +42,35 @@ class _LayersPanelState extends ConsumerState<LayersPanel> {
     );
     final tokens = context.tokens;
     final tab = _workspace.active;
-    if (tab == null || tab.isOpeningShell) {
+    if (tab == null || tab.isStartPage || tab.isOpeningShell) {
       // The header stays even with nothing to list, so a closed workspace looks
-      // empty rather than broken.
+      // empty rather than broken. Its actions stay visible but disabled.
       return Column(
         children: [
-          PanelHeader(title: context.l10n.layers),
-          Expanded(
-            child: FanCadEmpty(message: context.l10n.layers_empty_workspace),
+          PanelHeader(
+            title: context.l10n.layers,
+            actions: [
+              FanCadIconButton(
+                key: const Key('layer-show-all'),
+                icon: Icons.visibility_outlined,
+                size: PanelHeader.actionSize,
+                iconSize: PanelHeader.compactActionIconSize,
+                tooltip: context.l10n.no_drawing_open,
+                enabled: false,
+                onPressed: null,
+              ),
+              FanCadIconButton(
+                key: const Key('layer-new'),
+                icon: Icons.add,
+                size: PanelHeader.actionSize,
+                iconSize: PanelHeader.actionIconSize,
+                tooltip: context.l10n.no_drawing_open,
+                enabled: false,
+                onPressed: null,
+              ),
+            ],
           ),
+          Expanded(child: FanCadEmpty(message: context.l10n.no_drawing_open)),
         ],
       );
     }
@@ -83,80 +104,53 @@ class _LayersPanelState extends ConsumerState<LayersPanel> {
           title: context.l10n.layers,
           actions: [
             FanCadIconButton(
-              icon: Icons.add,
-              tooltip: context.l10n.new_layer_current,
-              iconSize: FanCadTokens.iconMedium,
-              onPressed: () => _workspace.run(
-                'layer.new',
-                args: {'name': _uniqueLayerName(tab.document)},
-              ),
-            ),
-            FanCadIconButton(
               icon: Icons.visibility_outlined,
+              size: PanelHeader.actionSize,
+              iconSize: PanelHeader.compactActionIconSize,
               tooltip: hiddenCount == 0
                   ? context.l10n.all_layers_on
                   : hiddenCount == 1
                   ? context.l10n.show_hidden_layers_one
                   : context.l10n.show_hidden_layers_many(hiddenCount),
-              iconSize: FanCadTokens.iconMedium,
               enabled: hiddenCount > 0,
               onPressed: () => _workspace.run('layer.showAll'),
             ),
+            FanCadIconButton(
+              icon: Icons.add,
+              size: PanelHeader.actionSize,
+              iconSize: PanelHeader.actionIconSize,
+              tooltip: context.l10n.new_layer,
+              onPressed: _create,
+            ),
           ],
         ),
-        Container(
-          height: FanCadTokens.filterBarHeight,
-          padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space3),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: tokens.border)),
-          ),
-          child: FanCadTextField(
-            controller: _filterController,
-            hintText: context.l10n.filter_layers,
-            style: tokens.bodyStyle,
-            prefix: Padding(
-              padding: const EdgeInsets.only(right: FanCadTokens.space2),
-              child: Icon(
-                Icons.search,
-                size: FanCadTokens.iconSmall,
-                color: tokens.textFaint,
-              ),
-            ),
-            suffix: ListenableBuilder(
-              listenable: _filterController,
-              builder: (context, _) => _filterController.text.isEmpty
-                  ? const SizedBox.shrink()
-                  : FanCadIconButton(
-                      icon: Icons.close,
-                      size: 18,
-                      iconSize: FanCadTokens.iconSmall,
-                      tooltip: context.l10n.clear_filter,
-                      onPressed: _filterController.clear,
-                    ),
-            ),
-          ),
+        PanelFilterField(
+          key: const Key('layers-filter'),
+          controller: filterController,
+          hintText: context.l10n.filter_layers,
         ),
         Expanded(
           child: ListenableBuilder(
-            listenable: _filterController,
+            listenable: filterController,
             builder: (context, _) {
-              final filter = _filterController.text.trim().toLowerCase();
-              final visible = filter.isEmpty
+              final filter = filterController.text;
+              final visible = filter.trim().isEmpty
                   ? layers
                   : [
                       for (final layer in layers)
-                        if (layer.name.toLowerCase().contains(filter)) layer,
+                        if (panelFilterMatches(filter, [layer.name])) layer,
                     ];
               return Column(
                 children: [
                   Expanded(
                     child: visible.isEmpty
                         ? FanCadEmpty(
-                            message: filter.isEmpty
+                            message: filter.trim().isEmpty
                                 ? context.l10n.no_layers
-                                : context.l10n.no_layers_match(
-                                    _filterController.text.trim(),
-                                  ),
+                                : context.l10n.no_layers_match(filter.trim()),
+                            icon: filter.trim().isEmpty
+                                ? Icons.inbox_outlined
+                                : Icons.search_off,
                           )
                         : ListView.builder(
                             itemCount: visible.length,
@@ -164,15 +158,19 @@ class _LayersPanelState extends ConsumerState<LayersPanel> {
                             itemBuilder: (context, index) {
                               final layer = visible[index];
                               return _LayerRow(
+                                key: Key('layer-row-${layer.name}'),
                                 layer: layer,
                                 color: palette.colorOf(layer.color),
                                 count: counts[layer.name] ?? 0,
                                 isCurrent:
                                     layer.name == tab.document.currentLayer,
-                                onSetCurrent: () => _workspace.run(
-                                  'layer.setCurrent',
-                                  args: {'name': layer.name},
-                                ),
+                                onSetCurrent:
+                                    layer.name == tab.document.currentLayer
+                                    ? null
+                                    : () => _workspace.run(
+                                        'layer.setCurrent',
+                                        args: {'name': layer.name},
+                                      ),
                                 onToggleVisible: () => _workspace.run(
                                   'layer.toggleVisible',
                                   args: {'name': layer.name},
@@ -189,12 +187,13 @@ class _LayersPanelState extends ConsumerState<LayersPanel> {
                                   'select.byLayer',
                                   args: {'layer': layer.name},
                                 ),
-                                onDelete: layer.name == '0'
-                                    ? null
-                                    : () => _workspace.run(
+                                onEdit: () => _edit(layer),
+                                onDelete: _canDelete(layer)
+                                    ? () => _workspace.run(
                                         'layer.delete',
                                         args: {'name': layer.name},
-                                      ),
+                                      )
+                                    : null,
                               );
                             },
                           ),
@@ -210,12 +209,13 @@ class _LayersPanelState extends ConsumerState<LayersPanel> {
                     ),
                     child: Text(
                       _layerSummary(
+                        context.l10n,
                         total: layers.length,
                         shown: visible.length,
                         hidden: hiddenCount,
                         locked: lockedCount,
                         current: tab.document.currentLayer,
-                        filtered: filter.isNotEmpty,
+                        filtered: filter.trim().isNotEmpty,
                       ),
                       style: tokens.labelStyle,
                       overflow: TextOverflow.ellipsis,
@@ -230,6 +230,29 @@ class _LayersPanelState extends ConsumerState<LayersPanel> {
     );
   }
 
+  Future<void> _create() async {
+    final tab = _workspace.active;
+    if (tab == null) return;
+    final args = await showLayerEditor(context, document: tab.document);
+    if (!mounted || args == null) return;
+    await _workspace.run('layer.new', args: args);
+  }
+
+  Future<void> _edit(LayerDef layer) async {
+    final tab = _workspace.active;
+    if (tab == null) return;
+    final args = await showLayerEditor(
+      context,
+      document: tab.document,
+      layer: layer,
+    );
+    if (!mounted || args == null) return;
+    await _workspace.run('layer.update', args: args);
+  }
+
+  static bool _canDelete(LayerDef layer) =>
+      layer.name != '0' && layer.name.toLowerCase() != 'defpoints';
+
   /// Sorts numerically where names are numeric, which is what makes a drawing
   /// with layers 1, 2 and 10 list in that order instead of 1, 10, 2.
   static int _compareLayerNames(String a, String b) {
@@ -239,7 +262,8 @@ class _LayersPanelState extends ConsumerState<LayersPanel> {
     return a.toLowerCase().compareTo(b.toLowerCase());
   }
 
-  static String _layerSummary({
+  static String _layerSummary(
+    AppLocalizations l10n, {
     required int total,
     required int shown,
     required int hidden,
@@ -249,26 +273,23 @@ class _LayersPanelState extends ConsumerState<LayersPanel> {
   }) {
     final parts = <String>[
       filtered
-          ? '$shown of $total layers'
-          : '$total layer${total == 1 ? '' : 's'}',
-      if (hidden > 0) '$hidden hidden',
-      if (locked > 0) '$locked locked',
-      'current "$current"',
+          ? l10n.layers_shown_of(shown, total)
+          : total == 1
+          ? l10n.layers_count_one
+          : l10n.layers_count_many(total),
+      if (hidden == 1) l10n.layers_hidden_one,
+      if (hidden > 1) l10n.layers_hidden_many(hidden),
+      if (locked == 1) l10n.layers_locked_one,
+      if (locked > 1) l10n.layers_locked_many(locked),
+      l10n.current_layer_named(current),
     ];
     return parts.join(' · ');
   }
-
-  static String _uniqueLayerName(CadDocument document) {
-    var index = 1;
-    while (document.layer('Layer$index') != null) {
-      index++;
-    }
-    return 'Layer$index';
-  }
 }
 
-class _LayerRow extends StatefulWidget {
+class _LayerRow extends StatelessWidget {
   const _LayerRow({
+    super.key,
     required this.layer,
     required this.color,
     required this.count,
@@ -278,6 +299,7 @@ class _LayerRow extends StatefulWidget {
     required this.onToggleLock,
     required this.onIsolate,
     required this.onSelect,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -285,123 +307,42 @@ class _LayerRow extends StatefulWidget {
   final Color color;
   final int count;
   final bool isCurrent;
-  final VoidCallback onSetCurrent;
+  final VoidCallback? onSetCurrent;
   final VoidCallback onToggleVisible;
   final VoidCallback onToggleLock;
   final VoidCallback onIsolate;
   final VoidCallback onSelect;
+  final VoidCallback onEdit;
   final VoidCallback? onDelete;
-
-  @override
-  State<_LayerRow> createState() => _LayerRowState();
-}
-
-class _LayerRowState extends State<_LayerRow> {
-  void _openMenu() {
-    final l10n = context.l10n;
-    final box = context.findRenderObject();
-    if (box is! RenderBox) return;
-    final origin = box.localToGlobal(Offset(box.size.width - 4, 0));
-    showFanCadMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        origin.dx,
-        origin.dy,
-        origin.dx + 1,
-        origin.dy + 1,
-      ),
-      items: [
-        fanCadMenuItem(
-          context,
-          value: 'current',
-          label: widget.isCurrent ? l10n.already_current : l10n.set_as_current,
-          enabled: !widget.isCurrent,
-        ),
-        fanCadMenuItem(context, value: 'isolate', label: l10n.isolate_layer),
-        fanCadMenuItem(
-          context,
-          value: 'select',
-          enabled: widget.count > 0,
-          label: widget.count == 0
-              ? l10n.no_objects_on_layer
-              : widget.count == 1
-              ? l10n.select_objects_one
-              : l10n.select_objects_many(widget.count),
-        ),
-        fanCadMenuItem(
-          context,
-          value: 'delete',
-          enabled: widget.onDelete != null,
-          label: widget.onDelete == null
-              ? l10n.layer_0_cannot_delete
-              : l10n.delete_layer,
-        ),
-      ],
-    ).then((action) {
-      if (!mounted || action == null) return;
-      switch (action) {
-        case 'current':
-          widget.onSetCurrent();
-        case 'isolate':
-          widget.onIsolate();
-        case 'select':
-          widget.onSelect();
-        case 'delete':
-          widget.onDelete?.call();
-      }
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final l10n = context.l10n;
-    final layer = widget.layer;
     final dimmed = !layer.isEffectivelyVisible;
 
     return Tooltip(
-      message: widget.isCurrent
+      message: isCurrent
           ? l10n.current_layer_row_hint
           : l10n.make_current_row_hint,
       waitDuration: const Duration(milliseconds: 700),
       child: FanCadRow(
-        isSelected: widget.isCurrent,
-        onTap: widget.onSetCurrent,
-        onDoubleTap: widget.onIsolate,
-        onSecondaryTap: _openMenu,
+        isSelected: isCurrent,
+        onTap: onSetCurrent,
         padding: const EdgeInsets.only(
           left: FanCadTokens.space2,
           right: FanCadTokens.space2,
         ),
         child: Row(
           children: [
-            FanCadIconButton(
-              icon: layer.visible
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-              tooltip: layer.visible ? l10n.turn_layer_off : l10n.turn_layer_on,
-              size: 20,
-              iconSize: FanCadTokens.iconSmall,
-              isActive: layer.visible,
-              onPressed: widget.onToggleVisible,
-            ),
-            FanCadIconButton(
-              icon: layer.locked ? Icons.lock_outline : Icons.lock_open,
-              tooltip: layer.locked ? l10n.unlock_layer : l10n.lock_layer,
-              size: 20,
-              iconSize: FanCadTokens.iconSmall,
-              isActive: layer.locked,
-              onPressed: widget.onToggleLock,
-            ),
-            const SizedBox(width: FanCadTokens.space1),
             Container(
               width: 12,
               height: 12,
               decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: dimmed ? 0.35 : 1),
+                color: color.withValues(alpha: dimmed ? 0.35 : 1),
                 border: Border.all(
-                  color: widget.isCurrent ? tokens.accent : tokens.border,
-                  width: widget.isCurrent ? 1.5 : 1,
+                  color: isCurrent ? tokens.accent : tokens.border,
+                  width: isCurrent ? 1.5 : 1,
                 ),
                 borderRadius: BorderRadius.circular(2),
               ),
@@ -415,7 +356,7 @@ class _LayerRowState extends State<_LayerRow> {
                       layer.name,
                       style: tokens.bodyStyle.copyWith(
                         color: dimmed ? tokens.textFaint : tokens.text,
-                        fontWeight: widget.isCurrent
+                        fontWeight: isCurrent
                             ? FontWeight.w600
                             : FontWeight.w400,
                       ),
@@ -434,12 +375,80 @@ class _LayerRowState extends State<_LayerRow> {
               ),
             ),
             SizedBox(
-              width: 28,
+              width: 40,
               child: Text(
-                '${widget.count}',
+                '$count',
                 style: tokens.labelStyle,
                 textAlign: TextAlign.right,
               ),
+            ),
+            const SizedBox(width: FanCadTokens.space2),
+            FanCadIconButton(
+              icon: layer.visible
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              tooltip: layer.visible ? l10n.turn_layer_off : l10n.turn_layer_on,
+              size: PanelHeader.actionSize,
+              visualSize: PanelHeader.rowActionSize,
+              iconSize: FanCadTokens.iconSmall,
+              isActive: layer.visible,
+              onPressed: onToggleVisible,
+            ),
+            FanCadIconButton(
+              icon: layer.locked ? Icons.lock_outline : Icons.lock_open,
+              tooltip: layer.locked ? l10n.unlock_layer : l10n.lock_layer,
+              size: PanelHeader.actionSize,
+              visualSize: PanelHeader.rowActionSize,
+              iconSize: FanCadTokens.iconSmall,
+              isActive: layer.locked,
+              onPressed: onToggleLock,
+            ),
+            PanelMoreButton<_LayerAction>(
+              key: Key('layer-more-${layer.name}'),
+              tooltip: l10n.more_actions,
+              actions: [
+                PanelMenuAction(
+                  value: _LayerAction.isolate,
+                  label: l10n.isolate_layer,
+                  icon: Icons.filter_alt_outlined,
+                ),
+                PanelMenuAction(
+                  value: _LayerAction.select,
+                  label: count == 0
+                      ? l10n.no_objects_on_layer
+                      : count == 1
+                      ? l10n.select_objects_one
+                      : l10n.select_objects_many(count),
+                  icon: Icons.select_all,
+                  enabled: count > 0,
+                ),
+                PanelMenuAction(
+                  value: _LayerAction.edit,
+                  label: l10n.edit_action,
+                  icon: Icons.edit_outlined,
+                ),
+                PanelMenuAction(
+                  value: _LayerAction.delete,
+                  label: onDelete == null
+                      ? l10n.layer_cannot_delete
+                      : l10n.delete_layer,
+                  icon: Icons.delete_outline,
+                  enabled: onDelete != null,
+                  danger: true,
+                ),
+              ],
+              onSelected: (action) {
+                switch (action) {
+                  case _LayerAction.isolate:
+                    onIsolate();
+                  case _LayerAction.select:
+                    onSelect();
+                  case _LayerAction.edit:
+                    onEdit();
+                  case _LayerAction.delete:
+                    onDelete?.call();
+                }
+              },
             ),
           ],
         ),
@@ -447,3 +456,5 @@ class _LayerRowState extends State<_LayerRow> {
     );
   }
 }
+
+enum _LayerAction { isolate, select, edit, delete }

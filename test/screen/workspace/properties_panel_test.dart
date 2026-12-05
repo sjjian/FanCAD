@@ -49,7 +49,10 @@ void main() {
     expect(find.byKey(const Key('property-line-type')), findsOneWidget);
     expect(find.byKey(const Key('property-lineweight')), findsOneWidget);
     expect(find.byIcon(Icons.chevron_right), findsNWidgets(4));
-    expect(find.byKey(const Key('property-edit-object')), findsNothing);
+    final edit = tester.widget<FanCadIconButton>(
+      find.byKey(const Key('property-edit-object')),
+    );
+    expect(edit.enabled, isFalse);
 
     await tester.tap(find.byKey(const Key('property-colour')));
     await tester.pumpAndSettle();
@@ -91,7 +94,10 @@ void main() {
     tab.session.selection.replace([line.id]);
     await tester.pump();
 
-    expect(find.byKey(const Key('property-edit-object')), findsNothing);
+    final edit = tester.widget<FanCadIconButton>(
+      find.byKey(const Key('property-edit-object')),
+    );
+    expect(edit.enabled, isFalse);
     for (final key in const [
       'property-layer',
       'property-colour',
@@ -265,6 +271,26 @@ void main() {
     expect(tab.document.entity(line.id)!.props.lineType, 'DASHED');
     expect(tab.document.lineTypes.containsKey('DASHED'), isTrue);
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('read-only rows copy without a trailing copy button', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    tab.session.selection.replace([line.id]);
+    await tester.pump();
+
+    expect(
+      find.descendant(
+        of: find.byType(PropertyRow),
+        matching: find.byIcon(Icons.copy_outlined),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('text geometry is read-only and the header opens the editor', (
@@ -451,7 +477,10 @@ void main() {
     tab.session.selection.replace([insert.id]);
     await tester.pump();
 
-    expect(find.byKey(const Key('property-edit-object')), findsNothing);
+    final edit = tester.widget<FanCadIconButton>(
+      find.byKey(const Key('property-edit-object')),
+    );
+    expect(edit.enabled, isFalse);
     final row = find.byKey(const Key('property-insert-attr-DWGNO'));
     expect(
       find.descendant(of: row, matching: find.byIcon(Icons.lock_outline)),
@@ -749,7 +778,10 @@ void main() {
     tab.session.selection.replace([hatch.id]);
     await tester.pump();
 
-    expect(find.byKey(const Key('property-edit-object')), findsNothing);
+    final edit = tester.widget<FanCadIconButton>(
+      find.byKey(const Key('property-edit-object')),
+    );
+    expect(edit.enabled, isFalse);
     expect(find.byKey(const Key('hatch-editor-card')), findsNothing);
   });
 

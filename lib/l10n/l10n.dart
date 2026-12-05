@@ -94,8 +94,8 @@ extension FanCadL10nLookups on AppLocalizations {
       'edit.block' => command_edit_block,
       'edit.insert' => command_edit_insert,
       'edit.minsert' => command_edit_minsert,
-      'block.purge' => command_block_purge,
       'block.rename' => command_block_rename,
+      'block.new' => command_block_new,
       'block.edit' => command_block_edit,
       'block.close' => command_block_close,
       'edit.join' => command_edit_join,
@@ -139,13 +139,13 @@ extension FanCadL10nLookups on AppLocalizations {
       'view.hideObjects' => command_view_hide_objects,
       'view.unisolateObjects' => command_view_unisolate_objects,
       'layer.new' => command_layer_new,
+      'layer.update' => command_layer_update,
       'layer.setCurrent' => command_layer_set_current,
       'layer.toggleVisible' => command_layer_toggle_visible,
       'layer.isolate' => command_layer_isolate,
       'layer.showAll' => command_layer_show_all,
       'layer.toggleLock' => command_layer_toggle_lock,
       'layer.delete' => command_layer_delete,
-      'layer.purge' => command_layer_purge,
       'query.summary' => command_query_summary,
       'query.fonts' => command_query_fonts,
       'query.list' => command_query_list,
@@ -159,13 +159,11 @@ extension FanCadL10nLookups on AppLocalizations {
       'query.area' => command_query_area,
       'query.layers' => command_query_layers,
       'layout.list' => command_layout_list,
-      'layout.set' => command_layout_set,
       'layout.new' => command_layout_new,
+      'layout.update' => command_layout_update,
       'layout.delete' => command_layout_delete,
       'layout.copy' => command_layout_copy,
-      'layout.rename' => command_layout_rename,
       'layout.order' => command_layout_order,
-      'layout.pagesetup' => command_layout_pagesetup,
       'layout.mview' => command_layout_mview,
       'layout.vpscale' => command_layout_vpscale,
       'layout.vplock' => command_layout_vplock,
@@ -272,8 +270,8 @@ extension FanCadL10nLookups on AppLocalizations {
       'edit.block' => command_edit_block_desc,
       'edit.insert' => command_edit_insert_desc,
       'edit.minsert' => command_edit_minsert_desc,
-      'block.purge' => command_block_purge_desc,
       'block.rename' => command_block_rename_desc,
+      'block.new' => command_block_new_desc,
       'block.edit' => command_block_edit_desc,
       'block.close' => command_block_close_desc,
       'edit.join' => command_edit_join_desc,
@@ -320,13 +318,13 @@ extension FanCadL10nLookups on AppLocalizations {
       'view.hideObjects' => command_view_hide_objects_desc,
       'view.unisolateObjects' => command_view_unisolate_objects_desc,
       'layer.new' => command_layer_new_desc,
+      'layer.update' => command_layer_update_desc,
       'layer.setCurrent' => command_layer_set_current_desc,
       'layer.toggleVisible' => command_layer_toggle_visible_desc,
       'layer.isolate' => command_layer_isolate_desc,
       'layer.showAll' => command_layer_show_all_desc,
       'layer.toggleLock' => command_layer_toggle_lock_desc,
       'layer.delete' => command_layer_delete_desc,
-      'layer.purge' => command_layer_purge_desc,
       'query.summary' => command_query_summary_desc,
       'query.fonts' => command_query_fonts_desc,
       'query.list' => command_query_list_desc,
@@ -340,13 +338,11 @@ extension FanCadL10nLookups on AppLocalizations {
       'query.area' => command_query_area_desc,
       'query.layers' => command_query_layers_desc,
       'layout.list' => command_layout_list_desc,
-      'layout.set' => command_layout_set_desc,
       'layout.new' => command_layout_new_desc,
+      'layout.update' => command_layout_update_desc,
       'layout.delete' => command_layout_delete_desc,
       'layout.copy' => command_layout_copy_desc,
-      'layout.rename' => command_layout_rename_desc,
       'layout.order' => command_layout_order_desc,
-      'layout.pagesetup' => command_layout_pagesetup_desc,
       'layout.mview' => command_layout_mview_desc,
       'layout.vpscale' => command_layout_vpscale_desc,
       'layout.vplock' => command_layout_vplock_desc,
@@ -427,6 +423,11 @@ extension FanCadCommandCopy on CommandContext {
 }
 
 /// Registry search plus leftover Chinese titles the English index cannot see.
+///
+/// The palette keeps its registry score order, but every field is normalized the
+/// same way as a panel filter: trim, lower case, split on whitespace and require
+/// each token. A single-token query still takes the registry's fuzzy score so a
+/// typo can find a command; multi-token queries must match every word.
 List<CommandDescriptor> searchCommandsLocalized(
   CommandRegistry registry,
   String query,
@@ -434,25 +435,41 @@ List<CommandDescriptor> searchCommandsLocalized(
   int limit = 60,
 }) {
   final fromRegistry = registry.search(query, limit: limit);
-  final needle = query.trim().toLowerCase();
-  if (needle.isEmpty) return fromRegistry;
-  final seen = {for (final descriptor in fromRegistry) descriptor.id};
-  final extra = <CommandDescriptor>[];
-  for (final descriptor in registry.all) {
-    if (seen.contains(descriptor.id)) continue;
-    final title = l10n
-        .commandTitle(descriptor.id, descriptor.title)
-        .toLowerCase();
-    final description = l10n
-        .commandDescription(descriptor.id, descriptor.description)
-        .toLowerCase();
-    final category = l10n.commandCategory(descriptor.category).toLowerCase();
-    if (title.contains(needle) ||
-        description.contains(needle) ||
-        category.contains(needle)) {
-      extra.add(descriptor);
-    }
+  final tokens = [
+    for (final token in query.trim().toLowerCase().split(RegExp(r'\s+')))
+      if (token.isNotEmpty) token,
+  ];
+  if (tokens.isEmpty) return fromRegistry;
+  bool matches(CommandDescriptor descriptor) {
+    final fields = [
+      descriptor.id.toLowerCase(),
+      descriptor.title.toLowerCase(),
+      descriptor.description.toLowerCase(),
+      l10n.commandTitle(descriptor.id, descriptor.title).toLowerCase(),
+      l10n
+          .commandDescription(descriptor.id, descriptor.description)
+          .toLowerCase(),
+      l10n.commandCategory(descriptor.category).toLowerCase(),
+      descriptor.aliases.join(' ').toLowerCase(),
+    ];
+    return tokens.every(
+      (token) => fields.any((field) => field.contains(token)),
+    );
   }
-  if (extra.isEmpty) return fromRegistry;
-  return [...fromRegistry, ...extra].take(limit).toList();
+
+  // One token keeps the registry's fuzzy scoring. Multiple tokens are an AND
+  // search, so a partial/fuzzy hit cannot survive on one word alone.
+  final scored = tokens.length == 1
+      ? fromRegistry
+      : [
+          for (final descriptor in fromRegistry)
+            if (matches(descriptor)) descriptor,
+        ];
+  final seen = {for (final descriptor in scored) descriptor.id};
+  final extra = <CommandDescriptor>[
+    for (final descriptor in registry.all)
+      if (!seen.contains(descriptor.id) && matches(descriptor)) descriptor,
+  ];
+  if (extra.isEmpty) return scored;
+  return [...scored, ...extra].take(limit).toList();
 }

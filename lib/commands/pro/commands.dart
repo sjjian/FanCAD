@@ -11,10 +11,8 @@ import 'list.dart';
 import 'mview.dart';
 import 'new.dart';
 import 'order.dart';
-import 'pagesetup.dart';
 import 'reload.dart';
-import 'rename.dart';
-import 'set.dart';
+import 'update.dart';
 import 'vplayer.dart';
 import 'vplock.dart';
 import 'vpmax.dart';
@@ -28,13 +26,11 @@ class ProCommands {
 
   static List<CommandDescriptor> all() => [
     LayoutListCommand().toDescriptor(),
-    LayoutSetCommand().toDescriptor(),
     LayoutNewCommand().toDescriptor(),
+    LayoutUpdateCommand().toDescriptor(),
     LayoutDeleteCommand().toDescriptor(),
     LayoutCopyCommand().toDescriptor(),
-    LayoutRenameCommand().toDescriptor(),
     LayoutOrderCommand().toDescriptor(),
-    LayoutPagesetupCommand().toDescriptor(),
     LayoutMviewCommand().toDescriptor(),
     LayoutVpscaleCommand().toDescriptor(),
     LayoutVplockCommand().toDescriptor(),

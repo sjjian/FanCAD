@@ -29,6 +29,7 @@ class OverlayModel {
     this.hotGripIndex = -1,
     this.shapes = const [],
     this.snap,
+    this.ucsOrigin,
     this.cursor,
     this.showCrosshair = true,
   });
@@ -51,6 +52,12 @@ class OverlayModel {
 
   final List<OverlayShape> shapes;
   final SnapMarker? snap;
+
+  /// Origin of the block editor's coordinate system. AutoCAD draws a small
+  /// UCS icon here; the block base point is the same place because entering
+  /// the editor normalizes it to the origin.
+  final Vec2? ucsOrigin;
+
   final Vec2? cursor;
   final bool showCrosshair;
 
@@ -60,6 +67,7 @@ class OverlayModel {
       grips.isEmpty &&
       shapes.isEmpty &&
       snap == null &&
+      ucsOrigin == null &&
       cursor == null;
 
   OverlayModel copyWith({
@@ -71,6 +79,7 @@ class OverlayModel {
     List<OverlayShape>? shapes,
     SnapMarker? snap,
     bool clearSnap = false,
+    Vec2? ucsOrigin,
     Vec2? cursor,
     bool clearCursor = false,
     bool? showCrosshair,
@@ -82,6 +91,7 @@ class OverlayModel {
     hotGripIndex: hotGripIndex ?? this.hotGripIndex,
     shapes: shapes ?? this.shapes,
     snap: clearSnap ? null : (snap ?? this.snap),
+    ucsOrigin: ucsOrigin ?? this.ucsOrigin,
     cursor: clearCursor ? null : (cursor ?? this.cursor),
     showCrosshair: showCrosshair ?? this.showCrosshair,
   );
@@ -97,11 +107,14 @@ class OverlayTheme {
     this.snap = const ui.Color(0xFFFFD166),
     this.preview = const ui.Color(0xFFE0E0E0),
     this.tracking = const ui.Color(0xFF6BE38F),
+    this.ucs,
     this.crosshair,
     this.selectionStroke = const ui.Color(0xFFFFFFFF),
     this.selectionMask = const ui.Color(0xFF1B1D21),
     this.gripSize = 7,
     this.snapSize = 9,
+    this.ucsAxisSize = 16,
+    this.ucsSquareSize = 5,
     this.crosshairSize = 56,
     this.pickBoxSize = 10,
   });
@@ -112,6 +125,10 @@ class OverlayTheme {
   final ui.Color snap;
   final ui.Color preview;
   final ui.Color tracking;
+
+  /// Marker for the current UCS origin. Null follows the canvas like the
+  /// crosshair, at a lower contrast so it reads as chrome.
+  final ui.Color? ucs;
 
   /// Optional crosshair colour override.
   ///
@@ -128,6 +145,12 @@ class OverlayTheme {
   /// size on every display. The painter scales them by the device ratio.
   final double gripSize;
   final double snapSize;
+
+  /// Length of each UCS axis in logical pixels.
+  final double ucsAxisSize;
+
+  /// Side of the UCS origin square in logical pixels.
+  final double ucsSquareSize;
 
   /// Half-length of one crosshair arm, in logical pixels.
   final double crosshairSize;
@@ -146,6 +169,9 @@ class OverlayTheme {
       hotGrip: hotGrip,
       snap: snap,
       tracking: tracking,
+      ucs:
+          ucs ??
+          (dark ? const ui.Color(0x99FFFFFF) : const ui.Color(0x99000000)),
       // An explicit colour wins. Otherwise the crosshair reads as a drawing
       // line and takes the same white / black as the sheet.
       crosshair:
@@ -158,6 +184,8 @@ class OverlayTheme {
       selectionMask: canvas,
       gripSize: gripSize,
       snapSize: snapSize,
+      ucsAxisSize: ucsAxisSize,
+      ucsSquareSize: ucsSquareSize,
       crosshairSize: crosshairSize,
       pickBoxSize: pickBoxSize,
     );
@@ -249,6 +277,11 @@ class OverlayPainter {
 
     for (final shape in model.shapes) {
       _paintShape(canvas, shape, viewport);
+    }
+
+    final ucsOrigin = model.ucsOrigin;
+    if (ucsOrigin != null) {
+      _paintUcs(canvas, _pixels.offsetOf(ucsOrigin));
     }
 
     for (var i = 0; i < model.grips.length; i++) {
@@ -509,6 +542,25 @@ class OverlayPainter {
     _line(canvas, rect.bottomLeft, rect.topLeft, dashed: true);
   }
 
+  /// A small L-shaped axis icon with a square at the origin: the UCS marker
+  /// CAD users already read. Fixed pixel size, so it stays chrome at any zoom.
+  void _paintUcs(ui.Canvas canvas, ui.Offset at) {
+    final arm = _pixels.fromLogical(theme.ucsAxisSize);
+    final square = _pixels.fromLogical(theme.ucsSquareSize);
+    final half = square / 2;
+    _stroke
+      ..color = theme.ucs ?? const ui.Color(0xFFFFFFFF)
+      ..strokeWidth = _pixels.fromLogical(1)
+      ..isAntiAlias = true;
+    canvas
+      ..drawRect(
+        ui.Rect.fromCenter(center: at, width: square, height: square),
+        _stroke,
+      )
+      ..drawLine(at.translate(half, 0), at.translate(arm, 0), _stroke)
+      ..drawLine(at.translate(0, -half), at.translate(0, -arm), _stroke);
+  }
+
   void _paintGrip(ui.Canvas canvas, ui.Offset at, {required bool hot}) {
     final size = _pixels.fromLogical(theme.gripSize);
     final rect = ui.Rect.fromCenter(center: at, width: size, height: size);
@@ -607,6 +659,13 @@ class OverlayPainter {
         canvas
           ..drawLine(at.translate(-half, 0), at.translate(half, 0), _stroke)
           ..drawLine(at.translate(0, -half), at.translate(0, half), _stroke);
+      case SnapMarkerKind.origin:
+        canvas
+          ..drawRect(
+            ui.Rect.fromCenter(center: at, width: size, height: size),
+            _stroke,
+          )
+          ..drawCircle(at, half * 0.35, _stroke);
     }
   }
 

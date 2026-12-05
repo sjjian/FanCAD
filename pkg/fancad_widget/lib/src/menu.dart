@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
@@ -163,11 +165,15 @@ Future<T?> showFanCadMenu<T>({
   required List<PopupMenuEntry<T>> items,
   FanCadMenuPlacement placement = FanCadMenuPlacement.auto,
   double? width,
+  double? maxHeight,
   Color? color,
   AnimationStyle? popUpAnimationStyle,
 }) {
   final tokens = context.tokens;
   final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+  final estimatedHeight = maxHeight == null
+      ? fanCadMenuExtent(items)
+      : math.min(fanCadMenuExtent(items), maxHeight);
   var resolved = position;
   if (overlay is RenderBox) {
     final size = overlay.size;
@@ -175,7 +181,7 @@ Future<T?> showFanCadMenu<T>({
     if (placement == FanCadMenuPlacement.cursor) {
       resolved = fanCadCursorMenuRect(
         cursor: trigger.topLeft,
-        menu: Size(width ?? fanCadMenuMaxWidth, fanCadMenuExtent(items)),
+        menu: Size(width ?? fanCadMenuMaxWidth, estimatedHeight),
         overlay: size,
       );
     } else {
@@ -183,7 +189,7 @@ Future<T?> showFanCadMenu<T>({
         trigger: trigger,
         overlaySize: size,
         placement: placement,
-        menuHeight: fanCadMenuExtent(items),
+        menuHeight: estimatedHeight,
       );
     }
   }
@@ -196,8 +202,15 @@ Future<T?> showFanCadMenu<T>({
     elevation: 3,
     shadowColor: tokens.shadow,
     constraints: width == null
-        ? const BoxConstraints(minWidth: fanCadMenuMinWidth)
-        : BoxConstraints(minWidth: width, maxWidth: width),
+        ? BoxConstraints(
+            minWidth: fanCadMenuMinWidth,
+            maxHeight: maxHeight ?? double.infinity,
+          )
+        : BoxConstraints(
+            minWidth: width,
+            maxWidth: width,
+            maxHeight: maxHeight ?? double.infinity,
+          ),
     items: items,
   );
 }
@@ -217,6 +230,9 @@ PopupMenuItem<T> fanCadMenuItem<T>(
   Widget? leading,
   bool? checked,
   bool enabled = true,
+  bool danger = false,
+  bool reserveLeading = false,
+  double height = fanCadMenuItemHeight,
   EdgeInsets? padding,
   Widget? trailing,
   ValueChanged<Rect>? onHover,
@@ -227,7 +243,11 @@ PopupMenuItem<T> fanCadMenuItem<T>(
   final leadingMark =
       leading ??
       (icon != null
-          ? Icon(icon, size: FanCadTokens.iconSmall, color: tokens.textMuted)
+          ? Icon(
+              icon,
+              size: FanCadTokens.iconSmall,
+              color: danger && enabled ? tokens.danger : tokens.textMuted,
+            )
           : null);
   final checkMark = checked == true
       ? Icon(Icons.check, size: FanCadTokens.iconSmall, color: tokens.accent)
@@ -237,6 +257,9 @@ PopupMenuItem<T> fanCadMenuItem<T>(
       if (leadingMark != null) ...[
         SizedBox(width: 18, child: leadingMark),
         const SizedBox(width: FanCadTokens.space2),
+      ] else if (reserveLeading) ...[
+        const SizedBox(width: 18),
+        const SizedBox(width: FanCadTokens.space2),
       ],
       if (labelChild != null)
         labelChild
@@ -245,7 +268,11 @@ PopupMenuItem<T> fanCadMenuItem<T>(
           child: Text(
             label,
             style: tokens.bodyStyle.copyWith(
-              color: enabled ? tokens.text : tokens.textFaint,
+              color: !enabled
+                  ? tokens.textFaint
+                  : danger
+                  ? tokens.danger
+                  : tokens.text,
             ),
             overflow: TextOverflow.ellipsis,
           ),
@@ -270,7 +297,7 @@ PopupMenuItem<T> fanCadMenuItem<T>(
       key: key,
       value: value,
       enabled: enabled,
-      height: fanCadMenuItemHeight,
+      height: height,
       padding: padding,
       child: row,
     );
@@ -279,7 +306,7 @@ PopupMenuItem<T> fanCadMenuItem<T>(
     key: key,
     value: value,
     enabled: enabled,
-    height: fanCadMenuItemHeight,
+    height: height,
     onHover: hover,
     onHoverExit: onHoverExit ?? () {},
     onTap: onTap,

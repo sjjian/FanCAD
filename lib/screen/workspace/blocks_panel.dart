@@ -7,6 +7,7 @@ import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import 'block_editor_dialog.dart';
 import 'command_dialogs.dart';
 import 'property_edit_dialog.dart';
 
@@ -24,14 +25,14 @@ class BlocksPanel extends ConsumerStatefulWidget {
   ConsumerState<BlocksPanel> createState() => _BlocksPanelState();
 }
 
-class _BlocksPanelState extends ConsumerState<BlocksPanel> {
-  final TextEditingController _filterController = TextEditingController();
+class _BlocksPanelState extends ConsumerState<BlocksPanel>
+    with PanelFilterState<BlocksPanel> {
+  @override
+  String loadFilter() => widget.workspace.active?.panelFilter('blocks') ?? '';
 
   @override
-  void dispose() {
-    _filterController.dispose();
-    super.dispose();
-  }
+  void storeFilter(String text) =>
+      widget.workspace.active?.setPanelFilter('blocks', text);
 
   Workspace get _workspace => widget.workspace;
 
@@ -41,21 +42,34 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel> {
       workspaceNotifierProvider.select((s) => s.active?.id),
     );
     final tab = _workspace.active;
-    if (tab == null || tab.isOpeningShell) {
+    if (tab == null || tab.isStartPage || tab.isOpeningShell) {
       return Column(
         key: const Key('blocks-panel'),
         children: [
-          PanelHeader(title: context.l10n.blocks),
-          Expanded(
-            child: FanCadEmpty(message: context.l10n.blocks_empty_workspace),
+          PanelHeader(
+            title: context.l10n.blocks,
+            actions: [
+              FanCadIconButton(
+                key: const Key('block-new'),
+                icon: Icons.add,
+                size: PanelHeader.actionSize,
+                iconSize: PanelHeader.actionIconSize,
+                tooltip: context.l10n.no_drawing_open,
+                enabled: false,
+                onPressed: null,
+              ),
+            ],
           ),
+          Expanded(child: FanCadEmpty(message: context.l10n.no_drawing_open)),
         ],
       );
     }
 
     if (activeId != null) {
       ref.watch(
-        documentTabNotifierProvider(activeId).select((s) => s.contentEpoch),
+        documentTabNotifierProvider(
+          activeId,
+        ).select((s) => (s.contentEpoch, s.selectionEpoch)),
       );
     }
     return _blocksBody(context, tab);
@@ -67,8 +81,10 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel> {
     final document = tab.document;
     final blocks = document.insertableBlocks.toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    // Count references across the whole drawing, including paper layouts and
+    // nested block definitions; the same set drives the "unused" count.
     final counts = <String, int>{};
-    for (final entity in document.entitiesOf(document.currentBlockName)) {
+    for (final entity in document.entities) {
       if (entity is! InsertEntity) continue;
       final key = entity.blockName.toUpperCase();
       counts.update(key, (n) => n + 1, ifAbsent: () => 1);
@@ -91,74 +107,38 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel> {
     return Column(
       key: const Key('blocks-panel'),
       children: [
-        PanelHeader(
-          title: l10n.blocks,
-          actions: [
-            FanCadIconButton(
-              key: const Key('block-purge'),
-              icon: Icons.delete_outline,
-              tooltip: unused == 0
-                  ? l10n.block_purge_none
-                  : l10n.block_purge_unused,
-              iconSize: FanCadTokens.iconMedium,
-              enabled: unused > 0,
-              onPressed: () => _workspace.run('block.purge'),
-            ),
-          ],
-        ),
-        Container(
-          height: FanCadTokens.filterBarHeight,
-          padding: const EdgeInsets.symmetric(horizontal: FanCadTokens.space3),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: tokens.border)),
-          ),
-          child: FanCadTextField(
-            controller: _filterController,
-            hintText: l10n.filter_blocks,
-            style: tokens.bodyStyle,
-            prefix: Padding(
-              padding: const EdgeInsets.only(right: FanCadTokens.space2),
-              child: Icon(
-                Icons.search,
-                size: FanCadTokens.iconSmall,
-                color: tokens.textFaint,
-              ),
-            ),
-            suffix: ListenableBuilder(
-              listenable: _filterController,
-              builder: (context, _) => _filterController.text.isEmpty
-                  ? const SizedBox.shrink()
-                  : FanCadIconButton(
-                      icon: Icons.close,
-                      size: 18,
-                      iconSize: FanCadTokens.iconSmall,
-                      tooltip: l10n.clear_filter,
-                      onPressed: _filterController.clear,
-                    ),
-            ),
-          ),
+        PanelHeader(title: l10n.blocks, actions: [_newBlockButton(context)]),
+        PanelFilterField(
+          key: const Key('blocks-filter'),
+          controller: filterController,
+          hintText: l10n.filter_blocks,
         ),
         Expanded(
           child: ListenableBuilder(
-            listenable: _filterController,
+            listenable: filterController,
             builder: (context, _) {
-              final filter = _filterController.text.trim().toLowerCase();
-              final visible = filter.isEmpty
+              final filter = filterController.text;
+              final visible = filter.trim().isEmpty
                   ? blocks
                   : [
                       for (final block in blocks)
-                        if (block.name.toLowerCase().contains(filter)) block,
+                        if (panelFilterMatches(filter, [
+                          block.name,
+                          block.description,
+                        ]))
+                          block,
                     ];
               return Column(
                 children: [
                   Expanded(
                     child: visible.isEmpty
                         ? FanCadEmpty(
-                            message: filter.isEmpty
+                            message: filter.trim().isEmpty
                                 ? l10n.no_blocks
-                                : l10n.no_blocks_match(
-                                    _filterController.text.trim(),
-                                  ),
+                                : l10n.no_blocks_match(filter.trim()),
+                            icon: filter.trim().isEmpty
+                                ? Icons.inbox_outlined
+                                : Icons.search_off,
                           )
                         : ListView.builder(
                             itemCount: visible.length,
@@ -190,6 +170,24 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel> {
                                 onRename: block.isXref
                                     ? null
                                     : () => _rename(block.name),
+                                onReload: block.isXref
+                                    ? () => _workspace.run(
+                                        'xref.reload',
+                                        args: {'name': block.name},
+                                      )
+                                    : null,
+                                onBind: block.isXref
+                                    ? () => _workspace.run(
+                                        'xref.bind',
+                                        args: {'name': block.name},
+                                      )
+                                    : null,
+                                onDetach: block.isXref
+                                    ? () => _workspace.run(
+                                        'xref.detach',
+                                        args: {'name': block.name},
+                                      )
+                                    : null,
                               );
                             },
                           ),
@@ -210,7 +208,7 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel> {
                         shown: visible.length,
                         unused: unused,
                         xrefs: xrefs,
-                        filtered: filter.isNotEmpty,
+                        filtered: filter.trim().isNotEmpty,
                       ),
                       style: tokens.labelStyle,
                       overflow: TextOverflow.ellipsis,
@@ -223,6 +221,27 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel> {
         ),
       ],
     );
+  }
+
+  /// Opens the visual block-creation flow, then the block editor.
+  /// Turning drawing objects into a block stays on the BLOCK command line.
+  Widget _newBlockButton(BuildContext context) {
+    return FanCadIconButton(
+      key: const Key('block-new'),
+      icon: Icons.add,
+      size: PanelHeader.actionSize,
+      iconSize: PanelHeader.actionIconSize,
+      tooltip: context.l10n.new_block,
+      onPressed: _createBlock,
+    );
+  }
+
+  Future<void> _createBlock() async {
+    final tab = _workspace.active;
+    if (tab == null) return;
+    final name = await showBlockCreateDialog(context, document: tab.document);
+    if (!mounted || name == null) return;
+    await _workspace.run('block.new', args: {'name': name});
   }
 
   Future<void> _rename(String name) async {
@@ -280,6 +299,9 @@ class _BlockRow extends StatelessWidget {
     required this.onInsert,
     required this.onSelect,
     required this.onRename,
+    required this.onReload,
+    required this.onBind,
+    required this.onDetach,
   });
 
   final BlockRecord block;
@@ -289,51 +311,9 @@ class _BlockRow extends StatelessWidget {
   final VoidCallback onInsert;
   final VoidCallback? onSelect;
   final VoidCallback? onRename;
-
-  void _openMenu(BuildContext context) {
-    final l10n = context.l10n;
-    final box = context.findRenderObject();
-    if (box is! RenderBox) return;
-    final origin = box.localToGlobal(Offset(box.size.width - 4, 0));
-    showFanCadMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        origin.dx,
-        origin.dy,
-        origin.dx + 1,
-        origin.dy + 1,
-      ),
-      items: [
-        fanCadMenuItem(context, value: 'insert', label: l10n.block_insert),
-        fanCadMenuItem(
-          context,
-          value: 'select',
-          enabled: onSelect != null,
-          label: onSelect == null
-              ? l10n.block_no_references
-              : count == 1
-              ? l10n.block_select_references_one
-              : l10n.block_select_references_many(count),
-        ),
-        fanCadMenuItem(
-          context,
-          key: const Key('block-menu-rename'),
-          value: 'rename',
-          enabled: onRename != null,
-          label: l10n.block_menu_rename,
-        ),
-      ],
-    ).then((action) {
-      switch (action) {
-        case 'insert':
-          onInsert();
-        case 'select':
-          onSelect?.call();
-        case 'rename':
-          onRename?.call();
-      }
-    });
-  }
+  final VoidCallback? onReload;
+  final VoidCallback? onBind;
+  final VoidCallback? onDetach;
 
   @override
   Widget build(BuildContext context) {
@@ -348,7 +328,6 @@ class _BlockRow extends StatelessWidget {
         key: Key('block-row-${block.name}'),
         isSelected: selected,
         onTap: onEdit,
-        onSecondaryTap: () => _openMenu(context),
         padding: const EdgeInsets.only(
           left: FanCadTokens.space3,
           right: FanCadTokens.space2,
@@ -373,21 +352,82 @@ class _BlockRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            FanCadIconButton(
-              key: Key('block-insert-${block.name}'),
-              icon: Icons.add_box_outlined,
-              tooltip: l10n.block_insert,
-              size: 20,
-              iconSize: FanCadTokens.iconSmall,
-              onPressed: onInsert,
-            ),
             SizedBox(
-              width: 28,
+              width: 40,
               child: Text(
                 '$count',
                 style: tokens.labelStyle,
                 textAlign: TextAlign.right,
               ),
+            ),
+            const SizedBox(width: FanCadTokens.space2),
+            FanCadIconButton(
+              key: Key('block-insert-${block.name}'),
+              icon: Icons.add_box_outlined,
+              tooltip: l10n.block_insert,
+              size: PanelHeader.actionSize,
+              visualSize: PanelHeader.rowActionSize,
+              iconSize: FanCadTokens.iconSmall,
+              onPressed: onInsert,
+            ),
+            PanelMoreButton<_BlockAction>(
+              key: Key('block-more-${block.name}'),
+              tooltip: l10n.more_actions,
+              actions: [
+                PanelMenuAction(
+                  value: _BlockAction.select,
+                  label: onSelect == null
+                      ? l10n.block_no_references
+                      : count == 1
+                      ? l10n.block_select_references_one
+                      : l10n.block_select_references_many(count),
+                  icon: Icons.select_all,
+                  enabled: onSelect != null,
+                ),
+                PanelMenuAction(
+                  value: _BlockAction.rename,
+                  key: const Key('block-menu-rename'),
+                  label: l10n.block_menu_rename,
+                  icon: Icons.edit_outlined,
+                  enabled: onRename != null,
+                  disabledReason: block.isXref
+                      ? l10n.block_xref_cannot_rename
+                      : null,
+                ),
+                if (onReload != null)
+                  PanelMenuAction(
+                    value: _BlockAction.reload,
+                    label: l10n.reload,
+                    icon: Icons.refresh,
+                  ),
+                if (onBind != null)
+                  PanelMenuAction(
+                    value: _BlockAction.bind,
+                    label: l10n.bind_xref,
+                    icon: Icons.link,
+                  ),
+                if (onDetach != null)
+                  PanelMenuAction(
+                    value: _BlockAction.detach,
+                    label: l10n.detach_xref,
+                    icon: Icons.link_off,
+                    danger: true,
+                  ),
+              ],
+              onSelected: (action) {
+                switch (action) {
+                  case _BlockAction.select:
+                    onSelect?.call();
+                  case _BlockAction.rename:
+                    onRename?.call();
+                  case _BlockAction.reload:
+                    onReload?.call();
+                  case _BlockAction.bind:
+                    onBind?.call();
+                  case _BlockAction.detach:
+                    onDetach?.call();
+                }
+              },
             ),
           ],
         ),
@@ -395,3 +435,5 @@ class _BlockRow extends StatelessWidget {
     );
   }
 }
+
+enum _BlockAction { select, rename, reload, bind, detach }

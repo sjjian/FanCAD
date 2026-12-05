@@ -1310,45 +1310,6 @@ void main() {
       expect(document.activeEntities.whereType<InsertEntity>(), hasLength(1));
     });
 
-    test(
-      'purge blocks removes a definition with no remaining insert',
-      () async {
-        approveAll();
-        final a = await drawLine(0, 0, 4, 0);
-        final created = await run('edit.block', {
-          'ids': [a],
-          'name': 'SCRAP',
-          'base': [0, 0],
-        });
-        final insertId = (created.data!['ids']! as List).first as int;
-        await run('edit.explode', {
-          'ids': [insertId],
-        });
-        expect(document.blocks.containsKey('SCRAP'), isTrue);
-
-        final result = await run('block.purge');
-
-        expect(result.status, CommandStatus.ok, reason: result.message);
-        expect(document.blocks.containsKey('SCRAP'), isFalse);
-        expect(document.insertableBlocks, isEmpty);
-      },
-    );
-
-    test('purge blocks keeps a definition that still has an insert', () async {
-      final a = await drawLine(0, 0, 4, 0);
-      await run('edit.block', {
-        'ids': [a],
-        'name': 'KEEP',
-        'base': [0, 0],
-      });
-
-      final result = await run('block.purge');
-
-      expect(result.status, CommandStatus.ok, reason: result.message);
-      expect(result.message, contains('No unused'));
-      expect(document.blocks.containsKey('KEEP'), isTrue);
-    });
-
     test('rename block updates the definition and every insert', () async {
       final a = await drawLine(0, 0, 4, 0);
       await run('edit.block', {
@@ -1750,6 +1711,81 @@ void main() {
   });
 
   group('block edit', () {
+    test('a new empty block opens in the editor', () async {
+      final created = await run('block.new');
+      expect(created.status, CommandStatus.ok, reason: created.message);
+      final name = created.data?['block'] as String?;
+      expect(name, isNotNull);
+      expect(document.editedBlockName, name);
+      expect(document.currentBlockName, name);
+      expect(document.blocks[name]!.entityIds, isEmpty);
+      expect(document.entitiesOf(name!), isEmpty);
+
+      final second = await run('block.new');
+      expect(second.status, CommandStatus.ok, reason: second.message);
+      expect(second.data?['block'], isNot(name));
+    });
+
+    test(
+      'a block created from a picked base stores the definition at the origin',
+      () async {
+        final id = await drawLine(5, 5, 15, 5);
+        final defined = await run('edit.block', {
+          'ids': [id],
+          'name': 'SHIFTED',
+          'base': [5, 5],
+        });
+        expect(defined.status, CommandStatus.ok, reason: defined.message);
+
+        final block = document.blocks['SHIFTED']!;
+        expect(block.basePoint, Vec2.zero());
+        final line = document
+            .entitiesOf('SHIFTED')
+            .whereType<LineEntity>()
+            .single;
+        expect(line.start, Vec2.zero());
+        expect(line.end, const Vec2(10, 0));
+
+        final insert = document.activeEntities.whereType<InsertEntity>().single;
+        expect(insert.position, const Vec2(5, 5));
+        final bounds = document.boundsOfEntity(insert);
+        expect(bounds.minX, closeTo(5, 1e-9));
+        expect(bounds.maxX, closeTo(15, 1e-9));
+      },
+    );
+
+    test(
+      'opening a block moves its base point and members to the origin',
+      () async {
+        document.putBlock(
+          const BlockRecord(name: 'LEGACY', basePoint: Vec2(10, 5)),
+        );
+        document.addEntity(
+          const LineEntity(id: 0, start: Vec2(10, 5), end: Vec2(20, 5)),
+          blockName: 'LEGACY',
+        );
+        document.addEntity(
+          const InsertEntity(id: 0, blockName: 'LEGACY', position: Vec2(10, 5)),
+        );
+        final insert = document.activeEntities.whereType<InsertEntity>().single;
+        final before = document.boundsOfEntity(insert);
+
+        final opened = await run('block.edit', {'name': 'LEGACY'});
+        expect(opened.status, CommandStatus.ok, reason: opened.message);
+        expect(document.blocks['LEGACY']!.basePoint, Vec2.zero());
+        final line = document
+            .entitiesOf('LEGACY')
+            .whereType<LineEntity>()
+            .single;
+        expect(line.start, Vec2.zero());
+        expect(line.end, const Vec2(10, 0));
+
+        final after = document.boundsOfEntity(insert);
+        expect(after.minX, closeTo(before.minX, 1e-9));
+        expect(after.maxX, closeTo(before.maxX, 1e-9));
+      },
+    );
+
     test('new geometry belongs to the open block', () async {
       final id = await drawLine(0, 0, 10, 0);
       final defined = await run('edit.block', {
@@ -1806,7 +1842,10 @@ void main() {
       expect(document.activeLayoutName, 'Sheet');
       expect(document.currentBlockName, 'WIDGET');
 
-      final back = await run('layout.set', {'name': 'Model'});
+      final back = await run('layout.update', {
+        'name': 'Model',
+        'makeActive': true,
+      });
       expect(back.status, CommandStatus.ok, reason: back.message);
       expect(document.isEditingBlock, isFalse);
       expect(document.activeLayoutName, 'Model');

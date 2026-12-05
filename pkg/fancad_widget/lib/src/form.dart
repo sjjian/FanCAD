@@ -203,6 +203,7 @@ class SettingsToggle extends StatelessWidget {
     required this.onChanged,
     this.description,
     this.tooltip,
+    this.enabled = true,
   });
 
   final String label;
@@ -210,6 +211,7 @@ class SettingsToggle extends StatelessWidget {
   final ValueChanged<bool> onChanged;
   final String? description;
   final String? tooltip;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +222,7 @@ class SettingsToggle extends StatelessWidget {
         scale: 0.85,
         child: Switch(
           value: value,
-          onChanged: onChanged,
+          onChanged: enabled ? onChanged : null,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
@@ -229,7 +231,7 @@ class SettingsToggle extends StatelessWidget {
     if (tooltip != null && tooltip.isNotEmpty) {
       control = Tooltip(message: tooltip, child: control);
     }
-    return SettingsLabeledRow(
+    final row = SettingsLabeledRow(
       label: label,
       child: Row(
         children: [
@@ -248,5 +250,6 @@ class SettingsToggle extends StatelessWidget {
         ],
       ),
     );
+    return Opacity(opacity: enabled ? 1 : 0.55, child: row);
   }
 }

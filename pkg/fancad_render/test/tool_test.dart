@@ -39,6 +39,26 @@ void main() {
     return controller;
   }
 
+  test('editing a block shows the UCS origin in the overlay', () {
+    final document = CadDocument();
+    document.putBlock(
+      const BlockRecord(
+        name: 'B',
+        basePoint: Vec2(2, 3),
+        entityIds: [],
+        description: '',
+      ),
+    );
+    expect(document.setEditedBlock('B'), isTrue);
+    final session = DocumentSession(id: 't', document: document);
+    final controller = controllerFor(session);
+
+    expect(controller.buildOverlay().ucsOrigin, Vec2.zero());
+
+    document.setEditedBlock(null);
+    expect(controller.buildOverlay().ucsOrigin, isNull);
+  });
+
   test('a click selects a line and a miss clears it', () {
     final session = sessionWithLine();
     final controller = controllerFor(session);

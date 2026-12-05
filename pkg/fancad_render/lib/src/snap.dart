@@ -255,8 +255,24 @@ class SnapEngine {
     Vec2 cursor, {
     Vec2? basePoint,
     Set<int> excludedIds = const {},
+    Vec2? origin,
   }) {
     if (!viewport.isUsable) return SnapResult.free(cursor);
+
+    // The block editor's origin is the block base point. Offer it as a snap
+    // even when no object-snap mode is on, so MOVE can put geometry back on
+    // 0,0 without typing coordinates.
+    if (enabled && origin != null) {
+      final radius = viewport.pixelsToWorld(aperturePixels);
+      if (origin.distanceTo(cursor) <= radius) {
+        return SnapResult(
+          point: origin,
+          origin: SnapOrigin.osnap,
+          marker: SnapMarker(kind: SnapMarkerKind.origin, point: origin),
+          trackingLabel: basePoint == null ? '' : _readout(basePoint, origin),
+        );
+      }
+    }
 
     // 1. Object snap on the raw cursor position. Real geometry under the
     //    crosshair is the strongest signal of intent, so it is tried first and

@@ -206,6 +206,7 @@ enum SnapMarkerKind {
   node,
   extension,
   grid,
+  origin,
 }
 
 /// A resolved snap, ready to be shown to the user.
@@ -237,6 +238,7 @@ class SnapMarker {
     SnapMarkerKind.node => 'Node',
     SnapMarkerKind.extension => 'Extension',
     SnapMarkerKind.grid => 'Grid',
+    SnapMarkerKind.origin => 'Origin',
   };
 }
 

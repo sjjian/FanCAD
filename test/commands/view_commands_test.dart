@@ -42,24 +42,6 @@ void main() {
   });
 
   group('layers', () {
-    test(
-      'purge deletes unused layers and keeps ones that are occupied',
-      () async {
-        approveAll();
-        await run('layer.new', {'name': 'UNUSED'});
-        await run('layer.new', {'name': 'USED'});
-        await drawLine(0, 0, 1, 0);
-
-        final result = await run('layer.purge');
-
-        expect(result.status, CommandStatus.ok, reason: result.message);
-        expect(document.layer('UNUSED'), isNull);
-        expect(document.layer('USED'), isNotNull);
-        expect(document.layer('0'), isNotNull);
-        expect(document.currentLayer, 'USED');
-      },
-    );
-
     test('new layer becomes current and is undoable', () async {
       final result = await run('layer.new', {'name': 'DIMS', 'color': '1'});
 
@@ -69,6 +51,81 @@ void main() {
       await run('edit.undo');
       expect(document.layer('DIMS'), isNull);
       expect(document.currentLayer, '0');
+    });
+
+    test('update renames a layer and moves every object on it', () async {
+      await run('layer.new', {'name': 'WALL'});
+      final id = await drawLine(0, 0, 10, 0);
+
+      final result = await run('layer.update', {
+        'name': 'WALL',
+        'newName': 'PARTITION',
+        'color': '3',
+        'locked': true,
+      });
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      expect(document.layer('WALL'), isNull);
+      expect(document.layer('PARTITION')!.color, const CadColor.indexed(3));
+      expect(document.layer('PARTITION')!.locked, isTrue);
+      expect(document.currentLayer, 'PARTITION');
+      expect(document.entity(id)!.props.layer, 'PARTITION');
+
+      await run('edit.undo');
+      expect(document.layer('WALL'), isNotNull);
+      expect(document.layer('PARTITION'), isNull);
+      expect(document.currentLayer, 'WALL');
+      expect(document.entity(id)!.props.layer, 'WALL');
+    });
+
+    test(
+      'update renames references in block definitions and paper space',
+      () async {
+        await run('layer.new', {'name': 'WALL'});
+        final props = EntityProps.defaults.copyWith(layer: 'WALL');
+        final blockEntity = document.addEntity(
+          LineEntity(
+            id: 0,
+            props: props,
+            start: Vec2.zero(),
+            end: const Vec2(1, 0),
+          ),
+          blockName: 'DETAIL',
+        );
+        await run('layout.new', {'name': 'Sheet'});
+        final paperEntity = document.addEntity(
+          LineEntity(
+            id: 0,
+            props: props,
+            start: Vec2.zero(),
+            end: const Vec2(2, 0),
+          ),
+          blockName: document.activeLayout.blockName,
+        );
+
+        final result = await run('layer.update', {
+          'name': 'WALL',
+          'newName': 'PARTITION',
+        });
+
+        expect(result.status, CommandStatus.ok, reason: result.message);
+        expect(document.entity(blockEntity.id)!.props.layer, 'PARTITION');
+        expect(document.entity(paperEntity.id)!.props.layer, 'PARTITION');
+
+        await run('edit.undo');
+        expect(document.entity(blockEntity.id)!.props.layer, 'WALL');
+        expect(document.entity(paperEntity.id)!.props.layer, 'WALL');
+      },
+    );
+
+    test('update with no changes leaves the undo stack alone', () async {
+      await run('layer.new', {'name': 'KEEP'});
+      final depth = workspace.active!.session.history.depth;
+
+      final result = await run('layer.update', {'name': 'KEEP'});
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      expect(workspace.active!.session.history.depth, depth);
     });
 
     test('toggling visibility flips the layer state', () async {

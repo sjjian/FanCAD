@@ -8,6 +8,7 @@ export 'src/chip.dart';
 export 'src/empty.dart';
 export 'src/field.dart';
 export 'src/file_name.dart';
+export 'src/focusable.dart';
 export 'src/form.dart';
 export 'src/hairline.dart';
 export 'src/icon_button.dart';

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
-import '../widgets/dialog_buttons.dart';
 import '../widgets/tokens.dart';
+import '../widgets/widgets.dart';
 import 'attribute_edit_form.dart';
 
 /// Changed tag → value, or null when the dialog is dismissed.
@@ -11,14 +11,11 @@ Future<Map<String, String>?> showAttributeEditDialog(
   required String blockName,
   required List<AttributeEditField> fields,
 }) {
-  final tokens = context.tokens;
-  return showDialog<Map<String, String>>(
+  return showFanCadFormWindow<Map<String, String>>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.4),
     builder: (context) => AttributeEditDialog(
       blockName: blockName,
       fields: fields,
-      tokens: tokens,
       onSave: (values) => Navigator.of(context).pop(values),
       onCancel: () => Navigator.of(context).pop(),
     ),
@@ -33,17 +30,12 @@ class AttributeEditDialog extends StatefulWidget {
     required this.fields,
     required this.onSave,
     required this.onCancel,
-    this.tokens,
   });
 
   final String blockName;
   final List<AttributeEditField> fields;
   final ValueChanged<Map<String, String>> onSave;
   final VoidCallback onCancel;
-
-  /// Captured by [showAttributeEditDialog] so the route still paints in the
-  /// shell theme. Tests pass the theme through [MaterialApp] instead.
-  final FanCadTokens? tokens;
 
   @override
   State<AttributeEditDialog> createState() => _AttributeEditDialogState();
@@ -58,44 +50,28 @@ class _AttributeEditDialogState extends State<AttributeEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = widget.tokens ?? context.tokens;
     final l10n = context.l10n;
-    return AlertDialog(
-      backgroundColor: tokens.surfaceOverlay,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(FanCadTokens.radiusLarge),
-        side: BorderSide(color: tokens.borderStrong),
+    return FanCadFormWindow(
+      name: 'attribute-editor-dialog',
+      title: l10n.command_edit_attedit,
+      initialSize: const Size(540, 460),
+      minSize: const Size(420, 320),
+      maxSize: const Size(680, 720),
+      footer: FanCadFormFooter(
+        cancelKey: const Key('attribute-edit-cancel'),
+        actionKey: const Key('attribute-edit-save'),
+        actionLabel: l10n.save,
+        onCancel: widget.onCancel,
+        onAction: _save,
       ),
-      title: Text(
-        l10n.command_edit_attedit,
-        style: tokens.bodyStyle.copyWith(fontSize: 15),
-      ),
-      content: SizedBox(
-        width: 480,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 360),
-          child: SingleChildScrollView(
-            child: AttributeEditForm(
-              key: _formKey,
-              title: widget.blockName,
-              fields: widget.fields,
-            ),
-          ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(FanCadTokens.space4),
+        child: AttributeEditForm(
+          key: _formKey,
+          title: widget.blockName,
+          fields: widget.fields,
         ),
       ),
-      actions: [
-        OutlinedButton(
-          style: fanCadSecondaryActionStyle(tokens),
-          onPressed: widget.onCancel,
-          child: Text(l10n.cancel, style: tokens.bodyStyle),
-        ),
-        FilledButton(
-          key: const Key('attribute-edit-save'),
-          style: fanCadPrimaryActionStyle(),
-          onPressed: _save,
-          child: Text(l10n.save),
-        ),
-      ],
     );
   }
 }

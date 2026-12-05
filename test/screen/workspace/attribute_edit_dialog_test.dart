@@ -16,23 +16,27 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: AttributeEditDialog(
-            blockName: 'TITLE',
-            fields: const [
-              AttributeEditField(
-                tag: 'NO',
-                label: 'Drawing number',
-                value: 'A-01',
-              ),
-              AttributeEditField(
-                tag: 'LOCK',
-                label: 'Locked',
-                value: 'KEEP',
-                constant: true,
+          body: Stack(
+            children: [
+              AttributeEditDialog(
+                blockName: 'TITLE',
+                fields: const [
+                  AttributeEditField(
+                    tag: 'NO',
+                    label: 'Drawing number',
+                    value: 'A-01',
+                  ),
+                  AttributeEditField(
+                    tag: 'LOCK',
+                    label: 'Locked',
+                    value: 'KEEP',
+                    constant: true,
+                  ),
+                ],
+                onSave: (values) => saved = values,
+                onCancel: () {},
               ),
             ],
-            onSave: (values) => saved = values,
-            onCancel: () {},
           ),
         ),
       ),

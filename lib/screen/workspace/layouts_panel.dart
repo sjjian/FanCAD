@@ -6,13 +6,13 @@ import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
-import 'property_edit_dialog.dart';
+import 'layout_editor_dialog.dart';
 
 /// Model and paper layouts in the left sidebar.
 ///
-/// The document already stores layouts and `layout.set` already switches the
-/// active block. Without this panel a paper tab is invisible: the user has a
-/// sheet and viewports, but no way to open them from the window.
+/// The document already stores layouts and `layout.update` switches the active
+/// block. Without this panel a paper tab is invisible: the user has a sheet and
+/// viewports, but no way to open them from the window.
 class LayoutsPanel extends ConsumerWidget {
   const LayoutsPanel({super.key, required this.workspace});
 
@@ -24,7 +24,7 @@ class LayoutsPanel extends ConsumerWidget {
       workspaceNotifierProvider.select((s) => s.active?.id),
     );
     final tab = workspace.active;
-    if (tab == null || tab.isOpeningShell) {
+    if (tab == null || tab.isStartPage || tab.isOpeningShell) {
       return Column(
         key: const Key('layouts-panel'),
         children: [
@@ -32,9 +32,7 @@ class LayoutsPanel extends ConsumerWidget {
             title: context.l10n.layouts,
             actions: const [_AddLayoutButton(enabled: false)],
           ),
-          Expanded(
-            child: FanCadEmpty(message: context.l10n.layouts_empty_workspace),
-          ),
+          Expanded(child: FanCadEmpty(message: context.l10n.no_drawing_open)),
         ],
       );
     }
@@ -57,71 +55,84 @@ class LayoutsPanel extends ConsumerWidget {
       children: [
         PanelHeader(
           title: context.l10n.layouts,
-          actions: [_AddLayoutButton(onTap: () => workspace.run('layout.new'))],
+          actions: [_AddLayoutButton(onTap: () => _create(context, tab))],
         ),
         Expanded(
-          child: layouts.isEmpty
-              ? FanCadEmpty(message: context.l10n.layouts_empty_workspace)
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: FanCadTokens.space1,
-                  ),
-                  itemCount: layouts.length,
-                  itemBuilder: (context, index) {
-                    final layout = layouts[index];
-                    return _LayoutRow(
-                      layout: layout,
-                      selected: layout.name == active,
-                      isMaximized: maximized == layout.name,
-                      onSelect: () {
-                        if (maximized == layout.name) {
-                          workspace.run('layout.vpmin');
-                          return;
-                        }
-                        if (layout.name == active) return;
-                        workspace.run(
-                          'layout.set',
-                          args: {'name': layout.name},
-                        );
-                      },
-                      onRestore: maximized == layout.name
-                          ? () => workspace.run('layout.vpmin')
-                          : null,
-                      onRename: layout.isModelSpace
-                          ? null
-                          : () => _rename(context, layout.name),
-                      onCopy: layout.isModelSpace
-                          ? null
-                          : () => workspace.run(
-                              'layout.copy',
-                              args: {'name': layout.name},
-                            ),
-                      onDelete: layout.isModelSpace
-                          ? null
-                          : () => workspace.run(
-                              'layout.delete',
-                              args: {'name': layout.name},
-                            ),
-                      onNew: () => workspace.run('layout.new'),
-                    );
-                  },
-                ),
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(vertical: FanCadTokens.space1),
+            itemCount: layouts.length,
+            itemBuilder: (context, index) {
+              final layout = layouts[index];
+              return _LayoutRow(
+                layout: layout,
+                selected: layout.name == active,
+                isMaximized: maximized == layout.name,
+                onSelect: () {
+                  if (maximized == layout.name) {
+                    workspace.run('layout.vpmin');
+                    return;
+                  }
+                  if (layout.name == active) return;
+                  workspace.run(
+                    'layout.update',
+                    args: {'name': layout.name, 'makeActive': true},
+                  );
+                },
+                onEdit: layout.isModelSpace
+                    ? null
+                    : () => _edit(context, tab, layout),
+                onCopy: layout.isModelSpace
+                    ? null
+                    : () => workspace.run(
+                        'layout.copy',
+                        args: {'name': layout.name},
+                      ),
+                onNewViewport: layout.isModelSpace
+                    ? null
+                    : () => _newViewport(tab, layout),
+                onDelete: layout.isModelSpace
+                    ? null
+                    : () => workspace.run(
+                        'layout.delete',
+                        args: {'name': layout.name},
+                      ),
+              );
+            },
+          ),
         ),
       ],
     );
   }
 
-  Future<void> _rename(BuildContext context, String name) async {
-    final next = await showPropertyNameDialog(
+  Future<void> _create(BuildContext context, DocumentTab tab) async {
+    final args = await showLayoutEditor(context, document: tab.document);
+    if (!context.mounted || args == null) return;
+    await workspace.run('layout.new', args: args);
+  }
+
+  Future<void> _edit(
+    BuildContext context,
+    DocumentTab tab,
+    Layout layout,
+  ) async {
+    final args = await showLayoutEditor(
       context,
-      title: context.l10n.command_layout_rename,
-      initialValue: name,
-      hintText: context.l10n.new_name,
+      document: tab.document,
+      layout: layout,
     );
-    if (!context.mounted || next == null) return;
-    final trimmed = next.trim();
-    if (trimmed.isEmpty || trimmed == name) return;
-    await workspace.run('layout.rename', args: {'name': name, 'to': trimmed});
+    if (!context.mounted || args == null) return;
+    await workspace.run('layout.update', args: args);
+  }
+
+  Future<void> _newViewport(DocumentTab tab, Layout layout) async {
+    if (tab.document.activeLayoutName != layout.name) {
+      final switched = await workspace.run(
+        'layout.update',
+        args: {'name': layout.name, 'makeActive': true},
+      );
+      if (!switched.isOk || !identical(workspace.active, tab)) return;
+    }
+    await workspace.run('layout.mview');
   }
 
   static int _compareLayouts(Layout a, Layout b) {
@@ -143,98 +154,42 @@ class _AddLayoutButton extends StatelessWidget {
     return FanCadIconButton(
       key: const Key('layout-new-tab'),
       icon: Icons.add,
-      tooltip: context.l10n.new_paper_layout,
-      iconSize: FanCadTokens.iconMedium,
+      size: PanelHeader.actionSize,
+      iconSize: PanelHeader.actionIconSize,
+      tooltip: enabled
+          ? context.l10n.new_paper_layout
+          : context.l10n.no_drawing_open,
       enabled: enabled,
       onPressed: onTap,
     );
   }
 }
 
-class _LayoutRow extends StatefulWidget {
+class _LayoutRow extends StatelessWidget {
   const _LayoutRow({
     required this.layout,
     required this.selected,
     required this.isMaximized,
     required this.onSelect,
-    required this.onNew,
-    this.onRestore,
-    this.onRename,
-    this.onCopy,
-    this.onDelete,
+    required this.onEdit,
+    required this.onCopy,
+    required this.onNewViewport,
+    required this.onDelete,
   });
 
   final Layout layout;
   final bool selected;
   final bool isMaximized;
   final VoidCallback onSelect;
-  final VoidCallback onNew;
-  final VoidCallback? onRestore;
-  final VoidCallback? onRename;
+  final VoidCallback? onEdit;
   final VoidCallback? onCopy;
+  final VoidCallback? onNewViewport;
   final VoidCallback? onDelete;
-
-  @override
-  State<_LayoutRow> createState() => _LayoutRowState();
-}
-
-class _LayoutRowState extends State<_LayoutRow> {
-  bool _hovered = false;
-
-  void _openMenu() {
-    final box = context.findRenderObject();
-    if (box is! RenderBox) return;
-    final origin = box.localToGlobal(Offset(box.size.width - 4, 0));
-    showFanCadMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        origin.dx,
-        origin.dy,
-        origin.dx + 1,
-        origin.dy + 1,
-      ),
-      items: [
-        if (widget.onRestore != null)
-          fanCadMenuItem(
-            context,
-            value: 'restore',
-            label: context.l10n.restore_viewport,
-          ),
-        if (widget.onRename != null)
-          fanCadMenuItem(
-            context,
-            key: const Key('layout-menu-rename'),
-            value: 'rename',
-            label: context.l10n.rename,
-          ),
-        if (widget.onCopy != null)
-          fanCadMenuItem(context, value: 'copy', label: context.l10n.duplicate),
-        if (widget.onDelete != null)
-          fanCadMenuItem(context, value: 'delete', label: context.l10n.delete),
-        fanCadMenuItem(context, value: 'new', label: context.l10n.new_layout),
-      ],
-    ).then((action) {
-      if (!mounted || action == null) return;
-      switch (action) {
-        case 'restore':
-          widget.onRestore?.call();
-        case 'rename':
-          widget.onRename?.call();
-        case 'copy':
-          widget.onCopy?.call();
-        case 'delete':
-          widget.onDelete?.call();
-        case 'new':
-          widget.onNew();
-      }
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final l10n = context.l10n;
-    final layout = widget.layout;
     final paper = layout.isModelSpace
         ? l10n.model_space
         : [
@@ -250,15 +205,17 @@ class _LayoutRowState extends State<_LayoutRow> {
     return FanCadTab(
       key: Key('layout-tab-${layout.name}'),
       style: FanCadTabStyle.row,
-      selected: widget.selected,
-      onTap: widget.onSelect,
-      onDoubleTap: widget.onRename,
-      onSecondaryTap: _openMenu,
-      onHoverChanged: (hovered) => setState(() => _hovered = hovered),
+      selected: selected,
+      focusable: true,
+      padding: const EdgeInsets.only(
+        left: FanCadTokens.space3,
+        right: FanCadTokens.space2,
+      ),
+      onTap: onSelect,
       tooltip: [
         paper,
-        if (widget.isMaximized) l10n.viewport_maximised,
-        if (!layout.isModelSpace) l10n.layout_right_click,
+        if (isMaximized) l10n.viewport_maximised,
+        if (!layout.isModelSpace) l10n.layout_more_hint,
       ].join('\n'),
       child: Row(
         children: [
@@ -267,7 +224,7 @@ class _LayoutRowState extends State<_LayoutRow> {
                 ? Icons.grid_on_outlined
                 : Icons.description_outlined,
             size: FanCadTokens.iconSmall,
-            color: widget.selected ? tokens.accent : tokens.textMuted,
+            color: selected ? tokens.accent : tokens.textMuted,
           ),
           const SizedBox(width: FanCadTokens.space2),
           Expanded(
@@ -275,12 +232,12 @@ class _LayoutRowState extends State<_LayoutRow> {
               layout.name,
               overflow: TextOverflow.ellipsis,
               style: tokens.labelStyle.copyWith(
-                color: widget.selected ? tokens.text : tokens.textMuted,
-                fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? tokens.text : tokens.textMuted,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
           ),
-          if (widget.isMaximized) ...[
+          if (isMaximized) ...[
             const SizedBox(width: FanCadTokens.space1),
             Icon(
               Icons.fullscreen,
@@ -288,17 +245,62 @@ class _LayoutRowState extends State<_LayoutRow> {
               color: tokens.accent,
             ),
           ],
-          if (widget.onDelete != null && (_hovered || widget.selected))
+          // Model space has no row menu; the disabled button keeps the name
+          // column aligned with paper layouts without a hand-sized spacer.
+          if (layout.isModelSpace)
             FanCadIconButton(
-              icon: Icons.close,
-              size: 18,
+              icon: Icons.more_horiz,
+              onPressed: null,
+              enabled: false,
+              size: PanelHeader.actionSize,
+              visualSize: PanelHeader.rowActionSize,
               iconSize: FanCadTokens.iconSmall,
-              tooltip: l10n.delete_layout,
-              destructive: true,
-              onPressed: widget.onDelete,
+            )
+          else
+            PanelMoreButton<_LayoutAction>(
+              key: Key('layout-more-${layout.name}'),
+              tooltip: l10n.more_actions,
+              actions: [
+                PanelMenuAction(
+                  value: _LayoutAction.edit,
+                  key: const Key('layout-menu-edit'),
+                  label: l10n.edit_action,
+                  icon: Icons.edit_outlined,
+                ),
+                PanelMenuAction(
+                  value: _LayoutAction.copy,
+                  label: l10n.duplicate,
+                  icon: Icons.copy_outlined,
+                ),
+                PanelMenuAction(
+                  value: _LayoutAction.newViewport,
+                  label: l10n.new_viewport,
+                  icon: Icons.crop_free,
+                ),
+                PanelMenuAction(
+                  value: _LayoutAction.delete,
+                  label: l10n.delete_layout,
+                  icon: Icons.delete_outline,
+                  danger: true,
+                ),
+              ],
+              onSelected: (action) {
+                switch (action) {
+                  case _LayoutAction.edit:
+                    onEdit?.call();
+                  case _LayoutAction.copy:
+                    onCopy?.call();
+                  case _LayoutAction.newViewport:
+                    onNewViewport?.call();
+                  case _LayoutAction.delete:
+                    onDelete?.call();
+                }
+              },
             ),
         ],
       ),
     );
   }
 }
+
+enum _LayoutAction { edit, copy, newViewport, delete }

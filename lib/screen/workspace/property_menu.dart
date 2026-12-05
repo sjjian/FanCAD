@@ -152,15 +152,12 @@ class _PropertyMenuPanelState<T> extends State<_PropertyMenuPanel<T>> {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final needle = _query.text.trim().toLowerCase();
     final entries = <Object>[];
     for (final section in widget.sections) {
-      final matching = needle.isEmpty
-          ? section.options
-          : [
-              for (final option in section.options)
-                if (option.label.toLowerCase().contains(needle)) option,
-            ];
+      final matching = [
+        for (final option in section.options)
+          if (panelFilterMatches(_query.text, [option.label])) option,
+      ];
       if (matching.isEmpty) continue;
       if (section.title != null) entries.add(section.title!);
       entries.addAll(matching);

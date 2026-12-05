@@ -352,6 +352,7 @@ class ToolController extends ChangeNotifier
             raw,
             basePoint: tool.basePoint,
             excludedIds: tool.snapExclusions,
+            origin: document.isEditingBlock ? Vec2.zero() : null,
           );
     return _constrain(tool, snapped);
   }
@@ -558,6 +559,7 @@ class ToolController extends ChangeNotifier
       hotGripIndex: tool?.hotGripIndex ?? -1,
       shapes: shapes,
       snap: snapResult?.marker,
+      ucsOrigin: document.isEditingBlock ? Vec2.zero() : null,
       cursor: _cursor,
       showCrosshair: tool?.showCrosshair ?? true,
     );

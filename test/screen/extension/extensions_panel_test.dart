@@ -63,10 +63,11 @@ void main() {
     expect(find.text('polar'), findsOneWidget);
     expect(find.text('Arrays the selection in a circle.'), findsOneWidget);
     expect(find.text('Usage: Select objects, then run.'), findsNothing);
-    expect(find.byTooltip('Configure'), findsOneWidget);
+    expect(find.byTooltip('More actions'), findsOneWidget);
     expect(find.byTooltip('Run'), findsNothing);
     expect(find.byTooltip('Edit'), findsNothing);
-    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+    expect(find.byIcon(Icons.settings_outlined), findsNothing);
 
     await tester.tap(find.text('polar'));
     await tester.pump();
@@ -125,7 +126,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Configure'));
+    await tester.tap(find.byKey(const Key('extension-more-polar')));
     await tester.pumpAndSettle();
 
     expect(find.text('Disable'), findsOneWidget);
@@ -138,7 +139,7 @@ void main() {
     expect(find.text('Disabled'), findsOneWidget);
     expect(find.byKey(const Key('extension-polar-card')), findsNothing);
 
-    await tester.tap(find.byTooltip('Configure'));
+    await tester.tap(find.byKey(const Key('extension-more-polar')));
     await tester.pumpAndSettle();
     expect(find.text('Enable'), findsOneWidget);
   });

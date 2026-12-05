@@ -2147,6 +2147,22 @@ class DocumentTabNotifier extends _$DocumentTabNotifier implements Listenable {
   String? maximizedLayoutName;
   int? maximizedViewportIndex;
 
+  /// Sidebar filter text for this drawing, keyed by panel id.
+  ///
+  /// Kept on the tab rather than the panel so switching drawings restores the
+  /// text that belonged to each drawing and closing the drawing drops it.
+  final Map<String, String> _panelFilters = {};
+
+  String panelFilter(String panel) => _panelFilters[panel] ?? '';
+
+  void setPanelFilter(String panel, String value) {
+    if (value.isEmpty) {
+      _panelFilters.remove(panel);
+    } else {
+      _panelFilters[panel] = value;
+    }
+  }
+
   CadEngine get engine => _engine!;
   DocumentSession get session => engine.session;
 
