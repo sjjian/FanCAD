@@ -6,6 +6,19 @@
 
 先记下的一条：工具和 MCP 调用 `print.export` 时不能传 `path`。人在导出面板和命令行里仍然可以用 `path` 写文件。不传 `path`、`format` 为 `png` 时返回图片，这条保持不变。
 
+## ATTDEF 校验模式
+
+暂缓。`verify` 目前只保存并写回 DWG，INSERT 时没有二次确认，用户勾选后看不出任何效果。
+
+两个方向：
+
+- A. 插入时二次确认，命令行和 GUI 插入都要覆盖；
+- B. 先在属性定义编辑器里隐藏或禁用「校验」，避免误导。
+
+建议先做 B，等插入流程统一后再考虑 A。DWG 里的标志要继续保留，不能因为界面不显示就丢掉。
+
+涉及：`lib/screen/workspace/attdef_edit_overlay.dart`、`lib/commands/edit/helpers.dart` 的 `attributeValues`、l10n。
+
 ## 多段线编辑体验
 
 暂缓。现在已经能用顶点夹点拖拽、闭合/打开、统一宽度、合并/分解/转多段线/反向；缺的是更接近 PEDIT 的编辑：
