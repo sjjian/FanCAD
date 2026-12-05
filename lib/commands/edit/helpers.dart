@@ -375,7 +375,8 @@ TextEditPlacement? textEditPlacementOf(CadEntity entity) => switch (entity) {
   _ => null,
 };
 
-/// The entity under a canvas double-click, or null to leave VPMAX / VPMIN.
+/// The entity under a canvas double-click, or null when the click should do
+/// nothing.
 CadEntity? canvasTextEditTarget({
   required CadDocument document,
   required int? entityId,
@@ -393,7 +394,7 @@ CadEntity? canvasTextEditTarget({
 /// A block reference whose attributes a double-click can edit.
 ///
 /// Constant-only definitions, a locked layer, and a command already running
-/// leave the click for VPMAX / VPMIN.
+/// leave the click for selection.
 InsertEntity? canvasAttributeEditTarget({
   required CadDocument document,
   required int? entityId,
@@ -411,8 +412,7 @@ InsertEntity? canvasAttributeEditTarget({
 
 /// A hatch whose pattern a double-click can edit.
 ///
-/// A locked layer and a command already running leave the click for
-/// VPMAX / VPMIN.
+/// A locked layer and a command already running leave the click for selection.
 HatchEntity? canvasHatchEditTarget({
   required CadDocument document,
   required int? entityId,

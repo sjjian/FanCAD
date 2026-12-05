@@ -21,7 +21,6 @@ import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import 'attdef_edit_overlay.dart';
 import 'attribute_edit_overlay.dart';
-import 'double_click.dart';
 import 'export_panel.dart';
 import 'hatch_edit_overlay.dart';
 import 'text_edit_overlay.dart';
@@ -180,11 +179,12 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     };
   }
 
-  /// Paper viewport interiors run VPMAX; a maximized model view runs VPMIN.
-  /// Empty space does not zoom. A double-click on text opens a form card
-  /// parked at the click. A double-click on a block reference with editable
-  /// attributes opens the attribute window, and a hatch opens its pattern
-  /// window.
+  /// Double-click only edits an object. Layout and model space behave the
+  /// same: text opens a form card parked at the click, a block reference with
+  /// editable attributes opens the attribute window, and a hatch opens its
+  /// pattern window. Empty space and plain geometry do nothing, so a
+  /// double-click never switches viewports; VPMAX and VPMIN stay explicit
+  /// commands.
   void _onDoubleClick(Offset local) {
     final tab = widget.tab;
     final world = tab.viewport.viewport.toWorld(local);
@@ -225,17 +225,8 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     final hitEntity = hit == null ? null : tab.document.entity(hit.entityId);
     if (hitEntity != null &&
         !tab.document.isLayerEditable(hitEntity.props.layer)) {
-      // A locked object is selectable but has no editor. Falling through to
-      // VPMAX / VPMIN would toggle a viewport under the double-click instead.
+      // A locked object is selectable but has no editor.
       return;
-    }
-    final action = canvasDoubleClick(
-      layout: tab.document.activeLayout,
-      point: world,
-      isMaximized: tab.maximizedLayoutName != null,
-    );
-    if (action != null) {
-      widget.workspace.run(action.id, args: action.args);
     }
   }
 

@@ -950,6 +950,38 @@ void main() {
     );
   });
 
+  testWidgets('a paper-space double-click never maximizes the viewport', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    expect(
+      (await workspace.run('layout.new', args: {'name': 'Layout1'})).isOk,
+      isTrue,
+    );
+    final viewport = await workspace.run(
+      'layout.mview',
+      args: {
+        'corner1': [20, 20],
+        'corner2': [250, 180],
+      },
+    );
+    expect(viewport.isOk, isTrue, reason: viewport.message);
+    await tester.pumpAndSettle();
+
+    final canvas = tester.getRect(find.byType(CadCanvas));
+    final screen = tab.viewport.viewport.toScreen(const Vec2(100, 100));
+    final point = Offset(canvas.left + screen.dx, canvas.top + screen.dy);
+    await tester.tapAt(point);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(point);
+    await tester.pumpAndSettle();
+
+    expect(tab.maximizedLayoutName, isNull);
+    expect(container.read(workspaceNotifierProvider).runningCommand, isNull);
+  });
+
   testWidgets('a hidden layer uses the same floating canvas notice', (
     tester,
   ) async {
