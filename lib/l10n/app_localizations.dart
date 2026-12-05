@@ -1680,17 +1680,11 @@ abstract class AppLocalizations {
   /// **'Insert'**
   String get block_insert;
 
-  /// block select references one
+  /// block menu action that selects every reference
   ///
   /// In en, this message translates to:
-  /// **'Select 1 reference'**
-  String get block_select_references_one;
-
-  /// block select references many
-  ///
-  /// In en, this message translates to:
-  /// **'Select {count} references'**
-  String block_select_references_many(int count);
+  /// **'Select all references'**
+  String get select_all_references;
 
   /// block no references
   ///
@@ -1884,17 +1878,11 @@ abstract class AppLocalizations {
   /// **'No objects on this layer'**
   String get no_objects_on_layer;
 
-  /// select objects one
+  /// layer menu action that selects every object
   ///
   /// In en, this message translates to:
-  /// **'Select 1 object'**
-  String get select_objects_one;
-
-  /// select objects many
-  ///
-  /// In en, this message translates to:
-  /// **'Select {count} objects'**
-  String select_objects_many(int count);
+  /// **'Select all objects'**
+  String get select_all_objects;
 
   /// delete layer
   ///

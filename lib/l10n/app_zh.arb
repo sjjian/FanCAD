@@ -1344,18 +1344,9 @@
   "@block_insert": {
     "description": "block insert"
   },
-  "block_select_references_one": "选中 1 个引用",
-  "@block_select_references_one": {
-    "description": "block select references one"
-  },
-  "block_select_references_many": "选中 {count} 个引用",
-  "@block_select_references_many": {
-    "description": "block select references many",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+  "select_all_references": "选择所有引用",
+  "@select_all_references": {
+    "description": "block menu action that selects every reference"
   },
   "block_no_references": "当前空间没有引用",
   "@block_no_references": {
@@ -1546,18 +1537,9 @@
   "@no_objects_on_layer": {
     "description": "no objects on layer"
   },
-  "select_objects_one": "选择 1 个对象",
-  "@select_objects_one": {
-    "description": "select objects one"
-  },
-  "select_objects_many": "选择 {count} 个对象",
-  "@select_objects_many": {
-    "description": "select objects many",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+  "select_all_objects": "选择所有对象",
+  "@select_all_objects": {
+    "description": "layer menu action that selects every object"
   },
   "delete_layer": "删除图层",
   "@delete_layer": {

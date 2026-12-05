@@ -401,13 +401,12 @@ class _BlockRow extends StatelessWidget {
                 ),
                 PanelMenuAction(
                   value: _BlockAction.select,
-                  label: onSelect == null
-                      ? l10n.block_no_references
-                      : count == 1
-                      ? l10n.block_select_references_one
-                      : l10n.block_select_references_many(count),
+                  label: l10n.select_all_references,
                   icon: Icons.select_all,
                   enabled: onSelect != null,
+                  disabledReason: onSelect == null
+                      ? l10n.block_no_references
+                      : null,
                 ),
                 if (onReload != null)
                   PanelMenuAction(

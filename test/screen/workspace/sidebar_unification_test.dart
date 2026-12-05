@@ -225,7 +225,7 @@ void main() {
     final editY = tester
         .getTopLeft(find.byKey(const Key('block-menu-info')))
         .dy;
-    final selectY = tester.getTopLeft(find.text('Select 1 reference')).dy;
+    final selectY = tester.getTopLeft(find.text('Select all references')).dy;
     final deleteY = tester
         .getTopLeft(find.byKey(const Key('block-menu-delete')))
         .dy;

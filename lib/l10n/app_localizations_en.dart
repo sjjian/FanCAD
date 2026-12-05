@@ -918,12 +918,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get block_insert => 'Insert';
 
   @override
-  String get block_select_references_one => 'Select 1 reference';
-
-  @override
-  String block_select_references_many(int count) {
-    return 'Select $count references';
-  }
+  String get select_all_references => 'Select all references';
 
   @override
   String get block_no_references => 'No references in this space';
@@ -1044,12 +1039,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get no_objects_on_layer => 'No objects on this layer';
 
   @override
-  String get select_objects_one => 'Select 1 object';
-
-  @override
-  String select_objects_many(int count) {
-    return 'Select $count objects';
-  }
+  String get select_all_objects => 'Select all objects';
 
   @override
   String get delete_layer => 'Delete layer';

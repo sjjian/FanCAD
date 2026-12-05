@@ -904,12 +904,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get block_insert => '插入';
 
   @override
-  String get block_select_references_one => '选中 1 个引用';
-
-  @override
-  String block_select_references_many(int count) {
-    return '选中 $count 个引用';
-  }
+  String get select_all_references => '选择所有引用';
 
   @override
   String get block_no_references => '当前空间没有引用';
@@ -1030,12 +1025,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get no_objects_on_layer => '此图层上没有对象';
 
   @override
-  String get select_objects_one => '选择 1 个对象';
-
-  @override
-  String select_objects_many(int count) {
-    return '选择 $count 个对象';
-  }
+  String get select_all_objects => '选择所有对象';
 
   @override
   String get delete_layer => '删除图层';

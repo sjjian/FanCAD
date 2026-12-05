@@ -1344,18 +1344,9 @@
   "@block_insert": {
     "description": "block insert"
   },
-  "block_select_references_one": "Select 1 reference",
-  "@block_select_references_one": {
-    "description": "block select references one"
-  },
-  "block_select_references_many": "Select {count} references",
-  "@block_select_references_many": {
-    "description": "block select references many",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+  "select_all_references": "Select all references",
+  "@select_all_references": {
+    "description": "block menu action that selects every reference"
   },
   "block_no_references": "No references in this space",
   "@block_no_references": {
@@ -1546,18 +1537,9 @@
   "@no_objects_on_layer": {
     "description": "no objects on layer"
   },
-  "select_objects_one": "Select 1 object",
-  "@select_objects_one": {
-    "description": "select objects one"
-  },
-  "select_objects_many": "Select {count} objects",
-  "@select_objects_many": {
-    "description": "select objects many",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+  "select_all_objects": "Select all objects",
+  "@select_all_objects": {
+    "description": "layer menu action that selects every object"
   },
   "delete_layer": "Delete layer",
   "@delete_layer": {

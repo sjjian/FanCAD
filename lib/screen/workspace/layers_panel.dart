@@ -420,13 +420,10 @@ class _LayerRow extends StatelessWidget {
                 ),
                 PanelMenuAction(
                   value: _LayerAction.select,
-                  label: count == 0
-                      ? l10n.no_objects_on_layer
-                      : count == 1
-                      ? l10n.select_objects_one
-                      : l10n.select_objects_many(count),
+                  label: l10n.select_all_objects,
                   icon: Icons.select_all,
                   enabled: count > 0,
+                  disabledReason: count == 0 ? l10n.no_objects_on_layer : null,
                 ),
                 PanelMenuAction(
                   value: _LayerAction.delete,
