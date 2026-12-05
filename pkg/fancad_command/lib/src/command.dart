@@ -448,6 +448,12 @@ class CommandContext {
   final ChangeSource source;
   final String commandId;
 
+  /// Ids the transaction layer refused because their layer is locked.
+  ///
+  /// The registry turns this into one command result note, so a partial edit
+  /// cannot report success for objects that never moved.
+  final Set<int> skippedByLock = {};
+
   CadDocument get document => session.document;
   SelectionSet get selection => session.selection;
 
@@ -455,7 +461,12 @@ class CommandContext {
   CommittedTransaction? edit(
     String label,
     void Function(Transaction transaction) body,
-  ) => session.edit(label, body, source: source);
+  ) => session.edit(
+    label,
+    body,
+    source: source,
+    onTransaction: (transaction) => skippedByLock.addAll(transaction.skipped),
+  );
 
   /// Resolves a point parameter: an explicit argument wins, otherwise the user
   /// is prompted. This ordering is what lets the same command be scripted.

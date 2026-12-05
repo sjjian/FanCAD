@@ -848,6 +848,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get layer_locked_hint => 'Layer is locked';
 
   @override
+  String skipped_locked_objects(int count, String layers) {
+    return 'Skipped $count object(s) on locked layer(s): $layers';
+  }
+
+  @override
   String get unlock => 'Unlock';
 
   @override

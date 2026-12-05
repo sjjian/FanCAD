@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/workspace.dart';
@@ -56,4 +57,35 @@ void main() {
       expect(app.document.entityCount, 0);
     },
   );
+
+  test('edit.apply reports objects skipped on a locked layer', () async {
+    final setup = app.workspace.active!.session.edit('setup', (transaction) {
+      transaction.putLayer(const LayerDef(name: 'LOCK', locked: true));
+      transaction.add(
+        const CircleEntity(
+          id: 0,
+          props: EntityProps(layer: 'LOCK'),
+          center: Vec2.zero(),
+          radius: 1,
+        ),
+      );
+    })!;
+    final id = setup.change.added.single;
+
+    final result = await app.run('edit.apply', {
+      'operations': [
+        {
+          'op': 'props',
+          'ids': [id],
+          'props': {'color': 1},
+        },
+      ],
+    });
+
+    expect(result.status, CommandStatus.failed);
+    expect(result.message, contains('Skipped 1 object'));
+    expect(result.data!['skipped'], [id]);
+    expect(result.data!['blockedByLockedLayer'], [id]);
+    expect(app.workspace.state.notices.last.isError, isTrue);
+  });
 }

@@ -1270,6 +1270,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
             );
           },
         );
+        _notifySkippedLocks(result);
         _rememberResult(result);
         return result;
       }
@@ -1319,6 +1320,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
           );
         },
       );
+      _notifySkippedLocks(result);
       _rememberResult(result);
       return result;
     } finally {
@@ -1335,6 +1337,28 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       if (identical(tab.session, session)) return tab;
     }
     return activeDrawing ?? active!;
+  }
+
+  /// Surfaces a locked-layer refusal from a headless run.
+  ///
+  /// AI, MCP and scripts see the command result themselves, but the person
+  /// watching the drawing still needs one notice saying why nothing moved.
+  void _notifySkippedLocks(CommandResult result) {
+    final data = result.data;
+    final skipped = data?['skipped'];
+    if (skipped is! List || skipped.isEmpty) return;
+    final rawLayers = data?['lockedLayers'];
+    final layers = [
+      if (rawLayers is List)
+        for (final layer in rawLayers)
+          if (layer is String && layer.isNotEmpty) layer,
+    ];
+    notify(
+      l10nForLanguage(
+        locale,
+      ).skipped_locked_objects(skipped.length, layers.join(', ')),
+      isError: result.isFailed,
+    );
   }
 
   void _rememberResult(CommandResult result) {

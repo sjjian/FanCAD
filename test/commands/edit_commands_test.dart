@@ -1678,6 +1678,44 @@ void main() {
 
       expect(result.status, CommandStatus.failed);
       expect((document.entity(id)! as LineEntity).start, const Vec2(0, 0));
+      expect(result.data!['skipped'], [id]);
+      expect(result.data!['lockedLayers'], ['0']);
+      expect(workspace.state.notices.last.isError, isTrue);
+      expect(workspace.state.notices.last.message, contains('Skipped 1'));
+    });
+
+    test('a partial move reports the locked objects it skipped', () async {
+      final first = await drawLine(0, 0, 10, 0);
+      final setup = workspace.active!.session.edit('setup', (transaction) {
+        transaction.putLayer(const LayerDef(name: 'LOCK', locked: true));
+        transaction.add(
+          const LineEntity(
+            id: 0,
+            props: EntityProps(layer: 'LOCK'),
+            start: Vec2(0, 5),
+            end: Vec2(10, 5),
+          ),
+        );
+      })!;
+      final lockedId = setup.change.added.single;
+
+      final result = await run('edit.move', {
+        'ids': [first, lockedId],
+        'from': [0, 0],
+        'to': [0, 5],
+      });
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      expect(result.message, contains('Skipped 1 object'));
+      expect(result.data!['skipped'], [lockedId]);
+      expect(result.data!['lockedLayers'], ['LOCK']);
+      expect((document.entity(first)! as LineEntity).start, const Vec2(0, 5));
+      expect(
+        (document.entity(lockedId)! as LineEntity).start,
+        const Vec2(0, 5),
+      );
+      expect(workspace.state.notices.single.message, contains('Skipped 1'));
+      expect(workspace.state.notices.single.isError, isFalse);
     });
   });
 

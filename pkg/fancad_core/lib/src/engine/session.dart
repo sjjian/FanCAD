@@ -219,6 +219,7 @@ class DocumentSession {
     void Function(Transaction transaction) body, {
     ChangeSource source = ChangeSource.user,
     bool enforceLayerLocks = true,
+    void Function(Transaction transaction)? onTransaction,
   }) {
     final transaction = Transaction(
       document,
@@ -234,6 +235,10 @@ class DocumentSession {
       transaction.rollback();
       rethrow;
     }
+    // Observers still see the transaction when every edit was skipped and
+    // commit returns null. Command reporting uses this to explain locked
+    // objects instead of leaving the caller with a silent no-op.
+    onTransaction?.call(transaction);
     final committed = transaction.commit();
     if (committed == null) return null;
     history.push(committed);

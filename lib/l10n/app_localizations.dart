@@ -1566,6 +1566,12 @@ abstract class AppLocalizations {
   /// **'Layer is locked'**
   String get layer_locked_hint;
 
+  /// notice after an AI, MCP or script edit skipped locked objects
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped {count} object(s) on locked layer(s): {layers}'**
+  String skipped_locked_objects(int count, String layers);
+
   /// unlock
   ///
   /// In en, this message translates to:

@@ -835,6 +835,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get layer_locked_hint => '图层已锁定';
 
   @override
+  String skipped_locked_objects(int count, String layers) {
+    return '已跳过锁定图层上的 $count 个对象：$layers';
+  }
+
+  @override
   String get unlock => '解锁';
 
   @override

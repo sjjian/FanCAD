@@ -1232,6 +1232,18 @@
     }
   },
   "layer_locked_hint": "Layer is locked",
+  "skipped_locked_objects": "Skipped {count} object(s) on locked layer(s): {layers}",
+  "@skipped_locked_objects": {
+    "description": "notice after an AI, MCP or script edit skipped locked objects",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "layers": {
+        "type": "String"
+      }
+    }
+  },
   "unlock": "Unlock",
   "@unlock": {
     "description": "unlock"

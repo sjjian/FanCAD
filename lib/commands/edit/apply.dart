@@ -72,7 +72,6 @@ class EditApplyCommand extends FanCadCommand {
     final label = context.args.text('label');
     final undoLabel = label == null || label.isEmpty ? 'Edit' : label;
     final created = <int>[];
-    final blocked = <String>{};
     CommittedTransaction? committed;
     try {
       committed = context.edit(undoLabel, (transaction) {
@@ -91,10 +90,6 @@ class EditApplyCommand extends FanCadCommand {
               );
             case 'erase':
               for (final id in _idsOf(operation['ids'])) {
-                if (_isLocked(context.document, id)) {
-                  blocked.add('$id');
-                  continue;
-                }
                 transaction.erase(id);
               }
             case 'transform':
@@ -102,10 +97,6 @@ class EditApplyCommand extends FanCadCommand {
               for (final id in _idsOf(operation['ids'])) {
                 final entity = context.document.entity(id);
                 if (entity == null) continue;
-                if (_isLocked(context.document, id)) {
-                  blocked.add('$id');
-                  continue;
-                }
                 transaction.modify(entity.transformed(matrix));
               }
             case 'props':
@@ -114,10 +105,6 @@ class EditApplyCommand extends FanCadCommand {
               for (final id in _idsOf(operation['ids'])) {
                 final entity = context.document.entity(id);
                 if (entity == null) continue;
-                if (_isLocked(context.document, id)) {
-                  blocked.add('$id');
-                  continue;
-                }
                 transaction.modify(
                   entity.withProps(
                     _mergeProps(entity.props, Map<String, Object?>.from(props)),
@@ -132,6 +119,7 @@ class EditApplyCommand extends FanCadCommand {
     } on _EditFailure catch (error) {
       return CommandResult.failed(error.message);
     }
+    final blocked = context.skippedByLock.toList()..sort();
     return CommandResult.ok(
       message: created.isEmpty
           ? 'Applied $undoLabel.'
@@ -139,7 +127,7 @@ class EditApplyCommand extends FanCadCommand {
       data: {
         'applied': committed != null,
         'created': created,
-        if (blocked.isNotEmpty) 'blockedByLockedLayer': blocked.toList(),
+        if (blocked.isNotEmpty) 'blockedByLockedLayer': blocked,
         if (committed != null) 'label': committed.label,
       },
     );
@@ -149,12 +137,6 @@ class EditApplyCommand extends FanCadCommand {
 class _EditFailure implements Exception {
   _EditFailure(this.message);
   final String message;
-}
-
-bool _isLocked(CadDocument document, int id) {
-  final entity = document.entity(id);
-  if (entity == null) return false;
-  return document.layers[entity.props.layer]?.locked ?? false;
 }
 
 EntityProps _mergeProps(EntityProps base, Map<String, Object?> patch) {

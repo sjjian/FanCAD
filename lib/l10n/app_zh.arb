@@ -1232,6 +1232,18 @@
     }
   },
   "layer_locked_hint": "图层已锁定",
+  "skipped_locked_objects": "已跳过锁定图层上的 {count} 个对象：{layers}",
+  "@skipped_locked_objects": {
+    "description": "notice after an AI, MCP or script edit skipped locked objects",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "layers": {
+        "type": "String"
+      }
+    }
+  },
   "unlock": "解锁",
   "@unlock": {
     "description": "unlock"
