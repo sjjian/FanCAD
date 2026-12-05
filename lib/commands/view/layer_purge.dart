@@ -32,6 +32,12 @@ class LayerPurgeCommand extends FanCadCommand {
     if (unused.isEmpty) {
       return const CommandResult.ok(message: 'No unused layers to purge.');
     }
+    final names = unused.take(8).join(', ');
+    final proceed = await context.services.requestApproval(
+      'Purge ${unused.length} unused layer(s)?',
+      'This deletes $names${unused.length > 8 ? ', …' : ''}.',
+    );
+    if (!proceed) return const CommandResult.cancelled();
 
     final committed = context.edit('Purge Layers', (transaction) {
       if (unused.contains(context.document.currentLayer)) {

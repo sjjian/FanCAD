@@ -34,6 +34,13 @@ void main() {
     addTearDown(scripts.release);
   });
 
+  void approveAll() {
+    final subscription = app.workspace.approvals.listen(
+      (request) => request.approve(),
+    );
+    addTearDown(subscription.cancel);
+  }
+
   Future<void> eventually(bool Function() check) async {
     final deadline = DateTime.now().add(const Duration(seconds: 5));
     while (!check()) {
@@ -63,6 +70,7 @@ void main() {
   test(
     'write, list, read, run, and delete stay inside the scripts folder',
     () async {
+      approveAll();
       expect((await run('extensions.list')).data!['extensions'], isEmpty);
 
       final wrote = await run('extensions.write', {
@@ -162,6 +170,22 @@ void main() {
       expect(File(p.join(root.path, 'polar.js')).existsSync(), isFalse);
     },
   );
+
+  test('writing without content refuses to replace a saved script', () async {
+    expect(
+      (await run('extensions.write', {
+        'name': 'polar',
+        'content': '1 + 1\n',
+      })).status,
+      CommandStatus.ok,
+    );
+
+    final omitted = await run('extensions.write', {'name': 'polar'});
+
+    expect(omitted.status, CommandStatus.failed);
+    expect(omitted.message, contains('needs content'));
+    expect(File(p.join(root.path, 'polar.js')).readAsStringSync(), '1 + 1\n');
+  });
 
   test('only the opening comment supplies description and usage', () {
     expect(

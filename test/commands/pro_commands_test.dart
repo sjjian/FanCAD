@@ -24,6 +24,13 @@ Future<CommandResult> run(String id, [Map<String, Object?> args = const {}]) =>
 Future<int> drawLine(double x1, double y1, double x2, double y2) =>
     app.drawLine(x1, y1, x2, y2);
 
+void approveAll() {
+  final subscription = workspace.approvals.listen(
+    (request) => request.approve(),
+  );
+  addTearDown(subscription.cancel);
+}
+
 Future<void> writeDxf(String path, CadDocument document) {
   return const DrawingFileService().save(path, document);
 }
@@ -87,6 +94,7 @@ void main() {
     });
 
     test('delete layout removes the current paper tab', () async {
+      approveAll();
       await run('layout.new');
       final result = await run('layout.delete');
 
@@ -264,6 +272,7 @@ void main() {
     });
 
     test('delete layout erases paper-space entities', () async {
+      approveAll();
       await run('layout.new');
       await drawLine(10, 10, 40, 10);
       expect(document.entitiesOf('*Paper_Space'), hasLength(1));
@@ -746,6 +755,7 @@ void main() {
     });
 
     test('detach removes the insert and the xref block', () async {
+      approveAll();
       final dir = tempDir(prefix: 'fancad_xref');
       final path = '${dir.path}/part.dxf';
       await writeDxf(

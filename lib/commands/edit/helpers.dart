@@ -383,7 +383,9 @@ CadEntity? canvasTextEditTarget({
 }) {
   if (commandRunning || entityId == null) return null;
   final entity = document.entity(entityId);
-  if (entity == null || !isTextEditTarget(entity)) return null;
+  if (entity == null) return null;
+  final editor = objectEditorFor(entity, document: document);
+  if (editor != ObjectEditor.text && editor != ObjectEditor.attdef) return null;
   if (!document.isLayerEditable(entity.props.layer)) return null;
   return entity;
 }
@@ -400,12 +402,29 @@ InsertEntity? canvasAttributeEditTarget({
   if (commandRunning || entityId == null) return null;
   final entity = document.entity(entityId);
   if (entity is! InsertEntity) return null;
+  if (objectEditorFor(entity, document: document) != ObjectEditor.attributes) {
+    return null;
+  }
   if (!document.isLayerEditable(entity.props.layer)) return null;
-  final editable = document
-      .attdefsOf(entity.blockName)
-      .any((def) => !def.constant);
-  if (!editable) return null;
   return entity;
+}
+
+/// The dedicated editor a single object uses, ignoring layer locks and any
+/// running command. Callers decide whether the editor may open right now.
+enum ObjectEditor { text, attdef, attributes }
+
+ObjectEditor? objectEditorFor(
+  CadEntity entity, {
+  required CadDocument document,
+}) {
+  if (isTextEditTarget(entity)) {
+    return entity is AttdefEntity ? ObjectEditor.attdef : ObjectEditor.text;
+  }
+  if (entity is InsertEntity &&
+      document.attdefsOf(entity.blockName).any((def) => !def.constant)) {
+    return ObjectEditor.attributes;
+  }
+  return null;
 }
 
 BlockRecord? insertableBlock(CadDocument document, String name) {

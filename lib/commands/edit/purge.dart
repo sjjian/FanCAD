@@ -25,9 +25,16 @@ class BlockPurgeCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    if (_unusedBlockNames(context.document).isEmpty) {
+    final unused = _unusedBlockNames(context.document);
+    if (unused.isEmpty) {
       return const CommandResult.ok(message: 'No unused blocks to purge.');
     }
+    final names = unused.take(8).join(', ');
+    final proceed = await context.services.requestApproval(
+      'Purge ${unused.length} unused block(s)?',
+      'This deletes $names${unused.length > 8 ? ', …' : ''}.',
+    );
+    if (!proceed) return const CommandResult.cancelled();
     final editing = context.document.editedBlockName;
     final purged = <String>[];
     final committed = context.edit('Purge Blocks', (transaction) {

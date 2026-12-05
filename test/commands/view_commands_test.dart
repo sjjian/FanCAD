@@ -19,6 +19,13 @@ Future<CommandResult> run(String id, [Map<String, Object?> args = const {}]) =>
 Future<int> drawLine(double x1, double y1, double x2, double y2) =>
     app.drawLine(x1, y1, x2, y2);
 
+void approveAll() {
+  final subscription = workspace.approvals.listen(
+    (request) => request.approve(),
+  );
+  addTearDown(subscription.cancel);
+}
+
 void main() {
   setUp(() {
     app = Headless();
@@ -38,6 +45,7 @@ void main() {
     test(
       'purge deletes unused layers and keeps ones that are occupied',
       () async {
+        approveAll();
         await run('layer.new', {'name': 'UNUSED'});
         await run('layer.new', {'name': 'USED'});
         await drawLine(0, 0, 1, 0);

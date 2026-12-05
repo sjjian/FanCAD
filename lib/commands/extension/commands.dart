@@ -371,7 +371,12 @@ class ExtensionsWriteCommand extends FanCadCommand {
       'name',
       context.l10n.prompt_extension_name,
     );
-    final content = context.args.text('content') ?? '';
+    final content = context.args.text('content');
+    if (content == null) {
+      return const CommandResult.failed(
+        'extensions.write needs content. Open the extension editor instead.',
+      );
+    }
     final file = extensions.fileFor(name);
     if (file == null) {
       return CommandResult.failed('"$name" is not an extension name');
@@ -419,8 +424,15 @@ class ExtensionsDeleteCommand extends FanCadCommand {
     if (file == null) {
       return CommandResult.failed('"$name" is not an extension name');
     }
-    if (file.existsSync()) await file.delete();
     final stem = extensionStem(name)!;
+    if (file.existsSync()) {
+      final proceed = await context.services.requestApproval(
+        'Delete extension "$stem"?',
+        'The saved script is removed permanently.',
+      );
+      if (!proceed) return const CommandResult.cancelled();
+      await file.delete();
+    }
     extensions.errors.remove(stem);
     extensions.setEnabled(stem, true);
     extensions.changed();

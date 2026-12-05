@@ -42,6 +42,20 @@ class XrefDetachCommand extends FanCadCommand {
     }
 
     final names = [for (final block in targets) block.name];
+    final upper = {for (final name in names) name.toUpperCase()};
+    final inserts = context.document.entities
+        .whereType<InsertEntity>()
+        .where((entity) => upper.contains(entity.blockName.toUpperCase()))
+        .length;
+    final proceed = await context.services.requestApproval(
+      names.length == 1
+          ? 'Detach ${names.single}?'
+          : 'Detach ${names.length} xrefs?',
+      'This removes ${inserts == 1 ? '1 reference' : '$inserts references'} '
+      'from the drawing.',
+    );
+    if (!proceed) return const CommandResult.cancelled();
+
     final committed = context.edit('Detach xref', (transaction) {
       for (final block in targets) {
         const XrefResolver().detach(

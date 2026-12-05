@@ -67,6 +67,15 @@ class LayoutDeleteCommand extends FanCadCommand {
         .firstWhere((item) => item.isModelSpace)
         .name;
 
+    final proceed = await context.services.requestApproval(
+      'Delete layout "${layout.name}"?',
+      sharedBlock
+          ? 'This removes the layout tab. Its paper block is shared with '
+                'another layout, so those objects stay.'
+          : 'This also deletes ${paperIds.length} paper-space object(s).',
+    );
+    if (!proceed) return const CommandResult.cancelled();
+
     final committed = context.edit('Delete Layout', (transaction) {
       if (!sharedBlock) {
         for (final id in paperIds) {

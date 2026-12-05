@@ -20,6 +20,13 @@ Future<CommandResult> run(String id, [Map<String, Object?> args = const {}]) =>
 Future<int> drawLine(double x1, double y1, double x2, double y2) =>
     app.drawLine(x1, y1, x2, y2);
 
+void approveAll() {
+  final subscription = workspace.approvals.listen(
+    (request) => request.approve(),
+  );
+  addTearDown(subscription.cancel);
+}
+
 void main() {
   setUp(() {
     app = Headless();
@@ -1010,6 +1017,94 @@ void main() {
       expect(placed.rotation, closeTo(math.pi / 2, 1e-9));
     });
 
+    test(
+      'editing a block attribute definition migrates instance values',
+      () async {
+        final created = await run('draw.attdef', {
+          'tag': 'NO',
+          'prompt': 'Drawing number',
+          'value': 'A-00',
+          'at': [2, 3],
+        });
+        expect(created.status, CommandStatus.ok, reason: created.message);
+        final defId = (created.data!['ids']! as List).first as int;
+
+        final defined = await run('edit.block', {
+          'ids': [defId],
+          'name': 'TITLE',
+          'base': [0, 0],
+        });
+        expect(defined.status, CommandStatus.ok, reason: defined.message);
+        final insertId = (defined.data!['ids']! as List).first as int;
+        await run('edit.attedit', {
+          'ids': [insertId],
+          'tag': 'NO',
+          'value': 'A-01',
+        });
+
+        final opened = await run('block.edit', {'name': 'TITLE'});
+        expect(opened.status, CommandStatus.ok, reason: opened.message);
+        final definition = document.activeEntities
+            .whereType<AttdefEntity>()
+            .single;
+
+        final edited = await run('edit.attdef', {
+          'ids': [definition.id],
+          'tag': 'PART',
+          'prompt': 'Part number',
+          'default': 'A-00',
+          'height': 4,
+          'invisible': true,
+          'constant': false,
+        });
+        expect(edited.status, CommandStatus.ok, reason: edited.message);
+
+        final updated = document
+            .entitiesOf('TITLE')
+            .whereType<AttdefEntity>()
+            .single;
+        expect(updated.tag, 'PART');
+        expect(updated.prompt, 'Part number');
+        expect(updated.height, 4);
+        expect(updated.invisible, isTrue);
+        final insert = document.entity(insertId)! as InsertEntity;
+        expect(insert.attributes['PART'], 'A-01');
+        expect(insert.attributes.containsKey('NO'), isFalse);
+        await run('block.close');
+      },
+    );
+
+    test('an attribute tag cannot collide inside its block', () async {
+      final first = await run('draw.attdef', {
+        'tag': 'NO',
+        'at': [0, 0],
+      });
+      final second = await run('draw.attdef', {
+        'tag': 'TITLE',
+        'at': [0, 4],
+      });
+      await run('edit.block', {
+        'ids': [
+          (first.data!['ids']! as List).first as int,
+          (second.data!['ids']! as List).first as int,
+        ],
+        'name': 'TITLE',
+        'base': [0, 0],
+      });
+      await run('block.edit', {'name': 'TITLE'});
+      final definition = document.activeEntities
+          .whereType<AttdefEntity>()
+          .firstWhere((def) => def.tag == 'NO');
+
+      final edited = await run('edit.attdef', {
+        'ids': [definition.id],
+        'tag': 'title',
+      });
+      expect(edited.status, CommandStatus.failed);
+      expect(edited.message, contains('already used'));
+      await run('block.close');
+    });
+
     test('insert stores attribute values and attedit changes them', () async {
       final created = await run('draw.attdef', {
         'tag': 'NO',
@@ -1217,6 +1312,7 @@ void main() {
     test(
       'purge blocks removes a definition with no remaining insert',
       () async {
+        approveAll();
         final a = await drawLine(0, 0, 4, 0);
         final created = await run('edit.block', {
           'ids': [a],

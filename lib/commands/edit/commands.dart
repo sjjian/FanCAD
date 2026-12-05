@@ -3,6 +3,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'align.dart';
 import 'apply.dart';
 import 'array.dart';
+import 'attdef.dart';
 import 'attedit.dart';
 import 'block.dart';
 import 'block_edit.dart';
@@ -105,6 +106,7 @@ class EditCommands {
     EditTextContentCommand().toDescriptor(),
     EditTextObjectCommand().toDescriptor(),
     EditAtteditCommand().toDescriptor(),
+    EditAttdefCommand().toDescriptor(),
     EditJustifyTextCommand().toDescriptor(),
     EditMatchPropCommand().toDescriptor(),
   ];
