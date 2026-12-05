@@ -1186,6 +1186,56 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rotation => '旋转';
 
   @override
+  String get ellipse_centre => '中心';
+
+  @override
+  String get major_radius => '长轴半径';
+
+  @override
+  String get minor_radius => '短轴半径';
+
+  @override
+  String get control_points => '控制点';
+
+  @override
+  String get fit_points => '拟合点';
+
+  @override
+  String get degree => '阶数';
+
+  @override
+  String get arrow_head => '箭头';
+
+  @override
+  String corner(int index) {
+    return '角点 $index';
+  }
+
+  @override
+  String get origin => '原点';
+
+  @override
+  String get direction => '方向';
+
+  @override
+  String get width => '宽度';
+
+  @override
+  String get path => '路径';
+
+  @override
+  String get area => '面积';
+
+  @override
+  String get perimeter => '周长';
+
+  @override
+  String get shape_number => '形状编号';
+
+  @override
+  String get type => '类型';
+
+  @override
   String get style => '样式';
 
   @override

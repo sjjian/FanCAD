@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:fancad/fancad.dart';
@@ -7,6 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
+
+/// Reads the value shown in the first row with [label].
+String _rowValue(WidgetTester tester, String label) {
+  final row = tester
+      .widgetList<PropertyRow>(find.byType(PropertyRow))
+      .firstWhere((row) => row.label == label);
+  return (row.value as Text).data!;
+}
 
 HatchEntity _hatch({EntityProps props = EntityProps.defaults}) => HatchEntity(
   id: 0,
@@ -798,6 +807,157 @@ void main() {
       tab.document.entity(line.id)!.props.color,
       const CadColor.indexed(42),
     );
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('hatch geometry reads the pattern scale and angle', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final hatch = tab.document.addEntity(
+      _hatch().copyWith(patternScale: 2.5, patternAngle: math.pi / 6),
+    );
+    tab.session.selection.replace([hatch.id]);
+    await tester.pump();
+
+    expect(_rowValue(tester, 'Scale'), '2.5');
+    expect(_rowValue(tester, 'Angle'), '30°');
+  });
+
+  testWidgets('geometry rows cover the remaining object types', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final entities = <CadEntity>[
+      EllipseEntity(
+        id: 0,
+        center: const Vec2(20, 10),
+        majorAxis: const Vec2(30, 0),
+        ratio: 0.5,
+      ),
+      SplineEntity(
+        id: 0,
+        controlPoints: Float64List.fromList(const [0, 0, 5, 5, 10, 0]),
+      ),
+      LeaderEntity(
+        id: 0,
+        vertices: Float64List.fromList(const [0, 0, 10, 10, 20, 10]),
+      ),
+      const SolidEntity(
+        id: 0,
+        corners: [Vec2(0, 0), Vec2(10, 0), Vec2(10, 10)],
+      ),
+      const RayEntity(id: 0, origin: Vec2(2, 3), direction: Vec2(0, 4)),
+      const XLineEntity(id: 0, origin: Vec2(4, 5), direction: Vec2(-1, 1)),
+      const ImageEntity(
+        id: 0,
+        reference: 'photo.png',
+        origin: Vec2(1, 2),
+        uVector: Vec2(8, 0),
+        vVector: Vec2(0, 6),
+      ),
+      WipeoutEntity(
+        id: 0,
+        clipVertices: Float64List.fromList(const [0, 0, 10, 0, 10, 5, 0, 5]),
+      ),
+      const RegionEntity(
+        id: 0,
+        components: [
+          RegionComponent(
+            outer: RegionLoop([
+              RegionLine(start: Vec2(0, 0), end: Vec2(10, 0)),
+              RegionLine(start: Vec2(10, 0), end: Vec2(10, 10)),
+              RegionLine(start: Vec2(10, 10), end: Vec2(0, 10)),
+              RegionLine(start: Vec2(0, 10), end: Vec2(0, 0)),
+            ]),
+          ),
+        ],
+      ),
+      ShapeEntity(
+        id: 0,
+        position: const Vec2(3, 4),
+        size: 2,
+        rotation: math.pi / 2,
+        shapeNumber: 7,
+      ),
+      UnknownEntity(
+        id: 0,
+        originalType: 'ACAD_PROXY_ENTITY',
+        proxyBounds: const Bounds2(0, 0, 10, 20),
+      ),
+    ];
+
+    final byType = <CadEntity, CadEntity>{};
+    for (final entity in entities) {
+      byType[entity] = tab.document.addEntity(entity);
+    }
+
+    Future<void> select(CadEntity source) async {
+      tab.session.selection.replace([byType[source]!.id]);
+      await tester.pump();
+    }
+
+    await select(entities[0]);
+    expect(_rowValue(tester, 'Centre'), '20, 10');
+    expect(_rowValue(tester, 'Major radius'), '30');
+    expect(_rowValue(tester, 'Minor radius'), '15');
+    expect(_rowValue(tester, 'Rotation'), '0°');
+
+    await select(entities[1]);
+    expect(_rowValue(tester, 'Degree'), '3');
+    expect(_rowValue(tester, 'Control points'), '3');
+    expect(_rowValue(tester, 'Closed'), 'No');
+    expect(_rowValue(tester, 'Length'), isNotEmpty);
+
+    await select(entities[2]);
+    expect(_rowValue(tester, 'Vertices'), '3');
+    expect(_rowValue(tester, 'Start'), '0, 0');
+    expect(_rowValue(tester, 'End'), '20, 10');
+    expect(_rowValue(tester, 'Arrow head'), 'Yes');
+
+    await select(entities[3]);
+    expect(_rowValue(tester, 'Vertices'), '3');
+    expect(_rowValue(tester, 'Corner 1'), '0, 0');
+    expect(_rowValue(tester, 'Corner 3'), '10, 10');
+
+    await select(entities[4]);
+    expect(_rowValue(tester, 'Origin'), '2, 3');
+    expect(_rowValue(tester, 'Direction'), '90°');
+
+    await select(entities[5]);
+    expect(_rowValue(tester, 'Origin'), '4, 5');
+    expect(_rowValue(tester, 'Direction'), '135°');
+
+    await select(entities[6]);
+    expect(_rowValue(tester, 'Position'), '1, 2');
+    expect(_rowValue(tester, 'Width'), '8');
+    expect(_rowValue(tester, 'Height'), '6');
+    expect(_rowValue(tester, 'Rotation'), '0°');
+    expect(_rowValue(tester, 'Path'), 'photo.png');
+
+    await select(entities[7]);
+    expect(_rowValue(tester, 'Vertices'), '4');
+    expect(_rowValue(tester, 'Min'), '0, 0');
+    expect(_rowValue(tester, 'Max'), '10, 5');
+    expect(_rowValue(tester, 'Size'), '10 × 5');
+
+    await select(entities[8]);
+    expect(_rowValue(tester, 'Area'), '100');
+    expect(_rowValue(tester, 'Perimeter'), '40');
+    expect(_rowValue(tester, 'Boundaries'), '1');
+
+    await select(entities[9]);
+    expect(_rowValue(tester, 'Style'), 'Standard');
+    expect(_rowValue(tester, 'Shape number'), '7');
+    expect(_rowValue(tester, 'Position'), '3, 4');
+    expect(_rowValue(tester, 'Size'), '2');
+    expect(_rowValue(tester, 'Rotation'), '90°');
+
+    await select(entities[10]);
+    expect(_rowValue(tester, 'Type'), 'ACAD_PROXY_ENTITY');
+    expect(_rowValue(tester, 'Min'), '0, 0');
+    expect(_rowValue(tester, 'Max'), '10, 20');
+    expect(_rowValue(tester, 'Size'), '10 × 20');
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 }

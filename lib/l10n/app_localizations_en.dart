@@ -1205,6 +1205,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rotation => 'Rotation';
 
   @override
+  String get ellipse_centre => 'Centre';
+
+  @override
+  String get major_radius => 'Major radius';
+
+  @override
+  String get minor_radius => 'Minor radius';
+
+  @override
+  String get control_points => 'Control points';
+
+  @override
+  String get fit_points => 'Fit points';
+
+  @override
+  String get degree => 'Degree';
+
+  @override
+  String get arrow_head => 'Arrow head';
+
+  @override
+  String corner(int index) {
+    return 'Corner $index';
+  }
+
+  @override
+  String get origin => 'Origin';
+
+  @override
+  String get direction => 'Direction';
+
+  @override
+  String get width => 'Width';
+
+  @override
+  String get path => 'Path';
+
+  @override
+  String get area => 'Area';
+
+  @override
+  String get perimeter => 'Perimeter';
+
+  @override
+  String get shape_number => 'Shape number';
+
+  @override
+  String get type => 'Type';
+
+  @override
   String get style => 'Style';
 
   @override

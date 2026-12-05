@@ -1741,6 +1741,75 @@
   "@rotation": {
     "description": "rotation"
   },
+  "ellipse_centre": "中心",
+  "@ellipse_centre": {
+    "description": "ellipse centre row"
+  },
+  "major_radius": "长轴半径",
+  "@major_radius": {
+    "description": "ellipse major axis radius"
+  },
+  "minor_radius": "短轴半径",
+  "@minor_radius": {
+    "description": "ellipse minor axis radius"
+  },
+  "control_points": "控制点",
+  "@control_points": {
+    "description": "spline control point count"
+  },
+  "fit_points": "拟合点",
+  "@fit_points": {
+    "description": "spline fit point count"
+  },
+  "degree": "阶数",
+  "@degree": {
+    "description": "spline degree"
+  },
+  "arrow_head": "箭头",
+  "@arrow_head": {
+    "description": "leader arrow head"
+  },
+  "corner": "角点 {index}",
+  "@corner": {
+    "description": "numbered corner of a solid",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "origin": "原点",
+  "@origin": {
+    "description": "construction line origin"
+  },
+  "direction": "方向",
+  "@direction": {
+    "description": "construction line direction"
+  },
+  "width": "宽度",
+  "@width": {
+    "description": "image width"
+  },
+  "path": "路径",
+  "@path": {
+    "description": "image file path"
+  },
+  "area": "面积",
+  "@area": {
+    "description": "region area"
+  },
+  "perimeter": "周长",
+  "@perimeter": {
+    "description": "region perimeter"
+  },
+  "shape_number": "形状编号",
+  "@shape_number": {
+    "description": "SHX shape index"
+  },
+  "type": "类型",
+  "@type": {
+    "description": "original type name of an unsupported object"
+  },
   "style": "样式",
   "@style": {
     "description": "style"

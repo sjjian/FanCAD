@@ -2208,6 +2208,102 @@ abstract class AppLocalizations {
   /// **'Rotation'**
   String get rotation;
 
+  /// ellipse centre row
+  ///
+  /// In en, this message translates to:
+  /// **'Centre'**
+  String get ellipse_centre;
+
+  /// ellipse major axis radius
+  ///
+  /// In en, this message translates to:
+  /// **'Major radius'**
+  String get major_radius;
+
+  /// ellipse minor axis radius
+  ///
+  /// In en, this message translates to:
+  /// **'Minor radius'**
+  String get minor_radius;
+
+  /// spline control point count
+  ///
+  /// In en, this message translates to:
+  /// **'Control points'**
+  String get control_points;
+
+  /// spline fit point count
+  ///
+  /// In en, this message translates to:
+  /// **'Fit points'**
+  String get fit_points;
+
+  /// spline degree
+  ///
+  /// In en, this message translates to:
+  /// **'Degree'**
+  String get degree;
+
+  /// leader arrow head
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow head'**
+  String get arrow_head;
+
+  /// numbered corner of a solid
+  ///
+  /// In en, this message translates to:
+  /// **'Corner {index}'**
+  String corner(int index);
+
+  /// construction line origin
+  ///
+  /// In en, this message translates to:
+  /// **'Origin'**
+  String get origin;
+
+  /// construction line direction
+  ///
+  /// In en, this message translates to:
+  /// **'Direction'**
+  String get direction;
+
+  /// image width
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get width;
+
+  /// image file path
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get path;
+
+  /// region area
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get area;
+
+  /// region perimeter
+  ///
+  /// In en, this message translates to:
+  /// **'Perimeter'**
+  String get perimeter;
+
+  /// SHX shape index
+  ///
+  /// In en, this message translates to:
+  /// **'Shape number'**
+  String get shape_number;
+
+  /// original type name of an unsupported object
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get type;
+
   /// style
   ///
   /// In en, this message translates to:

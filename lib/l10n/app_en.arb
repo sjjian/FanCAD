@@ -1741,6 +1741,75 @@
   "@rotation": {
     "description": "rotation"
   },
+  "ellipse_centre": "Centre",
+  "@ellipse_centre": {
+    "description": "ellipse centre row"
+  },
+  "major_radius": "Major radius",
+  "@major_radius": {
+    "description": "ellipse major axis radius"
+  },
+  "minor_radius": "Minor radius",
+  "@minor_radius": {
+    "description": "ellipse minor axis radius"
+  },
+  "control_points": "Control points",
+  "@control_points": {
+    "description": "spline control point count"
+  },
+  "fit_points": "Fit points",
+  "@fit_points": {
+    "description": "spline fit point count"
+  },
+  "degree": "Degree",
+  "@degree": {
+    "description": "spline degree"
+  },
+  "arrow_head": "Arrow head",
+  "@arrow_head": {
+    "description": "leader arrow head"
+  },
+  "corner": "Corner {index}",
+  "@corner": {
+    "description": "numbered corner of a solid",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "origin": "Origin",
+  "@origin": {
+    "description": "construction line origin"
+  },
+  "direction": "Direction",
+  "@direction": {
+    "description": "construction line direction"
+  },
+  "width": "Width",
+  "@width": {
+    "description": "image width"
+  },
+  "path": "Path",
+  "@path": {
+    "description": "image file path"
+  },
+  "area": "Area",
+  "@area": {
+    "description": "region area"
+  },
+  "perimeter": "Perimeter",
+  "@perimeter": {
+    "description": "region perimeter"
+  },
+  "shape_number": "Shape number",
+  "@shape_number": {
+    "description": "SHX shape index"
+  },
+  "type": "Type",
+  "@type": {
+    "description": "original type name of an unsupported object"
+  },
   "style": "Style",
   "@style": {
     "description": "style"

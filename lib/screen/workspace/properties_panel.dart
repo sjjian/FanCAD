@@ -700,6 +700,22 @@ class PropertiesPanel extends ConsumerWidget {
     ];
   }
 
+  List<Widget> _constructionRows(
+    BuildContext context,
+    Vec2 origin,
+    Vec2 direction,
+  ) {
+    final l10n = context.l10n;
+    return [
+      _read(context, l10n.origin, _point(origin)),
+      _read(
+        context,
+        l10n.direction,
+        '${_number(direction.angle * 180 / math.pi)}°',
+      ),
+    ];
+  }
+
   List<Widget> _geometryRows(
     BuildContext context,
     DocumentTab tab,
@@ -746,6 +762,131 @@ class PropertiesPanel extends ConsumerWidget {
             '${_number(entity.sweep * 180 / math.pi)}°',
           ),
         ];
+      case EllipseEntity(:final center, :final majorAxis, :final ratio):
+        final major = majorAxis.length;
+        return [
+          _read(context, l10n.ellipse_centre, _point(center)),
+          _read(context, l10n.major_radius, _number(major)),
+          _read(context, l10n.minor_radius, _number(major * ratio)),
+          _read(
+            context,
+            l10n.rotation,
+            '${_number(majorAxis.angle * 180 / math.pi)}°',
+          ),
+          if (!entity.isFullEllipse) ...[
+            _read(
+              context,
+              l10n.start_angle,
+              '${_number(entity.startParam * 180 / math.pi)}°',
+            ),
+            _read(
+              context,
+              l10n.end_angle,
+              '${_number(entity.endParam * 180 / math.pi)}°',
+            ),
+          ],
+        ];
+      case SplineEntity():
+        return [
+          _read(context, l10n.degree, '${entity.degree}'),
+          _read(context, l10n.control_points, '${entity.controlPointCount}'),
+          if (entity.fitPointCount > 0)
+            _read(context, l10n.fit_points, '${entity.fitPointCount}'),
+          _read(context, l10n.closed, entity.closed ? l10n.yes : l10n.no),
+          _read(context, l10n.length, _number(EditOperations.lengthOf(entity))),
+        ];
+      case LeaderEntity(:final vertices, :final hasArrowHead):
+        final points = [
+          for (var i = 0; i + 1 < vertices.length; i += 2)
+            Vec2(vertices[i], vertices[i + 1]),
+        ];
+        return [
+          _read(context, l10n.vertices, '${points.length}'),
+          if (points.isNotEmpty)
+            _read(context, l10n.start, _point(points.first)),
+          if (points.length > 1) _read(context, l10n.end, _point(points.last)),
+          _read(context, l10n.arrow_head, hasArrowHead ? l10n.yes : l10n.no),
+        ];
+      case SolidEntity(:final corners):
+        return [
+          _read(context, l10n.vertices, '${corners.length}'),
+          for (var i = 0; i < corners.length; i++)
+            _read(
+              context,
+              l10n.corner(i + 1),
+              _point(corners[i]),
+              key: 'property-solid-corner-${i + 1}',
+            ),
+        ];
+      case RayEntity(:final origin, :final direction):
+        return _constructionRows(context, origin, direction);
+      case XLineEntity(:final origin, :final direction):
+        return _constructionRows(context, origin, direction);
+      case ImageEntity(:final reference, :final origin):
+        return [
+          _read(context, l10n.position, _point(origin)),
+          _read(context, l10n.width, _number(entity.uVector.length)),
+          _read(context, l10n.height, _number(entity.vVector.length)),
+          _read(
+            context,
+            l10n.rotation,
+            '${_number(entity.uVector.angle * 180 / math.pi)}°',
+          ),
+          _read(context, l10n.path, reference, key: 'property-image-path'),
+        ];
+      case WipeoutEntity():
+        final box = tab.document.boundsOfEntity(entity);
+        return [
+          _read(context, l10n.vertices, '${entity.vertexCount}'),
+          if (box.isNotEmpty) ...[
+            _read(context, l10n.min, _point(box.min)),
+            _read(context, l10n.max, _point(box.max)),
+            _read(
+              context,
+              l10n.size,
+              '${_number(box.width)} × ${_number(box.height)}',
+            ),
+          ],
+        ];
+      case RegionEntity():
+        final geometry = entity.geometry;
+        final loops = geometry.components.fold(
+          0,
+          (count, component) => count + 1 + component.holes.length,
+        );
+        return [
+          _read(context, l10n.area, _number(geometry.signedArea.abs())),
+          _read(context, l10n.perimeter, _number(geometry.pathLength)),
+          _read(context, l10n.boundaries, '$loops'),
+        ];
+      case ShapeEntity():
+        return [
+          _read(context, l10n.style, entity.styleName),
+          _read(context, l10n.shape_number, '${entity.shapeNumber}'),
+          _read(context, l10n.position, _point(entity.position)),
+          _read(context, l10n.size, _number(entity.size)),
+          _read(
+            context,
+            l10n.rotation,
+            '${_number(entity.rotation * 180 / math.pi)}°',
+          ),
+        ];
+      case UnknownEntity(:final originalType, :final proxyBounds):
+        final box = proxyBounds.isNotEmpty
+            ? proxyBounds
+            : tab.document.boundsOfEntity(entity);
+        return [
+          _read(context, l10n.type, originalType, key: 'property-unknown-type'),
+          if (box.isNotEmpty) ...[
+            _read(context, l10n.min, _point(box.min)),
+            _read(context, l10n.max, _point(box.max)),
+            _read(
+              context,
+              l10n.size,
+              '${_number(box.width)} × ${_number(box.height)}',
+            ),
+          ],
+        ];
       case PolylineEntity():
         return [
           _read(context, l10n.vertices, '${entity.vertexCount}'),
@@ -774,6 +915,12 @@ class PropertiesPanel extends ConsumerWidget {
         return [_read(context, l10n.position, _point(position))];
       case HatchEntity(:final patternName, :final solid):
         return [
+          _read(context, l10n.scale, _number(entity.patternScale)),
+          _read(
+            context,
+            l10n.angle,
+            '${_number(entity.patternAngle * 180 / math.pi)}°',
+          ),
           _read(context, l10n.pattern, patternName),
           _read(context, l10n.solid_fill, solid ? l10n.yes : l10n.no),
           _read(context, l10n.boundaries, '${entity.loops.length}'),
@@ -797,8 +944,6 @@ class PropertiesPanel extends ConsumerWidget {
             ),
           _read(context, l10n.style, entity.styleName),
         ];
-      default:
-        return const [];
     }
   }
 
