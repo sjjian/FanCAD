@@ -144,6 +144,9 @@ class _SettingsTextFieldState extends State<SettingsTextField> {
 
   void _onFocus() {
     if (!mounted) return;
+    // The ring is drawn from hasFocus, so a focus change has to rebuild even
+    // when the field itself did not change.
+    setState(() {});
     if (_focus.hasFocus) return;
     widget.onFocusLost?.call();
   }

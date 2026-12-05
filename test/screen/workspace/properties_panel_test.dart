@@ -655,6 +655,83 @@ void main() {
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 
+  testWidgets('typing in the hatch editor does not reach the command line', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final hatch = tab.document.addEntity(_hatch());
+    tab.session.selection.replace([hatch.id]);
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('property-edit-object')));
+    await tester.pumpAndSettle();
+
+    final scale = find.byKey(const Key('hatch-scale'));
+    await tester.tap(scale);
+    await tester.pump();
+    final editable = find.descendant(
+      of: scale,
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.pump();
+
+    final commandFields = find.descendant(
+      of: find.byKey(const Key('canvas-hud')),
+      matching: find.byType(EditableText),
+    );
+    expect(
+      tester
+          .widgetList<EditableText>(commandFields)
+          .map((field) => field.controller.text),
+      everyElement(isEmpty),
+    );
+  });
+
+  testWidgets('clicking the angle field moves the focus ring off scale', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final tab = container.read(workspaceNotifierProvider.notifier).active!;
+    final hatch = tab.document.addEntity(_hatch());
+    tab.session.selection.replace([hatch.id]);
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('property-edit-object')));
+    await tester.pumpAndSettle();
+
+    final scale = find.byKey(const Key('hatch-scale'));
+    final angle = find.byKey(const Key('hatch-angle'));
+    Color borderOf(Finder field) {
+      final box = tester.widget<AnimatedContainer>(
+        find.descendant(of: field, matching: find.byType(AnimatedContainer)),
+      );
+      final border = (box.decoration! as BoxDecoration).border! as Border;
+      return border.top.color;
+    }
+
+    EditableText editableOf(Finder field) => tester.widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+
+    await tester.tap(scale);
+    await tester.pumpAndSettle();
+    expect(editableOf(scale).focusNode.hasFocus, isTrue);
+    final focusedBorder = borderOf(scale);
+    final idleBorder = borderOf(angle);
+    expect(focusedBorder, isNot(idleBorder));
+
+    await tester.tap(angle);
+    await tester.pumpAndSettle();
+    expect(editableOf(angle).focusNode.hasFocus, isTrue);
+    expect(editableOf(scale).focusNode.hasFocus, isFalse);
+    expect(borderOf(angle), focusedBorder);
+    expect(borderOf(scale), idleBorder);
+  });
+
   testWidgets('a locked hatch hides the header edit action', (tester) async {
     final container = await pumpWorkbench(tester, document: true);
     final tab = container.read(workspaceNotifierProvider.notifier).active!;

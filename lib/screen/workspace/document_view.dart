@@ -1039,6 +1039,14 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
           widget.workspace.cancelActive();
           return KeyEventResult.handled;
         }
+        // A floating editor owns the keyboard: printable characters belong to
+        // its fields, not to the command line.
+        if (_editingTextId != null ||
+            _editingAttdef != null ||
+            _editingInsert != null ||
+            _editingHatch != null) {
+          return KeyEventResult.ignored;
+        }
         if (assistantBusy) return KeyEventResult.ignored;
         if (tab.tools.showDynamicInput &&
             DynamicInputHud.isTypeInCharacter(event.character)) {
@@ -1064,6 +1072,14 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       },
       child: Listener(
         onPointerDown: (_) {
+          // A floating editor owns the keyboard while it is open: clicking its
+          // fields must not hand focus back to the command line.
+          if (_editingTextId != null ||
+              _editingAttdef != null ||
+              _editingInsert != null ||
+              _editingHatch != null) {
+            return;
+          }
           if (tab.tools.showDynamicInput) return;
           _canvasFocus.requestFocus();
         },
