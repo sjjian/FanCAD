@@ -50,7 +50,85 @@ class TextEditOverlay extends StatefulWidget {
   State<TextEditOverlay> createState() => _TextEditOverlayState();
 }
 
+/// The text toolbar and content area, without the floating window.
+///
+/// Shared by the text overlay and the ATTDEF editor: the ATTDEF editor keeps
+/// the same content and formatting surface and adds its definition fields
+/// beside it.
+class TextEditSurface extends StatefulWidget {
+  const TextEditSurface({
+    super.key,
+    required this.entity,
+    this.document,
+    this.styleNames = const [],
+    this.autofocus = true,
+    this.showSaveAction = true,
+    required this.onCommit,
+    this.onPreview,
+    this.onCancel,
+  });
+
+  final CadEntity entity;
+  final CadDocument? document;
+  final List<String> styleNames;
+
+  final bool autofocus;
+  final bool showSaveAction;
+  final ValueChanged<TextEditCommit> onCommit;
+  final ValueChanged<TextEditCommit>? onPreview;
+  final VoidCallback? onCancel;
+
+  @override
+  State<TextEditSurface> createState() => TextEditSurfaceState();
+}
+
 class _TextEditOverlayState extends State<TextEditOverlay> {
+  final GlobalKey<TextEditSurfaceState> _surfaceKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final placement = textEditPlacementOf(widget.entity);
+    if (placement == null) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final viewport = widget.viewport;
+    final origin = viewport.toScreen(widget.anchor ?? placement.origin);
+    final hasFormatRow =
+        textJustifyKeyOf(widget.entity) != null ||
+        textColumnWidthOf(widget.entity) != null ||
+        textWidthFactorOf(widget.entity) != null ||
+        textObliqueOf(widget.entity) != null;
+    final toolbarHeight =
+        FanCadTokens.filterBarHeight +
+        (hasFormatRow ? FanCadTokens.filterBarHeight : 0) +
+        FanCadTokens.space1 * 2;
+    final noteHeight = placement.multiline ? 120.0 : 88.0;
+
+    return FanCadCanvasWindow(
+      title: l10n.edit_object_window(widget.entity.displayId),
+      origin: origin,
+      bounds: viewport.size,
+      initialSize: Size(
+        520,
+        FanCadTokens.tabBarHeight + toolbarHeight + noteHeight + 1,
+      ),
+      minSize: const Size(380, 200),
+      closeTooltip: l10n.close,
+      onClose: widget.onCancel,
+      onBarrierTap: () => _surfaceKey.currentState?.commit(),
+      child: TextEditSurface(
+        key: _surfaceKey,
+        entity: widget.entity,
+        document: widget.document,
+        styleNames: widget.styleNames,
+        onCommit: widget.onCommit,
+        onPreview: widget.onPreview,
+        onCancel: widget.onCancel,
+      ),
+    );
+  }
+}
+
+class TextEditSurfaceState extends State<TextEditSurface> {
   late final TextEditingController _controller;
   late final TextEditingController _height;
   late final TextEditingController _rotation;
@@ -126,18 +204,18 @@ class _TextEditOverlayState extends State<TextEditOverlay> {
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         if (event.logicalKey == LogicalKeyboardKey.escape) {
-          widget.onCancel();
+          widget.onCancel?.call();
           return KeyEventResult.handled;
         }
         if (!_multiline && event.logicalKey == LogicalKeyboardKey.enter) {
-          _commit();
+          commit();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
+      if (mounted && widget.autofocus) _focus.requestFocus();
     });
   }
 
@@ -260,191 +338,160 @@ class _TextEditOverlayState extends State<TextEditOverlay> {
     widget.onPreview?.call(_liveCommit());
   }
 
-  void _commit() {
-    widget.onCommit(
-      TextEditCommit(
-        field: _controller.text,
-        height: _changedNumber(_height, textHeightOf(widget.entity)),
-        color: _color != widget.entity.props.color ? _color : null,
-        justify: _justify != null && _justify != _initialJustify
-            ? _justify
-            : null,
-        width: _changedNumber(_columnWidth, textColumnWidthOf(widget.entity)),
-        rotation: _changedNumber(
-          _rotation,
-          _degreesOf(textRotationOf(widget.entity, document: widget.document)),
-        ),
-        style: _canStyle && _style != null && _style != _initialStyle
-            ? _style
-            : null,
-        widthFactor: _changedNumber(
-          _widthFactor,
-          textWidthFactorOf(widget.entity),
-        ),
-        oblique: _changedNumber(
-          _oblique,
-          _degreesOf(textObliqueOf(widget.entity)),
-        ),
-      ),
-    );
-  }
+  /// The current content and formatting, with unchanged fields left null.
+  TextEditCommit get value => _commitValue();
+
+  void commit() => widget.onCommit(_commitValue());
+
+  TextEditCommit _commitValue() => TextEditCommit(
+    field: _controller.text,
+    height: _changedNumber(_height, textHeightOf(widget.entity)),
+    color: _color != widget.entity.props.color ? _color : null,
+    justify: _justify != null && _justify != _initialJustify ? _justify : null,
+    width: _changedNumber(_columnWidth, textColumnWidthOf(widget.entity)),
+    rotation: _changedNumber(
+      _rotation,
+      _degreesOf(textRotationOf(widget.entity, document: widget.document)),
+    ),
+    style: _canStyle && _style != null && _style != _initialStyle
+        ? _style
+        : null,
+    widthFactor: _changedNumber(_widthFactor, textWidthFactorOf(widget.entity)),
+    oblique: _changedNumber(_oblique, _degreesOf(textObliqueOf(widget.entity))),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final placement = textEditPlacementOf(widget.entity);
-    if (placement == null) return const SizedBox.shrink();
     final tokens = context.tokens;
     final l10n = context.l10n;
-    final viewport = widget.viewport;
-    final origin = viewport.toScreen(widget.anchor ?? placement.origin);
-    final toolbarHeight =
-        FanCadTokens.filterBarHeight +
-        (_hasFormatRow ? FanCadTokens.filterBarHeight : 0) +
-        FanCadTokens.space1 * 2;
-    final noteHeight = _multiline ? 120.0 : 88.0;
-
-    return FanCadCanvasWindow(
-      title: l10n.edit_text_object_window(widget.entity.displayId),
-      origin: origin,
-      bounds: viewport.size,
-      initialSize: Size(
-        520,
-        FanCadTokens.tabBarHeight + toolbarHeight + noteHeight + 1,
-      ),
-      minSize: const Size(380, 200),
-      closeTooltip: l10n.close,
-      onClose: widget.onCancel,
-      onBarrierTap: _commit,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyS, control: true):
-              _commit,
-          const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _commit,
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): commit,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): commit,
+      },
+      child: Shortcuts(
+        shortcuts: {
+          const SingleActivator(LogicalKeyboardKey.escape):
+              const _CancelTextIntent(),
+          if (!_multiline)
+            const SingleActivator(LogicalKeyboardKey.enter):
+                const _CommitTextIntent(),
         },
-        child: Shortcuts(
-          shortcuts: {
-            const SingleActivator(LogicalKeyboardKey.escape):
-                const _CancelTextIntent(),
-            if (!_multiline)
-              const SingleActivator(LogicalKeyboardKey.enter):
-                  const _CommitTextIntent(),
+        child: Actions(
+          actions: {
+            _CancelTextIntent: CallbackAction<_CancelTextIntent>(
+              onInvoke: (_) {
+                widget.onCancel?.call();
+                return null;
+              },
+            ),
+            _CommitTextIntent: CallbackAction<_CommitTextIntent>(
+              onInvoke: (_) {
+                commit();
+                return null;
+              },
+            ),
           },
-          child: Actions(
-            actions: {
-              _CancelTextIntent: CallbackAction<_CancelTextIntent>(
-                onInvoke: (_) {
-                  widget.onCancel();
-                  return null;
-                },
-              ),
-              _CommitTextIntent: CallbackAction<_CommitTextIntent>(
-                onInvoke: (_) {
-                  _commit();
-                  return null;
-                },
-              ),
-            },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ColoredBox(
-                  color: tokens.surfaceRaised,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: FanCadTokens.space1,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ColoredBox(
+                color: tokens.surfaceRaised,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: FanCadTokens.space1,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _toolbarLine(
+                        leading: [
+                          _historyCluster(l10n),
+                          if (_canStyle) _styleChip(tokens, l10n),
+                          _colorChip(l10n),
+                          if (_canHeight)
+                            _iconField(
+                              key: const Key('text-edit-height'),
+                              icon: Icons.format_size,
+                              tooltip: l10n.height,
+                              controller: _height,
+                              tokens: tokens,
+                            ),
+                          if (_canRotation)
+                            _iconField(
+                              key: const Key('text-edit-rotation'),
+                              icon: Icons.rotate_right,
+                              tooltip: l10n.rotation,
+                              controller: _rotation,
+                              tokens: tokens,
+                            ),
+                        ],
+                      ),
+                      if (_hasFormatRow)
                         _toolbarLine(
                           leading: [
-                            _historyCluster(l10n),
-                            if (_canStyle) _styleChip(tokens, l10n),
-                            _colorChip(l10n),
-                            if (_canHeight)
+                            if (_canJustify) _justifyGroup(tokens, l10n),
+                            if (_canColumnWidth)
                               _iconField(
-                                key: const Key('text-edit-height'),
-                                icon: Icons.format_size,
-                                tooltip: l10n.height,
-                                controller: _height,
+                                key: const Key('text-edit-width'),
+                                icon: Icons.wrap_text,
+                                tooltip: l10n.column_width,
+                                controller: _columnWidth,
                                 tokens: tokens,
                               ),
-                            if (_canRotation)
+                            if (_canOblique)
                               _iconField(
-                                key: const Key('text-edit-rotation'),
-                                icon: Icons.rotate_right,
-                                tooltip: l10n.rotation,
-                                controller: _rotation,
+                                key: const Key('text-edit-oblique'),
+                                icon: Icons.format_italic,
+                                tooltip: l10n.oblique,
+                                controller: _oblique,
+                                tokens: tokens,
+                              ),
+                            if (_canWidthFactor)
+                              _iconField(
+                                key: const Key('text-edit-width-factor'),
+                                icon: Icons.text_fields,
+                                tooltip: l10n.width_factor,
+                                controller: _widthFactor,
                                 tokens: tokens,
                               ),
                           ],
                         ),
-                        if (_hasFormatRow)
-                          _toolbarLine(
-                            leading: [
-                              if (_canJustify) _justifyGroup(tokens, l10n),
-                              if (_canColumnWidth)
-                                _iconField(
-                                  key: const Key('text-edit-width'),
-                                  icon: Icons.wrap_text,
-                                  tooltip: l10n.column_width,
-                                  controller: _columnWidth,
-                                  tokens: tokens,
-                                ),
-                              if (_canOblique)
-                                _iconField(
-                                  key: const Key('text-edit-oblique'),
-                                  icon: Icons.format_italic,
-                                  tooltip: l10n.oblique,
-                                  controller: _oblique,
-                                  tokens: tokens,
-                                ),
-                              if (_canWidthFactor)
-                                _iconField(
-                                  key: const Key('text-edit-width-factor'),
-                                  icon: Icons.text_fields,
-                                  tooltip: l10n.width_factor,
-                                  controller: _widthFactor,
-                                  tokens: tokens,
-                                ),
-                            ],
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-                const FanCadHairline(strong: false),
-                Expanded(
-                  child: TextField(
-                    key: const Key('text-edit-field'),
-                    controller: _controller,
-                    focusNode: _focus,
-                    autofocus: true,
-                    expands: true,
-                    maxLines: null,
-                    minLines: null,
-                    textAlign: TextAlign.left,
-                    textAlignVertical: TextAlignVertical.top,
-                    style: tokens.bodyStyle,
-                    cursorColor: tokens.accent,
-                    cursorWidth: 1.5,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.fromLTRB(
-                        FanCadTokens.space1,
-                        FanCadTokens.space2,
-                        FanCadTokens.space1,
-                        FanCadTokens.space2,
-                      ),
+              ),
+              const FanCadHairline(strong: false),
+              Expanded(
+                child: TextField(
+                  key: const Key('text-edit-field'),
+                  controller: _controller,
+                  focusNode: _focus,
+                  autofocus: widget.autofocus,
+                  expands: true,
+                  maxLines: null,
+                  minLines: null,
+                  textAlign: TextAlign.left,
+                  textAlignVertical: TextAlignVertical.top,
+                  style: tokens.bodyStyle,
+                  cursorColor: tokens.accent,
+                  cursorWidth: 1.5,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.fromLTRB(
+                      FanCadTokens.space1,
+                      FanCadTokens.space2,
+                      FanCadTokens.space1,
+                      FanCadTokens.space2,
                     ),
-                    onSubmitted: (_) => _commit(),
                   ),
+                  onSubmitted: (_) => commit(),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -455,14 +502,16 @@ class _TextEditOverlayState extends State<TextEditOverlay> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FanCadIconButton(
-          key: const Key('text-edit-save'),
-          icon: Icons.save_outlined,
-          tooltip: l10n.save,
-          size: 24,
-          onPressed: _commit,
-        ),
-        _itemGap(),
+        if (widget.showSaveAction) ...[
+          FanCadIconButton(
+            key: const Key('text-edit-save'),
+            icon: Icons.save_outlined,
+            tooltip: l10n.save,
+            size: 24,
+            onPressed: commit,
+          ),
+          _itemGap(),
+        ],
         FanCadIconButton(
           key: const Key('text-edit-undo'),
           icon: Icons.undo,
@@ -574,6 +623,7 @@ class _TextEditOverlayState extends State<TextEditOverlay> {
       color: _color,
       label: _colorCaption(l10n),
       byLayerLabel: l10n.by_layer,
+      byBlockLabel: l10n.by_block,
       tooltip: l10n.colour,
       onChanged: _setColor,
     );
@@ -620,7 +670,7 @@ class _TextEditOverlayState extends State<TextEditOverlay> {
                   focusedBorder: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
                 ),
-                onSubmitted: (_) => _commit(),
+                onSubmitted: (_) => commit(),
               ),
             ),
           ],
@@ -731,15 +781,17 @@ class _ColorField extends StatelessWidget {
     required this.color,
     required this.label,
     required this.byLayerLabel,
+    required this.byBlockLabel,
     required this.tooltip,
     required this.onChanged,
   });
 
-  static const _swatches = [1, 2, 3, 4, 5, 6, 7];
+  static const _swatches = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
   final CadColor color;
   final String label;
   final String byLayerLabel;
+  final String byBlockLabel;
   final String tooltip;
   final ValueChanged<CadColor> onChanged;
 
@@ -760,6 +812,12 @@ class _ColorField extends StatelessWidget {
           value: const CadColor.byLayer(),
           label: byLayerLabel,
           checked: color.kind == ColorKind.byLayer,
+        ),
+        fanCadMenuItem(
+          context,
+          value: const CadColor.byBlock(),
+          label: byBlockLabel,
+          checked: color.kind == ColorKind.byBlock,
         ),
         for (final index in _swatches)
           fanCadMenuItem(

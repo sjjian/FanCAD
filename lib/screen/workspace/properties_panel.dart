@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fancad_core/fancad_core.dart';
@@ -10,6 +11,11 @@ import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
+import 'cad_color_picker.dart';
+import 'property_menu.dart';
+
+/// Editor popups stay compact instead of inheriting the whole sidebar width.
+const _propertyMenuMaxWidth = 220.0;
 
 /// The properties panel.
 ///
@@ -48,10 +54,17 @@ class PropertiesPanel extends ConsumerWidget {
         ).select((s) => (s.contentEpoch, s.selectionEpoch)),
       );
     }
-    return _propertiesBody(context, tab);
+    final commandRunning = ref.watch(
+      workspaceNotifierProvider.select((s) => s.runningCommand != null),
+    );
+    return _propertiesBody(context, tab, commandRunning: commandRunning);
   }
 
-  Widget _propertiesBody(BuildContext context, DocumentTab tab) {
+  Widget _propertiesBody(
+    BuildContext context,
+    DocumentTab tab, {
+    required bool commandRunning,
+  }) {
     final ids = tab.selection.ids.toList();
     final entities = <CadEntity>[
       for (final id in ids) ?tab.document.entity(id),
@@ -62,6 +75,12 @@ class PropertiesPanel extends ConsumerWidget {
         PanelHeader(
           title: context.l10n.properties,
           actions: [
+            ?_objectEditAction(
+              context,
+              tab,
+              entities,
+              commandRunning: commandRunning,
+            ),
             if (entities.isNotEmpty) ...[
               FanCadIconButton(
                 icon: Icons.center_focus_strong,
@@ -161,74 +180,386 @@ class PropertiesPanel extends ConsumerWidget {
   void _copied(BuildContext context, String text) =>
       workspace.notify(context.l10n.copied_text(text));
 
+  /// The object-level editor for the one selected object, when it has one.
+  ///
+  /// Text-like objects and dimensions share the canvas text editor; a block
+  /// reference opens the same attribute window as a canvas double-click.
+  Widget? _objectEditAction(
+    BuildContext context,
+    DocumentTab tab,
+    List<CadEntity> entities, {
+    required bool commandRunning,
+  }) {
+    if (entities.length != 1 || commandRunning) return null;
+    final entity = entities.first;
+    if (!tab.document.isLayerEditable(entity.props.layer)) return null;
+    final editor = objectEditorFor(entity, document: tab.document);
+    if (editor == null) return null;
+    return FanCadIconButton(
+      key: const Key('property-edit-object'),
+      icon: Icons.edit_outlined,
+      iconSize: FanCadTokens.iconMedium,
+      tooltip: switch (editor) {
+        ObjectEditor.text => context.l10n.command_edit_text_content,
+        ObjectEditor.attdef => context.l10n.command_edit_attdef,
+        ObjectEditor.attributes => context.l10n.command_edit_attedit,
+      },
+      onPressed: () {
+        if (editor == ObjectEditor.attributes) {
+          workspace.requestAttributeEdit(entity.id);
+        } else {
+          workspace.requestTextEdit(entity.id);
+        }
+      },
+    );
+  }
+
   List<Widget> _generalRows(
     BuildContext context,
     DocumentTab tab,
     List<CadEntity> entities,
   ) {
     final tokens = context.tokens;
+    final l10n = context.l10n;
     final layer = _shared(entities, (entity) => entity.props.layer);
-    final colorLabel = _shared(
-      entities,
-      (entity) => cadColorToJson(entity.props.color)?.toString() ?? 'ByLayer',
-    );
+    final color = _shared(entities, (entity) => entity.props.color);
+    final colorLabel = color == null ? null : _colourCaption(color);
     final lineType = _shared(entities, (entity) => entity.props.lineType);
     final lineWeight = _shared(entities, (entity) => entity.props.lineWeight);
-    final l10n = context.l10n;
-    final swatch = _colorSwatch(tab, entities, tokens);
+    final swatch = _colorSwatch(tab, entities, color, tokens);
+    final ids = [for (final entity in entities) entity.id];
+    // A locked layer stays selectable so it can be inspected, but every
+    // property that would write to the drawing is disabled as a group. Partial
+    // edits across a mixed selection are harder to explain than an all-or-
+    // nothing row.
+    final editable = entities.every(
+      (entity) => tab.document.isLayerEditable(entity.props.layer),
+    );
+    final palette = tokens.isDark ? AciPalette.dark : AciPalette.light;
+    final layers = tab.document.layers.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final lineTypes = _lineTypeNames(tab.document);
+    final quickColours = {
+      for (var index = 1; index <= 9; index++) CadColor.indexed(index),
+    };
+    final extraColour =
+        color != null && !color.isInherited && !quickColours.contains(color)
+        ? color
+        : null;
     return [
-      PropertyRow(
+      _menuRow<String>(
+        key: const Key('property-layer'),
+        enabled: editable,
         label: l10n.layer,
-        isEditable: true,
         copyText: layer,
-        onCopied: (text) => _copied(context, text),
-        value: Text(layer ?? '*Varies*'),
-        onTap: () => workspace.run('edit.changeLayer'),
+        value: Text(layer ?? l10n.varies),
+        sections: [
+          PropertyMenuSection(
+            options: [
+              for (final definition in layers)
+                PropertyMenuOption(
+                  key: Key('property-layer-${definition.name}'),
+                  value: definition.name,
+                  label: definition.name,
+                  checked: definition.name == layer,
+                  leading: CadColorSwatch(palette.colorOf(definition.color)),
+                ),
+            ],
+          ),
+        ],
+        onSelected: (context, name) async {
+          if (name == layer) return;
+          await _runForTab(tab, 'edit.changeLayer', {
+            'ids': ids,
+            'layer': name,
+          }, keepSelection: ids);
+        },
       ),
-      PropertyRow(
+      _menuRow<_ColourChoice>(
+        key: const Key('property-colour'),
+        enabled: editable,
         label: l10n.colour,
-        isEditable: true,
         copyText: colorLabel,
-        onCopied: (text) => _copied(context, text),
         value: Row(
           children: [
             if (swatch != null) ...[
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: swatch,
-                  border: Border.all(color: tokens.border),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              CadColorSwatch(swatch, size: 10),
               const SizedBox(width: FanCadTokens.space2),
             ],
-            Text(colorLabel ?? '*Varies*'),
+            Text(colorLabel ?? l10n.varies),
           ],
         ),
-        onTap: () => workspace.run('edit.changeColor'),
+        searchable: false,
+        sections: [
+          PropertyMenuSection(
+            options: [
+              PropertyMenuOption(
+                key: const Key('property-colour-by-layer'),
+                value: const _ColourChoice.color(CadColor.byLayer()),
+                label: l10n.by_layer,
+                checked: color?.kind == ColorKind.byLayer,
+                leading: Icon(
+                  Icons.layers_outlined,
+                  size: FanCadTokens.iconSmall,
+                  color: tokens.textMuted,
+                ),
+              ),
+              PropertyMenuOption(
+                key: const Key('property-colour-by-block'),
+                value: const _ColourChoice.color(CadColor.byBlock()),
+                label: l10n.by_block,
+                checked: color?.kind == ColorKind.byBlock,
+                leading: Icon(
+                  Icons.inventory_2_outlined,
+                  size: FanCadTokens.iconSmall,
+                  color: tokens.textMuted,
+                ),
+              ),
+            ],
+          ),
+          PropertyMenuSection(
+            options: [
+              for (var index = 1; index <= 9; index++)
+                PropertyMenuOption(
+                  key: Key('property-colour-$index'),
+                  value: _ColourChoice.color(CadColor.indexed(index)),
+                  label: '$index',
+                  checked: color == CadColor.indexed(index),
+                  leading: CadColorSwatch(palette.indexed(index)),
+                ),
+              if (extraColour != null)
+                PropertyMenuOption(
+                  key: const Key('property-colour-current'),
+                  value: _ColourChoice.color(extraColour),
+                  label: _colourCaption(extraColour),
+                  checked: true,
+                  leading: CadColorSwatch(palette.colorOf(extraColour)),
+                ),
+            ],
+          ),
+          PropertyMenuSection(
+            options: [
+              PropertyMenuOption(
+                key: const Key('property-colour-more'),
+                value: const _ColourChoice.more(),
+                label: l10n.more_colours,
+                leading: Icon(
+                  Icons.palette_outlined,
+                  size: FanCadTokens.iconSmall,
+                  color: tokens.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ],
+        onSelected: (context, choice) async {
+          if (choice.more) {
+            final picked = await showCadColorFlyout(context, initial: color);
+            if (picked == null || !context.mounted || picked == color) return;
+            await _runForTab(tab, 'edit.changeColor', {
+              'ids': ids,
+              'color': cadColorToJson(picked),
+            }, keepSelection: ids);
+            return;
+          }
+          final picked = choice.color!;
+          if (picked == color) return;
+          await _runForTab(tab, 'edit.changeColor', {
+            'ids': ids,
+            'color': cadColorToJson(picked),
+          }, keepSelection: ids);
+        },
       ),
-      PropertyRow(
+      _menuRow<String>(
+        key: const Key('property-line-type'),
+        enabled: editable,
         label: l10n.line_type,
-        isEditable: true,
         copyText: lineType,
-        onCopied: (text) => _copied(context, text),
-        value: Text(lineType ?? '*Varies*'),
-        onTap: () => workspace.run('edit.changeLinetype'),
+        value: Text(lineType ?? l10n.varies),
+        sections: [
+          PropertyMenuSection(
+            options: [
+              for (final name in const ['ByLayer', 'ByBlock'])
+                PropertyMenuOption(
+                  key: Key('property-line-type-$name'),
+                  value: name,
+                  label: name == 'ByLayer' ? l10n.by_layer : l10n.by_block,
+                  checked: lineType?.toLowerCase() == name.toLowerCase(),
+                ),
+            ],
+          ),
+          PropertyMenuSection(
+            options: [
+              for (final name in lineTypes)
+                PropertyMenuOption(
+                  key: Key('property-line-type-$name'),
+                  value: name,
+                  label: name,
+                  checked: lineType?.toLowerCase() == name.toLowerCase(),
+                ),
+            ],
+          ),
+        ],
+        onSelected: (context, name) async {
+          if (name == lineType) return;
+          await _runForTab(tab, 'edit.changeLinetype', {
+            'ids': ids,
+            'linetype': name,
+          }, keepSelection: ids);
+        },
       ),
-      PropertyRow(
+      _lineWeightMenuRow(
+        tab: tab,
+        ids: ids,
+        current: lineWeight,
+        enabled: editable,
         label: l10n.lineweight,
-        isEditable: true,
         copyText: lineWeight == null ? null : _lineWeight(l10n, lineWeight),
-        onCopied: (text) => _copied(context, text),
-        value: Text(
-          lineWeight == null ? '*Varies*' : _lineWeight(l10n, lineWeight),
-        ),
-        onTap: () => workspace.run('edit.changeLineweight'),
+        value: lineWeight == null ? l10n.varies : _lineWeight(l10n, lineWeight),
       ),
     ];
   }
+
+  Widget _menuRow<T>({
+    Key? key,
+    required String label,
+    required String? copyText,
+    required Widget value,
+    required List<PropertyMenuSection<T>> sections,
+    bool? searchable,
+    bool enabled = true,
+    required FutureOr<void> Function(BuildContext context, T value) onSelected,
+  }) {
+    return Builder(
+      builder: (rowContext) => PropertyRow(
+        key: key,
+        label: label,
+        isEditable: enabled,
+        locked: !enabled,
+        copyText: copyText,
+        onCopied: (text) => _copied(rowContext, text),
+        value: value,
+        onTap: enabled
+            ? () async {
+                final chosen = await showPropertyMenu<T>(
+                  rowContext,
+                  sections: sections,
+                  searchable: searchable,
+                );
+                if (chosen == null || !rowContext.mounted) return;
+                await onSelected(rowContext, chosen);
+              }
+            : null,
+      ),
+    );
+  }
+
+  Widget _lineWeightMenuRow({
+    required DocumentTab tab,
+    required List<int> ids,
+    required int? current,
+    required String label,
+    required String? copyText,
+    required String value,
+    bool enabled = true,
+  }) {
+    return Builder(
+      builder: (rowContext) => PropertyRow(
+        key: const Key('property-lineweight'),
+        label: label,
+        isEditable: enabled,
+        locked: !enabled,
+        copyText: copyText,
+        onCopied: (text) => _copied(rowContext, text),
+        value: Text(value),
+        onTap: enabled
+            ? () => _openMenu<int>(
+                rowContext,
+                (context) => [
+                  PopupMenuItem<int>(
+                    enabled: false,
+                    height: _LineWeightMenu.height,
+                    padding: EdgeInsets.zero,
+                    child: _LineWeightMenu(
+                      current: current,
+                      onSelected: (weight) => Navigator.of(context).pop(weight),
+                    ),
+                  ),
+                ],
+                (context, weight) async {
+                  if (weight == current || !identical(workspace.active, tab)) {
+                    return;
+                  }
+                  await _runForTab(tab, 'edit.changeLineweight', {
+                    'ids': ids,
+                    'weight': _lineWeightArgument(weight),
+                  }, keepSelection: ids);
+                },
+              )
+            : null,
+      ),
+    );
+  }
+
+  Future<void> _openMenu<T>(
+    BuildContext context,
+    List<PopupMenuEntry<T>> Function(BuildContext context) itemBuilder,
+    FutureOr<void> Function(BuildContext context, T value) onSelected,
+  ) async {
+    final chosen = await showPropertyFlyout<T>(
+      context,
+      items: itemBuilder(context),
+      width: _propertyMenuMaxWidth,
+    );
+    if (chosen == null || !context.mounted) return;
+    await onSelected(context, chosen);
+  }
+
+  Future<void> _runForTab(
+    DocumentTab tab,
+    String command,
+    Map<String, Object?> args, {
+    List<int>? keepSelection,
+  }) async {
+    if (!identical(workspace.active, tab)) return;
+    await workspace.run(command, args: args);
+    // A rejected command still cancels its input, which clears the select
+    // tool's set. Property edits should leave their targets on screen so a
+    // locked-layer failure can be inspected or retried.
+    if (keepSelection != null &&
+        identical(workspace.active, tab) &&
+        keepSelection.any((id) => tab.document.entity(id) != null)) {
+      tab.session.selection.replace(keepSelection);
+    }
+  }
+
+  static List<String> _lineTypeNames(CadDocument document) {
+    final names = <String>[];
+    final seen = <String>{};
+    for (final definition in document.lineTypes.values) {
+      if (seen.add(definition.name.toLowerCase())) names.add(definition.name);
+    }
+    for (final definition in LineTypeDef.builtins) {
+      if (seen.add(definition.name.toLowerCase())) names.add(definition.name);
+    }
+    names.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return names;
+  }
+
+  static String _lineWeightArgument(int weight) => switch (weight) {
+    LineWeight.byLayer => 'ByLayer',
+    LineWeight.byBlock => 'ByBlock',
+    LineWeight.byDefault => 'Default',
+    LineWeight.zero => 'hairline',
+    _ => '${LineWeight.toMillimetres(weight)}mm',
+  };
+
+  static String _colourCaption(CadColor color) => switch (color.kind) {
+    ColorKind.byLayer => 'ByLayer',
+    ColorKind.byBlock => 'ByBlock',
+    ColorKind.indexed => '${color.value}',
+    ColorKind.trueColor => '#${color.value.toRadixString(16).padLeft(6, '0')}',
+  };
 
   PropertyRow _read(
     BuildContext context,
@@ -236,33 +567,16 @@ class PropertiesPanel extends ConsumerWidget {
     String text, {
     Widget? trailing,
     String? key,
+    bool locked = false,
   }) => PropertyRow(
     key: key == null ? null : Key(key),
     label: label,
     value: Text(text),
     copyText: text,
+    locked: locked,
     onCopied: (value) => _copied(context, value),
     trailing: trailing,
   );
-
-  PropertyRow _edit(
-    BuildContext context,
-    String label,
-    String text,
-    VoidCallback onTap, {
-    String? key,
-  }) => PropertyRow(
-    key: key == null ? null : Key(key),
-    label: label,
-    isEditable: true,
-    copyText: text,
-    onCopied: (value) => _copied(context, value),
-    value: Text(text),
-    onTap: onTap,
-  );
-
-  void _textObject(String field) =>
-      workspace.run('edit.textObject', args: {'prompt': field});
 
   /// Attribute tags and values often still carry MTEXT or `\U+` codes. The
   /// row shows the glyphs, the same way text content does.
@@ -289,11 +603,10 @@ class PropertiesPanel extends ConsumerWidget {
         _shownAttribute(entity.prompt),
         key: 'property-attdef-prompt',
       ),
-      _edit(
+      _read(
         context,
         l10n.attribute_default,
         value,
-        () => workspace.run('edit.textContent'),
         key: 'property-attdef-default',
       ),
     ];
@@ -305,32 +618,19 @@ class PropertiesPanel extends ConsumerWidget {
     InsertEntity entity,
   ) {
     final defs = tab.document.attdefsOf(entity.blockName);
+    final locked = !tab.document.isLayerEditable(entity.props.layer);
+    // Attribute values are edited in the attribute window, the same way a
+    // canvas double-click opens it. The panel only summarizes them, like the
+    // ATTDEF rows above.
     return [
       for (final def in defs)
-        def.constant
-            ? _read(
-                context,
-                _shownAttribute(def.tag),
-                _shownAttribute(
-                  entity.attributeValue(def.tag, def.defaultValue),
-                ),
-                key: 'property-insert-attr-${def.tag}',
-              )
-            : _edit(
-                context,
-                _shownAttribute(def.tag),
-                _shownAttribute(
-                  entity.attributeValue(def.tag, def.defaultValue),
-                ),
-                () => workspace.run(
-                  'edit.attedit',
-                  args: {
-                    'ids': [entity.id],
-                    'tag': def.tag,
-                  },
-                ),
-                key: 'property-insert-attr-${def.tag}',
-              ),
+        _read(
+          context,
+          _shownAttribute(def.tag),
+          _shownAttribute(entity.attributeValue(def.tag, def.defaultValue)),
+          key: 'property-insert-attr-${def.tag}',
+          locked: locked,
+        ),
     ];
   }
 
@@ -344,53 +644,53 @@ class PropertiesPanel extends ConsumerWidget {
     return [
       // An ATTDEF's default is edited in its own Attributes section.
       if (entity is! AttdefEntity)
-        _edit(
+        _read(
           context,
           l10n.contents,
           textEditFieldValue(entity, document: tab.document),
-          () => workspace.run('edit.textContent'),
+          key: 'property-text-contents',
         ),
       _read(context, l10n.position, _point(entity.position)),
-      _edit(
+      _read(
         context,
         l10n.height,
         _number(entity.height),
-        () => _textObject('height'),
+        key: 'property-text-height',
       ),
       if (entity.columnWidth case final width?)
-        _edit(
+        _read(
           context,
           l10n.column_width,
           _number(width),
-          () => _textObject('width'),
+          key: 'property-text-column-width',
         ),
-      _edit(
+      _read(
         context,
         l10n.rotation,
         '${_number(entity.rotation * 180 / math.pi)}°',
-        () => _textObject('rotation'),
+        key: 'property-text-rotation',
       ),
-      _edit(context, l10n.style, entity.styleName, () => _textObject('style')),
+      _read(context, l10n.style, entity.styleName, key: 'property-text-style'),
       if (justify != null)
-        _edit(
+        _read(
           context,
           l10n.justify,
           justify.toUpperCase(),
-          () => _textObject('justify'),
+          key: 'property-text-justify',
         ),
       if (entity.widthFactor case final factor?)
-        _edit(
+        _read(
           context,
           l10n.width_factor,
           _number(factor),
-          () => _textObject('widthFactor'),
+          key: 'property-text-width-factor',
         ),
       if (entity.obliqueAngle case final angle?)
-        _edit(
+        _read(
           context,
           l10n.oblique,
           '${_number(angle * 180 / math.pi)}°',
-          () => _textObject('oblique'),
+          key: 'property-text-oblique',
         ),
     ];
   }
@@ -495,18 +795,18 @@ class PropertiesPanel extends ConsumerWidget {
         final rotation = textRotationOf(entity, document: tab.document);
         return [
           _read(context, l10n.measurement, _number(measurement)),
-          _edit(
+          _read(
             context,
             l10n.text,
             textEditFieldValue(entity, document: tab.document),
-            () => workspace.run('edit.textContent'),
+            key: 'property-dimension-text',
           ),
           if (rotation != null)
-            _edit(
+            _read(
               context,
               l10n.rotation,
               '${_number(rotation * 180 / math.pi)}°',
-              () => _textObject('rotation'),
+              key: 'property-dimension-rotation',
             ),
           _read(context, l10n.style, entity.styleName),
         ];
@@ -571,14 +871,18 @@ class PropertiesPanel extends ConsumerWidget {
   static Color? _colorSwatch(
     DocumentTab tab,
     List<CadEntity> entities,
+    CadColor? color,
     FanCadTokens tokens,
   ) {
-    final resolved = _shared(entities, (entity) {
-      final color = entity.props.color;
-      if (color.kind != ColorKind.byLayer) return color;
-      return tab.document.layer(entity.props.layer)?.color ?? color;
-    });
-    if (resolved == null) return null;
+    if (color == null || color.kind == ColorKind.byBlock) return null;
+    var resolved = color;
+    if (color.kind == ColorKind.byLayer) {
+      final layer = _shared(entities, (entity) => entity.props.layer);
+      if (layer == null) return null;
+      final definition = tab.document.layer(layer);
+      if (definition == null) return null;
+      resolved = definition.color;
+    }
     final palette = tokens.isDark ? AciPalette.dark : AciPalette.light;
     return palette.colorOf(resolved);
   }
@@ -595,4 +899,135 @@ class PropertiesPanel extends ConsumerWidget {
 
   static Widget _placeholder(BuildContext context, String message) =>
       FanCadEmpty(message: message);
+}
+
+/// A compact lineweight grid: four inherited values then the standard weights
+/// in three columns. A single-column menu with every DXF weight ran the full
+/// height of the sidebar.
+class _LineWeightMenu extends StatelessWidget {
+  const _LineWeightMenu({required this.current, required this.onSelected});
+
+  static const double height = 300;
+
+  final int? current;
+  final ValueChanged<int> onSelected;
+
+  static const _special = [
+    LineWeight.byLayer,
+    LineWeight.byBlock,
+    LineWeight.byDefault,
+    LineWeight.zero,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final standards = [
+      for (final weight in LineWeight.dwgLayerWeights)
+        if (weight > 0) weight,
+    ];
+    return Padding(
+      padding: const EdgeInsets.all(FanCadTokens.space2),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _grid(context, _special, columns: 2),
+          const SizedBox(height: FanCadTokens.space1),
+          const FanCadHairline(strong: false),
+          const SizedBox(height: FanCadTokens.space1),
+          _grid(context, standards, columns: 3),
+        ],
+      ),
+    );
+  }
+
+  Widget _grid(BuildContext context, List<int> values, {required int columns}) {
+    final rows = <Widget>[];
+    for (var start = 0; start < values.length; start += columns) {
+      final row = values.skip(start).take(columns).toList();
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Row(
+            children: [
+              for (var index = 0; index < columns; index++)
+                Expanded(
+                  child: index < row.length
+                      ? _cell(context, row[index])
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: rows);
+  }
+
+  Widget _cell(BuildContext context, int weight) {
+    final tokens = context.tokens;
+    final selected = weight == current;
+    final l10n = context.l10n;
+    final mm = LineWeight.toMillimetres(weight);
+    return Padding(
+      padding: const EdgeInsets.all(1),
+      child: Material(
+        color: selected ? tokens.selection : Colors.transparent,
+        borderRadius: BorderRadius.circular(FanCadTokens.radiusSmall),
+        child: InkWell(
+          key: Key('property-lineweight-$weight'),
+          onTap: () => onSelected(weight),
+          borderRadius: BorderRadius.circular(FanCadTokens.radiusSmall),
+          child: Container(
+            height: 24,
+            padding: const EdgeInsets.symmetric(
+              horizontal: FanCadTokens.space1,
+            ),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: selected ? tokens.accent : tokens.border,
+              ),
+              borderRadius: BorderRadius.circular(FanCadTokens.radiusSmall),
+            ),
+            child: Row(
+              children: [
+                if (weight > 0) ...[
+                  SizedBox(
+                    width: 16,
+                    child: Center(
+                      child: Container(
+                        width: 16,
+                        height: math.max(1, math.min(4, mm * 5)),
+                        color: tokens.textMuted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: FanCadTokens.space1),
+                ],
+                Expanded(
+                  child: Text(
+                    PropertiesPanel._lineWeight(l10n, weight),
+                    style: tokens.labelStyle.copyWith(
+                      fontSize: 10.5,
+                      color: selected ? tokens.text : tokens.textMuted,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A short-menu colour, or the request to open the full picker.
+class _ColourChoice {
+  const _ColourChoice.color(CadColor this.color) : more = false;
+  const _ColourChoice.more() : color = null, more = true;
+
+  final CadColor? color;
+  final bool more;
 }

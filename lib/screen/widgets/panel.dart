@@ -87,6 +87,7 @@ class PropertyRow extends StatelessWidget {
     required this.value,
     this.onTap,
     this.isEditable = false,
+    this.locked = false,
     this.copyText,
     this.onCopied,
     this.trailing,
@@ -97,6 +98,11 @@ class PropertyRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool isEditable;
 
+  /// An editable property that the drawing currently refuses to change, such
+  /// as an object on a locked layer. The row stays readable and copyable but
+  /// loses its edit affordance and shows a lock instead.
+  final bool locked;
+
   /// Copied on right-click, or on a left-click when the row is not editable.
   final String? copyText;
   final ValueChanged<String>? onCopied;
@@ -106,6 +112,9 @@ class PropertyRow extends StatelessWidget {
   /// Laid out in the same column as the edit chevron: an 18px slot, then
   /// [FanCadTokens.space1] before the panel edge.
   final Widget? trailing;
+
+  /// Width of the label column, before the row's left padding.
+  static const double labelWidth = 104;
 
   /// Width of the column shared by the chevron and [trailing].
   static const double accessorySlot = 18;
@@ -120,13 +129,17 @@ class PropertyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final tooltip = onTap != null
+    final tooltip = locked
+        ? context.l10n.layer_locked_hint
+        : onTap != null
         ? context.l10n.click_to_change(label)
         : copyText != null
         ? context.l10n.click_to_copy_label(label)
         : null;
     final Widget row = FanCadRow(
-      onTap: onTap ?? (copyText == null ? null : () => _copy(context)),
+      onTap: locked
+          ? null
+          : (onTap ?? (copyText == null ? null : () => _copy(context))),
       onSecondaryTap: copyText == null ? null : () => _copy(context),
       height: FanCadTokens.rowHeight,
       padding: EdgeInsets.only(
@@ -136,7 +149,7 @@ class PropertyRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 104,
+            width: labelWidth,
             child: Text(
               label,
               style: tokens.labelStyle,
@@ -146,19 +159,30 @@ class PropertyRow extends StatelessWidget {
           Expanded(
             child: DefaultTextStyle(
               style: tokens.monoStyle.copyWith(
-                color: isEditable ? tokens.text : tokens.textMuted,
+                color: isEditable && !locked ? tokens.text : tokens.textMuted,
               ),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
               child: value,
             ),
           ),
-          if (isEditable)
+          if (isEditable && !locked)
             SizedBox(
               width: accessorySlot,
               child: Center(
                 child: Icon(
                   Icons.chevron_right,
+                  size: FanCadTokens.iconSmall,
+                  color: tokens.textFaint,
+                ),
+              ),
+            )
+          else if (locked)
+            SizedBox(
+              width: accessorySlot,
+              child: Center(
+                child: Icon(
+                  Icons.lock_outline,
                   size: FanCadTokens.iconSmall,
                   color: tokens.textFaint,
                 ),

@@ -19,7 +19,8 @@ import '../../services/workspace.dart';
 import '../command_line/dynamic_input_hud.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
-import 'attribute_edit_dialog.dart';
+import 'attdef_edit_overlay.dart';
+import 'attribute_edit_overlay.dart';
 import 'double_click.dart';
 import 'export_panel.dart';
 import 'text_edit_overlay.dart';
@@ -58,10 +59,16 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       GlobalKey<DynamicInputHudState>();
   final FocusNode _dynDistanceFocus = FocusNode(debugLabel: 'dyn-distance');
   final FocusNode _dynAngleFocus = FocusNode(debugLabel: 'dyn-angle');
+  final FocusNode _canvasFocus = FocusNode(debugLabel: 'canvas');
   int? _editingTextId;
   Vec2? _editingAnchor;
   CadEntity? _editingOriginal;
   CadEntity? _editingBlockLabel;
+  AttdefEntity? _editingAttdef;
+  String? _editingAttdefBlock;
+  InsertEntity? _editingInsert;
+  StreamSubscription<int>? _textEditRequests;
+  StreamSubscription<int>? _attributeEditRequests;
   bool _dynamicShown = false;
   late final _ExportWindowInput _windowInput = _ExportWindowInput(
     onCommit: (minX, minY, maxX, maxY) {
@@ -87,11 +94,27 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
   void initState() {
     super.initState();
     _bind(widget.tab);
+    _textEditRequests = widget.workspace.textEditRequests.listen(
+      _openTextEditRequest,
+    );
+    _attributeEditRequests = widget.workspace.attributeEditRequests.listen(
+      _openAttributeEditRequest,
+    );
   }
 
   @override
   void didUpdateWidget(DocumentView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspace != widget.workspace) {
+      _textEditRequests?.cancel();
+      _textEditRequests = widget.workspace.textEditRequests.listen(
+        _openTextEditRequest,
+      );
+      _attributeEditRequests?.cancel();
+      _attributeEditRequests = widget.workspace.attributeEditRequests.listen(
+        _openAttributeEditRequest,
+      );
+    }
     if (oldWidget.tab != widget.tab) {
       _restoreEditingOriginal(tab: oldWidget.tab, notify: true);
       oldWidget.tab.onGeometryInvalidated = null;
@@ -100,18 +123,24 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       _editingAnchor = null;
       _editingOriginal = null;
       _editingBlockLabel = null;
+      _editingAttdef = null;
+      _editingAttdefBlock = null;
+      _editingInsert = null;
       _bind(widget.tab);
     }
   }
 
   @override
   void dispose() {
+    _textEditRequests?.cancel();
+    _attributeEditRequests?.cancel();
     _windowInput.dispose();
     _restoreEditingOriginal(notify: false);
     widget.tab.onGeometryInvalidated = null;
     widget.tab.tools.onHudTypeIn = null;
     _dynDistanceFocus.dispose();
     _dynAngleFocus.dispose();
+    _canvasFocus.dispose();
     super.dispose();
   }
 
@@ -140,7 +169,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
   /// Paper viewport interiors run VPMAX; a maximized model view runs VPMIN.
   /// Empty space does not zoom. A double-click on text opens a form card
   /// parked at the click. A double-click on a block reference with editable
-  /// attributes opens the attribute dialog.
+  /// attributes opens the attribute window.
   void _onDoubleClick(Offset local) {
     final tab = widget.tab;
     final world = tab.viewport.viewport.toWorld(local);
@@ -157,15 +186,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       commandRunning: commandRunning,
     );
     if (target != null) {
-      tab.selection.replace([target.id]);
-      setState(() {
-        _editingTextId = target.id;
-        _editingAnchor = world;
-        _editingOriginal = target;
-        _editingBlockLabel = target is DimensionEntity
-            ? dimensionBlockLabel(tab.document, target)
-            : null;
-      });
+      _beginTextEdit(target, anchor: world);
       return;
     }
     final insert = canvasAttributeEditTarget(
@@ -174,8 +195,14 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       commandRunning: commandRunning,
     );
     if (insert != null) {
-      tab.selection.replace([insert.id]);
-      unawaited(_editBlockAttributes(insert));
+      _beginAttributeEdit(insert, anchor: world);
+      return;
+    }
+    final hitEntity = hit == null ? null : tab.document.entity(hit.entityId);
+    if (hitEntity != null &&
+        !tab.document.isLayerEditable(hitEntity.props.layer)) {
+      // A locked object is selectable but has no editor. Falling through to
+      // VPMAX / VPMIN would toggle a viewport under the double-click instead.
       return;
     }
     final action = canvasDoubleClick(
@@ -188,18 +215,40 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     }
   }
 
-  Future<void> _editBlockAttributes(InsertEntity insert) async {
-    final changed = await showAttributeEditDialog(
-      context,
-      blockName: insert.blockName,
-      fields: attributeEditFields(widget.tab.document, insert),
-    );
-    if (!mounted || changed == null || changed.isEmpty) return;
+  /// Opens the attribute window parked at the canvas point, the same window
+  /// the header pencil and the context menu use.
+  void _beginAttributeEdit(InsertEntity insert, {Vec2? anchor}) {
+    final tab = widget.tab;
+    tab.selection.replace([insert.id]);
+    setState(() {
+      _editingInsert = insert;
+      _editingAnchor = anchor;
+      _editingTextId = null;
+      _editingOriginal = null;
+      _editingBlockLabel = null;
+      _editingAttdef = null;
+      _editingAttdefBlock = null;
+    });
+  }
+
+  void _cancelAttributeEdit() {
+    if (_editingInsert == null) return;
+    setState(() {
+      _editingInsert = null;
+      _editingAnchor = null;
+    });
+  }
+
+  Future<void> _commitAttributeEdit(Map<String, String> values) async {
+    final insert = _editingInsert;
+    if (insert == null) return;
+    _cancelAttributeEdit();
+    if (values.isEmpty) return;
     await widget.workspace.run(
       'edit.attedit',
       args: {
         'ids': [insert.id],
-        'values': changed,
+        'values': values,
       },
     );
   }
@@ -257,6 +306,124 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       _editingOriginal = null;
       _editingBlockLabel = null;
     });
+  }
+
+  static bool _isCommandCharacter(String? character) {
+    if (character == null || character.isEmpty || character == ' ') {
+      return false;
+    }
+    if (HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isAltPressed) {
+      return false;
+    }
+    return character.runes.every((rune) => rune >= 32);
+  }
+
+  /// Opens the text editor from a property row, without a click point.
+  ///
+  /// The overlay falls back to the entity's own text placement when the anchor
+  /// is null, so the window still opens next to the object.
+  void _openTextEditRequest(int entityId) {
+    final tab = widget.tab;
+    if (tab.isStartPage || tab.isOpeningShell) return;
+    if (!identical(widget.workspace.active, tab)) return;
+    if (ref.read(workspaceNotifierProvider).runningCommand != null) return;
+    final entity = tab.document.entity(entityId);
+    if (entity == null || !isTextEditTarget(entity)) return;
+    if (!tab.document.isLayerEditable(entity.props.layer)) return;
+    if (_editingTextId == entityId || _editingAttdef?.id == entityId) return;
+    _beginTextEdit(entity);
+  }
+
+  /// Opens the same attribute window a canvas double-click uses.
+  void _openAttributeEditRequest(int entityId) {
+    final tab = widget.tab;
+    if (tab.isStartPage || tab.isOpeningShell) return;
+    if (!identical(widget.workspace.active, tab)) return;
+    final running = ref.read(workspaceNotifierProvider).runningCommand != null;
+    final insert = canvasAttributeEditTarget(
+      document: tab.document,
+      entityId: entityId,
+      commandRunning: running,
+    );
+    if (insert == null) return;
+    if (_editingInsert?.id == insert.id) return;
+    _beginAttributeEdit(insert);
+  }
+
+  void _beginTextEdit(CadEntity target, {Vec2? anchor}) {
+    final tab = widget.tab;
+    tab.selection.replace([target.id]);
+    if (target is AttdefEntity) {
+      setState(() {
+        _editingAttdef = target;
+        _editingAttdefBlock = tab.document.editedBlockName;
+        _editingAnchor = anchor;
+        _editingTextId = null;
+        _editingOriginal = null;
+        _editingBlockLabel = null;
+        _editingInsert = null;
+      });
+      return;
+    }
+    setState(() {
+      _editingAttdef = null;
+      _editingAttdefBlock = null;
+      _editingTextId = target.id;
+      _editingAnchor = anchor;
+      _editingOriginal = target;
+      _editingBlockLabel = target is DimensionEntity
+          ? dimensionBlockLabel(tab.document, target)
+          : null;
+      _editingInsert = null;
+    });
+  }
+
+  void _cancelAttdefEdit() {
+    if (_editingAttdef == null) return;
+    setState(() {
+      _editingAttdef = null;
+      _editingAttdefBlock = null;
+      _editingAnchor = null;
+    });
+  }
+
+  Future<String?> _commitAttdefEdit(AttdefEditCommit commit) async {
+    final original = _editingAttdef;
+    if (original == null) return null;
+    final result = await widget.workspace.run(
+      'edit.attdef',
+      args: {
+        'ids': [original.id],
+        'tag': commit.tag,
+        'prompt': commit.prompt,
+        'default': commit.defaultValue,
+        if (commit.height != null) 'height': commit.height,
+        if (commit.rotationDegrees != null) 'rotation': commit.rotationDegrees,
+        if (commit.styleName != null) 'style': commit.styleName,
+        if (commit.justify != null) 'justify': commit.justify,
+        if (commit.widthFactor != null) 'widthFactor': commit.widthFactor,
+        if (commit.obliqueDegrees != null) 'oblique': commit.obliqueDegrees,
+        if (commit.color != null) 'color': cadColorToJson(commit.color!),
+        'invisible': commit.invisible,
+        'constant': commit.constant,
+        'verify': commit.verify,
+        'preset': commit.preset,
+      },
+    );
+    if (!mounted) return null;
+    if (!result.isOk) {
+      return result.message.isEmpty
+          ? 'Could not edit the attribute definition.'
+          : result.message;
+    }
+    setState(() {
+      _editingAttdef = null;
+      _editingAttdefBlock = null;
+      _editingAnchor = null;
+    });
+    return null;
   }
 
   void _commitTextEdit(TextEditCommit commit) {
@@ -323,7 +490,34 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       final hasHidden = tab.document.activeEntities.any(
         (entity) => !entity.props.visible,
       );
+      // The menu follows the same all-or-nothing rule as the properties
+      // panel: one locked object makes the destructive entries read-only.
+      final selectionEditable =
+          !selected ||
+          tab.selection.ids.every((id) {
+            final entity = tab.document.entity(id);
+            return entity == null ||
+                tab.document.isLayerEditable(entity.props.layer);
+          });
+      Widget lockMark() => Tooltip(
+        message: l10n.layer_locked_hint,
+        child: Icon(
+          Icons.lock_outline,
+          size: FanCadTokens.iconSmall,
+          color: context.tokens.textFaint,
+        ),
+      );
       final running = ref.read(workspaceNotifierProvider).runningCommand;
+      ObjectEditor? editEditor;
+      int? editEntityId;
+      if (running == null && tab.selection.ids.length == 1) {
+        final id = tab.selection.ids.first;
+        final entity = tab.document.entity(id);
+        if (entity != null) {
+          editEditor = objectEditorFor(entity, document: tab.document);
+          if (editEditor != null) editEntityId = id;
+        }
+      }
       final runningTitle = running == null
           ? null
           : () {
@@ -353,11 +547,19 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
             ),
           if (runningTitle != null) const PopupMenuDivider(),
           if (selected) ...[
-            fanCadMenuItem(
-              context,
-              value: '__properties__',
-              label: l10n.properties,
-            ),
+            if (editEditor != null)
+              fanCadMenuItem(
+                context,
+                key: const Key('canvas-edit-object'),
+                value: '__edit_object__',
+                label: switch (editEditor) {
+                  ObjectEditor.text => l10n.command_edit_text_content,
+                  ObjectEditor.attdef => l10n.command_edit_attdef,
+                  ObjectEditor.attributes => l10n.command_edit_attedit,
+                },
+                enabled: selectionEditable,
+                trailing: selectionEditable ? null : lockMark(),
+              ),
             fanCadMenuItem(
               context,
               value: 'view.zoomSelected',
@@ -381,18 +583,25 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
             const PopupMenuDivider(),
             fanCadMenuItem(
               context,
+              key: const Key('canvas-erase'),
               value: 'edit.erase',
               label: l10n.erase,
               shortcut: 'E',
+              enabled: selectionEditable,
+              trailing: selectionEditable ? null : lockMark(),
             ),
             fanCadMenuItem(
               context,
+              key: const Key('canvas-move'),
               value: 'edit.move',
               label: l10n.move,
               shortcut: 'M',
+              enabled: selectionEditable,
+              trailing: selectionEditable ? null : lockMark(),
             ),
             fanCadMenuItem(
               context,
+              key: const Key('canvas-copy'),
               value: 'edit.copy',
               label: l10n.copy,
               shortcut: 'CO',
@@ -411,9 +620,12 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
             ),
             fanCadMenuItem(
               context,
+              key: const Key('canvas-cut'),
               value: 'edit.cutClip',
               label: l10n.cut,
               shortcut: chord('edit.cutClip'),
+              enabled: selectionEditable,
+              trailing: selectionEditable ? null : lockMark(),
             ),
             fanCadMenuItem(
               context,
@@ -423,9 +635,12 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
             ),
             fanCadMenuItem(
               context,
+              key: const Key('canvas-hide'),
               value: 'view.hideObjects',
               label: l10n.hide,
               shortcut: chord('view.hideObjects'),
+              enabled: selectionEditable,
+              trailing: selectionEditable ? null : lockMark(),
             ),
             fanCadMenuItem(context, value: 'select.none', label: l10n.deselect),
           ] else ...[
@@ -512,8 +727,17 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
           widget.workspace.cancelActive();
           return;
         }
-        if (id == '__properties__') {
-          widget.workspace.revealPanel('properties');
+        if (id == '__edit_object__') {
+          final entityId = editEntityId;
+          final editor = editEditor;
+          if (entityId == null || editor == null) return;
+          switch (editor) {
+            case ObjectEditor.text:
+            case ObjectEditor.attdef:
+              widget.workspace.requestTextEdit(entityId);
+            case ObjectEditor.attributes:
+              widget.workspace.requestAttributeEdit(entityId);
+          }
           return;
         }
         if (id == '__find__') {
@@ -646,6 +870,8 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     final tab = widget.tab;
     final editingEntity = _editingOriginal;
     return Focus(
+      key: const Key('canvas-focus'),
+      focusNode: _canvasFocus,
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         if (event.logicalKey == LogicalKeyboardKey.escape) {
@@ -665,6 +891,16 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
             return KeyEventResult.handled;
           }
         }
+        final character = event.character;
+        if (_isCommandCharacter(character)) {
+          // Keep the canvas usable with the mouse while preserving the CAD
+          // habit of typing a verb without first clicking the command line.
+          // Only the first character needs to be handed over; the field then
+          // owns focus and receives the rest directly.
+          widget.workspace.commandLine.offerInput(character!);
+          widget.commandLineFocus.requestFocus();
+          return KeyEventResult.handled;
+        }
         return tab.tools.handleKey(event.logicalKey)
             ? KeyEventResult.handled
             : KeyEventResult.ignored;
@@ -673,7 +909,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
         onPointerDown: (_) {
           if (_editingTextId != null) return;
           if (tab.tools.showDynamicInput) return;
-          widget.commandLineFocus.requestFocus();
+          _canvasFocus.requestFocus();
         },
         child: Stack(
           clipBehavior: Clip.hardEdge,
@@ -800,6 +1036,44 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
                         onCommit: _commitTextEdit,
                         onPreview: _previewTextEdit,
                         onCancel: _cancelTextEdit,
+                      ),
+                    ),
+                  if (_editingAttdef case final attdef?)
+                    ListenableBuilder(
+                      listenable: tab.viewport,
+                      builder: (context, _) {
+                        final blockName = _editingAttdefBlock;
+                        final otherTags = blockName == null
+                            ? const <String>[]
+                            : [
+                                for (final def in tab.document.attdefsOf(
+                                  blockName,
+                                ))
+                                  if (def.id != attdef.id) def.tag,
+                              ];
+                        return AttdefEditOverlay(
+                          entity: attdef,
+                          viewport: tab.viewport.viewport,
+                          styleNames: [...tab.document.textStyles.keys],
+                          otherTags: otherTags,
+                          anchor: _editingAnchor,
+                          onCommit: _commitAttdefEdit,
+                          onCancel: _cancelAttdefEdit,
+                        );
+                      },
+                    ),
+                  if (_editingInsert case final insert?)
+                    ListenableBuilder(
+                      listenable: tab.viewport,
+                      builder: (context, _) => AttributeEditOverlay(
+                        key: ValueKey(insert.id),
+                        entity: insert,
+                        document: tab.document,
+                        viewport: tab.viewport.viewport,
+                        anchor: _editingAnchor,
+                        onCommit: (values) =>
+                            unawaited(_commitAttributeEdit(values)),
+                        onCancel: _cancelAttributeEdit,
                       ),
                     ),
                 ],
@@ -938,7 +1212,9 @@ class _CanvasNoticeHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(
-      documentTabNotifierProvider(tab.session.id).select((s) => s.contentEpoch),
+      documentTabNotifierProvider(
+        tab.session.id,
+      ).select((s) => (s.contentEpoch, s.selectionEpoch)),
     );
     final assistantBusy = ref.watch(
       workspaceNotifierProvider.select((s) => s.assistantBusy),
@@ -951,7 +1227,14 @@ class _CanvasNoticeHost extends ConsumerWidget {
     for (final layer in tab.document.layers.values) {
       if (!layer.visible) hiddenLayers += 1;
     }
-    final currentLayer = tab.document.layer(tab.document.currentLayer);
+    final lockedLayers = <String>{};
+    for (final id in tab.selection.ids) {
+      final entity = tab.document.entity(id);
+      if (entity == null) continue;
+      final layer = tab.document.layer(entity.props.layer);
+      if (layer != null && layer.locked) lockedLayers.add(layer.name);
+    }
+    final sortedLockedLayers = lockedLayers.toList()..sort();
     final editedName = tab.document.editedBlockName;
     return _canvasNotice(
           context,
@@ -960,7 +1243,7 @@ class _CanvasNoticeHost extends ConsumerWidget {
           assistantBusy: assistantBusy,
           hiddenCount: hiddenCount,
           hiddenLayers: hiddenLayers,
-          currentLayer: currentLayer,
+          lockedLayers: sortedLockedLayers,
           editedBlock: editedName,
           editingXref:
               editedName != null &&
@@ -970,9 +1253,10 @@ class _CanvasNoticeHost extends ConsumerWidget {
   }
 }
 
-/// One floating strip: assistant first, then block editing, then hidden
-/// objects, off layers, then a locked current layer. Overlay so it does not
-/// shift the drawing.
+/// One floating strip: assistant first, then block editing, then a selected
+/// object on a locked layer, then hidden objects and off layers. The locked
+/// selection is action-relevant, so it outranks the ambient view notices.
+/// Overlay so it does not shift the drawing.
 Widget? _canvasNotice(
   BuildContext context, {
   required Workspace workspace,
@@ -980,7 +1264,7 @@ Widget? _canvasNotice(
   required bool assistantBusy,
   required int hiddenCount,
   required int hiddenLayers,
-  required LayerDef? currentLayer,
+  required List<String> lockedLayers,
   required String? editedBlock,
   required bool editingXref,
 }) {
@@ -1005,6 +1289,30 @@ Widget? _canvasNotice(
       onAction: () => workspace.run('block.close'),
     );
   }
+  if (lockedLayers.isNotEmpty) {
+    final message = switch (lockedLayers.length) {
+      1 => l10n.object_layer_locked(lockedLayers.single),
+      2 => l10n.object_layers_locked_pair(lockedLayers[0], lockedLayers[1]),
+      _ => l10n.object_layers_locked_more(
+        lockedLayers.length,
+        lockedLayers.first,
+      ),
+    };
+    return _CanvasNoticeBanner(
+      cardKey: const Key('canvas-selection-layer-locked'),
+      icon: Icons.lock_outline,
+      message: message,
+      action: l10n.unlock,
+      onAction: () async {
+        for (final name in lockedLayers) {
+          await workspace.run(
+            'layer.toggleLock',
+            args: {'name': name, 'locked': false},
+          );
+        }
+      },
+    );
+  }
   if (hiddenCount > 0) {
     return _CanvasNoticeBanner(
       cardKey: const Key('canvas-objects-hidden'),
@@ -1025,16 +1333,6 @@ Widget? _canvasNotice(
           : l10n.many_layers_off(hiddenLayers),
       action: l10n.show_all_layers,
       onAction: () => workspace.run('layer.showAll'),
-    );
-  }
-  if (currentLayer != null && currentLayer.locked) {
-    return _CanvasNoticeBanner(
-      cardKey: const Key('canvas-layer-locked'),
-      icon: Icons.lock_outline,
-      message: l10n.current_layer_locked(currentLayer.name),
-      action: l10n.unlock,
-      onAction: () =>
-          workspace.run('layer.toggleLock', args: {'name': currentLayer.name}),
     );
   }
   return null;

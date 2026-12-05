@@ -155,13 +155,15 @@ Rect _fanCadMenuTriggerRect(RelativeRect position, Size overlay) {
 /// A [showMenu] that always uses the shell overlay surface.
 ///
 /// [width] pins both edges to a trigger, as settings dropdowns do against
-/// their field. Omit it for chrome menus that size to the labels.
+/// their field. Omit it for chrome menus that size to the labels. [color]
+/// overrides the surface for menus that sit on a panel with its own fill.
 Future<T?> showFanCadMenu<T>({
   required BuildContext context,
   required RelativeRect position,
   required List<PopupMenuEntry<T>> items,
   FanCadMenuPlacement placement = FanCadMenuPlacement.auto,
   double? width,
+  Color? color,
   AnimationStyle? popUpAnimationStyle,
 }) {
   final tokens = context.tokens;
@@ -189,7 +191,7 @@ Future<T?> showFanCadMenu<T>({
     context: context,
     position: resolved,
     popUpAnimationStyle: popUpAnimationStyle,
-    color: tokens.surfaceOverlay,
+    color: color ?? tokens.surfaceOverlay,
     shape: fanCadOverlayShape(tokens),
     elevation: 3,
     shadowColor: tokens.shadow,

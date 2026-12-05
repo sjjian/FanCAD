@@ -423,10 +423,11 @@ class Picker {
     return entity.contains(local) ? PolylineHit(world, 0, 0) : null;
   }
 
+  /// Picking follows the document's own selectability rule: a locked layer
+  /// stays selectable so its objects can be inspected, but a transaction will
+  /// refuse to change them.
   static bool _isSelectable(CadDocument document, CadEntity entity) =>
-      entity.props.visible &&
-      document.isLayerVisible(entity.props.layer) &&
-      document.isLayerEditable(entity.props.layer);
+      document.isSelectable(entity);
 
   /// The closest point on the flattened geometry, or null when out of range.
   PolylineHit? _closestOn(PolylineSink sink, Vec2 target, double radius) {
@@ -645,6 +646,10 @@ class Picker {
     for (final id in entityIds) {
       final entity = document.entity(id);
       if (entity == null) continue;
+      // A locked layer can be selected and inspected, but its objects have no
+      // editable grips; showing them would promise an edit the transaction
+      // refuses.
+      if (!document.isLayerEditable(entity.props.layer)) continue;
       final owner = document.ownerOf(id);
       final local = entity.grips();
       if (local.isEmpty) continue;

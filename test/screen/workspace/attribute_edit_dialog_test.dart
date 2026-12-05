@@ -1,5 +1,6 @@
 import 'package:fancad/fancad.dart';
 import 'package:fancad/screen/workspace/attribute_edit_dialog.dart';
+import 'package:fancad/screen/workspace/attribute_edit_form.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

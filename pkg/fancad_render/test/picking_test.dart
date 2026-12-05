@@ -217,62 +217,64 @@ void main() {
     expect(grips[8].paperPoint, const Vec2(105, 80));
   });
 
-  test(
-    'a fill is picked inside, and locked or invisible geometry is skipped',
-    () {
-      const view = CadViewport(
-        center: Vec2(5, 5),
-        scale: 1,
-        size: Size(800, 600),
-      );
-      final document = CadDocument()
-        ..putLayer(const LayerDef(name: 'LOCK', locked: true))
-        ..addEntity(
-          const SolidEntity(
-            id: 0,
-            corners: [Vec2(0, 0), Vec2(10, 0), Vec2(10, 10), Vec2(0, 10)],
-          ),
-        )
-        ..addEntity(
-          const LineEntity(
-            id: 0,
-            props: EntityProps(visible: false),
-            start: Vec2(20, 0),
-            end: Vec2(30, 0),
-          ),
-        )
-        ..addEntity(
-          const LineEntity(
-            id: 0,
-            props: EntityProps(layer: 'LOCK'),
-            start: Vec2(40, 0),
-            end: Vec2(50, 0),
-          ),
-        );
-
-      final fill = const Picker().pickTopmost(document, view, const Vec2(5, 5));
-      expect(fill, isNotNull);
-      expect(document.entity(fill!.entityId), isA<SolidEntity>());
-
-      expect(
-        const Picker().pickTopmost(document, view, const Vec2(25, 0)),
-        isNull,
-      );
-      expect(
-        const Picker().pickTopmost(document, view, const Vec2(45, 0)),
-        isNull,
-      );
-      expect(
-        const Picker().pickTopmost(
-          document,
-          view,
-          const Vec2(5, 5),
-          filter: (_) => false,
+  test('a fill is picked inside; invisible geometry is skipped, a locked layer '
+      'stays selectable', () {
+    const view = CadViewport(
+      center: Vec2(5, 5),
+      scale: 1,
+      size: Size(800, 600),
+    );
+    final document = CadDocument()
+      ..putLayer(const LayerDef(name: 'LOCK', locked: true))
+      ..addEntity(
+        const SolidEntity(
+          id: 0,
+          corners: [Vec2(0, 0), Vec2(10, 0), Vec2(10, 10), Vec2(0, 10)],
         ),
-        isNull,
+      )
+      ..addEntity(
+        const LineEntity(
+          id: 0,
+          props: EntityProps(visible: false),
+          start: Vec2(20, 0),
+          end: Vec2(30, 0),
+        ),
+      )
+      ..addEntity(
+        const LineEntity(
+          id: 0,
+          props: EntityProps(layer: 'LOCK'),
+          start: Vec2(40, 0),
+          end: Vec2(50, 0),
+        ),
       );
-    },
-  );
+
+    final fill = const Picker().pickTopmost(document, view, const Vec2(5, 5));
+    expect(fill, isNotNull);
+    expect(document.entity(fill!.entityId), isA<SolidEntity>());
+
+    expect(
+      const Picker().pickTopmost(document, view, const Vec2(25, 0)),
+      isNull,
+    );
+    final locked = const Picker().pickTopmost(
+      document,
+      view,
+      const Vec2(45, 0),
+    );
+    expect(locked, isNotNull);
+    expect(document.entity(locked!.entityId), isA<LineEntity>());
+    expect(const Picker().displayGrips(document, [locked.entityId]), isEmpty);
+    expect(
+      const Picker().pickTopmost(
+        document,
+        view,
+        const Vec2(5, 5),
+        filter: (_) => false,
+      ),
+      isNull,
+    );
+  });
 
   test(
     'flatten length and model-space frame pick cannot invent a viewport',
