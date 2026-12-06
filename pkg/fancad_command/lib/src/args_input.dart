@@ -4,7 +4,7 @@ import 'package:fancad_core/fancad_core.dart';
 
 import 'command.dart';
 import 'input/command_input_base.dart';
-import 'input/input_spec.dart';
+import 'input/input.dart';
 import 'param.dart';
 
 /// A non-interactive [CommandInput] that answers every prompt from a supplied

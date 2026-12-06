@@ -6,9 +6,7 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:meta/meta.dart';
 
-import 'input/input_candidate.dart';
-import 'input/input_spec.dart';
-import 'input/input_validation.dart';
+import 'input/input.dart';
 import 'param.dart';
 
 part 'command.g.dart';

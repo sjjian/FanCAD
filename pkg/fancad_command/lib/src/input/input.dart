@@ -2,9 +2,13 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
 
 import '../param.dart';
-import 'input_candidate.dart';
-import 'input_presentation.dart';
-import 'input_validation.dart';
+
+/// The declarations behind command input: what a step wants, how it is shown,
+/// which names it offers and how a value is validated.
+///
+/// This file holds definitions only. [CommandInput] lives in `command.dart`,
+/// and the prompt implementations live in their own files, so a host can add
+/// one without touching the protocol.
 
 /// How an empty answer is treated.
 enum InputEmptyPolicy {
@@ -340,3 +344,129 @@ class WindowInputSpec extends InputSpec<Bounds2> {
 
   final PreviewBuilder? preview;
 }
+
+/// One option offered by an input, such as a keyword or a small enumeration.
+@immutable
+class InputOption {
+  const InputOption(this.value, {this.label, this.isDefault = false});
+
+  /// The value the command receives.
+  final String value;
+
+  /// Optional display label. Falls back to [value] when null.
+  final String? label;
+
+  /// Whether this option is the safe default for an empty Enter.
+  final bool isDefault;
+}
+
+/// Stable display information for one command input.
+///
+/// This is what the guide HUD and the command hub render. It deliberately
+/// carries no mutable state: typing, validation and candidates live in
+/// `InputState`.
+@immutable
+class InputPresentation {
+  const InputPresentation({
+    required this.action,
+    this.guidance,
+    required this.placeholder,
+    this.options = const [],
+    this.unit,
+    this.defaultLabel,
+  });
+
+  /// The current step, for example "Specify center point".
+  final String action;
+
+  /// Optional second line explaining how to answer.
+  final String? guidance;
+
+  /// The command hub hint, for example "coordinate or click".
+  final String placeholder;
+
+  /// Keywords or small choices offered as buttons.
+  final List<InputOption> options;
+
+  /// Unit shown beside a numeric input.
+  final String? unit;
+
+  /// Default value shown beside a prompt, without being part of the answer.
+  final String? defaultLabel;
+}
+
+/// One row in a name or reference candidate list.
+@immutable
+class InputCandidate {
+  const InputCandidate({
+    required this.value,
+    required this.label,
+    this.detail,
+    this.current = false,
+  });
+
+  /// The value handed back to the command.
+  final String value;
+
+  /// The text shown in the list.
+  final String label;
+
+  /// Optional secondary text, such as the current layer.
+  final String? detail;
+
+  /// Whether this is the current value, shown pinned at the top.
+  final bool current;
+}
+
+/// A source of candidates for an existing-name input.
+@immutable
+class InputCandidates {
+  const InputCandidates({
+    required this.source,
+    this.allowFreeText = false,
+    this.initial,
+    this.emptyLabel,
+  });
+
+  /// Resolves the candidates. The list is rebuilt on every input change so it
+  /// always reflects the current drawing.
+  final List<InputCandidate> Function() source;
+
+  /// Whether a value outside the list may be submitted.
+  final bool allowFreeText;
+
+  /// A starting value for the field, usually derived from the current
+  /// selection.
+  ///
+  /// A prefilled value does not skip the step: Enter still confirms it. Null
+  /// leaves the field empty, which is what a destructive command should do
+  /// when nothing is selected.
+  final String? Function()? initial;
+
+  /// Text for a list with no rows because the drawing has none, for example
+  /// "This drawing has no blocks".
+  ///
+  /// Null uses the generic no-match line, which is right when a query simply
+  /// filters every row out.
+  final String? emptyLabel;
+
+  String? get initialValue => initial?.call();
+}
+
+/// The result of validating one raw input string.
+///
+/// A rejected input carries the message shown inside the command hub. It is
+/// not part of the text the user typed, so it is never copied or submitted.
+@immutable
+class InputValidation<T> {
+  const InputValidation.accept(this.value) : error = null;
+  const InputValidation.reject(this.error) : value = null;
+
+  final T? value;
+  final String? error;
+
+  bool get canAccept => error == null && value != null;
+}
+
+/// Validates raw text for one input spec.
+typedef InputValidator<T> = InputValidation<T> Function(String raw);

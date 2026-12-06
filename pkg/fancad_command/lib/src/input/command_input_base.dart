@@ -2,10 +2,7 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
 
 import '../command.dart';
-import 'input_candidate.dart';
-import 'input_presentation.dart';
-import 'input_spec.dart';
-import 'input_validation.dart';
+import 'input.dart';
 
 /// Convenience prompt methods built on [CommandInput.ask].
 ///
