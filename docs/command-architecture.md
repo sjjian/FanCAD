@@ -231,3 +231,29 @@ class ViewZoomInCommand extends Command {
 4. **AI 缺参数**：直接 `failed`，消息写明缺哪个参数；不交给十字光标，不创建等待中的 session。
 5. **session 存放**：services 里按 tab 用普通 `Map<String, CommandSession>` 存，由轻量 `CommandRuns` 持有；不建 stream / 订阅树 / 事件总线。
 6. **数据对象**：`fancad_command` 的 `CommandSpec`、`InputDecl`、`CommandParams` 用 Freezed 定义，便于 services / Riverpod / 测试直接比较和复制。
+
+## 11. 预览覆盖与遗留
+
+预览只负责“当前光标会生成什么几何”，不是所有命令都必须有。
+
+已经有预览的部分：
+
+- 光标驱动的绘制/编辑：直线、矩形、圆、圆弧、多边形、椭圆、样条、多段线、点、圆环、插入、文字、标注、填充边界、修剪、延伸、圆角、倒角、阵列、移动、复制、旋转、缩放、镜像、偏移、对齐、打断、测量、窗口缩放、视口。
+- `draw.leader`、`draw.polyline`、`draw.spline` 的连续点由通用 `PointRunOperation` 提供橡皮筋，不需要命令再写一份。
+- `query.distance`、`query.angle`、`query.id` 也会画出测量辅助线。
+
+不需要预览的部分：
+
+- 文件、图层、布局管理、查询、设置、扩展、性能类命令：没有画布几何。
+- 仅选择集的编辑命令（ERASE、EXPLODE、JOIN、CHPROP 等）：选中对象已经由 selection watcher 高亮，不再重复 ghost。
+- 纯数值/属性编辑（DIMSTYLE、TEXTSTYLE、ARRAY、POLYLINE WIDTH、HATCH 属性、ATTEDIT 等）：没有光标几何，只有表单。
+- `print.export`、`layout.update`、`layout.vp*`、`xref.attach` 的 point 参数是 API 可选的定位参数，不是交互步骤。
+
+明确的遗留项，按优先级：
+
+1. `edit.fillet` / `edit.chamfer` 的 `pick2` 仍默认第二条线的中点；需要决定是否也标成 interactive。
+2. `edit.lengthen` 的 `total` / `delta` 仍是命令行输入；如果要拖拽长度，需要单独的 operation。
+3. `edit.hatch`、`edit.attdef`、`edit.textObject`、`annot.*` 属于属性编辑；如果要预览，应做“样例预览”而不是光标预览。
+4. 扩展命令（JS）没有声明式 `preview`，只能走通用输入；需要单独设计扩展预览协议。
+5. `draw.attdef` 目前只预览 tag 文字；prompt / default value 的多行排版还未表达。
+6. `edit.polarArray` 和 `edit.minsert` 已经把几何参数移到插入点之前，以便插入点可以预览；文档和交互顺序需要同步确认。
