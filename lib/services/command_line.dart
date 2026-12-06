@@ -240,6 +240,27 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     }
   }
 
+  /// Cancels [entry] only when it is still the tab's outstanding prompt.
+  ///
+  /// A losing pointer/keyboard race tears down its own request. Cancelling by
+  /// tab alone would also drop the prompt of a command that has already
+  /// replaced it on that tab.
+  void cancelPendingEntry(PendingEntry entry, [String reason = 'Superseded']) {
+    String? owner;
+    for (final key in _pendingByTab.keys) {
+      if (!identical(_pendingByTab[key], entry)) continue;
+      owner = key;
+      break;
+    }
+    if (owner != null) {
+      _pendingByTab.remove(owner);
+      if (owner == _activeKey) {
+        _setStore(_store.copyWith(prompt: null));
+      }
+    }
+    entry.cancel(reason);
+  }
+
   /// Ends an optional prompt without cancelling the command.
   bool finishPending({String? tabId}) {
     final key = tabId ?? _activeKey;

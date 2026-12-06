@@ -1,0 +1,102 @@
+import 'dart:async';
+
+import 'package:fancad_command/fancad_command.dart';
+
+import '../command_line.dart';
+
+/// One command's wait for a value on one drawing tab.
+///
+/// A prompt is offered to the pointer and to the keyboard at the same time, and
+/// whichever answers first wins while the other is torn down. Doing this in one
+/// place matters: a leaked prompt tool would keep swallowing clicks after its
+/// command had finished, which is the kind of bug that makes an application feel
+/// haunted. The prompt itself is registered per tab, so a drawing that is not
+/// on screen cannot answer it.
+class InputSession {
+  InputSession({required this.tabId, required this.commandLine});
+
+  /// Drawing tab this session belongs to.
+  final String tabId;
+
+  final CommandLineNotifier commandLine;
+
+  /// The request this session is currently offering, if any.
+  PendingEntry? _entry;
+
+  /// Registers [entry] as this tab's outstanding prompt.
+  Future<Object?> request(PendingEntry entry) {
+    _entry = entry;
+    return commandLine.request(entry, tabId: tabId);
+  }
+
+  /// Updates this tab's idle prompt without touching another drawing.
+  void setStatus(String message) =>
+      commandLine.setStatus(message, tabId: tabId);
+
+  /// Drops the outstanding prompt, as a superseded input does.
+  void cancel([String reason = 'Superseded']) =>
+      commandLine.cancelPendingFor(tabId, reason);
+
+  /// Awaits the first of two sources to produce a value.
+  ///
+  /// Both sources are always started, and the loser is always torn down. A
+  /// `CommandCancelled` on the winning branch is reported through
+  /// [onCancelled] and becomes a null value; any other error is rethrown.
+  Future<T?> race<T>({
+    required Future<T> Function() fromPointer,
+    required Future<Object?> fromKeyboard,
+    required T? Function(Object? value) convert,
+    required void Function() onAbandonPointer,
+    void Function()? onCancelled,
+  }) async {
+    final pointer = fromPointer();
+    // Errors on the losing branch are expected (they are how cancellation is
+    // signalled) and must not surface as unhandled asynchronous errors.
+    final pointerGuarded = pointer.then<_Outcome<T>>(
+      _Outcome.value,
+      onError: (Object error) => _Outcome<T>.error(error),
+    );
+    final keyboardGuarded = fromKeyboard.then<_Outcome<T>>(
+      (value) => _Outcome.value(convert(value)),
+      onError: (Object error) => _Outcome<T>.error(error),
+    );
+
+    final first = await Future.any([pointerGuarded, keyboardGuarded]);
+
+    // Tear down whichever source did not win. Only this session's own prompt is
+    // dropped: the tab may already be waiting on a newer command.
+    onAbandonPointer();
+    final pending = _entry;
+    _entry = null;
+    if (pending != null) {
+      commandLine.cancelPendingEntry(pending, 'Superseded');
+    } else {
+      cancel('Superseded');
+    }
+    // Drain the loser so its error, if any, is observed.
+    unawaited(pointerGuarded.then((_) {}));
+    unawaited(keyboardGuarded.then((_) {}));
+
+    if (first.hasError) {
+      final error = first.error;
+      if (error is CommandCancelled) {
+        onCancelled?.call();
+        return null;
+      }
+      throw error!;
+    }
+    return first.value;
+  }
+}
+
+/// A completed-or-failed result, so both branches of a race can be awaited
+/// without either throwing before the other has been observed.
+class _Outcome<T> {
+  const _Outcome.value(this.value) : error = null;
+  const _Outcome.error(this.error) : value = null;
+
+  final T? value;
+  final Object? error;
+
+  bool get hasError => error != null;
+}

@@ -20,6 +20,9 @@ import '../models/workspace.dart';
 import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
+import 'command/command_runtime.dart';
+import 'command/command_session.dart';
+import 'command/interactive_input.dart';
 import 'command_catalog.dart';
 import 'command_line.dart';
 import 'fonts.dart';
@@ -68,7 +71,7 @@ WorkspaceFileCommandsFactory? workspaceFileCommandsOverride(Ref ref) => null;
 /// where a change can be observed, logged, undone or refused.
 @Riverpod(keepAlive: true)
 class WorkspaceNotifier extends _$WorkspaceNotifier
-    implements CommandServices, RenderStatsSource {
+    implements CommandServices, RenderStatsSource, CommandSessionHost {
   /// How many paths Open Recent and the start-page history keep.
   static const int maxRecentFiles = 100;
 
@@ -76,6 +79,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   WorkspaceModel build() {
     commands = ref.read(commandRegistryProvider);
     commandCatalog = CommandCatalog(commands);
+    commandRuntime.addListener(_syncRunningCommand);
     clipboard = ref.read(clipboardProvider);
     drawingFiles = ref.read(drawingFilesProvider);
     _drawing = ref.read(appSettingsProvider).workspace;
@@ -163,8 +167,15 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   late DrawingFileService drawingFiles;
   late WorkspaceStore _drawing;
   DrawingModel _draft = const DrawingModel();
+  @override
   CommandLineNotifier get commandLine =>
       ref.read(commandLineNotifierProvider.notifier);
+
+  @override
+  CommandRegistry get commandRegistry => commands;
+
+  @override
+  CommandServices get commandServices => this;
 
   @override
   String get locale => ref.read(appSettingsProvider).appearance.load().language;
@@ -224,14 +235,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   final StreamController<int> _hatchEditRequests =
       StreamController<int>.broadcast();
 
-  /// The interactive input of each tab's in-flight command.
-  final Map<String, InteractiveCommandInput> _activeInputs = {};
-
-  /// Running command id per drawing tab.
-  final Map<String, String> _runningCommands = {};
-
-  /// Last repeatable command per drawing tab, for empty-Enter repeat.
-  final Map<String, String> _lastCommands = {};
+  /// Command sessions of every open drawing tab.
+  late final CommandRuntime commandRuntime = CommandRuntime(this);
 
   Timer? _flashTimer;
 
@@ -313,7 +318,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// Points collected by the active tab's in-flight interactive command.
   int get collectedPointCount {
     final id = _store.activeSessionId;
-    return (id == null ? null : _activeInputs[id]?.collectedPointCount) ??
+    return (id == null
+            ? null
+            : commandRuntime.inputFor(id)?.collectedPointCount) ??
         _store.collectedPointCount;
   }
 
@@ -717,7 +724,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (_disposed) return;
     final previousActive = state.activeSessionId;
     final activeId = next.activeSessionId;
-    final running = activeId == null ? null : _runningCommands[activeId];
+    final running = activeId == null
+        ? null
+        : commandRuntime.runningFor(activeId);
     state = next.runningCommand == running
         ? next
         : next.copyWith(runningCommand: running);
@@ -726,26 +735,18 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     }
   }
 
-  /// Updates one tab's running command without disturbing another tab.
-  void _setRunningCommand(String tabId, String? commandId) {
-    if (commandId == null) {
-      _runningCommands.remove(tabId);
-    } else {
-      _runningCommands[tabId] = commandId;
-    }
-    if (_store.activeSessionId != tabId) return;
-    if (_store.runningCommand == commandId) return;
-    _setStore(_store.copyWith(runningCommand: commandId));
-  }
-
-  /// Cancels the command waiting on [tabId], for a tab close or replacement.
-  void _cancelCommandFor(String tabId, String reason) {
-    commandLine.cancelPendingFor(tabId, reason);
-    _activeInputs.remove(tabId)?.cancel();
-    _runningCommands.remove(tabId);
-    if (_store.activeSessionId == tabId && _store.runningCommand != null) {
-      _setStore(_store.copyWith(runningCommand: null));
-    }
+  /// Mirrors the active tab's session into [WorkspaceModel.runningCommand].
+  ///
+  /// The runtime owns the per-tab truth; the workspace state keeps the active
+  /// tab's value so existing widgets and tests can watch one field.
+  void _syncRunningCommand() {
+    if (_disposed) return;
+    final activeId = _store.activeSessionId;
+    final running = activeId == null
+        ? null
+        : commandRuntime.runningFor(activeId);
+    if (_store.runningCommand == running) return;
+    _setStore(_store.copyWith(runningCommand: running));
   }
 
   WorkspaceSessionModel _openRecord(
@@ -928,8 +929,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (index == _store.activeIndex && record.export.open) {
       endExport();
     }
-    _cancelCommandFor(record.id, 'Tab closed');
-    _lastCommands.remove(record.id);
+    commandRuntime.removeTab(record.id);
     _hosts.remove(record.id);
     if (tab != null) {
       _selectionReveals.remove(tab)?.cancel();
@@ -1076,68 +1076,16 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
             : (_isHostCommand(descriptor.id)
                   ? (active ?? _transient())
                   : newDocument(title: 'Drawing1')));
-    final targetId = target.session.id;
-    if (_runningCommands[targetId] != null) {
-      // Starting a new command cancels the old one on this tab only. Another
-      // drawing keeps its own prompt.
-      commandLine.cancelPendingFor(targetId, 'Superseded by $idOrAlias');
-      target.tools.cancel();
-    }
-    _setRunningCommand(targetId, descriptor.id);
-
-    InteractiveCommandInput? input;
-    CommandStatus? status;
-    try {
-      final result = await commands.run(
-        descriptor.id,
-        args: args,
-        source: source,
-        contextBuilder: (each) {
-          final commandArgs = CommandArgs(args);
-          input = InteractiveCommandInput(
-            sessionId: targetId,
-            tools: target.tools,
-            commandLine: commandLine,
-            args: commandArgs,
-            params: each.params,
-            locale: locale,
-          );
-          _activeInputs[targetId] = input!;
-          return CommandContext(
-            session: target.session,
-            args: commandArgs,
-            input: input!,
-            services: this,
-            source: source,
-            commandId: each.id,
-          );
-        },
-      );
-      status = result.status;
-      if (result.isOk && descriptor.repeatable) {
-        _lastCommands[targetId] = descriptor.id;
-      }
-      _report(descriptor, result);
-      _rememberResult(result);
-      return result;
-    } finally {
-      final ownsInput =
-          input != null && identical(_activeInputs[targetId], input);
-      if (ownsInput) {
-        _activeInputs.remove(targetId);
-        // A completed command keeps the selection it produced, such as the
-        // result of SELECT BYLAYER or a property change. Cancelling the input
-        // would call the select tool's cancel, which clears it.
-        if (status == CommandStatus.ok) {
-          input?.finish();
-        } else {
-          input?.cancel();
-        }
-        _setRunningCommand(targetId, null);
-      } else if (_activeInputs[targetId] == null) {
-        _setRunningCommand(targetId, null);
-      }
-    }
+    final result = await commandRuntime.run(
+      descriptor: descriptor,
+      session: target.session,
+      tools: target.tools,
+      args: args,
+      source: source,
+    );
+    _report(descriptor, result);
+    _rememberResult(result);
+    return result;
   }
 
   static bool _isHostCommand(String id) =>
@@ -1331,7 +1279,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       }
       return CommandResult.failed('No drawing is open');
     }
-    final runningOnTarget = _runningCommands[target.id];
+    final runningOnTarget = commandRuntime.runningFor(target.id);
     if (source == ChangeSource.ai &&
         runningOnTarget != null &&
         descriptor.risk != CommandRisk.readOnly) {
@@ -1341,6 +1289,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       );
     }
     InteractiveCommandInput? handed;
+    CommandSession? handedSession;
     try {
       final result = await commands.run(
         descriptor.id,
@@ -1367,8 +1316,14 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
                   params: each.params,
                   locale: locale,
                 );
-                _setRunningCommand(target.id, each.id);
-                _activeInputs[target.id] = handed!;
+                handedSession = commandRuntime.attach(
+                  descriptor: descriptor,
+                  session: target,
+                  tools: host.tools,
+                  input: handed!,
+                  args: args,
+                  source: source,
+                );
                 return handed!;
               },
             );
@@ -1390,13 +1345,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       return result;
     } finally {
       final ownsHandoff =
-          handed != null && identical(_activeInputs[target.id], handed);
+          handedSession != null && identical(handedSession!.input, handed);
       if (ownsHandoff) {
         handed?.cancel();
-        _activeInputs.remove(target.id);
-        if (_runningCommands[target.id] == descriptor.id) {
-          _setRunningCommand(target.id, null);
-        }
+        commandRuntime.end(handedSession!);
       }
     }
   }
@@ -1466,7 +1418,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       // Enter on an empty line repeats this tab's last command, as AutoCAD
       // does. Another drawing's last command must not leak in here.
       final activeId = _store.activeSessionId;
-      final last = activeId == null ? null : _lastCommands[activeId];
+      final last = activeId == null
+          ? null
+          : commandRuntime.lastCommandFor(activeId);
       if (last == null) return null;
       return run(last);
     }
@@ -1970,9 +1924,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       viewport = _describedView(tab.viewport.viewport);
     }
     final path = tab?.filePath?.trim() ?? '';
-    final running = _runningCommands[session.id]?.trim() ?? '';
+    final running = commandRuntime.runningFor(session.id)?.trim() ?? '';
     final prompt = commandLine.pendingFor(session.id)?.message.trim() ?? '';
-    final input = _activeInputs[session.id];
+    final input = commandRuntime.inputFor(session.id);
     final collected =
         input?.collectedPointCount ??
         (state.activeSessionId == session.id ? state.collectedPointCount : 0);
@@ -2126,6 +2080,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (_disposed) return;
     _flashTimer?.cancel();
     _disposed = true;
+    commandRuntime
+      ..removeListener(_syncRunningCommand)
+      ..dispose();
     for (final tab in _hosts.values) {
       tab.removeListener(_onHostTick);
       ref.invalidate(documentTabNotifierProvider(tab.session.id));
@@ -2509,771 +2466,3 @@ class _TabTicks extends ChangeNotifier {
 
 /// One open drawing. Prefer [DocumentTabNotifier] at new call sites.
 typedef DocumentTab = DocumentTabNotifier;
-
-/// A [CommandInput] that prompts a real user.
-///
-/// The important property is that a prompt is offered to the pointer and to the
-/// keyboard *simultaneously*, and whichever answers first wins while the other
-/// is torn down. That is what makes `LINE` feel right: the same prompt accepts a
-/// click, `10,20`, `@50<30`, or Escape, and the command that issued it does not
-/// know or care which happened.
-class InteractiveCommandInput extends CommandInputBase {
-  InteractiveCommandInput({
-    required this.sessionId,
-    required this.tools,
-    required this.commandLine,
-    required this.args,
-    required List<ParamSpec> params,
-    this.locale = 'en',
-  }) : _params = params;
-
-  /// Drawing tab this input belongs to. Prompts are stored per tab so another
-  /// drawing cannot answer them.
-  final String sessionId;
-
-  final ToolController tools;
-  final CommandLineNotifier commandLine;
-  final String locale;
-
-  /// Arguments supplied up front, for example by the command line's own
-  /// `line 0,0 10,10` form. A prompt whose value is already known is not shown.
-  final CommandArgs args;
-
-  final List<ParamSpec> _params;
-
-  bool _cancelled = false;
-
-  /// The last point the user supplied, which relative coordinate entry and
-  /// rubber banding are both measured from.
-  Vec2? lastPoint;
-
-  @override
-  Vec2? get lastPick => lastPoint;
-
-  PreviewBuilder? _preview;
-  List<Vec2> _markers = const [];
-
-  @override
-  void setPreview(PreviewBuilder? builder) => _preview = builder;
-
-  @override
-  void setMarkers(List<Vec2> points) => _markers = points;
-
-  /// Vertices collected so far by the interactive command.
-  int get collectedPointCount => _markers.length;
-
-  @override
-  bool get isInteractive => true;
-
-  @override
-  bool get canHandOff => false;
-
-  @override
-  bool get isCancelled => _cancelled;
-
-  void cancel() {
-    _cancelled = true;
-    commandLine.cancelPendingFor(sessionId);
-    tools.cancel();
-  }
-
-  /// Releases a command that completed normally.
-  ///
-  /// Drops any leftover prompt and returns to the default tool without calling
-  /// the select tool's cancel, so a selection the command just made survives.
-  void finish() {
-    _cancelled = true;
-    commandLine.cancelPendingFor(sessionId);
-    tools.finishTool();
-  }
-
-  /// The next declared parameter of one of [types] that has not been used yet.
-  ParamSpec? _nextParam(Set<ParamType> types) {
-    for (final param in _params) {
-      if (args.isConsumed(param.name)) continue;
-      if (!types.contains(param.type)) continue;
-      return param;
-    }
-    return null;
-  }
-
-  /// A pre-supplied value for the next matching parameter, or null.
-  Object? _preSupplied(Set<ParamType> types) {
-    final param = _nextParam(types);
-    if (param == null) return null;
-    args.consume(param.name);
-    return args[param.name] ?? param.defaultValue;
-  }
-
-  Future<Object?> _request(PendingEntry entry) =>
-      commandLine.request(entry, tabId: sessionId);
-
-  // -------------------------------------------------------------------------
-  // Prompts
-  // -------------------------------------------------------------------------
-
-  @override
-  Future<T?> ask<T>(InputSpec<T> spec) async {
-    if (spec is PointInputSpec) {
-      return await _point(spec as PointInputSpec) as T?;
-    }
-    if (spec is PointOrKeywordInputSpec) {
-      return await _pointOrKeyword(spec as PointOrKeywordInputSpec) as T?;
-    }
-    if (spec is PointRunInputSpec) {
-      return await _pointRun(spec as PointRunInputSpec) as T?;
-    }
-    if (spec is DistanceInputSpec) {
-      return await _distance(spec as DistanceInputSpec) as T?;
-    }
-    if (spec is AngleInputSpec) {
-      return await _angle(spec as AngleInputSpec) as T?;
-    }
-    if (spec is NumberInputSpec) {
-      return await _number(spec as NumberInputSpec) as T?;
-    }
-    if (spec is IntegerInputSpec) {
-      return await _integer(spec as IntegerInputSpec) as T?;
-    }
-    if (spec is TextInputSpec) {
-      return await _text(spec as TextInputSpec) as T?;
-    }
-    if (spec is KeywordInputSpec) {
-      return await _keyword(spec as KeywordInputSpec) as T?;
-    }
-    if (spec is ConfirmInputSpec) {
-      return await _confirm(spec as ConfirmInputSpec) as T?;
-    }
-    if (spec is SelectionInputSpec) {
-      return await _selection(spec as SelectionInputSpec) as T?;
-    }
-    if (spec is WindowInputSpec) {
-      return await _window(spec as WindowInputSpec) as T?;
-    }
-    throw UnsupportedError('Unsupported input spec: ${spec.runtimeType}');
-  }
-
-  Future<Vec2?> _point(PointInputSpec spec) async {
-    final supplied = CommandArgs.parsePoint(_preSupplied({ParamType.point}));
-    if (supplied != null) {
-      lastPoint = supplied;
-      return supplied;
-    }
-
-    final anchor = spec.basePoint ?? lastPoint;
-    final tool = PointPromptTool(
-      message: spec.presentation.action,
-      anchor: anchor,
-      preview: spec.preview ?? _preview,
-      markers: spec.markers.isEmpty ? _markers : spec.markers,
-    );
-    final allowFinish =
-        spec.emptyPolicy == InputEmptyPolicy.finish ||
-        spec.emptyPolicy == InputEmptyPolicy.acceptNull;
-    final typed = _request(
-      PendingEntry(
-        message: spec.presentation.action,
-        allowFinish: allowFinish,
-        completer: Completer<Object?>(),
-        accept: (raw) => CoordinateParser.parse(raw, base: anchor),
-      ),
-    );
-
-    final resolved = await _race<Vec2>(
-      fromPointer: () {
-        tools.push(tool);
-        return tool.result;
-      },
-      fromKeyboard: typed,
-      convert: (value) => value is Vec2 ? value : null,
-      onAbandonPointer: () => tools.cancel(),
-    );
-    if (resolved != null) lastPoint = resolved;
-    return resolved;
-  }
-
-  Future<PointOrKeyword?> _pointOrKeyword(PointOrKeywordInputSpec spec) async {
-    final supplied = CommandArgs.parsePoint(_preSupplied({ParamType.point}));
-    if (supplied != null) {
-      lastPoint = supplied;
-      return PointOrKeyword.point(supplied);
-    }
-
-    final anchor = spec.basePoint ?? lastPoint;
-    final keywords = spec.keywords;
-    final label = keywords.isEmpty
-        ? spec.presentation.action
-        : '${spec.presentation.action} [${keywords.join('/')}]';
-    final tool = PointPromptTool(
-      message: label,
-      anchor: anchor,
-      preview: spec.preview ?? _preview,
-      markers: spec.markers.isEmpty ? _markers : spec.markers,
-    );
-    final typed = _request(
-      PendingEntry(
-        message: label,
-        allowFinish: true,
-        completer: Completer<Object?>(),
-        keywords: keywords,
-        accept: (raw) {
-          final matched = ArgsCommandInput.matchKeyword(raw, keywords);
-          if (matched != null) return PointOrKeyword.keyword(matched);
-          final point = CoordinateParser.parse(raw, base: anchor);
-          return point == null ? null : PointOrKeyword.point(point);
-        },
-      ),
-    );
-
-    final resolved = await _race<PointOrKeyword>(
-      fromPointer: () {
-        tools.push(tool);
-        return tool.result.then(PointOrKeyword.point);
-      },
-      fromKeyboard: typed,
-      convert: (value) {
-        if (value is PointOrKeyword) return value;
-        if (value is Vec2) return PointOrKeyword.point(value);
-        if (value is String) {
-          final matched = ArgsCommandInput.matchKeyword(value, keywords);
-          return matched == null ? null : PointOrKeyword.keyword(matched);
-        }
-        return null;
-      },
-      onAbandonPointer: () => tools.cancel(),
-    );
-    if (resolved != null && resolved.isPoint) lastPoint = resolved.point;
-    return resolved;
-  }
-
-  Future<List<Vec2>> _pointRun(PointRunInputSpec spec) async {
-    final points = <Vec2>[];
-    final maxPoints = spec.maxPoints;
-    while (maxPoints == null || points.length < maxPoints) {
-      final next = await _point(
-        PointInputSpec(
-          presentation: spec.presentation,
-          basePoint: points.isEmpty ? spec.basePoint ?? lastPoint : points.last,
-          preview: spec.preview,
-          markers: [...spec.markers, ...points],
-          emptyPolicy: InputEmptyPolicy.finish,
-        ),
-      );
-      if (next == null) break;
-      points.add(next);
-    }
-    if (points.length < spec.minPoints) throw const CommandCancelled();
-    return points;
-  }
-
-  Future<double> _distance(DistanceInputSpec spec) async {
-    final supplied = _asDouble(
-      _preSupplied({ParamType.distance, ParamType.number}),
-    );
-    if (supplied != null) return supplied;
-
-    final anchor = spec.basePoint ?? lastPoint;
-    // A distance can be typed as a number or picked as a second point, which is
-    // how a draughtsman actually specifies a radius or an offset.
-    final tool = PointPromptTool(
-      message: spec.presentation.action,
-      anchor: anchor,
-      preview: spec.preview ?? _preview,
-      markers: spec.markers.isEmpty ? _markers : spec.markers,
-    );
-    final typed = _request(
-      PendingEntry(
-        message: spec.presentation.action,
-        kind: CommandPromptKind.measure,
-        completer: Completer<Object?>(),
-        accept: (raw) {
-          final direct = CoordinateParser.parseDistance(raw);
-          if (direct != null) return validateOrNull(spec, direct);
-          final asPoint = CoordinateParser.parse(raw, base: anchor);
-          if (asPoint != null && anchor != null) {
-            return validateOrNull(spec, anchor.distanceTo(asPoint));
-          }
-          return null;
-        },
-      ),
-    );
-
-    final resolved = await _race<double>(
-      fromPointer: () {
-        tools.push(tool);
-        return tool.result.then((picked) {
-          lastPoint = picked;
-          return anchor == null ? picked.length : anchor.distanceTo(picked);
-        });
-      },
-      fromKeyboard: typed,
-      convert: _asDouble,
-      onAbandonPointer: () => tools.cancel(),
-    );
-    if (resolved == null) throw const CommandCancelled();
-    return resolved;
-  }
-
-  Future<double> _angle(AngleInputSpec spec) async {
-    final supplied = _asDouble(
-      _preSupplied({ParamType.angle, ParamType.number}),
-    );
-    // ParamType.angle is degrees on the wire, radians internally.
-    if (supplied != null) return supplied * math.pi / 180;
-
-    final anchor = spec.basePoint ?? lastPoint;
-    final tool = PointPromptTool(
-      message: spec.presentation.action,
-      anchor: anchor,
-      preview: spec.preview ?? _preview,
-      markers: spec.markers.isEmpty ? _markers : spec.markers,
-    );
-    final typed = _request(
-      PendingEntry(
-        message: spec.presentation.action,
-        kind: CommandPromptKind.measure,
-        completer: Completer<Object?>(),
-        accept: (raw) {
-          final parsed = CoordinateParser.parseAngle(raw);
-          return parsed == null ? null : validateOrNull(spec, parsed);
-        },
-      ),
-    );
-
-    final resolved = await _race<double>(
-      fromPointer: () {
-        tools.push(tool);
-        return tool.result.then((picked) {
-          lastPoint = picked;
-          return anchor == null ? picked.angle : (picked - anchor).angle;
-        });
-      },
-      fromKeyboard: typed,
-      convert: _asDouble,
-      onAbandonPointer: () => tools.cancel(),
-    );
-    if (resolved == null) throw const CommandCancelled();
-    return resolved;
-  }
-
-  Future<double> _number(NumberInputSpec spec) async {
-    final supplied = _asDouble(
-      _preSupplied({ParamType.number, ParamType.distance}),
-    );
-    if (supplied != null) return supplied;
-    final defaultValue = spec.defaultValue;
-    final label = defaultValue == null
-        ? spec.presentation.action
-        : '${spec.presentation.action} <${_format(defaultValue)}>';
-    final value = await _request(
-      PendingEntry(
-        message: label,
-        kind: CommandPromptKind.number,
-        completer: Completer<Object?>(),
-        allowEmpty: defaultValue != null,
-        accept: (raw) {
-          final parsed = raw.isEmpty
-              ? defaultValue
-              : CoordinateParser.parseDistance(raw);
-          return validateOrNull(spec, parsed);
-        },
-      ),
-    );
-    final resolved = _asDouble(value) ?? defaultValue;
-    if (resolved == null) throw const CommandCancelled();
-    return resolved;
-  }
-
-  Future<int> _integer(IntegerInputSpec spec) async {
-    final supplied = _asDouble(
-      _preSupplied({ParamType.integer, ParamType.number}),
-    );
-    if (supplied != null) return supplied.round();
-    final defaultValue = spec.defaultValue;
-    final label = defaultValue == null
-        ? spec.presentation.action
-        : '${spec.presentation.action} <$defaultValue>';
-    final value = await _request(
-      PendingEntry(
-        message: label,
-        kind: CommandPromptKind.number,
-        completer: Completer<Object?>(),
-        allowEmpty: defaultValue != null,
-        accept: (raw) {
-          final parsed = raw.isEmpty ? defaultValue : int.tryParse(raw.trim());
-          return validateOrNull(spec, parsed);
-        },
-      ),
-    );
-    final resolved = value is int ? value : _asDouble(value)?.round();
-    if (resolved == null) throw const CommandCancelled();
-    return resolved;
-  }
-
-  Future<String> _text(TextInputSpec spec) async {
-    final supplied = _preSupplied({
-      ParamType.text,
-      ParamType.layer,
-      ParamType.block,
-      ParamType.choice,
-    });
-    if (supplied != null && supplied.toString().isNotEmpty) {
-      return supplied.toString();
-    }
-    final defaultValue = spec.defaultValue;
-    final label = defaultValue == null || defaultValue.isEmpty
-        ? spec.presentation.action
-        : '${spec.presentation.action} <$defaultValue>';
-    final value = await _request(
-      PendingEntry(
-        message: label,
-        kind: CommandPromptKind.text,
-        completer: Completer<Object?>(),
-        allowEmpty: defaultValue != null,
-        accept: (raw) {
-          final parsed = raw.isEmpty ? defaultValue : raw;
-          return validateOrNull(spec, parsed);
-        },
-      ),
-    );
-    if (value is! String) throw const CommandCancelled();
-    return value;
-  }
-
-  Future<String> _keyword(KeywordInputSpec spec) async {
-    final supplied = _preSupplied({ParamType.choice, ParamType.text});
-    if (supplied != null) {
-      final matched = ArgsCommandInput.matchKeyword(
-        supplied.toString(),
-        spec.options,
-      );
-      if (matched != null) return matched;
-    }
-    final defaultOption = spec.defaultOption;
-    final label = defaultOption == null
-        ? '${spec.presentation.action} [${spec.options.join('/')}]'
-        : '${spec.presentation.action} [${spec.options.join('/')}] '
-              '<$defaultOption>';
-    PreviewHoldTool? hold;
-    if (_preview != null || _markers.isNotEmpty) {
-      hold = PreviewHoldTool(
-        message: label,
-        preview: _preview,
-        markers: _markers,
-      );
-      tools.push(hold);
-    }
-    try {
-      final value = await _request(
-        PendingEntry(
-          message: label,
-          kind: CommandPromptKind.choice,
-          completer: Completer<Object?>(),
-          keywords: spec.options,
-          allowEmpty: defaultOption != null,
-          accept: (raw) {
-            final parsed = raw.isEmpty
-                ? defaultOption
-                : ArgsCommandInput.matchKeyword(raw, spec.options);
-            return validateOrNull(spec, parsed);
-          },
-        ),
-      );
-      if (value is! String) throw const CommandCancelled();
-      return value;
-    } finally {
-      if (hold != null) tools.finishTool();
-    }
-  }
-
-  Future<bool> _confirm(ConfirmInputSpec spec) async {
-    final supplied = _preSupplied({ParamType.boolean});
-    if (supplied != null) {
-      final parsed = CommandArgs({'v': supplied}).boolean('v');
-      if (parsed != null) return parsed;
-    }
-    final answer = await _keyword(
-      KeywordInputSpec(
-        presentation: InputPresentation(
-          action: spec.presentation.action,
-          placeholder: spec.presentation.placeholder,
-        ),
-        options: const ['Yes', 'No'],
-        defaultOption: spec.defaultValue ? 'Yes' : 'No',
-      ),
-    );
-    return answer == 'Yes';
-  }
-
-  Future<List<int>> _selection(SelectionInputSpec spec) async {
-    final param = _nextParam({ParamType.selection, ParamType.entity});
-    if (param != null) {
-      args.consume(param.name);
-      final ids = args.ids(param.name);
-      // Explicit ids are caller intent; the filter only narrows interactive
-      // picks and a canvas selection, not ids supplied by a script or AI.
-      if (ids != null && ids.isNotEmpty) return ids;
-    }
-    final filter = spec.filter;
-    bool accepts(int id) {
-      if (filter == null) return true;
-      final entity = tools.document.entity(id);
-      return entity != null && filter.matches(entity);
-    }
-
-    if (spec.useExistingSelection && tools.selection.isNotEmpty) {
-      final existing = [
-        for (final id in tools.selection.ids)
-          if (accepts(id)) id,
-      ];
-      if (existing.isNotEmpty) return existing;
-    }
-
-    final tool = SelectionPromptTool(
-      message: spec.presentation.action,
-      single: spec.mode == SelectionMode.single,
-      filter: filter?.matches,
-      formatPicked: (prompt, count) =>
-          l10nForLanguage(locale).prompt_selection_found(prompt, count),
-    );
-    // Typed entry at a selection prompt means "all", "last" or "previous",
-    // which are the three selection keywords worth supporting.
-    final typed = _request(
-      PendingEntry(
-        message: spec.presentation.action,
-        kind: CommandPromptKind.selection,
-        allowFinish: true,
-        completer: Completer<Object?>(),
-        keywords: const ['All', 'Last'],
-        accept: (raw) {
-          final keyword = ArgsCommandInput.matchKeyword(raw, const [
-            'All',
-            'Last',
-          ]);
-          if (keyword == 'All') {
-            return [
-              for (final entity in tools.document.activeEntities)
-                if (filter == null || filter.matches(entity)) entity.id,
-            ];
-          }
-          if (keyword == 'Last') {
-            final entities = tools.document.activeEntities.where(
-              (entity) => filter == null || filter.matches(entity),
-            );
-            return entities.isEmpty ? <int>[] : [entities.last.id];
-          }
-          return CommandArgs({'ids': raw}).ids('ids');
-        },
-      ),
-    );
-
-    final resolved = await _race<List<int>>(
-      fromPointer: () {
-        tools.push(tool);
-        return tool.result;
-      },
-      fromKeyboard: typed,
-      convert: (value) => value is List<int> ? value : null,
-      onAbandonPointer: () => tools.cancel(),
-    );
-    if (resolved == null) throw const CommandCancelled();
-    if (tool.lastClick != null) lastPoint = tool.lastClick;
-    if (resolved.isNotEmpty) tools.selection.replace(resolved);
-    return resolved;
-  }
-
-  Future<Bounds2> _window(WindowInputSpec spec) async {
-    final tool = WindowPromptTool(message: spec.presentation.action);
-    tools.push(tool);
-    return tool.result;
-  }
-
-  @override
-  void write(String message) => commandLine.write(message);
-
-  @override
-  void status(String message) =>
-      commandLine.setStatus(message, tabId: sessionId);
-
-  // -------------------------------------------------------------------------
-  // Racing the pointer against the keyboard
-  // -------------------------------------------------------------------------
-
-  /// Awaits the first of two sources to produce a value.
-  ///
-  /// Both sources are always started, and the loser is always torn down. Doing
-  /// this in one place matters: a leaked prompt tool would keep swallowing
-  /// clicks after its command had finished, which is the kind of bug that makes
-  /// an application feel haunted.
-  Future<T?> _race<T>({
-    required Future<T> Function() fromPointer,
-    required Future<Object?> fromKeyboard,
-    required T? Function(Object? value) convert,
-    required void Function() onAbandonPointer,
-  }) async {
-    final pointer = fromPointer();
-    // Errors on the losing branch are expected (they are how cancellation is
-    // signalled) and must not surface as unhandled asynchronous errors.
-    final pointerGuarded = pointer.then<_Outcome<T>>(
-      _Outcome.value,
-      onError: (Object error) => _Outcome<T>.error(error),
-    );
-    final keyboardGuarded = fromKeyboard.then<_Outcome<T>>(
-      (value) => _Outcome.value(convert(value)),
-      onError: (Object error) => _Outcome<T>.error(error),
-    );
-
-    final first = await Future.any([pointerGuarded, keyboardGuarded]);
-
-    // Tear down whichever source did not win.
-    onAbandonPointer();
-    commandLine.cancelPendingFor(sessionId, 'Superseded');
-    // Drain the loser so its error, if any, is observed.
-    unawaited(pointerGuarded.then((_) {}));
-    unawaited(keyboardGuarded.then((_) {}));
-
-    if (first.hasError) {
-      final error = first.error;
-      if (error is CommandCancelled) {
-        _cancelled = true;
-        return null;
-      }
-      throw error!;
-    }
-    return first.value;
-  }
-
-  static double? _asDouble(Object? value) {
-    if (value is num) return value.toDouble();
-    if (value is String) return double.tryParse(value.trim());
-    return null;
-  }
-
-  static String _format(double value) =>
-      value == value.roundToDouble() && value.abs() < 1e15
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(4);
-}
-
-/// A completed-or-failed result, so both branches of a race can be awaited
-/// without either throwing before the other has been observed.
-class _Outcome<T> {
-  const _Outcome.value(this.value) : error = null;
-  const _Outcome.error(this.error) : value = null;
-
-  final T? value;
-  final Object? error;
-
-  bool get hasError => error != null;
-}
-
-/// Answers from [args] first, then hands the leftover prompt to a person.
-///
-/// This is how an assistant turn that omitted a point becomes a canvas pick
-/// instead of a cancelled tool call.
-class FallbackCommandInput extends CommandInputBase {
-  FallbackCommandInput({required this.primary, required this.fallbackOf});
-
-  final ArgsCommandInput primary;
-  final CommandInput Function() fallbackOf;
-
-  CommandInput? _fallback;
-  var _answeredPointFromArgs = false;
-
-  CommandInput get _next => _fallback ??= fallbackOf();
-
-  @override
-  bool get isInteractive => _fallback?.isInteractive ?? false;
-
-  @override
-  bool get canHandOff => true;
-
-  @override
-  bool get isCancelled =>
-      primary.isCancelled || (_fallback?.isCancelled ?? false);
-
-  @override
-  Vec2? get lastPick => _fallback?.lastPick ?? primary.lastPick;
-
-  void cancel() {
-    primary.cancel();
-    final live = _fallback;
-    if (live is InteractiveCommandInput) live.cancel();
-  }
-
-  @override
-  Future<T?> ask<T>(InputSpec<T> spec) async {
-    if (spec is PointOrKeywordInputSpec) {
-      return await _pointOrKeyword(spec as PointOrKeywordInputSpec) as T?;
-    }
-    if (spec is PointInputSpec) {
-      final pointSpec = spec as PointInputSpec;
-      if (pointSpec.emptyPolicy == InputEmptyPolicy.finish ||
-          pointSpec.emptyPolicy == InputEmptyPolicy.acceptNull) {
-        return await primary.ask(pointSpec) as T?;
-      }
-      return await _orFallback(pointSpec) as T?;
-    }
-    if (spec is SelectionInputSpec) {
-      // Object identity stays on pins / explicit ids. A missing selection
-      // must fail, not become a canvas pick of everything in view.
-      return primary.ask(spec);
-    }
-    if (spec is ConfirmInputSpec) {
-      return primary.ask(spec);
-    }
-    return _orFallback(spec);
-  }
-
-  Future<T?> _orFallback<T>(InputSpec<T> spec) async {
-    final live = _fallback;
-    if (live != null) return live.ask(spec);
-    try {
-      return await primary.ask(spec);
-    } on CommandCancelled {
-      return _next.ask(spec);
-    }
-  }
-
-  Future<PointOrKeyword?> _pointOrKeyword(PointOrKeywordInputSpec spec) async {
-    final live = _fallback;
-    if (live != null) return live.ask(spec);
-    try {
-      final result = await primary.ask(spec);
-      if (result != null) {
-        _answeredPointFromArgs = true;
-        return result;
-      }
-    } on CommandCancelled {
-      return _next.ask(spec);
-    }
-    // LINE extra vertices after start/end from args: null means done.
-    // PLINE with no points array: null means take over the crosshair.
-    if (_answeredPointFromArgs) return null;
-    return _next.ask(spec);
-  }
-
-  @override
-  void write(String message) {
-    primary.write(message);
-    _fallback?.write(message);
-  }
-
-  @override
-  void status(String message) {
-    primary.status(message);
-    _fallback?.status(message);
-  }
-
-  @override
-  void setPreview(PreviewBuilder? builder) {
-    primary.setPreview(builder);
-    _fallback?.setPreview(builder);
-  }
-
-  @override
-  void setMarkers(List<Vec2> points) {
-    primary.setMarkers(points);
-    _fallback?.setMarkers(points);
-  }
-}

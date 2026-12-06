@@ -312,6 +312,62 @@ void main() {
     expect((await bRun).status, CommandStatus.cancelled);
   });
 
+  test('a new command supersedes only its own drawing', () async {
+    final ws = workspace();
+    final a = ws.newDocument(title: 'A');
+    final b = ws.newDocument(title: 'B');
+    ws.activateTab(a);
+
+    final aLine = ws.run('draw.line');
+    await pumpEventQueue();
+    ws.activateTab(b);
+    final bCircle = ws.run('draw.circle');
+    await pumpEventQueue();
+
+    // B's command must leave A's waiting LINE alone.
+    expect(ws.commandLine.pendingFor(a.session.id), isNotNull);
+    expect(ws.state.runningCommand, 'draw.circle');
+
+    ws.activateTab(a);
+    final aCircle = ws.run('draw.circle');
+    await pumpEventQueue();
+    expect((await aLine).status, CommandStatus.cancelled);
+    expect(ws.state.runningCommand, 'draw.circle');
+    expect(
+      ws.commandLine.pendingFor(a.session.id)?.message,
+      contains('center'),
+    );
+    expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
+
+    ws.commandLine.cancelPendingFor(a.session.id);
+    expect((await aCircle).status, CommandStatus.cancelled);
+    ws.commandLine.cancelPendingFor(b.session.id);
+    expect((await bCircle).status, CommandStatus.cancelled);
+  });
+
+  test('repeat-last is remembered per drawing', () async {
+    final ws = workspace();
+    final a = ws.newDocument(title: 'A');
+    final b = ws.newDocument(title: 'B');
+    ws.activateTab(a);
+
+    final result = await ws.run(
+      'draw.circle',
+      args: {
+        'center': [0, 0],
+        'radius': 10,
+      },
+    );
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(ws.commandRuntime.lastCommandFor(a.session.id), 'draw.circle');
+
+    ws.activateTab(b);
+    expect(ws.commandRuntime.lastCommandFor(b.session.id), isNull);
+    // An empty Enter on a drawing with no history does nothing, rather than
+    // repeating the other tab's command.
+    expect(await ws.submitCommandLine(''), isNull);
+  });
+
   test('closing a tab cancels only that tab command', () async {
     final ws = workspace();
     final a = ws.newDocument(title: 'A');
