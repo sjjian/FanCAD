@@ -1128,6 +1128,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get value_required => 'A value is required.';
 
   @override
+  String get finish => 'Finish';
+
+  @override
   String invalid_value(String text) {
     return 'Invalid value: “$text”.';
   }

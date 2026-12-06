@@ -2046,6 +2046,12 @@ abstract class AppLocalizations {
   /// **'A value is required.'**
   String get value_required;
 
+  /// finish a continuous point step without another point
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get finish;
+
   /// validation message for a value the prompt cannot parse
   ///
   /// In en, this message translates to:

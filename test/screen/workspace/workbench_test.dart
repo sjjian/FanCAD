@@ -1373,6 +1373,36 @@ void main() {
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 
+  testWidgets('a continuous point prompt offers Finish above the canvas', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(1, 0)),
+    );
+
+    final pending = workspace.run(
+      'edit.copy',
+      args: {
+        'ids': [line.id],
+        'from': [0, 0],
+        'to': [10, 0],
+      },
+    );
+    await tester.pump();
+    expect(find.text('Finish'), findsOneWidget);
+
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    final result = await pending;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entities, hasLength(2));
+    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
   testWidgets('a selection prompt accepts picks without pressing Enter', (
     tester,
   ) async {

@@ -1662,6 +1662,10 @@
   "@value_required": {
     "description": "validation message for an empty required field"
   },
+  "finish": "Finish",
+  "@finish": {
+    "description": "finish a continuous point step without another point"
+  },
   "invalid_value": "Invalid value: “{text}”.",
   "@invalid_value": {
     "description": "validation message for a value the prompt cannot parse",

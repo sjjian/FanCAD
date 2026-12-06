@@ -31,6 +31,7 @@ class PendingEntry {
     required this.accept,
     this.rejectMessage,
     List<String> keywords = const [],
+    this.finishKeywords = const [],
     bool allowEmpty = false,
     bool allowFinish = false,
     CommandPromptKind kind = CommandPromptKind.point,
@@ -50,6 +51,13 @@ class PendingEntry {
 
   /// Keyword options offered by this prompt, shown as hints.
   List<String> get keywords => prompt.keywords;
+
+  /// Keywords that finish the prompt instead of being parsed as a value.
+  ///
+  /// A continuous point step shows its Finish option through [keywords] and
+  /// lists the same label here, so clicking the chip and typing the word take
+  /// the same path.
+  final List<String> finishKeywords;
 
   /// Whether pressing Enter with no text is meaningful, as it is for "finish".
   bool get allowEmpty => prompt.allowEmpty;
@@ -341,6 +349,19 @@ class CommandLineNotifier extends _$CommandLineNotifier {
       return null;
     }
 
+    // A continuous point step offers Finish as a chip; the same word typed by
+    // hand must take the same path instead of failing as an invalid point.
+    if (text.isNotEmpty &&
+        entry.finishKeywords.any(
+          (keyword) => keyword.toLowerCase() == text.toLowerCase(),
+        )) {
+      _pendingByTab.remove(key);
+      entry.state?.reset();
+      entry.finish();
+      _setStore(_store.copyWith(prompt: null));
+      return null;
+    }
+
     final resolved = entry.accept(text);
     if (resolved == null) {
       final rejection = entry.rejectMessage?.call(text);
@@ -370,6 +391,9 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     }
     return l10n.invalid_value(text);
   }
+
+  /// Copy for prompts created outside a widget build, such as Finish.
+  AppLocalizations get l10n => _l10n;
 
   AppLocalizations get _l10n =>
       l10nForLanguage(ref.read(appSettingsProvider).appearance.load().language);

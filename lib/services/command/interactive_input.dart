@@ -199,10 +199,14 @@ class InteractiveCommandInput extends CommandInputBase {
     final allowFinish =
         spec.emptyPolicy == InputEmptyPolicy.finish ||
         spec.emptyPolicy == InputEmptyPolicy.acceptNull;
+    // A continuous step gets a Finish chip. Empty Enter still finishes too.
+    final finish = allowFinish ? commandLine.l10n.finish : null;
     final typed = _request(
       PendingEntry(
         message: spec.presentation.action,
         allowFinish: allowFinish,
+        keywords: finish == null ? const [] : [finish],
+        finishKeywords: finish == null ? const [] : [finish],
         completer: Completer<Object?>(),
         accept: (raw) => CoordinateParser.parse(raw, base: anchor),
       ),

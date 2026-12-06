@@ -1113,6 +1113,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get value_required => '此项必填。';
 
   @override
+  String get finish => '完成';
+
+  @override
   String invalid_value(String text) {
     return '无效值：“$text”。';
   }
