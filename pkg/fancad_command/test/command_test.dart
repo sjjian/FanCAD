@@ -240,6 +240,15 @@ void main() {
       expect(registry.length, 1);
     });
 
+    test('refuses an alias that another command already claimed', () {
+      final registry = CommandRegistry()
+        ..register(cmd(id: 'draw.line', aliases: ['l']));
+      expect(
+        () => registry.register(cmd(id: 'draw.polyline', aliases: ['L'])),
+        throwsA(isA<DuplicateCommandException>()),
+      );
+    });
+
     test('refuses a duplicate id and unregisters an extension', () {
       final registry = CommandRegistry();
       registry.register(cmd(id: 'draw.line', extensionId: 'plug'));

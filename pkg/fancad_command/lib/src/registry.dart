@@ -60,14 +60,23 @@ Map<String, Object?>? _omitEmptyArgs(Map<String, Object?> args) =>
 
 /// Raised when a command id is registered twice.
 class DuplicateCommandException implements Exception {
-  const DuplicateCommandException(this.id, this.owner);
+  const DuplicateCommandException(this.id, this.owner, {this.alias});
 
   final String id;
   final String owner;
 
+  /// The alias that collided, or null when the command id itself did.
+  final String? alias;
+
   @override
-  String toString() =>
-      'Command "$id" is already registered${owner.isEmpty ? '' : ' by $owner'}';
+  String toString() {
+    final by = owner.isEmpty ? '' : ' by $owner';
+    final alias = this.alias;
+    if (alias != null) {
+      return 'Alias "$alias" for "$id" is already registered$by';
+    }
+    return 'Command "$id" is already registered$by';
+  }
 }
 
 /// The single source of truth for every action the application can perform.
@@ -113,6 +122,25 @@ class CommandRegistry {
     final existing = _commands[descriptor.id];
     if (existing != null) {
       throw DuplicateCommandException(descriptor.id, existing.extensionId);
+    }
+    for (final alias in descriptor.aliases) {
+      final normalized = alias.toLowerCase();
+      final aliasOwner = _aliases[normalized];
+      if (aliasOwner != null && aliasOwner != descriptor.id) {
+        throw DuplicateCommandException(
+          descriptor.id,
+          _commands[aliasOwner]?.extensionId ?? '',
+          alias: alias,
+        );
+      }
+      final idOwner = _commands[normalized];
+      if (idOwner != null && idOwner.id != descriptor.id) {
+        throw DuplicateCommandException(
+          descriptor.id,
+          idOwner.extensionId,
+          alias: alias,
+        );
+      }
     }
     _commands[descriptor.id] = descriptor;
     _byExtension
