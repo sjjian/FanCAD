@@ -835,15 +835,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Command mode has nothing to switch away from here: search opens from
-    // Ctrl/Cmd+F, FIND or the object menu, so the mode button is hidden.
-    expect(find.byKey(const Key('canvas-hud-mode-switch')), findsNothing);
+    // Idle shows the switch to search; the hub hides it only while a command
+    // runs or waits for input.
+    expect(find.byKey(const Key('canvas-hud-mode-switch')), findsOneWidget);
 
-    container
-        .read(workspaceNotifierProvider.notifier)
-        .active!
-        .textSearch
-        .request();
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
 
     expect(find.text('Type text'), findsOneWidget);
@@ -854,7 +850,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    // The way back out is the only mode switch the hub still shows.
+    // Search keeps the switch, now pointing back at command mode.
     expect(find.byKey(const Key('canvas-hud-mode-switch')), findsOneWidget);
     expect(workspace.active!.textSearch.open, isTrue);
     expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
@@ -870,11 +866,7 @@ void main() {
       findsNothing,
     );
 
-    container
-        .read(workspaceNotifierProvider.notifier)
-        .active!
-        .textSearch
-        .close();
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
 
     expect(workspace.active!.textSearch.open, isFalse);
@@ -906,11 +898,7 @@ void main() {
       );
     }
 
-    container
-        .read(workspaceNotifierProvider.notifier)
-        .active!
-        .textSearch
-        .request();
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
     await tester.enterText(_commandField, 'Hit');
     await tester.pump();
@@ -962,11 +950,7 @@ void main() {
       );
     }
 
-    container
-        .read(workspaceNotifierProvider.notifier)
-        .active!
-        .textSearch
-        .request();
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
     await tester.enterText(_commandField, 'Hit');
     await tester.pump();
@@ -1009,11 +993,7 @@ void main() {
       );
     }
 
-    container
-        .read(workspaceNotifierProvider.notifier)
-        .active!
-        .textSearch
-        .request();
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
     await tester.enterText(_commandField, 'Hit');
     await tester.pump();
@@ -1053,11 +1033,7 @@ void main() {
       ),
     );
 
-    container
-        .read(workspaceNotifierProvider.notifier)
-        .active!
-        .textSearch
-        .request();
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
@@ -1069,11 +1045,7 @@ void main() {
     expect(workspace.active!.textSearch.query, 'Lobby');
     expect(runningCommandOf(workspace), isNot('edit.pasteClip'));
 
-    container
-        .read(workspaceNotifierProvider.notifier)
-        .active!
-        .textSearch
-        .close();
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
     await tester.enterText(_commandField, 'LI');
     await tester.pump();
@@ -1225,11 +1197,7 @@ void main() {
         ),
       );
 
-    container
-        .read(workspaceNotifierProvider.notifier)
-        .active!
-        .textSearch
-        .request();
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
     await tester.enterText(_commandField, 'Room');
     await tester.pump();

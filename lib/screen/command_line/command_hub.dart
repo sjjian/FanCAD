@@ -170,14 +170,16 @@ class CommandHub extends StatelessWidget {
               ),
             ),
           ?trailing,
-          // Command mode is the default and has nothing to switch away from
-          // here: search opens from Ctrl/Cmd+F, FIND or the object menu. Only
-          // the way back out earns a button.
-          if (searching)
+          // Idle: switch to search. Searching: switch back. While a command is
+          // running or waiting the field belongs to it, so the switch would
+          // only stack search results over the prompt and is hidden.
+          if (searching || (!awaiting && !running))
             FanCadIconButton(
               key: const Key('canvas-hud-mode-switch'),
               icon: Icons.swap_horiz,
-              tooltip: l10n.hud_switch_to_command,
+              tooltip: searching
+                  ? l10n.hud_switch_to_command
+                  : l10n.hud_switch_to_search,
               size: 24,
               iconSize: FanCadTokens.iconMedium,
               onPressed: onToggleMode,

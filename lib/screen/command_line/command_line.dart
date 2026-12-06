@@ -1137,11 +1137,18 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     _input.clear();
   }
 
-  /// Leaves search mode, the only mode the hub offers a switch for.
+  /// Crosses between command and search mode.
   ///
-  /// Search opens from Ctrl/Cmd+F, FIND or the object menu, so command mode
-  /// has no switch of its own to press.
+  /// The hub hides the switch while a command runs or waits, so this only sees
+  /// the idle and searching states. Ctrl/Cmd+F, FIND and the object menu reach
+  /// search without passing here.
   void _toggleMode() {
+    if (!_searching) {
+      final tab = widget.workspace.active;
+      if (tab == null || tab.isStartPage || tab.isOpeningShell) return;
+      tab.textSearch.request();
+      return;
+    }
     _leaveSearch();
     widget.focusNode.requestFocus();
   }
