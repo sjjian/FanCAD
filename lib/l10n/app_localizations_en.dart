@@ -2095,6 +2095,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get command_query_angle => 'Angle';
 
   @override
+  String get command_query_form_selection => 'Select Objects';
+
+  @override
   String get command_query_area => 'Area';
 
   @override
@@ -2733,6 +2736,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get command_query_angle_desc =>
       'Measures the angle at a vertex between two rays. The first point is the vertex; the next two define the sides.';
+
+  @override
+  String get command_query_form_selection_desc =>
+      'Internal selection step behind a form command.';
 
   @override
   String get command_query_area_desc =>

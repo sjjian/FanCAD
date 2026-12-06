@@ -3918,6 +3918,12 @@ abstract class AppLocalizations {
   /// **'Angle'**
   String get command_query_angle;
 
+  /// command query form selection
+  ///
+  /// In en, this message translates to:
+  /// **'Select Objects'**
+  String get command_query_form_selection;
+
   /// command query area
   ///
   /// In en, this message translates to:
@@ -4937,6 +4943,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Measures the angle at a vertex between two rays. The first point is the vertex; the next two define the sides.'**
   String get command_query_angle_desc;
+
+  /// command query form selection desc
+  ///
+  /// In en, this message translates to:
+  /// **'Internal selection step behind a form command.'**
+  String get command_query_form_selection_desc;
 
   /// command query area desc
   ///

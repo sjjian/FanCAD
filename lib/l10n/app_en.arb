@@ -2963,6 +2963,10 @@
   "@command_query_angle": {
     "description": "command query angle"
   },
+  "command_query_form_selection": "Select Objects",
+  "@command_query_form_selection": {
+    "description": "command query form selection"
+  },
   "command_query_area": "Area",
   "@command_query_area": {
     "description": "command query area"
@@ -3660,6 +3664,10 @@
   "command_query_angle_desc": "Measures the angle at a vertex between two rays. The first point is the vertex; the next two define the sides.",
   "@command_query_angle_desc": {
     "description": "command query angle desc"
+  },
+  "command_query_form_selection_desc": "Internal selection step behind a form command.",
+  "@command_query_form_selection_desc": {
+    "description": "command query form selection desc"
   },
   "command_query_area_desc": "Reports the area and perimeter of the selected closed objects.",
   "@command_query_area_desc": {

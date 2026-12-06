@@ -2943,6 +2943,10 @@
   "@command_query_angle": {
     "description": "command query angle"
   },
+  "command_query_form_selection": "选择对象",
+  "@command_query_form_selection": {
+    "description": "command query form selection"
+  },
   "command_query_area": "面积",
   "@command_query_area": {
     "description": "command query area"
@@ -3640,6 +3644,10 @@
   "command_query_angle_desc": "测量顶点处两条射线的夹角。第一点是顶点；后两点定义两边。",
   "@command_query_angle_desc": {
     "description": "command query angle desc"
+  },
+  "command_query_form_selection_desc": "表单命令背后的内部选择步骤。",
+  "@command_query_form_selection_desc": {
+    "description": "command query form selection desc"
   },
   "command_query_area_desc": "报告选定闭合对象的面积和周长。",
   "@command_query_area_desc": {

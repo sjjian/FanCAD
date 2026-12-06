@@ -2070,6 +2070,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get command_query_angle => '角度';
 
   @override
+  String get command_query_form_selection => '选择对象';
+
+  @override
   String get command_query_area => '面积';
 
   @override
@@ -2648,6 +2651,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get command_query_angle_desc => '测量顶点处两条射线的夹角。第一点是顶点；后两点定义两边。';
+
+  @override
+  String get command_query_form_selection_desc => '表单命令背后的内部选择步骤。';
 
   @override
   String get command_query_area_desc => '报告选定闭合对象的面积和周长。';
