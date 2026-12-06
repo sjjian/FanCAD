@@ -1100,9 +1100,11 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     }
 
     if (inputState case final state?) {
-      return ListenableBuilder(
-        listenable: state,
-        builder: (context, _) => hub(),
+      return Consumer(
+        builder: (context, ref, child) {
+          ref.watch(inputStateProvider(state.inputId));
+          return hub();
+        },
       );
     }
     return hub();

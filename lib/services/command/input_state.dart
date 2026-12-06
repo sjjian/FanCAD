@@ -1,65 +1,57 @@
 import 'package:fancad_command/fancad_command.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-/// High-frequency state of the current command input.
+import '../../models/input_state.dart';
+
+part 'input_state.g.dart';
+
+/// High-frequency state of one command prompt.
 ///
-/// The field controller still owns the text. This carries what the hub has to
-/// decide on as the user types: whether Enter may appear, which error belongs
-/// under the field, and which existing-name candidate is highlighted. The hub
-/// reads it after each edit instead of rebuilding the whole workspace for
-/// every keystroke.
-class InputState extends ChangeNotifier {
-  String _text = '';
-  String? _error;
-  bool _canAccept = false;
-  InputCandidates? _source;
-  List<InputCandidate> _visible = const [];
-  bool _candidatesOpen = false;
-  int _highlighted = 0;
-  bool _escapeConsumed = false;
-  bool Function(String text)? _acceptText;
+/// The field controller owns the text. This notifier carries what the hub has
+/// to decide on as the user types: whether Enter may appear, which error
+/// belongs under the field, and which existing-name candidate is highlighted.
+/// The provider is keyed by a prompt id so each tab keeps its own state.
+@Riverpod()
+class InputState extends _$InputState {
+  /// Keeps this prompt alive while a command owns it, even before the hub
+  /// starts listening. The session closes the link when the prompt ends, so a
+  /// finished command does not leave a provider behind.
+  KeepAliveLink? _keepAlive;
+  bool _released = false;
 
-  /// Text a prompt started with, and whether the user has edited it.
-  ///
-  /// A prefilled field opens the full list on Down rather than a list filtered
-  /// to the one value already shown; typing then filters as usual.
+  InputCandidates? _source;
+  bool Function(String text)? _acceptText;
   String _initialText = '';
   bool _initialTouched = false;
+  bool _escapeConsumed = false;
+  late String _inputId;
 
-  String get text => _text;
-
-  String? get error => _error;
-
-  bool get canAccept => _canAccept;
-
-  bool get hasError => _error != null;
-
-  /// Whether this prompt offers existing-name candidates.
-  bool get hasCandidateSource => _source != null;
-
-  /// Candidates after the current query, current value pinned first.
-  List<InputCandidate> get candidates => _visible;
-
-  bool get candidatesOpen => _candidatesOpen && _source != null;
-
-  int get highlighted => _highlighted;
-
-  InputCandidate? get highlightedCandidate {
-    if (!_openWithRows) return null;
-    return _visible[_highlighted.clamp(0, _visible.length - 1)];
+  @override
+  InputStateModel build(String id) {
+    _keepAlive?.close();
+    _keepAlive = ref.keepAlive();
+    _released = false;
+    _inputId = id;
+    return const InputStateModel();
   }
 
-  bool get _openWithRows => _candidatesOpen && _visible.isNotEmpty;
+  /// The provider key this prompt owns.
+  String get inputId => _inputId;
 
-  bool get allowFreeText => _source?.allowFreeText ?? true;
+  String get text => state.text;
+  String? get error => state.error;
+  bool get canAccept => state.canAccept;
+  bool get hasError => state.hasError;
+  bool get hasCandidateSource => state.hasCandidateSource;
+  List<InputCandidate> get candidates => state.candidates;
+  bool get candidatesOpen => state.candidatesOpen;
+  int get highlighted => state.highlighted;
+  InputCandidate? get highlightedCandidate => state.highlightedCandidate;
+  bool get allowFreeText => state.allowFreeText;
+  String? get emptyLabel => state.emptyLabel;
 
-  /// Text for an empty list because the drawing has none, or null when the
-  /// empty list is just a query with no match.
-  String? get emptyLabel {
-    final source = _source;
-    if (source == null || source.source().isNotEmpty) return null;
-    return source.emptyLabel;
-  }
+  bool get _openWithRows => state.candidatesOpen && state.candidates.isNotEmpty;
 
   /// Starts a new prompt.
   ///
@@ -71,16 +63,16 @@ class InputState extends ChangeNotifier {
     String text = '',
   }) {
     _source = candidates;
-    _text = text;
-    _error = null;
-    _canAccept = canAccept;
-    _candidatesOpen = false;
-    _highlighted = 0;
     _escapeConsumed = false;
     _initialText = text;
     _initialTouched = false;
-    _visible = _source?.filtered(text) ?? const [];
-    notifyListeners();
+    state = _build(
+      text: text,
+      canAccept: canAccept,
+      candidates: _source?.filtered(text) ?? const [],
+      candidatesOpen: false,
+      highlighted: 0,
+    );
   }
 
   /// Lets the session decide whether the current text is an acceptable answer.
@@ -93,15 +85,14 @@ class InputState extends ChangeNotifier {
 
   /// Records the typed text, filters candidates and clears an old rejection.
   void updateQuery(String text) {
-    _text = text;
-    _error = null;
     _escapeConsumed = false;
     _initialTouched = true;
-    _visible = _source?.filtered(text) ?? const [];
-    if (_source != null) _candidatesOpen = true;
-    _highlighted = 0;
-    _recomputeCanAccept();
-    notifyListeners();
+    state = _build(
+      text: text,
+      candidates: _source?.filtered(text) ?? const [],
+      candidatesOpen: _source != null,
+      highlighted: 0,
+    );
   }
 
   /// Mirrors text the field already shows without opening the candidate list.
@@ -109,14 +100,13 @@ class InputState extends ChangeNotifier {
   /// The pane uses this when it applies a prefill or a line picked from
   /// history, so the field and the prompt agree without a flash of candidates.
   void syncText(String text) {
-    _text = text;
-    _error = null;
     _escapeConsumed = false;
-    _visible = _source?.filtered(text) ?? const [];
-    _candidatesOpen = false;
-    _highlighted = 0;
-    _recomputeCanAccept();
-    notifyListeners();
+    state = _build(
+      text: text,
+      candidates: _source?.filtered(text) ?? const [],
+      candidatesOpen: false,
+      highlighted: 0,
+    );
   }
 
   /// Opens the candidate list without requiring a character, as Down does.
@@ -124,27 +114,34 @@ class InputState extends ChangeNotifier {
     if (_source == null) return;
     _escapeConsumed = false;
     final pristine =
-        _initialText.isNotEmpty && _text == _initialText && !_initialTouched;
-    _visible = _source?.filtered(pristine ? '' : _text) ?? const [];
-    if (_candidatesOpen && _highlighted == 0 && _visible.isNotEmpty) {
-      _recomputeCanAccept();
-      notifyListeners();
-      return;
-    }
-    _candidatesOpen = true;
-    _highlighted = 0;
-    _recomputeCanAccept();
-    notifyListeners();
+        _initialText.isNotEmpty && text == _initialText && !_initialTouched;
+    final visible = _source?.filtered(pristine ? '' : text) ?? const [];
+    state = _build(
+      text: text,
+      error: state.error,
+      candidates: visible,
+      candidatesOpen: true,
+      highlighted: 0,
+    );
   }
 
   /// Moves the highlighted row. The list stays closed when there is none.
   void moveCandidate(int delta) {
     if (!_openWithRows) return;
-    final next = (_highlighted + delta).clamp(0, _visible.length - 1);
-    if (next == _highlighted) return;
-    _highlighted = next;
-    _recomputeCanAccept();
-    notifyListeners();
+    final next = (state.highlighted + delta).clamp(
+      0,
+      state.candidates.length - 1,
+    );
+    if (next == state.highlighted) return;
+    state = state.copyWith(
+      highlighted: next,
+      canAccept: _canAcceptFor(
+        text: state.text,
+        candidatesOpen: state.candidatesOpen,
+        candidates: state.candidates,
+        highlighted: next,
+      ),
+    );
   }
 
   /// Hides the candidate list without changing the text, as Escape does.
@@ -153,13 +150,16 @@ class InputState extends ChangeNotifier {
   /// swallowed by the command field, so it cannot also cancel the command.
   void closeCandidates({bool forEscape = false}) {
     if (forEscape) _escapeConsumed = true;
-    if (!_candidatesOpen) {
-      notifyListeners();
-      return;
-    }
-    _candidatesOpen = false;
-    _recomputeCanAccept();
-    notifyListeners();
+    if (!state.candidatesOpen) return;
+    state = state.copyWith(
+      candidatesOpen: false,
+      canAccept: _canAcceptFor(
+        text: state.text,
+        candidatesOpen: false,
+        candidates: state.candidates,
+        highlighted: state.highlighted,
+      ),
+    );
   }
 
   /// Whether an Escape that closed the list already happened.
@@ -181,46 +181,78 @@ class InputState extends ChangeNotifier {
   /// a selection step shows only its object count.
   void reject(String? message) {
     final error = message == null || message.isEmpty ? null : message;
-    if (_error == error && !_canAccept) return;
-    _error = error;
-    _canAccept = false;
-    notifyListeners();
+    if (state.error == error && !state.canAccept) return;
+    state = state.copyWith(error: error, canAccept: false);
   }
 
   /// Forgets everything when the prompt ends.
   void reset() {
-    final idle =
-        _text.isEmpty &&
-        _error == null &&
-        !_canAccept &&
-        _source == null &&
-        !_candidatesOpen &&
-        _visible.isEmpty;
-    if (idle) return;
-    _text = '';
-    _error = null;
-    _canAccept = false;
     _source = null;
-    _visible = const [];
-    _candidatesOpen = false;
-    _highlighted = 0;
     _escapeConsumed = false;
     _initialText = '';
     _initialTouched = false;
-    notifyListeners();
+    if (state == const InputStateModel()) return;
+    state = const InputStateModel();
   }
 
-  void _recomputeCanAccept() {
+  /// Releases the provider once the command that owned this prompt is gone.
+  ///
+  /// Superseding a command and the session's own teardown can both report the
+  /// end, so this may run more than once for the same prompt.
+  void disposePrompt() {
+    if (_released) return;
+    _released = true;
+    reset();
+    _keepAlive?.close();
+    _keepAlive = null;
+  }
+
+  /// Whether Enter is available for this text and candidate list.
+  bool _canAcceptFor({
+    required String text,
+    required bool candidatesOpen,
+    required List<InputCandidate> candidates,
+    required int highlighted,
+  }) {
     final accept = _acceptText;
-    if (_openWithRows) {
+    if (candidatesOpen && candidates.isNotEmpty) {
       // A highlighted row still has to satisfy the command. The protocol lets a
       // prompt offer candidates and reject one of them, so "list is open" alone
       // must not show Enter.
-      final candidate = highlightedCandidate;
-      _canAccept =
-          candidate != null && (accept == null || accept(candidate.value));
-      return;
+      final candidate = candidates[highlighted.clamp(0, candidates.length - 1)];
+      return accept == null || accept(candidate.value);
     }
-    _canAccept = accept?.call(_text) ?? false;
+    return accept?.call(text) ?? false;
+  }
+
+  InputStateModel _build({
+    String text = '',
+    String? error,
+    bool? canAccept,
+    List<InputCandidate> candidates = const [],
+    bool candidatesOpen = false,
+    int highlighted = 0,
+  }) {
+    final source = _source;
+    return InputStateModel(
+      text: text,
+      error: error,
+      canAccept:
+          canAccept ??
+          _canAcceptFor(
+            text: text,
+            candidatesOpen: candidatesOpen,
+            candidates: candidates,
+            highlighted: highlighted,
+          ),
+      hasCandidateSource: source != null,
+      candidates: candidates,
+      candidatesOpen: candidatesOpen,
+      highlighted: highlighted,
+      allowFreeText: source?.allowFreeText ?? true,
+      emptyLabel: source == null || source.source().isNotEmpty
+          ? null
+          : source.emptyLabel,
+    );
   }
 }

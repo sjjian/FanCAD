@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/command/command_runtime.dart';
 import '../../services/command/input_state.dart';
 import '../../services/command_line.dart';
 import '../../services/workspace.dart';
@@ -73,27 +74,28 @@ class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
     // only thing that changes it without an input event.
     MediaQuery.sizeOf(context);
     // A new command installs a new InputState even when its first prompt reads
-    // exactly like the previous command's last one. Listening to the runtime
-    // makes this widget reattach to the state that is actually live.
+    // exactly like the previous command's last one. Watching the runtime makes
+    // this widget reattach to the state that is actually live.
+    ref.watch(
+      commandRuntimeProvider.select(
+        (model) => activeId == null ? null : model.runningCommands[activeId],
+      ),
+    );
+    final state = activeId == null
+        ? null
+        : widget.workspace.inputStateFor(activeId);
+    if (state != null) ref.watch(inputStateProvider(state.inputId));
+    final tab = widget.workspace.active;
+    final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
+        ? tab.textSearch
+        : null;
     return ListenableBuilder(
-      listenable: widget.workspace.commandRuntime,
-      builder: (context, _) {
-        final state = activeId == null
-            ? null
-            : widget.workspace.inputStateFor(activeId);
-        final tab = widget.workspace.active;
-        final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
-            ? tab.textSearch
-            : null;
-        return ListenableBuilder(
-          listenable: Listenable.merge([?state, ?search]),
-          builder: (context, _) => OverlayPortal(
-            controller: _portal,
-            overlayChildBuilder: (context) =>
-                _buildOverlay(context, state, searching: search?.open == true),
-          ),
-        );
-      },
+      listenable: Listenable.merge([?search]),
+      builder: (context, _) => OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (context) =>
+            _buildOverlay(context, state, searching: search?.open == true),
+      ),
     );
   }
 

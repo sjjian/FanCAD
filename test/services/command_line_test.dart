@@ -8,6 +8,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+InputState promptState() {
+  final container = ProviderContainer();
+  addTearDown(container.dispose);
+  return container.read(inputStateProvider('test').notifier);
+}
+
 void main() {
   group('CoordinateParser', () {
     test('absolute, relative and polar forms resolve to a point', () {
@@ -128,7 +134,7 @@ void main() {
 
     test('a rejected value stays in the prompt as an inline error', () async {
       final line = commandLine();
-      final state = InputState();
+      final state = promptState();
       final entry = PendingEntry(
         message: 'From point:',
         completer: Completer<Object?>(),
@@ -151,7 +157,7 @@ void main() {
 
     test('a candidate prompt names the value it could not match', () async {
       final line = commandLine();
-      final state = InputState();
+      final state = promptState();
       final candidates = InputCandidates(
         source: () => const [InputCandidate(value: 'PART', label: 'PART')],
       );
@@ -174,7 +180,7 @@ void main() {
       'empty Enter keeps a required prompt open, and recall walks history',
       () async {
         final line = commandLine();
-        final state = InputState();
+        final state = promptState();
         final pending = line.request(
           PendingEntry(
             message: 'Point:',

@@ -98,7 +98,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   WorkspaceModel build() {
     commands = ref.read(commandRegistryProvider);
     commandCatalog = CommandCatalog(commands);
-    commandRuntime.addListener(_syncRunningCommand);
+    ref.listen(commandRuntimeProvider, (previous, next) {
+      _syncRunningCommand();
+    });
     clipboard = ref.read(clipboardProvider);
     drawingFiles = ref.read(drawingFilesProvider);
     _drawing = ref.read(appSettingsProvider).workspace;
@@ -259,7 +261,12 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       StreamController<CommandOutcomeNotice>.broadcast();
 
   /// Command sessions of every open drawing tab.
-  late final CommandRuntime commandRuntime = CommandRuntime(this);
+  ///
+  /// Resolved lazily so a rebuild of this notifier does not bind a second
+  /// runtime; the host is the workspace itself, which avoids a provider cycle.
+  late final CommandRuntime commandRuntime = ref.read(
+    commandRuntimeProvider.notifier,
+  )..bind(this);
 
   /// A prompt a form opened outside a command session, such as the block or
   /// layer picker before an edit dialog.
@@ -1231,7 +1238,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     final id = tab.session.id;
     if (inputStateFor(id) != null) return null;
 
-    final state = InputState();
+    final state = commandRuntime.newInputState(id);
     final entry = PendingEntry(
       message: message,
       kind: CommandPromptKind.text,
@@ -1274,7 +1281,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         _transientPromptState = null;
         _transientPromptTab = null;
       }
-      state.reset();
+      state.disposePrompt();
     }
   }
 
@@ -1481,6 +1488,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
                   tools: host.tools,
                   commandLine: commandLine,
                   args: commandArgs,
+                  inputState: commandRuntime.newInputState(target.id),
                   params: each.params,
                 );
                 handedSession = commandRuntime.attach(
@@ -2264,9 +2272,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (_disposed) return;
     _flashTimer?.cancel();
     _disposed = true;
-    commandRuntime
-      ..removeListener(_syncRunningCommand)
-      ..dispose();
     for (final tab in _hosts.values) {
       tab.removeListener(_onHostTick);
       ref.invalidate(documentTabNotifierProvider(tab.session.id));

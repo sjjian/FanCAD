@@ -1,6 +1,13 @@
 import 'package:fancad/fancad.dart';
 import 'package:fancad_command/fancad_command.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+InputState promptState() {
+  final container = ProviderContainer();
+  addTearDown(container.dispose);
+  return container.read(inputStateProvider('test').notifier);
+}
 
 void main() {
   InputCandidates names() => InputCandidates(
@@ -14,7 +21,7 @@ void main() {
   test(
     'candidates stay closed until asked for, with the current row first',
     () {
-      final state = InputState()
+      final state = promptState()
         ..bindAcceptance((text) => text == 'PART')
         ..begin(candidates: names());
       expect(state.candidatesOpen, isFalse);
@@ -31,7 +38,7 @@ void main() {
   test(
     'typing filters, arrows move, Escape hides and Enter can still accept',
     () {
-      final state = InputState()
+      final state = promptState()
         ..bindAcceptance((text) => text == 'PART' || text == 'PANEL')
         ..begin(candidates: names());
       state.updateQuery('PA');
@@ -51,7 +58,7 @@ void main() {
   );
 
   test('a highlighted row the command rejects keeps Enter hidden', () {
-    final state = InputState()
+    final state = promptState()
       ..bindAcceptance((text) => text == 'PART')
       ..begin(candidates: names());
     state.openCandidates();
@@ -64,7 +71,7 @@ void main() {
   });
 
   test('a query with no row still shows the list but cannot be accepted', () {
-    final state = InputState()
+    final state = promptState()
       ..bindAcceptance((_) => false)
       ..begin(candidates: names());
     state.updateQuery('ZZZ');

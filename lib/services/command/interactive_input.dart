@@ -24,8 +24,10 @@ class InteractiveCommandInput extends CommandInput {
     required this.tools,
     required this.commandLine,
     required this.args,
+    required InputState inputState,
     required List<CommandParam> params,
-  }) : _params = params;
+  }) : _inputState = inputState,
+       _params = params;
 
   /// Drawing tab this input belongs to. Prompts are stored per tab so another
   /// drawing cannot answer them.
@@ -38,12 +40,14 @@ class InteractiveCommandInput extends CommandInput {
   /// `line 0,0 10,10` form. A prompt whose value is already known is not shown.
   final CommandArgs args;
 
+  final InputState _inputState;
   final List<CommandParam> _params;
 
   /// The per-tab prompt and pointer/keyboard race for this command.
   late final InputSession _session = InputSession(
     tabId: sessionId,
     commandLine: commandLine,
+    state: _inputState,
   );
 
   /// The object-selection step currently waiting, if any.

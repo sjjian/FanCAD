@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
-import 'package:flutter/foundation.dart';
 
 /// One command's wait for objects on one drawing tab.
 ///
@@ -15,7 +14,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// While the step is active the objects are read-only: grips are hidden and a
 /// click on a grip selects instead of stretching.
-class SelectionStep extends ChangeNotifier {
+class SelectionStep {
   SelectionStep({
     required this.session,
     required this.tools,
@@ -86,7 +85,6 @@ class SelectionStep extends ChangeNotifier {
 
   void _onSelectionChanged(Set<int> ids) {
     if (_ended) return;
-    notifyListeners();
     if (mode != SelectionMode.single || !autoAcceptSingleOnChange) return;
     if (count >= minCount) _complete(acceptedIds);
   }
@@ -109,7 +107,6 @@ class SelectionStep extends ChangeNotifier {
     _changes = null;
     _setReadOnly(false);
     if (!_result.isCompleted) _result.complete(const []);
-    notifyListeners();
   }
 
   void _setReadOnly(bool value) {

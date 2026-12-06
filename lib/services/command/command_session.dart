@@ -3,6 +3,7 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
 import '../command_line.dart';
+import 'input_state.dart';
 import 'interactive_input.dart';
 
 /// The sessions a command can ask about, used to tell whether it still owns its
@@ -35,6 +36,7 @@ class CommandSession {
     required this.descriptor,
     required this.session,
     required this.tools,
+    required this.inputState,
     this.args = const {},
     this.source = ChangeSource.user,
   });
@@ -44,6 +46,7 @@ class CommandSession {
   final CommandDescriptor descriptor;
   final DocumentSession session;
   final ToolController tools;
+  final InputState inputState;
   final Map<String, Object?> args;
   final ChangeSource source;
 
@@ -76,6 +79,7 @@ class CommandSession {
             tools: tools,
             commandLine: host.commandLine,
             args: commandArgs,
+            inputState: inputState,
             params: each.params,
           );
           input = sessionInput;

@@ -1,12 +1,15 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
-import 'package:flutter/foundation.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../models/command_runtime.dart';
 import 'command_session.dart';
 import 'input_state.dart';
 import 'interactive_input.dart';
 import 'selection_step.dart';
+
+part 'command_runtime.g.dart';
 
 /// The command sessions of every open drawing tab.
 ///
@@ -14,15 +17,40 @@ import 'selection_step.dart';
 /// its state per [DocumentSession.id] instead of exposing one global "running
 /// command". The workspace mirrors the active tab's session into its own state
 /// for the UI, and closes a tab's session without touching its neighbours.
-class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
-  CommandRuntime(this.host);
-
-  final CommandSessionHost host;
-
+@Riverpod(keepAlive: true)
+class CommandRuntime extends _$CommandRuntime implements CommandSessionOwner {
   final Map<String, CommandSession> _sessions = {};
-
-  /// Last repeatable command per drawing tab, for empty-Enter repeat.
   final Map<String, String> _lastCommands = {};
+  CommandSessionHost? _host;
+  int _nextInputId = 0;
+
+  @override
+  CommandRuntimeModel build() => const CommandRuntimeModel();
+
+  /// Allocates the high-frequency prompt state for one command session.
+  ///
+  /// A prompt id is never reused, so a late keystroke from a finished command
+  /// cannot write into the next prompt on the same tab.
+  InputState newInputState(String tabId) {
+    final id = '$tabId#${_nextInputId++}';
+    return ref.read(inputStateProvider(id).notifier);
+  }
+
+  /// Connects the notifier to the workspace that provides command services.
+  ///
+  /// The host is the workspace itself, so passing it in avoids a provider cycle
+  /// between the workspace and its command runtime.
+  void bind(CommandSessionHost host) {
+    _host = host;
+  }
+
+  CommandSessionHost get _boundHost {
+    final host = _host;
+    if (host == null) {
+      throw StateError('CommandRuntime is not bound to a workspace.');
+    }
+    return host;
+  }
 
   Iterable<CommandSession> get sessions => _sessions.values;
 
@@ -53,10 +81,12 @@ class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
   /// though the user never typed them.
   void setLastCommand(String tabId, String? commandId) {
     if (commandId == null) {
-      _lastCommands.remove(tabId);
+      if (_lastCommands.remove(tabId) == null) return;
     } else {
+      if (_lastCommands[tabId] == commandId) return;
       _lastCommands[tabId] = commandId;
     }
+    _publish();
   }
 
   /// Starts [descriptor] on [session], superseding that tab's previous command.
@@ -79,19 +109,21 @@ class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
     }
     final command = CommandSession(
       owner: this,
-      host: host,
+      host: _boundHost,
       descriptor: descriptor,
       session: session,
       tools: tools,
+      inputState: newInputState(session.id),
       args: args,
       source: source,
     );
     _sessions[session.id] = command;
-    notifyListeners();
+    _publish();
     try {
       final result = await command.run();
       if (result.isOk && descriptor.repeatable) {
         _lastCommands[session.id] = descriptor.id;
+        _publish();
       }
       return result;
     } finally {
@@ -114,23 +146,29 @@ class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
   }) {
     final command = CommandSession(
       owner: this,
-      host: host,
+      host: _boundHost,
       descriptor: descriptor,
       session: session,
       tools: tools,
+      inputState: input.inputState,
       args: args,
       source: source,
     )..input = input;
     _sessions[session.id] = command;
-    notifyListeners();
+    _publish();
     return command;
   }
 
-  /// Forgets [session] when it still owns its tab.
+  /// Forgets [session] and releases the prompt it owns.
+  ///
+  /// A session superseded on the same tab still releases its own prompt here:
+  /// the newer command has a different state object, so only the tab entry is
+  /// shared.
   void end(CommandSession session) {
-    if (!identical(_sessions[session.tabId], session)) return;
-    _sessions.remove(session.tabId);
-    notifyListeners();
+    final owned = identical(_sessions[session.tabId], session);
+    if (owned) _sessions.remove(session.tabId);
+    session.inputState.disposePrompt();
+    if (owned) _publish();
   }
 
   /// Cancels the command waiting on [tabId] without cancelling its neighbours.
@@ -138,7 +176,8 @@ class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
     final session = _sessions.remove(tabId);
     if (session == null) return;
     session.cancel(reason);
-    notifyListeners();
+    session.inputState.disposePrompt();
+    _publish();
   }
 
   /// Drops everything belonging to a closed tab, including its repeat history.
@@ -146,6 +185,16 @@ class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
     final session = _sessions.remove(tabId);
     final hadLast = _lastCommands.remove(tabId) != null;
     session?.cancel('Tab closed');
-    if (session != null || hadLast) notifyListeners();
+    session?.inputState.disposePrompt();
+    if (session != null || hadLast) _publish();
+  }
+
+  void _publish() {
+    state = CommandRuntimeModel(
+      runningCommands: {
+        for (final entry in _sessions.entries) entry.key: entry.value.commandId,
+      },
+      lastCommands: Map.unmodifiable(_lastCommands),
+    );
   }
 }

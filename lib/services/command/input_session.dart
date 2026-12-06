@@ -14,7 +14,11 @@ import 'input_state.dart';
 /// haunted. The prompt itself is registered per tab, so a drawing that is not
 /// on screen cannot answer it.
 class InputSession {
-  InputSession({required this.tabId, required this.commandLine});
+  InputSession({
+    required this.tabId,
+    required this.commandLine,
+    required this.state,
+  });
 
   /// Drawing tab this session belongs to.
   final String tabId;
@@ -22,7 +26,7 @@ class InputSession {
   final CommandLineNotifier commandLine;
 
   /// What the hub shows for the current prompt.
-  final InputState state = InputState();
+  final InputState state;
 
   /// The request this session is currently offering, if any.
   PendingEntry? _entry;
