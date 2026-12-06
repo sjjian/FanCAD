@@ -87,9 +87,9 @@ void main() {
       source: ChangeSource.ai,
       contextBuilder: (descriptor) => CommandContext(
         session: session,
-        args: CommandArgs(args),
+        args: CommandArgs(tagCommandArgs(args, descriptor.params)),
         input: HeadlessCommandInput(
-          args: CommandArgs(args),
+          args: CommandArgs(tagCommandArgs(args, descriptor.params)),
           params: descriptor.params,
           selection: session.selection,
         ),
@@ -490,9 +490,9 @@ void main() {
         source: ChangeSource.ai,
         contextBuilder: (descriptor) => CommandContext(
           session: lineSession,
-          args: CommandArgs(args),
+          args: CommandArgs(tagCommandArgs(args, descriptor.params)),
           input: HeadlessCommandInput(
-            args: CommandArgs(args),
+            args: CommandArgs(tagCommandArgs(args, descriptor.params)),
             params: descriptor.params,
             selection: lineSession.selection,
           ),

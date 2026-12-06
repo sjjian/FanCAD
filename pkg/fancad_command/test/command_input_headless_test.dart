@@ -80,7 +80,10 @@ void main() {
     'ask resolves the same declared value as a convenience method',
     () async {
       final input = HeadlessCommandInput(
-        args: CommandArgs({'n': 7}),
+        args: tagged(
+          {'n': 7},
+          const <CommandParam>[NumberInputSpec(name: 'n')],
+        ),
         params: const <CommandParam>[NumberInputSpec(name: 'n')],
       );
       expect(await input.ask(const NumberInputSpec(prompt: 'n')), 7);
@@ -142,16 +145,17 @@ void main() {
   });
 
   test('ask collects a declared run of points', () async {
+    const params = <CommandParam>[
+      PointInputSpec(name: 'a'),
+      PointInputSpec(name: 'b'),
+      PointInputSpec(name: 'c'),
+    ];
     final input = HeadlessCommandInput(
-      args: CommandArgs({
+      args: tagged({
         'a': [0, 0],
         'b': [10, 5],
-      }),
-      params: const <CommandParam>[
-        PointInputSpec(name: 'a'),
-        PointInputSpec(name: 'b'),
-        PointInputSpec(name: 'c'),
-      ],
+      }, params),
+      params: params,
     );
     final points = await input.ask(
       const PointRunInputSpec(prompt: 'points', minPoints: 2),
@@ -163,11 +167,12 @@ void main() {
   });
 
   test('ask refuses a point run shorter than its minimum', () async {
+    const params = <CommandParam>[PointInputSpec(name: 'a')];
     final input = HeadlessCommandInput(
-      args: CommandArgs({
+      args: tagged({
         'a': [0, 0],
-      }),
-      params: const <CommandParam>[PointInputSpec(name: 'a')],
+      }, params),
+      params: params,
     );
     expect(
       () => input.ask(const PointRunInputSpec(prompt: 'points', minPoints: 2)),
@@ -213,3 +218,6 @@ void main() {
     expect(value, 'PART');
   });
 }
+
+CommandArgs tagged(Map<String, Object?> raw, List<CommandParam> params) =>
+    CommandArgs(tagCommandArgs(raw, params));

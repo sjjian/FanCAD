@@ -43,6 +43,9 @@ class IntegerInputSpec extends InputSpec<int> {
 
   @override
   InputValidation<int> unwrap(InputValue value) {
+    // A command that declares an EntityInputSpec often reads it through the
+    // shared integer accessor; an entity id is a whole number too.
+    if (value is EntityValue) return _checkRange(value.id, min, max);
     if (value is! NumberValue) {
       return InputValidation.reject('Expected a whole number');
     }

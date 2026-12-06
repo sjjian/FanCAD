@@ -203,3 +203,70 @@ class HeadlessCommandInput extends CommandInput {
   @override
   void setMarkers(List<Vec2> points) {}
 }
+
+/// Tags the shorthand values an internal host still passes.
+///
+/// A command always sees the shared [InputValue] model. The command line, an
+/// AI tool call and a saved script already send tagged values; this converts
+/// the raw shapes the app's own panels and tests keep using at the boundary, so
+/// a command never has to know which caller it is serving.
+Map<String, Object?> tagCommandArgs(
+  Map<String, Object?> args,
+  List<CommandParam> params,
+) {
+  if (args.isEmpty) return args;
+  final specs = <String, CommandParam>{
+    for (final param in params)
+      if (param.name != null) param.name!: param,
+  };
+  return {
+    for (final entry in args.entries)
+      entry.key: _tagValue(entry.value, specs[entry.key]),
+  };
+}
+
+Object? _tagValue(Object? raw, InputSpec<Object?>? spec) {
+  if (raw == null || raw is InputValue) return raw;
+  if (raw is Map && raw['kind'] is String) return raw;
+  if (spec == null) return raw;
+  if (raw is String) return spec.parseText(raw) ?? raw;
+  return switch (spec) {
+    TextInputSpec() || KeywordInputSpec() => InputValue.text('$raw'),
+    ConfirmInputSpec() when raw is bool => InputValue.boolean(raw),
+    EntityInputSpec() when raw is num => InputValue.entity(raw.toInt()),
+    SelectionInputSpec() => _tagSelection(raw),
+    JsonInputSpec() => InputValue.json(raw),
+    PointInputSpec() || PointOrKeywordInputSpec() => _tagPoint(raw),
+    PointRunInputSpec() => _tagPoints(raw),
+    WindowInputSpec() => _tagPoints(raw),
+    _ when raw is num => InputValue.number(raw),
+    _ when raw is bool => InputValue.boolean(raw),
+    _ => raw,
+  };
+}
+
+InputValue? _tagSelection(Object? raw) {
+  if (raw is int) return InputValue.selection([raw]);
+  if (raw is num) return InputValue.selection([raw.toInt()]);
+  if (raw is List) {
+    final ids = <int>[
+      for (final item in raw)
+        if (item is num)
+          item.toInt()
+        else if (item is String && int.tryParse(item.trim()) != null)
+          int.parse(item.trim()),
+    ];
+    return ids.isEmpty ? null : InputValue.selection(ids);
+  }
+  return null;
+}
+
+InputValue? _tagPoint(Object? raw) {
+  final point = CommandArgs.parsePoint(raw);
+  return point == null ? null : InputValue.point(point.x, point.y);
+}
+
+InputValue? _tagPoints(Object? raw) {
+  final points = CommandArgs.parsePoints(raw);
+  return points.isEmpty ? null : InputValue.points(points);
+}

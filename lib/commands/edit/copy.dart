@@ -31,6 +31,11 @@ class EditCopyCommand extends FanCadCommand {
       name: 'to',
       description: 'First destination of the base point',
     ),
+    PointRunInputSpec(
+      name: 'destinations',
+      description: 'Additional [x, y] destinations, one copy each',
+      required: false,
+    ),
   ];
 
   @override

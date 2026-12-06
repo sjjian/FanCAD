@@ -455,8 +455,14 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       commandLine.supplyFromPointer(number.toDouble());
       return {'status': 'ok', 'supplied': 'number', 'number': number};
     }
-    final ids = CommandArgs(args).ids('ids');
-    if (ids != null && ids.isNotEmpty) {
+    final rawIds = args['ids'];
+    final ids = rawIds is List
+        ? [
+            for (final id in rawIds)
+              if (id is num) id.toInt(),
+          ]
+        : const <int>[];
+    if (ids.isNotEmpty) {
       commandLine.supplyFromPointer(ids);
       return {'status': 'ok', 'supplied': 'ids', 'ids': ids};
     }
@@ -1125,11 +1131,12 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
             : (_isHostCommand(descriptor.id)
                   ? (active ?? _transient())
                   : newDocument(title: 'Drawing1')));
+    final taggedArgs = tagCommandArgs(args, descriptor.params);
     final result = await commandRuntime.run(
       descriptor: descriptor,
       session: target.session,
       tools: target.tools,
-      args: args,
+      args: taggedArgs,
       source: source,
     );
     _report(descriptor, result, target.session.id);
@@ -1375,6 +1382,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
             : 'Not a saved extension: $idOrAlias',
       );
     }
+    final taggedArgs = tagCommandArgs(args, descriptor.params);
     if (tab != null && tab.trim().isNotEmpty) {
       final found = findDrawing(tab);
       if (found == null) {
@@ -1415,10 +1423,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
           descriptor.id.startsWith('extensions.')) {
         final result = await commands.run(
           descriptor.id,
-          args: args,
+          args: taggedArgs,
           source: source,
           contextBuilder: (each) {
-            final commandArgs = CommandArgs(args);
+            final commandArgs = CommandArgs(taggedArgs);
             return CommandContext(
               session: _transient().session,
               args: commandArgs,
@@ -1453,10 +1461,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     try {
       final result = await commands.run(
         descriptor.id,
-        args: args,
+        args: taggedArgs,
         source: source,
         contextBuilder: (each) {
-          final commandArgs = CommandArgs(args);
+          final commandArgs = CommandArgs(taggedArgs);
           final argsInput = HeadlessCommandInput(
             args: commandArgs,
             params: each.params,
@@ -1480,7 +1488,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
                   session: target,
                   tools: host.tools,
                   input: handed!,
-                  args: args,
+                  args: taggedArgs,
                   source: source,
                 );
                 return handed!;

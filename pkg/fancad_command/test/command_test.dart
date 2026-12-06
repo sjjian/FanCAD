@@ -38,18 +38,32 @@ void main() {
 
   group('CommandArgs', () {
     test('decodes the wire shapes commands actually receive', () {
-      final args = CommandArgs({
-        'label': 'WORK',
-        'count': '3',
-        'scale': 2.5,
-        'flag': 'yes',
-        'off': '0',
-        'at': '1,2',
-        'ids': '4, 5 6',
-        'one': 9,
-        'list': [1, '2'],
-        'payload': <String, Object?>{'k': 1},
-      });
+      final args = tagged(
+        {
+          'label': 'WORK',
+          'count': '3',
+          'scale': 2.5,
+          'flag': 'yes',
+          'off': '0',
+          'at': '1,2',
+          'ids': '4, 5 6',
+          'one': 9,
+          'list': [1, '2'],
+          'payload': <String, Object?>{'k': 1},
+        },
+        const [
+          TextInputSpec(name: 'label'),
+          IntegerInputSpec(name: 'count'),
+          NumberInputSpec(name: 'scale'),
+          ConfirmInputSpec(name: 'flag'),
+          ConfirmInputSpec(name: 'off'),
+          PointInputSpec(name: 'at'),
+          SelectionInputSpec(name: 'ids', minCount: 0),
+          EntityInputSpec(name: 'one'),
+          SelectionInputSpec(name: 'list', minCount: 0),
+          JsonInputSpec(name: 'payload'),
+        ],
+      );
       expect(args.text('label'), 'WORK');
       expect(args.integer('count'), 3);
       expect(args.number('scale'), 2.5);
@@ -166,12 +180,15 @@ void main() {
       ]);
       expect(CommandArgs.parsePoints({'leftover': true}), isEmpty);
       expect(
-        CommandArgs({
-          'vertices': [
-            [1, 2],
-            [3, 4],
-          ],
-        }).points('points'),
+        tagged(
+          {
+            'vertices': [
+              [1, 2],
+              [3, 4],
+            ],
+          },
+          const [PointRunInputSpec(name: 'vertices')],
+        ).points('points'),
         const [Vec2(1, 2), Vec2(3, 4)],
       );
     });
@@ -426,8 +443,23 @@ void main() {
     test(
       'answers prompts from the argument map in declaration order',
       () async {
+        const params = <CommandParam>[
+          PointInputSpec(name: 'start'),
+          PointInputSpec(name: 'end'),
+          DistanceInputSpec(name: 'len'),
+          AngleInputSpec(name: 'rot'),
+          NumberInputSpec(name: 'n'),
+          IntegerInputSpec(name: 'i'),
+          TextInputSpec(name: 'name'),
+          KeywordInputSpec(name: 'mode', options: ['center', 'end']),
+          ConfirmInputSpec(name: 'ok'),
+          SelectionInputSpec(
+            name: 'ids',
+            description: 'Entities to operate on',
+          ),
+        ];
         final input = HeadlessCommandInput(
-          args: CommandArgs({
+          args: tagged({
             'start': [0, 0],
             'end': {'x': 4, 'y': 0},
             'len': 4,
@@ -438,22 +470,8 @@ void main() {
             'mode': 'ce',
             'ok': true,
             'ids': [1, 2],
-          }),
-          params: const [
-            PointInputSpec(name: 'start'),
-            PointInputSpec(name: 'end'),
-            DistanceInputSpec(name: 'len'),
-            AngleInputSpec(name: 'rot'),
-            NumberInputSpec(name: 'n'),
-            IntegerInputSpec(name: 'i'),
-            TextInputSpec(name: 'name'),
-            KeywordInputSpec(name: 'mode', options: ['center', 'end']),
-            ConfirmInputSpec(name: 'ok'),
-            SelectionInputSpec(
-              name: 'ids',
-              description: 'Entities to operate on',
-            ),
-          ],
+          }, params),
+          params: params,
         );
 
         expect(input.isInteractive, isFalse);
@@ -473,15 +491,16 @@ void main() {
     );
 
     test('window uses two points and cancel stops a later prompt', () async {
+      const params = <CommandParam>[
+        PointInputSpec(name: 'a'),
+        PointInputSpec(name: 'b'),
+      ];
       final input = HeadlessCommandInput(
-        args: CommandArgs({
+        args: tagged({
           'a': [0, 0],
           'b': [4, 2],
-        }),
-        params: const [
-          PointInputSpec(name: 'a'),
-          PointInputSpec(name: 'b'),
-        ],
+        }, params),
+        params: params,
       );
       expect(await input.window('w'), const Bounds2(0, 0, 4, 2));
       input.cancel();
@@ -496,17 +515,18 @@ void main() {
     });
 
     test('pointOrKeyword returns a point, a keyword, or null', () async {
+      const params = <CommandParam>[
+        PointInputSpec(name: 'start'),
+        PointInputSpec(name: 'end'),
+        TextInputSpec(name: 'action'),
+      ];
       final input = HeadlessCommandInput(
-        args: CommandArgs({
+        args: tagged({
           'start': [0, 0],
           'end': [4, 0],
           'action': 'u',
-        }),
-        params: const [
-          PointInputSpec(name: 'start'),
-          PointInputSpec(name: 'end'),
-          TextInputSpec(name: 'action'),
-        ],
+        }, params),
+        params: params,
       );
       final first = await input.pointOrKeyword('first');
       expect(first!.point, const Vec2.zero());
@@ -527,14 +547,15 @@ void main() {
     test(
       'a declared point param with no value is a cancelled prompt',
       () async {
+        const params = <CommandParam>[
+          PointInputSpec(name: 'start'),
+          PointInputSpec(name: 'end'),
+        ];
         final input = HeadlessCommandInput(
-          args: CommandArgs({
+          args: tagged({
             'start': [0, 0],
-          }),
-          params: const [
-            PointInputSpec(name: 'start'),
-            PointInputSpec(name: 'end'),
-          ],
+          }, params),
+          params: params,
         );
         expect((await input.pointOrKeyword('start'))!.point, const Vec2.zero());
         await expectLater(
@@ -557,12 +578,20 @@ void main() {
       session.selection.addAll([7]);
       final context = CommandContext(
         session: session,
-        args: CommandArgs({
-          'at': [1, 2],
-          'n': 3,
-          'name': 'X',
-          'ids': [9],
-        }),
+        args: tagged(
+          {
+            'at': [1, 2],
+            'n': 3,
+            'name': 'X',
+            'ids': [9],
+          },
+          const [
+            PointInputSpec(name: 'at'),
+            NumberInputSpec(name: 'n'),
+            TextInputSpec(name: 'name'),
+            SelectionInputSpec(name: 'ids', minCount: 0),
+          ],
+        ),
         input: HeadlessCommandInput(
           args: CommandArgs.empty(),
           params: const [],
@@ -606,3 +635,6 @@ void main() {
     });
   });
 }
+
+CommandArgs tagged(Map<String, Object?> raw, List<CommandParam> params) =>
+    CommandArgs(tagCommandArgs(raw, params));
