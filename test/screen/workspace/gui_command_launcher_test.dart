@@ -458,7 +458,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('a finished command shows a short result above the canvas', (
+  testWidgets('a successful command leaves no card above the canvas', (
     tester,
   ) async {
     final container = await pumpWorkbench(tester, document: true);
@@ -468,20 +468,19 @@ void main() {
       const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
     );
 
-    final result = await workspace.run(
+    final erased = await workspace.run(
       'edit.erase',
       args: {
         'ids': [line.id],
       },
     );
-    expect(result.isOk, isTrue, reason: result.message);
+    expect(erased.isOk, isTrue, reason: erased.message);
     await tester.pump();
+    expect(find.byKey(const Key('canvas-command-result')), findsNothing);
 
-    expect(find.byKey(const Key('canvas-command-result')), findsOneWidget);
-    expect(find.textContaining('Erased'), findsWidgets);
-
-    // The result is a short-lived guide line, not a permanent banner.
-    await tester.pump(const Duration(seconds: 4));
+    final selected = await workspace.run('select.all');
+    expect(selected.isOk, isTrue, reason: selected.message);
+    await tester.pump();
     expect(find.byKey(const Key('canvas-command-result')), findsNothing);
   });
 
@@ -514,34 +513,12 @@ void main() {
 
     await workspace.run('block.close');
     await tester.pump();
-  });
-
-  testWidgets('selection changes and undo raise no result line', (
-    tester,
-  ) async {
-    final container = await pumpWorkbench(tester, document: true);
-    final workspace = container.read(workspaceNotifierProvider.notifier);
-    final tab = workspace.active!;
-    tab.session.edit('LINE', (transaction) {
-      transaction.add(
-        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
-      );
-    });
-
-    // Both effects are already on the canvas, so the card would only repeat
-    // what the user just saw.
-    final selected = await workspace.run('select.all');
-    expect(selected.isOk, isTrue, reason: selected.message);
-    await tester.pump();
-    expect(find.byKey(const Key('canvas-command-result')), findsNothing);
-
-    final undone = await workspace.run('edit.undo');
-    expect(undone.isOk, isTrue, reason: undone.message);
-    await tester.pump();
+    // Leaving the editor is its own confirmation: the layout is back.
+    expect(find.byKey(const Key('canvas-block-edit')), findsNothing);
     expect(find.byKey(const Key('canvas-command-result')), findsNothing);
   });
 
-  testWidgets('a canvas warning waits its turn behind the command result', (
+  testWidgets('a canvas warning waits its turn behind a command failure', (
     tester,
   ) async {
     final container = await pumpWorkbench(tester, document: true);
@@ -553,11 +530,12 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('canvas-layers-off')), findsOneWidget);
 
-    final result = await workspace.run('layer.new', args: {'name': 'NOTES'});
-    expect(result.isOk, isTrue, reason: result.message);
+    // Layer 0 already exists, so this fails and earns the error card.
+    final result = await workspace.run('layer.new', args: {'name': '0'});
+    expect(result.isFailed, isTrue, reason: result.message);
     await tester.pump();
 
-    // The warning had the same slot; the result is newer, so it shows first.
+    // The warning had the same slot; the error is newer, so it shows first.
     expect(find.byKey(const Key('canvas-command-result')), findsOneWidget);
     expect(find.byKey(const Key('canvas-layers-off')), findsNothing);
 

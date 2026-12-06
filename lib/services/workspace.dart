@@ -51,10 +51,11 @@ class PendingApproval {
   }
 }
 
-/// One finished interactive command, for the guide HUD's short result line.
+/// A command failure, for the guide HUD's short error line.
 ///
-/// The same message still goes to history; this is only the transient copy the
-/// canvas shows before returning to the idle guide.
+/// Successes stay in history and on the drawing, which already says what
+/// happened. A failure is the one result the canvas cannot show on its own, so
+/// it gets a transient card before the guide returns to idle.
 class CommandOutcomeNotice {
   const CommandOutcomeNotice({
     required this.sessionId,
@@ -1616,14 +1617,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   ) {
     switch (result.status) {
       case CommandStatus.ok:
+        // Success is already visible on the canvas and recorded in history,
+        // so it stays out of the transient card. Only a failure needs a
+        // notice the user did not ask to see.
         if (result.message.isEmpty) return;
         commandLine.writeSuccess(result.message);
-        // A selection change and undo/redo already show on the canvas: the
-        // dashed selection, the grips, the drawing itself. Repeating them in
-        // the result card would pop a notice for every click and keypress.
-        if (_announcesOutcome(descriptor)) {
-          _showOutcome(sessionId, result.message, isError: false);
-        }
       case CommandStatus.cancelled:
         commandLine.write('*Cancel*', level: HistoryLevel.warning);
       case CommandStatus.failed:
@@ -1633,19 +1631,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
         _showOutcome(sessionId, message, isError: true);
     }
   }
-
-  /// Whether a successful result earns the transient card above the canvas.
-  ///
-  /// Selection commands and undo/redo are left out because their effect is
-  /// already on screen, and `edit.block` because it opens the new definition
-  /// in the block editor, which says what was created better than a line of
-  /// text. Their message still goes to history, so nothing is lost; only the
-  /// card is skipped.
-  static bool _announcesOutcome(CommandDescriptor descriptor) =>
-      !descriptor.id.startsWith('select.') &&
-      descriptor.id != 'edit.undo' &&
-      descriptor.id != 'edit.redo' &&
-      descriptor.id != 'edit.block';
 
   void _showOutcome(String sessionId, String message, {required bool isError}) {
     if (_commandOutcomes.isClosed) return;
