@@ -30,6 +30,9 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
   String get wireName => 'points';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.point;
+
+  @override
   InputValidation<List<Vec2>> unwrap(InputValue value) {
     if (value is! PointsValue) {
       return InputValidation.reject('Expected a list of points');

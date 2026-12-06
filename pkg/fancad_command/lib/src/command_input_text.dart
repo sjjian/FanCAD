@@ -41,6 +41,9 @@ class TextInputSpec extends InputSpec<String> {
   String get wireName => 'text';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.text;
+
+  @override
   InputValidation<String> unwrap(InputValue value) => switch (value) {
     TextValue(:final value) => InputValidation.accept(value),
     _ => InputValidation.reject('Expected text'),

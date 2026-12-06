@@ -42,6 +42,9 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
   String get wireName => 'point';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.point;
+
+  @override
   InputValidation<PointOrKeyword> unwrap(InputValue value) => switch (value) {
     PointValue(:final x, :final y) => InputValidation.accept(
       PointOrKeyword.point(Vec2(x, y)),

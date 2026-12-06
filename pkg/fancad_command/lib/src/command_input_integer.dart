@@ -36,6 +36,9 @@ class IntegerInputSpec extends InputSpec<int> {
   String get wireName => 'integer';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.number;
+
+  @override
   final num? min;
 
   @override

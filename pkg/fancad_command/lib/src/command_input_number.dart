@@ -36,6 +36,9 @@ class NumberInputSpec extends InputSpec<double> {
   String get wireName => 'number';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.number;
+
+  @override
   final num? min;
 
   @override

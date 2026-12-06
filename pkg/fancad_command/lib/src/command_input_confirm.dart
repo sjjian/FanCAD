@@ -23,6 +23,9 @@ class ConfirmInputSpec extends InputSpec<bool> {
   String get wireName => 'boolean';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.choice;
+
+  @override
   InputValidation<bool> unwrap(InputValue value) => switch (value) {
     BooleanValue(:final value) => InputValidation.accept(value),
     _ => InputValidation.reject('Expected yes or no'),

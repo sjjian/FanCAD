@@ -20,6 +20,24 @@ void main() {
       expect(const WindowInputSpec().wireName, 'window');
     });
 
+    test('every spec declares how the command line should ask', () {
+      expect(const TextInputSpec().kind, CommandPromptKind.text);
+      expect(
+        const KeywordInputSpec(options: ['a']).kind,
+        CommandPromptKind.choice,
+      );
+      expect(const NumberInputSpec().kind, CommandPromptKind.number);
+      expect(const IntegerInputSpec().kind, CommandPromptKind.number);
+      expect(const ConfirmInputSpec().kind, CommandPromptKind.choice);
+      expect(const PointInputSpec().kind, CommandPromptKind.point);
+      expect(const DistanceInputSpec().kind, CommandPromptKind.measure);
+      expect(const AngleInputSpec().kind, CommandPromptKind.measure);
+      expect(const EntityInputSpec().kind, CommandPromptKind.selection);
+      expect(const SelectionInputSpec().kind, CommandPromptKind.selection);
+      expect(const PointRunInputSpec().kind, CommandPromptKind.point);
+      expect(const WindowInputSpec().kind, CommandPromptKind.point);
+    });
+
     test('parseText builds the shared value', () {
       expect(
         const PointInputSpec().parseText('1,2'),

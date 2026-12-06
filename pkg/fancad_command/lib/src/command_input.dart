@@ -55,6 +55,30 @@ enum InputEmptyPolicy {
   finish,
 }
 
+/// How the command line should tell the user to answer.
+///
+/// This is protocol, not UI copy: a command declares the kind of value it
+/// wants through its [InputSpec], and every host chooses how to present it.
+enum CommandPromptKind {
+  /// Click the drawing or type a coordinate.
+  point,
+
+  /// Click the drawing or type a number. Distance and angle.
+  measure,
+
+  /// Type text and press Enter. Names, tags, prompts.
+  text,
+
+  /// Type a number. The drawing is not an answer.
+  number,
+
+  /// Select objects, or type ids.
+  selection,
+
+  /// Pick one of the offered keywords, or type it.
+  choice,
+}
+
 /// How a name input resolves its value.
 enum InputNameMode {
   /// Free text with no candidate list.
@@ -134,6 +158,12 @@ sealed class InputSpec<T> {
   /// Nothing in the runtime dispatches on this string. The concrete spec class
   /// is the type; the name only keeps the external vocabulary stable.
   String get wireName;
+
+  /// How the command line should tell the user to answer.
+  ///
+  /// The spec owns the hint instead of each prompt site: a new input type
+  /// cannot forget to declare one and silently fall back to "point".
+  CommandPromptKind get kind;
 
   /// Stable explanation used by help and schemas.
   final String description;

@@ -45,6 +45,9 @@ class KeywordInputSpec extends InputSpec<String> {
   String get wireName => 'choice';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.choice;
+
+  @override
   List<String> get schemaOptions => options;
 
   @override

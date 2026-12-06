@@ -40,6 +40,9 @@ class PointInputSpec extends InputSpec<Vec2> {
   String get wireName => 'point';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.point;
+
+  @override
   InputValidation<Vec2> unwrap(InputValue value) => switch (value) {
     PointValue(:final x, :final y) => InputValidation.accept(Vec2(x, y)),
     _ => InputValidation.reject('Expected a point'),

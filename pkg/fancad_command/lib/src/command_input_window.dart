@@ -26,6 +26,9 @@ class WindowInputSpec extends InputSpec<Bounds2> {
   String get wireName => 'window';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.point;
+
+  @override
   InputValidation<Bounds2> unwrap(InputValue value) {
     if (value is! PointsValue || value.points.length != 2) {
       return InputValidation.reject('Expected two corners');

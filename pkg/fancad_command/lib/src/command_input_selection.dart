@@ -56,6 +56,9 @@ class SelectionInputSpec extends InputSpec<List<int>> {
   String get wireName => 'selection';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.selection;
+
+  @override
   InputValidation<List<int>> unwrap(InputValue value) {
     final ids = switch (value) {
       SelectionValue(:final ids) => ids,

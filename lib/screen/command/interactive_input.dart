@@ -342,7 +342,7 @@ class InteractiveCommandInput extends CommandInput {
     final typed = _request(
       PendingEntry(
         message: spec.effectivePresentation.action,
-        kind: CommandPromptKind.measure,
+        kind: spec.kind,
         completer: Completer<Object?>(),
         accept: (raw) {
           final direct = CoordinateParser.parseDistance(raw);
@@ -386,7 +386,7 @@ class InteractiveCommandInput extends CommandInput {
     final typed = _request(
       PendingEntry(
         message: spec.effectivePresentation.action,
-        kind: CommandPromptKind.measure,
+        kind: spec.kind,
         completer: Completer<Object?>(),
         accept: (raw) {
           final radians = CoordinateParser.parseAngle(raw);
@@ -426,7 +426,7 @@ class InteractiveCommandInput extends CommandInput {
     final value = await _request(
       PendingEntry(
         message: label,
-        kind: CommandPromptKind.number,
+        kind: spec.kind,
         completer: Completer<Object?>(),
         allowEmpty: defaultValue != null,
         accept: (raw) {
@@ -452,7 +452,7 @@ class InteractiveCommandInput extends CommandInput {
     final value = await _request(
       PendingEntry(
         message: label,
-        kind: CommandPromptKind.number,
+        kind: spec.kind,
         completer: Completer<Object?>(),
         allowEmpty: defaultValue != null,
         accept: (raw) {
@@ -479,7 +479,7 @@ class InteractiveCommandInput extends CommandInput {
     final value = await _request(
       PendingEntry(
         message: label,
-        kind: CommandPromptKind.text,
+        kind: spec.kind,
         completer: Completer<Object?>(),
         allowEmpty: defaultValue != null,
         candidates: candidates,
@@ -526,7 +526,7 @@ class InteractiveCommandInput extends CommandInput {
       final value = await _request(
         PendingEntry(
           message: label,
-          kind: CommandPromptKind.choice,
+          kind: spec.kind,
           completer: Completer<Object?>(),
           keywords: spec.options,
           allowEmpty: defaultOption != null,
@@ -603,7 +603,7 @@ class InteractiveCommandInput extends CommandInput {
     final typed = _request(
       PendingEntry(
         message: spec.effectivePresentation.action,
-        kind: CommandPromptKind.selection,
+        kind: spec.kind,
         allowEmpty: true,
         completer: Completer<Object?>(),
         rejectMessage: (raw) => raw.trim().isEmpty ? '' : null,

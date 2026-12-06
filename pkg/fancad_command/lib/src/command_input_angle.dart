@@ -43,6 +43,9 @@ class AngleInputSpec extends InputSpec<double> {
   String get wireName => 'angle';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.measure;
+
+  @override
   final num? min;
 
   @override

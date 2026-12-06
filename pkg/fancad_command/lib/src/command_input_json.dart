@@ -19,6 +19,9 @@ class JsonInputSpec extends InputSpec<Object?> {
   String get wireName => 'json';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.text;
+
+  @override
   InputValidation<Object?> unwrap(InputValue value) => switch (value) {
     JsonValue(:final value) => InputValidation.accept(value),
     _ => InputValidation.reject('Expected a JSON value'),

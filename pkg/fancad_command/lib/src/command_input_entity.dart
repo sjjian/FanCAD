@@ -26,6 +26,9 @@ class EntityInputSpec extends InputSpec<int> {
   String get wireName => 'entity';
 
   @override
+  CommandPromptKind get kind => CommandPromptKind.selection;
+
+  @override
   InputValidation<int> unwrap(InputValue value) => switch (value) {
     EntityValue(:final id) => InputValidation.accept(id),
     _ => InputValidation.reject('Expected one entity id'),
