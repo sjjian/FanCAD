@@ -71,7 +71,10 @@ Future<bool> _launchHandledCommand(
       return true;
 
     case 'edit.justifyText':
-      if (tab.selection.isEmpty) return false;
+      final ids = tab.selection.isEmpty
+          ? await _pickSelectionForForm(workspace, title)
+          : tab.selection.ids.toList();
+      if (ids == null || ids.isEmpty || !context.mounted) return true;
       final align = await showCommandChoiceDialog<String>(
         context,
         title: title,
@@ -95,19 +98,24 @@ Future<bool> _launchHandledCommand(
         ],
       );
       if (align == null || !context.mounted) return true;
-      await workspace.run(
-        descriptor.id,
-        args: {'ids': tab.selection.ids.toList(), 'justify': align},
-      );
+      await workspace.run(descriptor.id, args: {'ids': ids, 'justify': align});
       return true;
 
     case 'edit.polylineWidth':
-      if (tab.selection.isEmpty) return false;
+      final ids = tab.selection.isEmpty
+          ? await _pickSelectionForForm(workspace, title)
+          : tab.selection.ids.toList();
+      if (ids == null || ids.isEmpty || !context.mounted) return true;
       final first = tab.document.entities
           .whereType<PolylineEntity>()
-          .where((entity) => tab.selection.contains(entity.id))
+          .where((entity) => ids.contains(entity.id))
           .firstOrNull;
-      if (first == null) return false;
+      if (first == null) {
+        // Let the command report the mismatch in history rather than silently
+        // opening a width form for objects it cannot edit.
+        await workspace.run(descriptor.id, args: {'ids': ids});
+        return true;
+      }
       final width = await showPropertyNumberDialog(
         context,
         title: title,
@@ -115,10 +123,7 @@ Future<bool> _launchHandledCommand(
         nonNegative: true,
       );
       if (width == null || !context.mounted) return true;
-      await workspace.run(
-        descriptor.id,
-        args: {'ids': tab.selection.ids.toList(), 'width': width},
-      );
+      await workspace.run(descriptor.id, args: {'ids': ids, 'width': width});
       return true;
 
     case 'layer.new':
@@ -188,13 +193,16 @@ Future<bool> _launchHandledCommand(
       return true;
 
     case 'edit.array':
-      if (tab.selection.isEmpty) return false;
+      final ids = tab.selection.isEmpty
+          ? await _pickSelectionForForm(workspace, title)
+          : tab.selection.ids.toList();
+      if (ids == null || ids.isEmpty || !context.mounted) return true;
       final values = await showArrayDialog(context, title: title);
       if (values == null || !context.mounted) return true;
       await workspace.run(
         descriptor.id,
         args: {
-          'ids': tab.selection.ids.toList(),
+          'ids': ids,
           'columns': values.columns,
           'rows': values.rows,
           'columnSpacing': values.columnSpacing,
@@ -399,6 +407,42 @@ Future<bool> _launchHandledCommand(
 
 /// Asks for one filter field and then its value, so `select.query` opens a
 /// menu instead of a command-line prompt.
+/// Collects objects for a form command that needs a selection first.
+///
+/// The hidden `query.` prefix keeps this helper out of search and the command
+/// list, while the normal selection step gives the user the same count, Enter
+/// and read-only canvas a command would.
+Future<List<int>?> _pickSelectionForForm(
+  Workspace workspace,
+  String title,
+) async {
+  final registration = workspace.commands.register(
+    CommandDescriptor(
+      id: 'query.formSelection',
+      title: title,
+      description: 'Internal selection step for a form command.',
+      handler: (context) async {
+        final ids = await context.resolveSelection(
+          'ids',
+          context.commandPrompt('SELECT', context.l10n.prompt_select_objects),
+        );
+        if (ids.isEmpty) return const CommandResult.cancelled();
+        return CommandResult.ok(data: {'ids': ids});
+      },
+    ),
+  );
+  try {
+    final result = await workspace.run('query.formSelection');
+    if (!result.isOk) return null;
+    return [
+      for (final id in (result.data?['ids'] as List?) ?? const [])
+        if (id is int) id,
+    ];
+  } finally {
+    registration.dispose();
+  }
+}
+
 Future<Map<String, Object?>?> _chooseSelectQuery(
   BuildContext context,
   CadDocument document,

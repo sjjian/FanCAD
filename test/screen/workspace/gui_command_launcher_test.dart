@@ -347,6 +347,32 @@ void main() {
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
   });
 
+  testWidgets('Rectangular Array without a selection asks for objects first', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(1, 0)),
+    );
+    await tester.pump();
+
+    await _openGuiCommand(tester, container, 'edit.array');
+    expect(find.byKey(const Key('array-form-apply')), findsNothing);
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(find.text('0 selected · select at least 1'), findsOneWidget);
+
+    tab.session.selection.replace([line.id]);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('command-prompt-accept')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('array-form-apply')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('array-form-cancel')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Edit Layout changes the current paper size in a form', (
     tester,
   ) async {
@@ -417,6 +443,34 @@ void main() {
     expect(edited.hAlign, TextHAlign.center);
     expect(edited.vAlign, TextVAlign.middle);
     expect(container.read(commandLineNotifierProvider).prompt, isNull);
+  });
+
+  testWidgets('Justify Text without a selection asks for objects first', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final text = tab.document.addEntity(
+      const TextEntity(id: 0, position: Vec2.zero(), content: 'A'),
+    );
+    await tester.pump();
+
+    await _openGuiCommand(tester, container, 'edit.justifyText');
+    expect(find.byKey(const Key('command-justify-mc')), findsNothing);
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    tab.session.selection.replace([text.id]);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('command-prompt-accept')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('command-justify-mc')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('command-justify-mc')));
+    await tester.pumpAndSettle();
+    final edited = tab.document.entity(text.id)! as TextEntity;
+    expect(edited.hAlign, TextHAlign.center);
+    expect(edited.vAlign, TextVAlign.middle);
   });
 
   testWidgets('the text style command edits fields in a form', (tester) async {
