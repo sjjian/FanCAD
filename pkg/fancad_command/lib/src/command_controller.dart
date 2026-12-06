@@ -5,6 +5,7 @@ import 'package:fancad_core/fancad_core.dart';
 import 'command.dart';
 import 'command_context.dart';
 import 'command_input.dart';
+import 'command_prompt_state.dart';
 import 'command_registry.dart';
 import 'command_services.dart';
 import 'command_state.dart';
@@ -44,33 +45,9 @@ abstract interface class CommandControllerHost {
 /// report state without exposing `run`/`cancel` to every prompt helper.
 abstract interface class CommandStepSink {
   void beginPrompt(CommandPromptView prompt);
-  void updateInput(CommandInputView input);
   void updateSelection(CommandSelectionView? selection);
   void endPrompt();
   void setStatus(String status);
-}
-
-/// The prompt operations a command line or tests can drive through the
-/// controller.
-///
-/// The interactive input implements this; the controller delegates to it so
-/// callers never need to reach for the prompt state object itself.
-abstract interface class CommandPromptControls {
-  /// Identity of the underlying prompt state, used by hosts to subscribe.
-  String get inputId;
-
-  bool get candidatesOpen;
-  bool get hasCandidateSource;
-  InputCandidate? get highlightedCandidate;
-  CommandInputView get view;
-
-  void openCandidates();
-  void closeCandidates({bool forEscape = false});
-  void moveCandidate(int delta);
-  void updateQuery(String text);
-  void syncText(String text);
-  bool takeEscapeConsumed();
-  void forgetEscapeConsumed();
 }
 
 /// Drives one drawing tab's command session and publishes its state.
@@ -101,7 +78,8 @@ class CommandController implements CommandStepSink {
   int _generation = 0;
 
   CommandInput? _input;
-  CommandPromptControls? _promptControls;
+  CommandPromptState? _prompt;
+  int _nextPromptId = 0;
   String? _lastCommandId;
   bool _disposed = false;
 
@@ -117,13 +95,24 @@ class CommandController implements CommandStepSink {
   /// The input of the running command, or null when the tab is idle.
   CommandInput? get input => _input;
 
-  /// The prompt operations for the current step, or null when none is open.
-  CommandPromptControls? get promptControls => _promptControls;
-
-  /// Connects the interactive prompt to this controller's state.
-  void bindPromptControls(CommandPromptControls? controls) {
-    _promptControls = controls;
+  /// The live prompt this tab is waiting on, opened on first use.
+  ///
+  /// The controller owns it: the interactive input reads its state, and hosts
+  /// read it only to drive the field and the candidate list.
+  CommandPromptState get promptState {
+    final existing = _prompt;
+    if (existing != null) return existing;
+    final prompt = CommandPromptState(inputId: '$tabId#${_nextPromptId++}');
+    prompt.addListener(() {
+      if (!identical(_prompt, prompt)) return;
+      _publishInput(prompt.view);
+    });
+    _prompt = prompt;
+    return prompt;
   }
+
+  /// The prompt operations for the current step, or null when none is open.
+  CommandPromptState? get promptControls => _prompt;
 
   /// The command an empty Enter repeats on this tab, or null.
   String? get lastCommandId => _lastCommandId;
@@ -137,6 +126,7 @@ class CommandController implements CommandStepSink {
   }) async {
     _checkNotDisposed();
     final generation = ++_generation;
+    _clearPrompt();
     final previous = _input;
     if (previous != null) {
       host.cancelPrompt(tabId, 'Superseded by ${descriptor.id}');
@@ -192,7 +182,7 @@ class CommandController implements CommandStepSink {
           active?.cancel();
         }
         if (identical(_input, active)) _input = null;
-        _promptControls = null;
+        _clearPrompt();
         _emit(CommandState.idle(lastCommandId: _lastCommandId));
       }
     }
@@ -210,6 +200,7 @@ class CommandController implements CommandStepSink {
   }) {
     _checkNotDisposed();
     _generation++;
+    _clearPrompt();
     _input = input;
     _emit(
       CommandState.running(
@@ -224,7 +215,7 @@ class CommandController implements CommandStepSink {
   void end() {
     _generation++;
     _input = null;
-    _promptControls = null;
+    _clearPrompt();
     _emit(CommandState.idle(lastCommandId: _lastCommandId));
   }
 
@@ -235,7 +226,7 @@ class CommandController implements CommandStepSink {
     host.cancelPrompt(tabId, reason);
     _input?.cancel();
     _input = null;
-    _promptControls = null;
+    _clearPrompt();
     _emit(CommandState.idle(lastCommandId: _lastCommandId));
   }
 
@@ -253,34 +244,34 @@ class CommandController implements CommandStepSink {
   }
 
   /// Opens the current prompt's candidate list.
-  void openCandidates() => _promptControls?.openCandidates();
+  void openCandidates() => _prompt?.openCandidates();
 
   /// Hides the current prompt's candidate list.
   void closeCandidates({bool forEscape = false}) =>
-      _promptControls?.closeCandidates(forEscape: forEscape);
+      _prompt?.closeCandidates(forEscape: forEscape);
 
   /// Moves the highlighted candidate row.
-  void moveCandidate(int delta) => _promptControls?.moveCandidate(delta);
+  void moveCandidate(int delta) => _prompt?.moveCandidate(delta);
 
   /// Records text typed into the prompt.
-  void updateQuery(String text) => _promptControls?.updateQuery(text);
+  void updateQuery(String text) => _prompt?.updateQuery(text);
 
   /// Mirrors text already shown in the prompt field.
-  void syncText(String text) => _promptControls?.syncText(text);
+  void syncText(String text) => _prompt?.syncText(text);
 
   /// Whether an Escape that closed the list already happened.
-  bool takeEscapeConsumed() => _promptControls?.takeEscapeConsumed() ?? false;
+  bool takeEscapeConsumed() => _prompt?.takeEscapeConsumed() ?? false;
 
   /// Drops the note when another key proves the Escape press has passed.
-  void forgetEscapeConsumed() => _promptControls?.forgetEscapeConsumed();
+  void forgetEscapeConsumed() => _prompt?.forgetEscapeConsumed();
 
   @override
   void beginPrompt(CommandPromptView prompt) {
     _updateRunning((current) => current.copyWith(prompt: prompt));
   }
 
-  @override
-  void updateInput(CommandInputView input) {
+  /// Publishes the current prompt view after the prompt state changed.
+  void _publishInput(CommandInputView input) {
     _updateRunning((current) => current.copyWith(input: input));
   }
 
@@ -308,8 +299,14 @@ class CommandController implements CommandStepSink {
     _generation++;
     _input?.cancel();
     _input = null;
-    _promptControls = null;
+    _clearPrompt();
     _changes.close();
+  }
+
+  void _clearPrompt() {
+    final prompt = _prompt;
+    _prompt = null;
+    prompt?.dispose();
   }
 
   void _updateRunning(CommandState Function(CommandRunning current) update) {

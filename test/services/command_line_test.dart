@@ -2,16 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-InputState promptState() {
-  final container = ProviderContainer();
-  addTearDown(container.dispose);
-  return container.read(inputStateProvider('test').notifier);
+CommandPromptState promptState() {
+  final state = CommandPromptState(inputId: 'test');
+  addTearDown(state.dispose);
+  return state;
 }
 
 void main() {

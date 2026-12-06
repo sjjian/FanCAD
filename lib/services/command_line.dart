@@ -1,13 +1,12 @@
 import 'dart:async';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../l10n/l10n.dart';
 import '../models/command_line.dart';
-import 'command/input_state.dart';
 import 'layout.dart';
 import 'providers.dart';
 
@@ -79,7 +78,7 @@ class PendingEntry {
   /// Live field state, attached by the input session that owns this request.
   ///
   /// The command hub reads it for the Enter button and the inline error.
-  InputState? state;
+  CommandPromptState? state;
 
   /// Existing names this prompt can offer as candidates, if any.
   final InputCandidates? candidates;

@@ -28,7 +28,7 @@ final workspaceFileCommandsOverrideProvider =
 // ignore: unused_element
 typedef WorkspaceFileCommandsOverrideRef =
     ProviderRef<WorkspaceFileCommandsFactory?>;
-String _$workspaceNotifierHash() => r'4ee94f8487748ace5973f0dda84b769e69ada67b';
+String _$workspaceNotifierHash() => r'143f51523d614e186420b9cba2e8fe404b04bb48';
 
 /// The application state: open documents, the command registry, and the wiring
 /// that lets a command reach the UI.

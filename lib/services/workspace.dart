@@ -22,7 +22,6 @@ import 'assistant_images.dart';
 import 'clipboard.dart';
 import 'command/command_runtime.dart';
 import 'command/command_session.dart';
-import 'command/input_state.dart';
 import 'command/interactive_input.dart';
 import 'command_catalog.dart';
 import 'command_line.dart';
@@ -266,11 +265,12 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   /// A prompt a form opened outside a command session, such as the block or
   /// layer picker before an edit dialog.
-  InputState? _transientPromptState;
+  CommandPromptState? _transientPromptState;
   String? _transientPromptTab;
+  int _nextTransientPromptId = 0;
 
   /// Prompt operations for [tabId], from the command or a transient form.
-  CommandPromptControls? promptControlsFor(String tabId) =>
+  CommandPromptState? promptControlsFor(String tabId) =>
       commandRuntime.promptControlsFor(tabId) ??
       (_transientPromptTab == tabId ? _transientPromptState : null);
 
@@ -1205,7 +1205,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     final id = tab.session.id;
     if (promptControlsFor(id) != null) return null;
 
-    final state = commandRuntime.newInputState(id);
+    final state = CommandPromptState(
+      inputId: '$id#transient${_nextTransientPromptId++}',
+    );
     final entry = PendingEntry(
       message: message,
       kind: CommandPromptKind.text,
@@ -1248,7 +1250,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         _transientPromptState = null;
         _transientPromptTab = null;
       }
-      state.disposePrompt();
+      state.dispose();
     }
   }
 
@@ -1455,7 +1457,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
                   tools: host.tools,
                   commandLine: commandLine,
                   args: commandArgs,
-                  inputState: commandRuntime.newInputState(target.id),
                   params: each.params,
                   controller: commandRuntime.controllerFor(target.id),
                 );

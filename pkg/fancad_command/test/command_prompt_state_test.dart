@@ -1,13 +1,5 @@
-import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
-
-InputState promptState() {
-  final container = ProviderContainer();
-  addTearDown(container.dispose);
-  return container.read(inputStateProvider('test').notifier);
-}
+import 'package:fancad_command/host.dart';
+import 'package:test/test.dart';
 
 void main() {
   InputCandidates names() => InputCandidates(
@@ -18,10 +10,16 @@ void main() {
     ],
   );
 
+  CommandPromptState prompt() {
+    final state = CommandPromptState(inputId: 'test');
+    addTearDown(state.dispose);
+    return state;
+  }
+
   test(
     'candidates stay closed until asked for, with the current row first',
     () {
-      final state = promptState()
+      final state = prompt()
         ..bindAcceptance((text) => text == 'PART')
         ..begin(candidates: names());
       expect(state.candidatesOpen, isFalse);
@@ -38,7 +36,7 @@ void main() {
   test(
     'typing filters, arrows move, Escape hides and Enter can still accept',
     () {
-      final state = promptState()
+      final state = prompt()
         ..bindAcceptance((text) => text == 'PART' || text == 'PANEL')
         ..begin(candidates: names());
       state.updateQuery('PA');
@@ -58,7 +56,7 @@ void main() {
   );
 
   test('a highlighted row the command rejects keeps Enter hidden', () {
-    final state = promptState()
+    final state = prompt()
       ..bindAcceptance((text) => text == 'PART')
       ..begin(candidates: names());
     state.openCandidates();
@@ -71,7 +69,7 @@ void main() {
   });
 
   test('a query with no row still shows the list but cannot be accepted', () {
-    final state = promptState()
+    final state = prompt()
       ..bindAcceptance((_) => false)
       ..begin(candidates: names());
     state.updateQuery('ZZZ');
@@ -87,5 +85,26 @@ void main() {
     expect(state.candidatesOpen, isFalse);
     expect(state.hasCandidateSource, isFalse);
     expect(state.error, isNull);
+  });
+
+  test('listeners and the change stream publish the current view', () {
+    final state = prompt()..bindAcceptance((_) => false);
+    final views = <CommandInputView>[];
+    final changes = state.changes.listen(views.add);
+    addTearDown(changes.cancel);
+
+    var notified = 0;
+    void listener() => notified++;
+    state.addListener(listener);
+    addTearDown(() => state.removeListener(listener));
+
+    state.begin(candidates: names(), text: 'PA');
+    expect(notified, 1);
+    expect(views.last.text, 'PA');
+
+    state.updateQuery('PART');
+    expect(notified, 2);
+    expect(views.last.text, 'PART');
+    expect(views.last.canAccept, isFalse);
   });
 }

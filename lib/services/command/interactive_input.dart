@@ -5,10 +5,8 @@ import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
-import '../../models/command_line.dart';
 import '../command_line.dart';
 import 'input_session.dart';
-import 'input_state.dart';
 import 'selection_step.dart';
 
 /// A [CommandInput] that prompts a real user.
@@ -24,11 +22,9 @@ class InteractiveCommandInput extends CommandInput {
     required this.tools,
     required this.commandLine,
     required this.args,
-    required InputState inputState,
+    required this.controller,
     required List<CommandParam> params,
-    this.controller,
-  }) : _inputState = inputState,
-       _params = params;
+  }) : _params = params;
 
   /// Drawing tab this input belongs to. Prompts are stored per tab so another
   /// drawing cannot answer them.
@@ -41,18 +37,16 @@ class InteractiveCommandInput extends CommandInput {
   /// `line 0,0 10,10` form. A prompt whose value is already known is not shown.
   final CommandArgs args;
 
-  final InputState _inputState;
   final List<CommandParam> _params;
 
-  /// Folder for the live prompt state. Null in headless tests and hosts that
-  /// only need the command result.
-  final CommandController? controller;
+  /// Owner of the live prompt state this input reports through.
+  final CommandController controller;
 
   /// The per-tab prompt and pointer/keyboard race for this command.
   late final InputSession _session = InputSession(
     tabId: sessionId,
     commandLine: commandLine,
-    state: _inputState,
+    state: controller.promptState,
     controller: controller,
   );
 
@@ -62,7 +56,7 @@ class InteractiveCommandInput extends CommandInput {
   SelectionStep? get selectionStep => _selectionStep;
 
   /// Live text, error and Enter visibility for the command hub.
-  InputState get inputState => _session.state;
+  CommandPromptState get promptState => _session.state;
 
   /// Re-validates the field's text for the current prompt.
   void updateText(String text) => _session.updateText(text);
@@ -159,7 +153,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<Object?> _request(PendingEntry entry) {
-    controller?.beginPrompt(
+    controller.beginPrompt(
       CommandPromptView(
         message: entry.message,
         keywords: entry.keywords,
@@ -168,7 +162,7 @@ class InteractiveCommandInput extends CommandInput {
         kind: entry.prompt.kind,
       ),
     );
-    return _session.request(entry).whenComplete(() => controller?.endPrompt());
+    return _session.request(entry).whenComplete(() => controller.endPrompt());
   }
 
   // -------------------------------------------------------------------------
@@ -607,7 +601,7 @@ class InteractiveCommandInput extends CommandInput {
       initial: spec.initial,
       filter: spec.filter,
       autoAcceptSingleOnChange: spec.autoAcceptSingleOnChange,
-      onChanged: controller?.updateSelection,
+      onChanged: controller.updateSelection,
     );
     _selectionStep = step;
     step.start();
@@ -650,7 +644,7 @@ class InteractiveCommandInput extends CommandInput {
     } finally {
       step.end();
       if (identical(_selectionStep, step)) _selectionStep = null;
-      controller?.updateSelection(null);
+      controller.updateSelection(null);
     }
   }
 

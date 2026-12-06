@@ -1,77 +1,55 @@
-import 'package:fancad_command/fancad_command.dart';
-import 'package:fancad_command/host.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'dart:async';
 
-import '../../models/input_state.dart';
+import 'command_input.dart';
+import 'command_state.dart';
 
-part 'input_state.g.dart';
-
-/// High-frequency state of one command prompt.
+/// The live state of one command prompt.
 ///
-/// The field controller owns the text. This notifier carries what the hub has
-/// to decide on as the user types: whether Enter may appear, which error
+/// The text field still owns the characters. This object owns the decisions
+/// that change as the user types: whether Enter may appear, which error
 /// belongs under the field, and which existing-name candidate is highlighted.
-/// The provider is keyed by a prompt id so each tab keeps its own state.
-@Riverpod()
-class InputState extends _$InputState implements CommandPromptControls {
-  /// Keeps this prompt alive while a command owns it, even before the hub
-  /// starts listening. The session closes the link when the prompt ends, so a
-  /// finished command does not leave a provider behind.
-  KeepAliveLink? _keepAlive;
-  bool _released = false;
-  void Function(CommandInputView view)? _onChanged;
+///
+/// It is pure Dart so the command controller can own it directly. Hosts
+/// subscribe to [changes] and render [view]; they never mutate the fields
+/// themselves.
+class CommandPromptState {
+  CommandPromptState({required this.inputId});
+
+  /// Identity of this prompt, unique per command session.
+  final String inputId;
+
+  final StreamController<CommandInputView> _changes =
+      StreamController<CommandInputView>.broadcast(sync: true);
+  final List<void Function()> _listeners = [];
 
   InputCandidates? _source;
   bool Function(String text)? _acceptText;
   String _initialText = '';
   bool _initialTouched = false;
   bool _escapeConsumed = false;
-  late String _inputId;
+  bool _disposed = false;
 
-  @override
-  InputStateModel build(String id) {
-    _keepAlive?.close();
-    _keepAlive = ref.keepAlive();
-    _released = false;
-    _inputId = id;
-    return const InputStateModel();
-  }
+  CommandInputView _view = const CommandInputView();
 
-  /// The provider key this prompt owns.
-  String get inputId => _inputId;
+  /// The current view hosts render.
+  CommandInputView get view => _view;
 
-  /// Reports every prompt-state change to the command controller.
-  void bindSink(void Function(CommandInputView view)? onChanged) {
-    _onChanged = onChanged;
-  }
+  /// Every view change, starting with nothing; hosts read [view] first.
+  Stream<CommandInputView> get changes => _changes.stream;
 
-  String get text => state.text;
-  String? get error => state.error;
-  bool get canAccept => state.canAccept;
-  bool get hasError => state.hasError;
-  bool get hasCandidateSource => state.hasCandidateSource;
-  List<InputCandidate> get candidates => state.candidates;
-  bool get candidatesOpen => state.candidatesOpen;
-  int get highlighted => state.highlighted;
-  InputCandidate? get highlightedCandidate => state.highlightedCandidate;
-  bool get allowFreeText => state.allowFreeText;
-  String? get emptyLabel => state.emptyLabel;
+  String get text => _view.text;
+  String? get error => _view.error;
+  bool get canAccept => _view.canAccept;
+  bool get hasError => _view.hasError;
+  bool get hasCandidateSource => _view.hasCandidateSource;
+  List<InputCandidate> get candidates => _view.candidates;
+  bool get candidatesOpen => _view.candidatesOpen;
+  int get highlighted => _view.highlighted;
+  InputCandidate? get highlightedCandidate => _view.highlightedCandidate;
+  bool get allowFreeText => _view.allowFreeText;
+  String? get emptyLabel => _view.emptyLabel;
 
-  /// Projection the command controller publishes to the UI.
-  CommandInputView get view => CommandInputView(
-    text: state.text,
-    error: state.error,
-    canAccept: state.canAccept,
-    hasCandidateSource: state.hasCandidateSource,
-    candidates: state.candidates,
-    candidatesOpen: state.candidatesOpen,
-    highlighted: state.highlighted,
-    allowFreeText: state.allowFreeText,
-    emptyLabel: state.emptyLabel,
-  );
-
-  bool get _openWithRows => state.candidatesOpen && state.candidates.isNotEmpty;
+  bool get _openWithRows => _view.candidatesOpen && _view.candidates.isNotEmpty;
 
   /// Starts a new prompt.
   ///
@@ -145,7 +123,7 @@ class InputState extends _$InputState implements CommandPromptControls {
     _set(
       _build(
         text: text,
-        error: state.error,
+        error: _view.error,
         candidates: visible,
         candidatesOpen: true,
         highlighted: 0,
@@ -156,18 +134,18 @@ class InputState extends _$InputState implements CommandPromptControls {
   /// Moves the highlighted row. The list stays closed when there is none.
   void moveCandidate(int delta) {
     if (!_openWithRows) return;
-    final next = (state.highlighted + delta).clamp(
+    final next = (_view.highlighted + delta).clamp(
       0,
-      state.candidates.length - 1,
+      _view.candidates.length - 1,
     );
-    if (next == state.highlighted) return;
+    if (next == _view.highlighted) return;
     _set(
-      state.copyWith(
+      _view.copyWith(
         highlighted: next,
         canAccept: _canAcceptFor(
-          text: state.text,
-          candidatesOpen: state.candidatesOpen,
-          candidates: state.candidates,
+          text: _view.text,
+          candidatesOpen: _view.candidatesOpen,
+          candidates: _view.candidates,
           highlighted: next,
         ),
       ),
@@ -180,15 +158,15 @@ class InputState extends _$InputState implements CommandPromptControls {
   /// swallowed by the command field, so it cannot also cancel the command.
   void closeCandidates({bool forEscape = false}) {
     if (forEscape) _escapeConsumed = true;
-    if (!state.candidatesOpen) return;
+    if (!_view.candidatesOpen) return;
     _set(
-      state.copyWith(
+      _view.copyWith(
         candidatesOpen: false,
         canAccept: _canAcceptFor(
-          text: state.text,
+          text: _view.text,
           candidatesOpen: false,
-          candidates: state.candidates,
-          highlighted: state.highlighted,
+          candidates: _view.candidates,
+          highlighted: _view.highlighted,
         ),
       ),
     );
@@ -213,8 +191,8 @@ class InputState extends _$InputState implements CommandPromptControls {
   /// a selection step shows only its object count.
   void reject(String? message) {
     final error = message == null || message.isEmpty ? null : message;
-    if (state.error == error && !state.canAccept) return;
-    _set(state.copyWith(error: error, canAccept: false));
+    if (_view.error == error && !_view.canAccept) return;
+    _set(_view.copyWith(error: error, canAccept: false));
   }
 
   /// Forgets everything when the prompt ends.
@@ -223,25 +201,32 @@ class InputState extends _$InputState implements CommandPromptControls {
     _escapeConsumed = false;
     _initialText = '';
     _initialTouched = false;
-    if (state == const InputStateModel()) return;
-    _set(const InputStateModel());
+    if (_view == const CommandInputView()) return;
+    _set(const CommandInputView());
   }
 
-  /// Releases the provider once the command that owned this prompt is gone.
-  ///
-  /// Superseding a command and the session's own teardown can both report the
-  /// end, so this may run more than once for the same prompt.
-  void disposePrompt() {
-    if (_released) return;
-    _released = true;
-    reset();
-    _keepAlive?.close();
-    _keepAlive = null;
+  /// Registers a change listener. Hosts that cannot use [changes] use this.
+  void addListener(void Function() listener) => _listeners.add(listener);
+
+  /// Removes a listener added with [addListener].
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
+  /// Releases the stream once the command that owned this prompt is gone.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _source = null;
+    _listeners.clear();
+    _changes.close();
   }
 
-  void _set(InputStateModel next) {
-    state = next;
-    _onChanged?.call(view);
+  void _set(CommandInputView next) {
+    if (_disposed) return;
+    _view = next;
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+    if (!_changes.isClosed) _changes.add(next);
   }
 
   /// Whether Enter is available for this text and candidate list.
@@ -262,7 +247,7 @@ class InputState extends _$InputState implements CommandPromptControls {
     return accept?.call(text) ?? false;
   }
 
-  InputStateModel _build({
+  CommandInputView _build({
     String text = '',
     String? error,
     bool? canAccept,
@@ -271,7 +256,7 @@ class InputState extends _$InputState implements CommandPromptControls {
     int highlighted = 0,
   }) {
     final source = _source;
-    return InputStateModel(
+    return CommandInputView(
       text: text,
       error: error,
       canAccept:

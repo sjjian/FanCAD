@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
 import '../../services/command/command_runtime.dart';
-import '../../services/command/input_state.dart';
+import '../../services/command/prompt_view.dart';
 import '../../services/command_line.dart';
 import '../../services/providers.dart';
 import '../../services/workspace.dart';
@@ -630,7 +629,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
 
   CommandLineNotifier get _model => widget.workspace.commandLine;
 
-  CommandPromptControls? get _promptInput {
+  CommandPromptState? get _promptInput {
     final id = ref.read(workspaceNotifierProvider).activeSessionId;
     return id == null ? null : widget.workspace.promptControlsFor(id);
   }
@@ -757,7 +756,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       return;
     }
     widget.workspace.updateInputText(_input.text);
-    // The hub listens to InputState, so Enter, errors and the candidate list
+    // The hub follows the prompt view, so Enter, errors and the candidate list
     // rebuild themselves without rebuilding the whole pane per keystroke.
   }
 
@@ -1125,7 +1124,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     if (fallback != null) {
       return Consumer(
         builder: (context, ref, child) {
-          ref.watch(inputStateProvider(fallback.inputId));
+          ref.watch(promptViewProvider(fallback));
           return hub();
         },
       );

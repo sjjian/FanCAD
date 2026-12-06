@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'command_session.dart';
-import 'input_state.dart';
 import 'interactive_input.dart';
 
 part 'command_runtime.g.dart';
@@ -15,19 +14,17 @@ part 'command_runtime.g.dart';
 /// The app-side cache of one [CommandController] per open drawing tab.
 ///
 /// The controller itself lives in `fancad_command`: it owns the session
-/// lifecycle and the observable [CommandState]. This runtime only caches the
-/// controllers and supplies the host pieces (input, tools, command line) they
-/// cannot own. Switching drawings therefore only switches which cached
-/// controller state the UI renders.
+/// lifecycle, the prompt state and the observable [CommandState]. This runtime
+/// only caches the controllers and supplies the host pieces (input, tools,
+/// command line) they cannot own. Switching drawings therefore only switches
+/// which cached controller state the UI renders.
 class CommandRuntime implements CommandControllerHost {
-  CommandRuntime(this._ref);
+  CommandRuntime();
 
-  final Ref _ref;
   final Map<String, CommandController> _controllers = {};
   final Map<String, ToolController> _tools = {};
   CommandSessionHost? _host;
   ToolController? Function(String tabId)? _toolFor;
-  int _nextInputId = 0;
 
   /// Connects the runtime to the workspace that provides command services.
   ///
@@ -61,17 +58,8 @@ class CommandRuntime implements CommandControllerHost {
   /// The controller for [tabId] when one was already created.
   CommandController? controllerIfAny(String tabId) => _controllers[tabId];
 
-  /// Allocates the high-frequency prompt state for one command session.
-  ///
-  /// A prompt id is never reused, so a late keystroke from a finished command
-  /// cannot write into the next prompt on the same tab.
-  InputState newInputState(String tabId) {
-    final id = '$tabId#${_nextInputId++}';
-    return _ref.read(inputStateProvider(id).notifier);
-  }
-
   /// The prompt controls a tab is using, if it is waiting on one.
-  CommandPromptControls? promptControlsFor(String tabId) =>
+  CommandPromptState? promptControlsFor(String tabId) =>
       controllerIfAny(tabId)?.promptControls;
 
   /// The prompt a tab is waiting on, or null when it is idle.
@@ -117,7 +105,6 @@ class CommandRuntime implements CommandControllerHost {
     _tools[session.id] = tools;
     final controller = controllerFor(session.id);
     controller.attach(descriptor: descriptor, input: input, source: source);
-    controller.bindPromptControls(input.inputState);
     return controller;
   }
 
@@ -159,11 +146,9 @@ class CommandRuntime implements CommandControllerHost {
       tools: tools,
       commandLine: _boundHost.commandLine,
       args: args,
-      inputState: newInputState(session.id),
       params: params,
       controller: controller,
     );
-    controller.bindPromptControls(input.inputState);
     return input;
   }
 
@@ -189,7 +174,7 @@ class CommandRuntime implements CommandControllerHost {
 /// The shared command runtime for the current provider container.
 @Riverpod(keepAlive: true)
 CommandRuntime commandRuntime(Ref ref) {
-  final runtime = CommandRuntime(ref);
+  final runtime = CommandRuntime();
   ref.onDispose(runtime.dispose);
   return runtime;
 }

@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_command/host.dart';
 
 import '../command_line.dart';
-import 'input_state.dart';
 
 /// One command's wait for a value on one drawing tab.
 ///
@@ -20,19 +18,17 @@ class InputSession {
     required this.commandLine,
     required this.state,
     this.controller,
-  }) {
-    state.bindSink((view) => controller?.updateInput(view));
-  }
+  });
 
   /// Drawing tab this session belongs to.
   final String tabId;
 
   final CommandLineNotifier commandLine;
 
-  /// What the hub shows for the current prompt.
-  final InputState state;
+  /// The controller-owned prompt state the hub shows for the current prompt.
+  final CommandPromptState state;
 
-  /// Reports the prompt state to the command controller, when one owns it.
+  /// Reports the prompt status to the command controller, when one owns it.
   final CommandController? controller;
 
   /// The request this session is currently offering, if any.

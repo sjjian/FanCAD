@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/command/command_runtime.dart';
-import '../../services/command/input_state.dart';
+import '../../services/command/prompt_view.dart';
 import '../../services/command_line.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
@@ -21,9 +21,9 @@ const commandCandidateMaxWidth = 360.0;
 
 /// The existing-name list above the command field.
 ///
-/// It reads the active [InputState], so typing, arrow keys and Escape all
-/// change one source of truth. A pick hands the value back through the normal
-/// command-line submit path instead of bypassing it.
+/// It reads the active [CommandPromptState], so typing, arrow keys and Escape
+/// all change one source of truth. A pick hands the value back through the
+/// normal command-line submit path instead of bypassing it.
 ///
 /// The list floats in the [Overlay] and is anchored to the field, not to the
 /// command card: it can sit four pixels above the field while the card keeps
@@ -83,7 +83,7 @@ class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
         ? null
         : widget.workspace.promptControlsFor(activeId);
     if (controllerInput == null && controls != null) {
-      ref.watch(inputStateProvider(controls.inputId));
+      ref.watch(promptViewProvider(controls));
     }
     final view = controllerInput ?? controls?.view;
     final tab = widget.workspace.active;

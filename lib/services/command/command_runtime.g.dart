@@ -6,7 +6,7 @@ part of 'command_runtime.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$commandRuntimeHash() => r'847632be622f079c734912ed4bdf4ac2df3ed15a';
+String _$commandRuntimeHash() => r'125f01b0ecf1aabd06aa68ec289d921e84983dd2';
 
 /// The shared command runtime for the current provider container.
 ///
