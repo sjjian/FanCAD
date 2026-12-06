@@ -1113,7 +1113,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   /// [CommandRuns] owns the tab's session and executes the definition once its
   /// values are complete. The wrappers below only choose an origin.
   Future<CommandResult> invoke(CommandCall call) async {
-    final plan = _planCommandParams(call);
+    final plan = _planCommand(call);
     if (plan.result != null) return plan.result!;
     if (plan.failure != null) {
       commandLine.writeError(plan.failure!);
@@ -1238,15 +1238,15 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   ///
   /// Admission, target selection and AI concurrency live here exactly once.
   /// The caller keeps only what is genuinely different: its origin and source.
-  _CommandParamsPlan _planCommandParams(CommandCall call) {
+  _CommandPlan _planCommand(CommandCall call) {
     final definition = visibleCommands.findForExecution(call.id);
     if (definition == null) {
-      return _CommandParamsPlan.failure('Unknown command: ${call.id}');
+      return _CommandPlan.failure('Unknown command: ${call.id}');
     }
     final host = !definition.requiresDrawing;
     final interactive = call.origin == CommandOrigin.user;
     if (interactive && _store.assistantBusy && !host) {
-      return _CommandParamsPlan.failure(
+      return _CommandPlan.failure(
         'The assistant is working. Stop it before starting a command.',
       );
     }
@@ -1254,7 +1254,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       final isExtensionCommand = definition.id.startsWith('extension.');
       final wantsExtension = call.origin == CommandOrigin.extension;
       if (isExtensionCommand != wantsExtension) {
-        return _CommandParamsPlan.failure(
+        return _CommandPlan.failure(
           isExtensionCommand
               ? '${definition.id} cannot be called through runHeadless.'
               : 'Not a saved extension: ${call.id}',
@@ -1268,9 +1268,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     if (requestedTabName != null && requestedTabName.trim().isNotEmpty) {
       final found = findDrawing(requestedTabName);
       if (found == null) {
-        return _CommandParamsPlan.failure(
-          drawingNotFoundMessage(requestedTabName),
-        );
+        return _CommandPlan.failure(drawingNotFoundMessage(requestedTabName));
       }
       requestedSession = found.session;
       requestedTab = found;
@@ -1287,7 +1285,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       final message = current.loading
           ? 'Still opening ${current.title}.'
           : current.openError;
-      return _CommandParamsPlan.failure(message);
+      return _CommandPlan.failure(message);
     }
 
     if (interactive) {
@@ -1295,7 +1293,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
         final message = _missingDocumentMessage(definition.id);
         if (message != null &&
             !(definition.id == 'file.close' && current != null)) {
-          return _CommandParamsPlan.failure(message);
+          return _CommandPlan.failure(message);
         }
       }
       // Host commands that must not invent a leftover blank tab: file pickers
@@ -1309,7 +1307,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
               : (host
                     ? (current ?? _transient())
                     : newDocument(title: 'Drawing1')));
-      return _CommandParamsPlan.target(
+      return _CommandPlan.target(
         definition: definition,
         args: call.args,
         session: tab.session,
@@ -1321,7 +1319,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     // command handler to close a document that never finished opening.
     if (wantsShell) {
       closeSession(current.session, force: true);
-      return _CommandParamsPlan.handled(const CommandResult.ok());
+      return _CommandPlan.handled(const CommandResult.ok());
     }
     if (requestedSession == null && current?.isStartPage == true && !host) {
       newDocument();
@@ -1335,23 +1333,23 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       // Extensions only touch files in their folder. All of them have to run
       // when the window is empty.
       if (_runsWithoutDocument(definition.id)) {
-        return _CommandParamsPlan.target(
+        return _CommandPlan.target(
           definition: definition,
           args: call.args,
           session: _transient().session,
         );
       }
-      return _CommandParamsPlan.failure('No drawing is open');
+      return _CommandPlan.failure('No drawing is open');
     }
     if (call.source == ChangeSource.ai) {
       final running = commandRuns.runningFor(target.id);
       if (running != null && definition.risk != CommandRisk.readOnly) {
-        return _CommandParamsPlan.failure(
+        return _CommandPlan.failure(
           '$running is running. Stop it or wait before changing the drawing.',
         );
       }
     }
-    return _CommandParamsPlan.target(
+    return _CommandPlan.target(
       definition: definition,
       args: call.args,
       session: target,
@@ -2044,8 +2042,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
 }
 
 /// Where one command run should execute, or why it cannot.
-class _CommandParamsPlan {
-  _CommandParamsPlan.target({
+class _CommandPlan {
+  _CommandPlan.target({
     required this.definition,
     required this.args,
     required this.session,
@@ -2053,14 +2051,14 @@ class _CommandParamsPlan {
   }) : failure = null,
        result = null;
 
-  _CommandParamsPlan.failure(this.failure)
+  _CommandPlan.failure(this.failure)
     : definition = null,
       args = null,
       session = null,
       tab = null,
       result = null;
 
-  _CommandParamsPlan.handled(this.result)
+  _CommandPlan.handled(this.result)
     : definition = null,
       args = null,
       session = null,

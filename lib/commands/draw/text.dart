@@ -4,6 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
@@ -105,6 +106,41 @@ class DrawTextCommand extends Command {
         vAlign: align.v,
       ),
     ]);
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'at') return null;
+    final content = partial.value<String>('content') ?? '';
+    if (content.isEmpty) return null;
+    final height = partial.value<double>('height') ?? 2.5;
+    if (height <= 0) return null;
+    final align = _textAlign(partial.value<String>('justify')?.trim() ?? '');
+    if (align == null) return null;
+    final requestedStyle = (partial.value<String>('style') ?? '').trim();
+    final styleName = requestedStyle.isEmpty
+        ? document.currentTextStyle
+        : requestedStyle;
+    final style = document.namedTextStyle(styleName);
+    if (style == null) return null;
+    final rotation = (partial.value<double>('rotation') ?? 0) * math.pi / 180;
+    final ghost = TextEntity(
+      id: 0,
+      position: Vec2.zero(),
+      content: content,
+      height: height,
+      rotation: rotation,
+      styleName: style.name,
+      hAlign: align.h,
+      vAlign: align.v,
+    );
+    final outlines = previewOutline(document, ghost);
+    if (outlines.isEmpty) return null;
+    return (cursor) => [for (final shape in outlines) shape.translated(cursor)];
   }
 }
 

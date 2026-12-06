@@ -1,4 +1,10 @@
+import 'package:fancad/commands/command_host.dart';
 import 'package:fancad/commands/draw/circle.dart';
+import 'package:fancad/commands/draw/dim_linear.dart';
+import 'package:fancad/commands/draw/dim_radius.dart';
+import 'package:fancad/commands/draw/mtext.dart';
+import 'package:fancad/commands/draw/text.dart';
+import 'package:fancad/commands/edit/insert.dart';
 import 'package:fancad/commands/edit/mirror.dart';
 import 'package:fancad/commands/edit/offset.dart';
 import 'package:fancad/commands/edit/rotate.dart';
@@ -72,6 +78,105 @@ void main() {
 
     expect(ghost.points.last.x, closeTo(-10, 1e-9));
     expect(ghost.points.last.y, closeTo(0, 1e-9));
+  });
+
+  test('insert preview ghosts the block at the cursor', () {
+    document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(4, 0)),
+      blockName: 'WIDGET',
+    );
+
+    final preview = const EditInsertCommand(CommandHost.none).preview(
+      document,
+      const CommandParams(values: {'name': 'WIDGET'}),
+      const InputDecl(kind: InputKind.point, name: 'at'),
+    );
+
+    final ghost = preview!(
+      const Vec2(10, 5),
+    ).whereType<OverlayPolyline>().single;
+
+    expect(ghost.points.first.x, closeTo(10, 1e-9));
+    expect(ghost.points.first.y, closeTo(5, 1e-9));
+    expect(ghost.points.last.x, closeTo(14, 1e-9));
+    expect(ghost.points.last.y, closeTo(5, 1e-9));
+  });
+
+  test('linear dimension preview draws the dimension under the cursor', () {
+    final preview = const DrawDimLinearCommand().preview(
+      document,
+      CommandParams(values: {'target': lineId}),
+      const InputDecl(kind: InputKind.point, name: 'dimLine'),
+    );
+
+    final shapes = preview!(const Vec2(0, 5));
+
+    expect(shapes, isNotEmpty);
+  });
+
+  test('aligned dimension preview uses the two picked origins', () {
+    final preview = const DrawDimAlignedCommand().preview(
+      document,
+      const CommandParams(
+        values: {'first': Vec2.zero(), 'second': Vec2(10, 10)},
+      ),
+      const InputDecl(kind: InputKind.point, name: 'dimLine'),
+    );
+
+    final shapes = preview!(const Vec2(0, 5));
+
+    expect(shapes, isNotEmpty);
+  });
+
+  test('radius and diameter previews use the picked circle', () {
+    final circle = document.addEntity(
+      const CircleEntity(id: 0, center: Vec2.zero(), radius: 5),
+    );
+
+    final params = CommandParams(values: {'target': circle.id});
+    const dimLine = InputDecl(kind: InputKind.point, name: 'dimLine');
+    for (final preview in [
+      const DrawDimRadiusCommand().preview(document, params, dimLine),
+      const DrawDimDiameterCommand().preview(document, params, dimLine),
+    ]) {
+      expect(preview!(const Vec2(8, 0)), isNotEmpty);
+    }
+  });
+
+  test('text preview follows the insertion point', () {
+    final preview = const DrawTextCommand().preview(
+      document,
+      const CommandParams(values: {'content': 'A'}),
+      const InputDecl(kind: InputKind.point, name: 'at'),
+    );
+
+    final atOrigin = preview!(
+      Vec2.zero(),
+    ).whereType<OverlayPolyline>().first.points.first;
+    final atCursor = preview(
+      const Vec2(10, 5),
+    ).whereType<OverlayPolyline>().first.points.first;
+
+    expect(atCursor.x - atOrigin.x, closeTo(10, 1e-9));
+    expect(atCursor.y - atOrigin.y, closeTo(5, 1e-9));
+  });
+
+  test('mtext preview follows the insertion point', () {
+    final preview = const DrawMtextCommand().preview(
+      document,
+      const CommandParams(values: {'content': 'A\nB'}),
+      const InputDecl(kind: InputKind.point, name: 'at'),
+    );
+
+    final atOrigin = preview!(
+      Vec2.zero(),
+    ).whereType<OverlayPolyline>().first.points.first;
+    final atCursor = preview(
+      const Vec2(10, 5),
+    ).whereType<OverlayPolyline>().first.points.first;
+
+    expect(atCursor.x - atOrigin.x, closeTo(10, 1e-9));
+    expect(atCursor.y - atOrigin.y, closeTo(5, 1e-9));
   });
 
   test('offset preview moves the selection toward the cursor', () {

@@ -34,7 +34,7 @@
    - hub 上关闭、按 Escape、取消绘制，都是 UI 自己结束本地流程，不需要通知 services 里的“命令会话”。
 
 4. **session 是 services 里按 workspace/tab 存放的简单状态，不是框架。**
-   - 用普通 `Map<String, CommandSession>` 存即可，不建 `CommandRuns`、`CommandView`、stream、订阅树。
+   - `CommandRuns` 只是一个持有 `Map<String, CommandSession>` 的轻量对象；UI 通过 `CommandView` 读 revision 快照，不建 stream、订阅树或事件总线。
    - `CommandSession` 只记：当前命令、已收集参数、当前输入。
    - UI 通过 `add / submit / skip / cancel` 推进；关闭 hub 就是 `cancel`，没有额外流程。
    - session 不持有 presenter、不感知 UI、不等待 UI；命令执行仍然是 `Command.execute(session, params)`。
@@ -184,16 +184,15 @@ class ViewZoomInCommand extends Command {
 
 删除：
 
-- `lib/services/command/command_runs.dart`
-- `lib/services/command/command_runs.g.dart`
 - `lib/models/command_session.freezed.dart`（如不再需要）
 - 旧 `lib/screen/commands/presenters/` 目录（已按新 UI 流程重写为 `lib/screen/commands/`）
 
 保留/重写：
 
 - `lib/services/command/command_call.dart`：作为 `invoke` 的调用数据。
-- `lib/services/command/command_session.dart`：简化为普通状态对象，不含 stream、Completer、presenter。
-- `lib/services/workspace.dart`：持有 `Map<String, CommandSession>`；`invoke` 负责一次执行。
+- `lib/services/command/command_runs.dart`：持有 `Map<String, CommandSession>` 和 revision 计数，不是 runner。
+- `lib/services/command/command_session.dart`：只做参数收集状态；`Completer` 仅用于让 `run` 返回结果，不等待 UI、不持有 presenter。
+- `lib/services/workspace.dart`：`invoke` 负责一次执行。
 - `lib/models/command_session.dart`：只留 UI 需要的快照，不做复杂状态机。
 - `lib/screen/command_line/`：命令行调用 session 的 `add / skip / cancel`。
 - `lib/screen/workspace/`：画布工具调用 session 的 `submit` / `cancel`。
@@ -217,7 +216,7 @@ class ViewZoomInCommand extends Command {
 ## 9. 验收标准
 
 - `pkg/fancad_command` 中没有 context / services / session / chain / step。
-- `Workspace.invoke` 不持有 `Completer`，不等待 UI。
+- `Workspace.invoke` 不持有 `Completer`，不等待 UI；`Completer` 只在 session 内部用于把结果交回调用方。
 - 任意入口都用同一套 `Command.execute`。
 - UI 关闭/取消不会留下 services 里的悬挂会话。
 - 命令缺参数时，行为由调用方决定，而不是由命令层隐式等待。
@@ -228,7 +227,7 @@ class ViewZoomInCommand extends Command {
 
 1. **命令签名**：`execute(DocumentSession session, CommandParams params)`。`session` 是作用对象，不是上下文。
 2. **宿主能力**：构造函数注入。需要什么注入什么，不建统一 host 层。
-3. **参数**：彻底去掉 `extras` / `raw` / `handOff` / `interactive`；所有值都在 `CommandSpec.inputs` 声明。
+3. **参数**：彻底去掉 `extras` / `raw` / `handOff`；所有值都在 `CommandSpec.inputs` 声明。`interactive` 只表示“这个可选参数需要 UI 主动询问”，不是流程状态。
 4. **AI 缺参数**：直接 `failed`，消息写明缺哪个参数；不交给十字光标，不创建等待中的 session。
-5. **session 存放**：services 里按 tab 用普通 `Map<String, CommandSession>` 存；不建 `CommandRuns` / `CommandView` / stream 体系。
+5. **session 存放**：services 里按 tab 用普通 `Map<String, CommandSession>` 存，由轻量 `CommandRuns` 持有；不建 stream / 订阅树 / 事件总线。
 6. **数据对象**：`fancad_command` 的 `CommandSpec`、`InputDecl`、`CommandParams` 用 Freezed 定义，便于 services / Riverpod / 测试直接比较和复制。

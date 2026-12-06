@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
@@ -78,6 +79,13 @@ class DrawDimRadiusCommand extends Command {
     }
     return commitDraw(session, run, 'Radius Dimension', [entity]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => _radiusPreview(document, partial, current, diameter: false);
 }
 
 class DrawDimDiameterCommand extends Command {
@@ -109,6 +117,52 @@ class DrawDimDiameterCommand extends Command {
     }
     return commitDraw(session, run, 'Diameter Dimension', [entity]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => _radiusPreview(document, partial, current, diameter: true);
+}
+
+PreviewBuilder? _radiusPreview(
+  CadDocument document,
+  CommandParams partial,
+  InputDecl current, {
+  required bool diameter,
+}) {
+  if (current.name != 'dimLine') return null;
+  final targetId = partial.value<int>('target');
+  final target = targetId == null ? null : document.entity(targetId);
+  final CadEntity measured;
+  if (target is CircleEntity) {
+    measured = target;
+  } else if (target is ArcEntity) {
+    measured = target;
+  } else {
+    return null;
+  }
+  final requestedStyle = (partial.value<String>('style') ?? '').trim();
+  final styleName = requestedStyle.isEmpty
+      ? document.currentDimStyle
+      : requestedStyle;
+  final style = document.namedDimStyle(styleName);
+  if (style == null) return null;
+  return (cursor) {
+    final entity = diameter
+        ? DimensionOperations.diameterDimension(
+            measured,
+            cursor,
+            styleName: style.name,
+          )
+        : DimensionOperations.radiusDimension(
+            measured,
+            cursor,
+            styleName: style.name,
+          );
+    return entity == null ? const [] : previewOutline(document, entity);
+  };
 }
 
 ({CadEntity? entity, String? error}) _dimensionTarget(

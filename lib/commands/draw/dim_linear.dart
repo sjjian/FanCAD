@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
@@ -99,6 +100,13 @@ class DrawDimLinearCommand extends Command {
     }
     return commitDraw(session, run, 'Linear Dimension', [entity]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => _linearPreview(document, partial, current, aligned: false);
 }
 
 class DrawDimAlignedCommand extends Command {
@@ -132,6 +140,58 @@ class DrawDimAlignedCommand extends Command {
     }
     return commitDraw(session, run, 'Aligned Dimension', [entity]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => _linearPreview(document, partial, current, aligned: true);
+}
+
+/// The dimension the cursor would place, drawn with the same operation the
+/// command executes.
+PreviewBuilder? _linearPreview(
+  CadDocument document,
+  CommandParams partial,
+  InputDecl current, {
+  required bool aligned,
+}) {
+  if (current.name != 'dimLine') return null;
+  final targetId = partial.value<int>('target');
+  final target = targetId == null ? null : document.entity(targetId);
+  final first = target is LineEntity
+      ? target.start
+      : partial.value<Vec2>('first');
+  final second = target is LineEntity
+      ? target.end
+      : partial.value<Vec2>('second');
+  if (first == null || second == null) return null;
+  final requestedStyle = (partial.value<String>('style') ?? '').trim();
+  final styleName = requestedStyle.isEmpty
+      ? document.currentDimStyle
+      : requestedStyle;
+  final style = document.namedDimStyle(styleName);
+  if (style == null) return null;
+  final sourceIds = target is LineEntity ? [target.id] : const <int>[];
+  return (cursor) {
+    final entity = aligned
+        ? DimensionOperations.alignedDimension(
+            first,
+            second,
+            cursor,
+            styleName: style.name,
+            sourceIds: sourceIds,
+          )
+        : DimensionOperations.linearDimension(
+            first,
+            second,
+            cursor,
+            styleName: style.name,
+            sourceIds: sourceIds,
+          );
+    return entity == null ? const [] : previewOutline(document, entity);
+  };
 }
 
 /// Two extension-line origins: a line's endpoints, or two picked points.

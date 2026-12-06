@@ -4,6 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
@@ -126,6 +127,47 @@ class DrawMtextCommand extends Command {
         attachment: attachment,
       ),
     ]);
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'at') return null;
+    final raw = partial.value<String>('content') ?? '';
+    if (raw.isEmpty) return null;
+    final height = partial.value<double>('height') ?? 2.5;
+    if (height <= 0) return null;
+    final width = partial.value<double>('width') ?? 0;
+    if (width < 0) return null;
+    final attachment = _mtextAttachment(partial);
+    if (attachment == null) return null;
+    final requestedStyle = (partial.value<String>('style') ?? '').trim();
+    final styleName = requestedStyle.isEmpty
+        ? document.currentTextStyle
+        : requestedStyle;
+    final style = document.namedTextStyle(styleName);
+    if (style == null) return null;
+    final content = raw
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .replaceAll('\n', r'\P');
+    final rotation = (partial.value<double>('rotation') ?? 0) * math.pi / 180;
+    final ghost = MTextEntity(
+      id: 0,
+      position: Vec2.zero(),
+      content: content,
+      height: height,
+      rotation: rotation,
+      styleName: style.name,
+      rectangleWidth: width,
+      attachment: attachment,
+    );
+    final outlines = previewOutline(document, ghost);
+    if (outlines.isEmpty) return null;
+    return (cursor) => [for (final shape in outlines) shape.translated(cursor)];
   }
 }
 

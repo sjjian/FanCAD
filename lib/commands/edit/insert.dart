@@ -4,6 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
@@ -141,5 +142,34 @@ class EditInsertCommand extends Command {
       data: {'block': block.name, 'ids': committed.change.added},
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'at' && current.name != 'points') return null;
+    final requested = (partial.value<String>('name') ?? '').trim();
+    if (requested.isEmpty) return null;
+    final block = insertableBlock(document, requested);
+    if (block == null) return null;
+    final scale = partial.value<double>('scale') ?? 1;
+    if (scale.abs() < 1e-12) return null;
+    final rotation = (partial.value<double>('rotation') ?? 0) * math.pi / 180;
+    // Draw the block once at the origin, then slide the cached outlines to
+    // the cursor; rebuilding the whole definition on every mouse move would
+    // make a nested block expensive to preview.
+    final ghost = InsertEntity(
+      id: 0,
+      blockName: block.name,
+      position: Vec2.zero(),
+      scale: Vec2(scale, scale),
+      rotation: rotation,
+    );
+    final outlines = previewOutline(document, ghost);
+    if (outlines.isEmpty) return null;
+    return (cursor) => [for (final shape in outlines) shape.translated(cursor)];
   }
 }
