@@ -919,23 +919,18 @@ void main() {
     expect(app.document.entityCount, 1);
   });
 
-  test('an AI circle missing the centre hands off to the crosshair', () async {
+  test('an AI circle missing the centre fails instead of waiting', () async {
     final app = Headless();
-    final future = app.workspace.runHeadless(
+    final result = await app.workspace.runHeadless(
       'draw.circle',
       args: {'radius': 4},
       source: ChangeSource.ai,
     );
-    await Future<void>.delayed(Duration.zero);
-    expect(runningCommandOf(app.workspace), 'draw.circle');
 
-    final supplied = app.workspace.supplyInteractive({
-      'point': [2, 3],
-    });
-    expect(supplied['status'], 'ok');
-    final result = await future;
-    expect(result.isOk, isTrue);
-    expect(app.document.entityCount, 1);
+    expect(result.isFailed, isTrue);
+    expect(result.message, contains('center'));
+    expect(runningCommandOf(app.workspace), isNull);
+    expect(app.document.entityCount, 0);
   });
 
   test('flashHighlights show up on the pending overlay list', () {
