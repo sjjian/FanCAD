@@ -1062,10 +1062,17 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final hint = promptKind == null
         ? ''
         : commandLineHint(context.l10n, promptKind);
+    // A selection step reports its count inside the field, so the hint reads
+    // as one sentence from the left instead of a status pinned to the right.
+    final selectionCount = selection == null
+        ? null
+        : selection.count >= selection.minCount
+        ? context.l10n.selected_count(selection.count)
+        : context.l10n.selected_count_min(selection.count, selection.minCount);
     final placeholder = promptMessage == null
         ? ''
-        : selection != null
-        ? promptMessage
+        : selectionCount != null
+        ? '$promptMessage · $selectionCount'
         : promptKeywords.isEmpty
         ? '$promptMessage · $hint'
         : hint;
@@ -1088,8 +1095,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       running: !searching && running != null,
       placeholder: searching ? '' : placeholder,
       error: searching || selection != null ? null : inputView?.error,
-      selectionCount: searching ? null : selection?.count,
-      minSelection: selection?.minCount ?? 1,
       canAccept: canAccept,
       onSubmitted: _onSubmitted,
       onAccept: () {

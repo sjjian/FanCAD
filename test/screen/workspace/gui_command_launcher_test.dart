@@ -395,16 +395,20 @@ void main() {
     await _runCommandLine(tester, 'B');
     expect(workspace.commandLine.isAwaitingInput, isTrue);
     expect(find.byKey(const Key('block-editor-save')), findsNothing);
-    expect(find.byKey(const Key('command-selection-count')), findsOneWidget);
+    // The selection count reads with the prompt inside the field, not as a
+    // separate status pinned to the right of the hub.
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    final l10n = AppLocalizations.of(tester.element(dock))!;
+    expect(
+      tester.widget<TextField>(field).decoration?.hintText,
+      contains(l10n.selected_count(1)),
+    );
 
     await tester.tap(find.byKey(const Key('command-prompt-accept')));
     await tester.pump();
     expect(workspace.commandLine.activePrompt?.message, contains('block name'));
 
-    final field = find.descendant(
-      of: find.byKey(const Key('canvas-command-dock')),
-      matching: find.byType(TextField),
-    );
     await tester.enterText(field, 'PART');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
@@ -674,7 +678,17 @@ void main() {
     await _openGuiCommand(tester, container, 'edit.array');
     expect(find.byKey(const Key('array-form-apply')), findsNothing);
     expect(workspace.commandLine.isAwaitingInput, isTrue);
-    expect(find.text('0 selected · select at least 1'), findsOneWidget);
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final l10n = AppLocalizations.of(tester.element(dock))!;
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(of: dock, matching: find.byType(TextField)),
+          )
+          .decoration
+          ?.hintText,
+      contains(l10n.selected_count_min(0, 1)),
+    );
 
     tab.session.selection.replace([line.id]);
     await tester.pump();

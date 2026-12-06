@@ -1435,7 +1435,16 @@ void main() {
       findsNothing,
       reason: 'nothing is selected yet',
     );
-    expect(find.text('0 selected · select at least 1'), findsOneWidget);
+    // The count is part of the field hint, so it reads from the left.
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final l10n = AppLocalizations.of(tester.element(dock))!;
+    TextField hubField() => tester.widget<TextField>(
+      find.descendant(of: dock, matching: find.byType(TextField)),
+    );
+    expect(
+      hubField().decoration?.hintText,
+      contains(l10n.selected_count_min(0, 1)),
+    );
 
     final canvas = tester.getRect(find.byType(CadCanvas));
     final middle = Offset(
@@ -1444,7 +1453,7 @@ void main() {
     );
     await tester.tapAt(middle);
     await tester.pump();
-    expect(find.byKey(const Key('command-selection-count')), findsOneWidget);
+    expect(hubField().decoration?.hintText, contains(l10n.selected_count(1)));
     expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('command-prompt-accept')));

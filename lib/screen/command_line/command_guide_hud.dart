@@ -6,8 +6,9 @@ import '../widgets/widgets.dart';
 /// The floating card at the top of the canvas.
 ///
 /// The guide carries the command name, the current action, how to answer, and
-/// the option buttons. It never carries the input field, Enter, Cancel or a
-/// validation error: those belong to the command hub.
+/// the option buttons, all on one line like the canvas notices. It never
+/// carries the input field, Enter, Cancel or a validation error: those belong
+/// to the command hub.
 class CommandGuideHud extends StatelessWidget {
   const CommandGuideHud({
     super.key,
@@ -38,47 +39,30 @@ class CommandGuideHud extends StatelessWidget {
             color: tokens.accent,
           ),
           const SizedBox(width: FanCadTokens.space2),
+          if (title != null) ...[
+            Text(
+              title!,
+              style: tokens.labelStyle.copyWith(
+                color: tokens.accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: FanCadTokens.space2),
+          ],
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (title != null) ...[
-                      Text(
-                        title!,
-                        style: tokens.labelStyle.copyWith(
-                          color: tokens.accent,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: FanCadTokens.space2),
-                    ],
-                    Expanded(
-                      child: Text(
-                        action,
-                        style: tokens.bodyStyle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: action, style: tokens.bodyStyle),
+                  if (guidance != null && guidance!.isNotEmpty)
+                    TextSpan(
+                      text: ' · ${guidance!}',
+                      style: tokens.bodyStyle.copyWith(color: tokens.textMuted),
                     ),
-                  ],
-                ),
-                if (guidance != null && guidance!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Text(
-                      guidance!,
-                      style: tokens.bodyStyle.copyWith(
-                        color: tokens.textMuted,
-                        fontSize: 11,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           for (final option in options)

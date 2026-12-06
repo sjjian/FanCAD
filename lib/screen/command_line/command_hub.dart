@@ -21,8 +21,6 @@ class CommandHub extends StatelessWidget {
     required this.running,
     required this.placeholder,
     required this.error,
-    required this.selectionCount,
-    required this.minSelection,
     required this.canAccept,
     required this.onSubmitted,
     required this.onAccept,
@@ -44,11 +42,6 @@ class CommandHub extends StatelessWidget {
   /// Inline validation error. Never part of the field text.
   final String? error;
 
-  /// How many objects the live selection holds, for a selection step.
-  final int? selectionCount;
-
-  /// How many the command needs before Enter can accept the selection.
-  final int minSelection;
   final bool canAccept;
 
   final ValueChanged<String> onSubmitted;
@@ -132,7 +125,7 @@ class CommandHub extends StatelessWidget {
               ],
             ),
           ),
-          if (selectionCount != null || awaiting || running)
+          if (awaiting || running)
             Flexible(
               child: Align(
                 alignment: Alignment.centerRight,
@@ -142,24 +135,6 @@ class CommandHub extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (selectionCount != null)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            left: FanCadTokens.space1,
-                          ),
-                          child: Text(
-                            selectionCount! >= minSelection
-                                ? l10n.selected_count(selectionCount!)
-                                : l10n.selected_count_min(
-                                    selectionCount!,
-                                    minSelection,
-                                  ),
-                            key: const Key('command-selection-count'),
-                            style: tokens.bodyStyle.copyWith(
-                              color: tokens.textMuted,
-                            ),
-                          ),
-                        ),
                       if (canAccept)
                         Padding(
                           padding: const EdgeInsets.only(
