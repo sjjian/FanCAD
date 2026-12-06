@@ -37,10 +37,7 @@ class EditTextContentCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'DDEDIT',
-        context.l10n.prompt_select_text_mtext_dim,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_text_mtext_dim),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <CadEntity>[
@@ -57,7 +54,7 @@ class EditTextContentCommand extends FanCadCommand {
     final incoming = context.args.has('text')
         ? (context.args.text('text') ?? '')
         : await context.input.text(
-            context.commandPrompt('DDEDIT', context.l10n.prompt_enter_new_text),
+            context.commandPrompt(context.l10n.prompt_enter_new_text),
             defaultValue: textEditFieldValue(
               targets.first,
               document: context.document,

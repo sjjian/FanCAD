@@ -46,19 +46,13 @@ class DrawDonutCommand extends FanCadCommand {
     final inside =
         context.args.number('inside') ??
         await context.input.number(
-          context.commandPrompt(
-            'DONUT',
-            context.l10n.prompt_specify_inside_diameter,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_inside_diameter),
           defaultValue: 0,
         );
     final outside =
         context.args.number('outside') ??
         await context.input.number(
-          context.commandPrompt(
-            'DONUT',
-            context.l10n.prompt_specify_outside_diameter,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_outside_diameter),
         );
     if (inside < 0 || outside < 0) {
       return const CommandResult.failed('Diameters cannot be negative.');
@@ -96,10 +90,7 @@ class DrawDonutCommand extends FanCadCommand {
           ];
         });
         final next = await context.input.pointOrNull(
-          context.commandPrompt(
-            'DONUT',
-            context.l10n.prompt_specify_center_of_donut,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_center_of_donut),
         );
         if (next == null) break;
         await place(next);

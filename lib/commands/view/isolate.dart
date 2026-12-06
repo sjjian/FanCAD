@@ -29,10 +29,7 @@ class ViewIsolateObjectsCommand extends FanCadCommand
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'ISOLATE',
-        context.l10n.prompt_select_objects_keep_visible,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_objects_keep_visible),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
     final keep = ids.toSet();
@@ -79,7 +76,7 @@ class ViewHideObjectsCommand extends FanCadCommand
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt('HIDE', context.l10n.prompt_select_objects_to_hide),
+      context.commandPrompt(context.l10n.prompt_select_objects_to_hide),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
     final committed = context.edit('Hide Objects', (transaction) {

@@ -88,10 +88,7 @@ Future<RegionGeometry?> _regionGeometry(CommandContext context) async {
   if (!context.input.isInteractive) return null;
 
   final answer = await context.input.pointOrKeyword(
-    context.commandPrompt(
-      'REGION',
-      context.l10n.prompt_hatch_internal_or_select,
-    ),
+    context.commandPrompt(context.l10n.prompt_hatch_internal_or_select),
     keywords: const ['Select'],
   );
   if (answer == null) return null;
@@ -103,10 +100,7 @@ Future<RegionGeometry?> _regionGeometry(CommandContext context) async {
     return RegionGeometry.fromLoops(_toRegionLoops(loops), approximated: true);
   }
   final ids = await context.input.selection(
-    context.commandPrompt(
-      'REGION',
-      context.l10n.prompt_select_closed_boundaries,
-    ),
+    context.commandPrompt(context.l10n.prompt_select_closed_boundaries),
   );
   if (ids.isEmpty) return null;
   final selected = _candidates(context, ids).toList();

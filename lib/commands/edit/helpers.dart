@@ -498,23 +498,22 @@ InsertEntity insertWithBlockName(InsertEntity entity, String newName) =>
 Future<CommandResult> editTransform(
   CommandContext context, {
   required String label,
-  required String verb,
   required bool copy,
   required Mat3 Function(Vec2 from, Vec2 to) matrix,
 }) async {
   final ids = await context.resolveSelection(
     'ids',
-    context.commandPrompt(verb, context.l10n.prompt_select_objects),
+    context.commandPrompt(context.l10n.prompt_select_objects),
   );
   if (ids.isEmpty) return const CommandResult.cancelled();
   final from = await context.resolvePoint(
     'from',
-    context.commandPrompt(verb, context.l10n.prompt_specify_base_point),
+    context.commandPrompt(context.l10n.prompt_specify_base_point),
   );
   installTransformPreview(context, ids, from, (cursor) => matrix(from, cursor));
   final to = await context.resolvePoint(
     'to',
-    context.commandPrompt(verb, context.l10n.prompt_specify_second_point),
+    context.commandPrompt(context.l10n.prompt_specify_second_point),
     basePoint: from,
   );
   context.input.setPreview(null);

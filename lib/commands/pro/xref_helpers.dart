@@ -36,7 +36,7 @@ Future<List<BlockRecord>> xrefsForPrompt(CommandContext context) async {
   if (!any) return const [];
   final requested = (await context.resolveText(
     'name',
-    context.commandPrompt('XREF', context.l10n.prompt_select_xref),
+    context.commandPrompt(context.l10n.prompt_select_xref),
     nameMode: InputNameMode.existing,
     candidates: xrefCandidates(context),
     validator: (raw) => xrefNamed(context.document, raw) == null

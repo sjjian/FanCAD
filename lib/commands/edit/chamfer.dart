@@ -77,10 +77,7 @@ class EditChamferCommand extends FanCadCommand {
     final dist1 =
         context.args.number('dist1') ??
         await context.input.number(
-          context.commandPrompt(
-            'CHAMFER',
-            context.l10n.prompt_specify_first_chamfer,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_first_chamfer),
           defaultValue: 0,
         );
     if (dist1 < 0) {
@@ -91,7 +88,6 @@ class EditChamferCommand extends FanCadCommand {
         (context.input.isInteractive
             ? await context.input.number(
                 context.commandPrompt(
-                  'CHAMFER',
                   context.l10n.prompt_specify_second_chamfer,
                 ),
                 defaultValue: dist1,
@@ -114,10 +110,7 @@ class EditChamferCommand extends FanCadCommand {
     } else {
       context.selection.clear();
       final firstPick = await context.input.selection(
-        context.commandPrompt(
-          'CHAMFER',
-          context.l10n.prompt_select_first_object,
-        ),
+        context.commandPrompt(context.l10n.prompt_select_first_object),
         useExistingSelection: false,
         single: true,
       );
@@ -128,10 +121,7 @@ class EditChamferCommand extends FanCadCommand {
         return _chamferPolyline(context, firstEntity, dist1, dist2);
       }
       final secondPick = await context.input.selection(
-        context.commandPrompt(
-          'CHAMFER',
-          context.l10n.prompt_select_second_line,
-        ),
+        context.commandPrompt(context.l10n.prompt_select_second_line),
         useExistingSelection: false,
         single: true,
       );
@@ -218,10 +208,7 @@ Future<CommandResult> _chamferPolyline(
           context.args.point('pick') == null &&
           context.input.isInteractive &&
           await context.input.keyword(
-                context.commandPrompt(
-                  'CHAMFER',
-                  context.l10n.prompt_chamfer_vertex_all,
-                ),
+                context.commandPrompt(context.l10n.prompt_chamfer_vertex_all),
                 const ['Vertex', 'All'],
                 defaultOption: 'Vertex',
               ) ==
@@ -238,10 +225,7 @@ Future<CommandResult> _chamferPolyline(
         context.args.point('pick1') ??
         context.args.point('pick') ??
         await context.input.point(
-          context.commandPrompt(
-            'CHAMFER',
-            context.l10n.prompt_specify_vertex_to_bevel,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_vertex_to_bevel),
         );
     result = EditOperations.chamferPolylineVertex(
       polyline,

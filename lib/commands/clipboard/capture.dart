@@ -18,12 +18,12 @@ Future<CommandResult> captureClipboard(
   if (askBase) {
     base = await context.resolvePoint(
       'from',
-      context.commandPrompt(verb, context.l10n.prompt_specify_base_point),
+      context.commandPrompt(context.l10n.prompt_specify_base_point),
     );
   }
   final ids = await context.resolveSelection(
     'ids',
-    context.commandPrompt(verb, context.l10n.prompt_select_objects),
+    context.commandPrompt(context.l10n.prompt_select_objects),
   );
   if (ids.isEmpty) return const CommandResult.cancelled();
   base ??= ClipPayload.lowerLeftOf(context.document, ids);
@@ -88,14 +88,8 @@ Future<CommandResult> pasteClipboard(
     insertion = await context.resolvePoint(
       'to',
       asBlock
-          ? context.commandPrompt(
-              'PASTEBLOCK',
-              context.l10n.prompt_specify_insertion_point,
-            )
-          : context.commandPrompt(
-              'PASTECLIP',
-              context.l10n.prompt_specify_insertion_point,
-            ),
+          ? context.commandPrompt(context.l10n.prompt_specify_insertion_point)
+          : context.commandPrompt(context.l10n.prompt_specify_insertion_point),
     );
     context.input.setPreview(null);
   }

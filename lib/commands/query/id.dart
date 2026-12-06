@@ -30,7 +30,7 @@ class QueryIdCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final at = await context.resolvePoint(
       'at',
-      context.commandPrompt('ID', context.l10n.prompt_specify_point),
+      context.commandPrompt(context.l10n.prompt_specify_point),
     );
     context.input.write(
       '  X = ${at.x.toStringAsFixed(4)}  Y = ${at.y.toStringAsFixed(4)}',

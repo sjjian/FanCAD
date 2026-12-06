@@ -78,14 +78,8 @@ class DrawPolylineCommand extends FanCadCommand {
         );
       final pick = await context.input.pointOrKeyword(
         points.isEmpty
-            ? context.commandPrompt(
-                'PLINE',
-                context.l10n.prompt_specify_start_point,
-              )
-            : context.commandPrompt(
-                'PLINE',
-                context.l10n.prompt_specify_next_point_esc,
-              ),
+            ? context.commandPrompt(context.l10n.prompt_specify_start_point)
+            : context.commandPrompt(context.l10n.prompt_specify_next_point_esc),
         keywords: keywords,
       );
       if (pick == null) break;

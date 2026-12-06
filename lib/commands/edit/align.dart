@@ -52,16 +52,13 @@ class EditAlignCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'ALIGN',
-        context.l10n.prompt_select_objects_to_align,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_objects_to_align),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final source1 = await context.resolvePoint(
       'source1',
-      context.commandPrompt('ALIGN', context.l10n.prompt_specify_first_source),
+      context.commandPrompt(context.l10n.prompt_specify_first_source),
     );
     installTransformPreview(
       context,
@@ -71,7 +68,7 @@ class EditAlignCommand extends FanCadCommand {
     );
     final dest1 = await context.resolvePoint(
       'dest1',
-      context.commandPrompt('ALIGN', context.l10n.prompt_specify_first_dest),
+      context.commandPrompt(context.l10n.prompt_specify_first_dest),
       basePoint: source1,
     );
     context.input.setPreview(null);
@@ -80,7 +77,6 @@ class EditAlignCommand extends FanCadCommand {
     if (source2 == null && context.input.isInteractive) {
       source2 = await context.input.pointOrNull(
         context.commandPrompt(
-          'ALIGN',
           context.l10n.prompt_specify_second_source_or_enter,
         ),
       );
@@ -100,7 +96,7 @@ class EditAlignCommand extends FanCadCommand {
       );
       dest2 = await context.resolvePoint(
         'dest2',
-        context.commandPrompt('ALIGN', context.l10n.prompt_specify_second_dest),
+        context.commandPrompt(context.l10n.prompt_specify_second_dest),
         basePoint: dest1,
       );
       context.input.setPreview(null);

@@ -70,10 +70,7 @@ class EditFilletCommand extends FanCadCommand {
     final radius =
         context.args.number('radius') ??
         await context.input.number(
-          context.commandPrompt(
-            'FILLET',
-            context.l10n.prompt_specify_fillet_radius,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_fillet_radius),
           defaultValue: 0,
         );
     if (radius < 0) {
@@ -93,10 +90,7 @@ class EditFilletCommand extends FanCadCommand {
     } else {
       context.selection.clear();
       final firstPick = await context.input.selection(
-        context.commandPrompt(
-          'FILLET',
-          context.l10n.prompt_select_first_object,
-        ),
+        context.commandPrompt(context.l10n.prompt_select_first_object),
         useExistingSelection: false,
         single: true,
       );
@@ -110,7 +104,7 @@ class EditFilletCommand extends FanCadCommand {
         return _filletPolyline(context, firstEntity, radius);
       }
       final secondPick = await context.input.selection(
-        context.commandPrompt('FILLET', context.l10n.prompt_select_second_line),
+        context.commandPrompt(context.l10n.prompt_select_second_line),
         useExistingSelection: false,
         single: true,
       );
@@ -200,10 +194,7 @@ Future<CommandResult> _filletRegion(
         context.args.point('pick1') ??
         context.args.point('pick') ??
         await context.input.point(
-          context.commandPrompt(
-            'FILLET',
-            context.l10n.prompt_specify_vertex_to_round,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_vertex_to_round),
         );
   }
   final result = filletAll
@@ -263,10 +254,7 @@ Future<CommandResult> _filletPolyline(
           context.args.point('pick') == null &&
           context.input.isInteractive &&
           await context.input.keyword(
-                context.commandPrompt(
-                  'FILLET',
-                  context.l10n.prompt_fillet_vertex_all,
-                ),
+                context.commandPrompt(context.l10n.prompt_fillet_vertex_all),
                 const ['Vertex', 'All'],
                 defaultOption: 'Vertex',
               ) ==
@@ -279,10 +267,7 @@ Future<CommandResult> _filletPolyline(
         context.args.point('pick1') ??
         context.args.point('pick') ??
         await context.input.point(
-          context.commandPrompt(
-            'FILLET',
-            context.l10n.prompt_specify_vertex_to_round,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_vertex_to_round),
         );
     result = EditOperations.filletPolylineVertex(polyline, pick, radius);
   }

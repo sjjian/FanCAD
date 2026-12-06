@@ -40,15 +40,12 @@ class EditRotateCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'ROTATE',
-        context.l10n.prompt_select_objects_to_rotate,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_objects_to_rotate),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
     final base = await context.resolvePoint(
       'base',
-      context.commandPrompt('ROTATE', context.l10n.prompt_specify_base_point),
+      context.commandPrompt(context.l10n.prompt_specify_base_point),
     );
 
     final supplied = context.args.number('angle');
@@ -66,10 +63,7 @@ class EditRotateCommand extends FanCadCommand {
         ],
       );
       angle = await context.input.angle(
-        context.commandPrompt(
-          'ROTATE',
-          context.l10n.prompt_specify_rotation_angle,
-        ),
+        context.commandPrompt(context.l10n.prompt_specify_rotation_angle),
         basePoint: base,
       );
       context.input.setPreview(null);

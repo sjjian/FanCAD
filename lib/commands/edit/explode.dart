@@ -27,10 +27,7 @@ class EditExplodeCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'EXPLODE',
-        context.l10n.prompt_select_objects_to_explode,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_objects_to_explode),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
 

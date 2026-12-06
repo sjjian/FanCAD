@@ -49,10 +49,7 @@ class EditBreakCommand extends FanCadCommand {
     } else {
       context.selection.clear();
       final picked = await context.input.selection(
-        context.commandPrompt(
-          'BREAK',
-          context.l10n.prompt_select_object_to_break,
-        ),
+        context.commandPrompt(context.l10n.prompt_select_object_to_break),
         useExistingSelection: false,
         single: true,
       );
@@ -72,7 +69,7 @@ class EditBreakCommand extends FanCadCommand {
 
     final first = await context.resolvePoint(
       'first',
-      context.commandPrompt('BREAK', context.l10n.prompt_specify_first_break),
+      context.commandPrompt(context.l10n.prompt_specify_first_break),
     );
     context.input
       ..setMarkers([first])
@@ -82,7 +79,6 @@ class EditBreakCommand extends FanCadCommand {
         (context.input.isInteractive
             ? await context.input.pointOrNull(
                 context.commandPrompt(
-                  'BREAK',
                   context.l10n.prompt_specify_second_break_esc,
                 ),
               )

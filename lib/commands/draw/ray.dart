@@ -31,14 +31,14 @@ class DrawRayCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final origin = await context.resolvePoint(
       'origin',
-      context.commandPrompt('RAY', context.l10n.prompt_specify_start_point),
+      context.commandPrompt(context.l10n.prompt_specify_start_point),
     );
     context.input
       ..setMarkers([origin])
       ..setPreview((cursor) => [OverlayLine(origin, cursor, dashed: false)]);
     final through = await context.resolvePoint(
       'through',
-      context.commandPrompt('RAY', context.l10n.prompt_specify_through_point),
+      context.commandPrompt(context.l10n.prompt_specify_through_point),
       basePoint: origin,
     );
     context.input

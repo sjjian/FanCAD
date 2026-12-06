@@ -43,7 +43,7 @@ class BlockUpdateCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final requested = (await context.resolveText(
       'name',
-      context.commandPrompt('BLOCK', context.l10n.prompt_enter_block_name),
+      context.commandPrompt(context.l10n.prompt_enter_block_name),
     )).trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('Block information needs a name.');

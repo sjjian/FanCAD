@@ -38,12 +38,12 @@ class EditBlockCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt('BLOCK', context.l10n.prompt_select_objects),
+      context.commandPrompt(context.l10n.prompt_select_objects),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
     final name = (await context.resolveText(
       'name',
-      context.commandPrompt('BLOCK', context.l10n.prompt_enter_block_name),
+      context.commandPrompt(context.l10n.prompt_enter_block_name),
       nameMode: InputNameMode.newName,
       validator: (raw) {
         final value = raw.trim();
@@ -77,10 +77,7 @@ class EditBlockCommand extends FanCadCommand {
     }
     final base = await context.resolvePoint(
       'base',
-      context.commandPrompt(
-        'BLOCK',
-        context.l10n.prompt_specify_insertion_base,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_insertion_base),
     );
     final space = context.document.currentBlockName;
     final members = <CadEntity>[];

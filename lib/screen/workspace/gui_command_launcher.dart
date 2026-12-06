@@ -422,7 +422,7 @@ Future<List<int>?> _pickSelectionForForm(
       handler: (context) async {
         final ids = await context.resolveSelection(
           'ids',
-          context.commandPrompt('SELECT', context.l10n.prompt_select_objects),
+          context.commandPrompt(context.l10n.prompt_select_objects),
         );
         if (ids.isEmpty) return const CommandResult.cancelled();
         return CommandResult.ok(data: {'ids': ids});

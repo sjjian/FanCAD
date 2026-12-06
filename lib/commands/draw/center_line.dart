@@ -85,10 +85,7 @@ Future<(CadEntity, CadEntity)?> _resolveCenterLinePair(
   if (firstId == null) {
     context.selection.clear();
     final picked = await context.input.selection(
-      context.commandPrompt(
-        'CENTERLINE',
-        context.l10n.prompt_select_first_line_circle_arc,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_first_line_circle_arc),
       useExistingSelection: false,
       single: true,
     );
@@ -98,10 +95,7 @@ Future<(CadEntity, CadEntity)?> _resolveCenterLinePair(
   if (secondId == null) {
     context.selection.clear();
     final picked = await context.input.selection(
-      context.commandPrompt(
-        'CENTERLINE',
-        context.l10n.prompt_select_second_line_circle_arc,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_second_line_circle_arc),
       useExistingSelection: false,
       single: true,
     );

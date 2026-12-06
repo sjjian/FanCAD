@@ -52,36 +52,30 @@ class DrawAttdefCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final tag = (await context.resolveText(
       'tag',
-      context.commandPrompt('ATTDEF', context.l10n.prompt_enter_attribute_tag),
+      context.commandPrompt(context.l10n.prompt_enter_attribute_tag),
     )).trim();
     if (tag.isEmpty) {
       return const CommandResult.failed('An attribute needs a tag.');
     }
     final prompt = (await context.resolveText(
       'prompt',
-      context.commandPrompt(
-        'ATTDEF',
-        context.l10n.prompt_enter_attribute_prompt,
-      ),
+      context.commandPrompt(context.l10n.prompt_enter_attribute_prompt),
       defaultValue: tag,
     )).trim();
     final value = await context.resolveText(
       'value',
-      context.commandPrompt('ATTDEF', context.l10n.prompt_enter_default_value),
+      context.commandPrompt(context.l10n.prompt_enter_default_value),
       defaultValue: '',
     );
     final height =
         context.args.number('height') ??
         await context.input.number(
-          context.commandPrompt('ATTDEF', context.l10n.prompt_specify_height),
+          context.commandPrompt(context.l10n.prompt_specify_height),
           defaultValue: 2.5,
         );
     final at = await context.resolvePoint(
       'at',
-      context.commandPrompt(
-        'ATTDEF',
-        context.l10n.prompt_specify_insertion_point,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_insertion_point),
     );
     return commitDraw(context, 'Attdef', [
       AttdefEntity(

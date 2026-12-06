@@ -77,17 +77,14 @@ class DrawDimAngularCommand extends FanCadCommand {
     }
     final vertex = await context.resolvePoint(
       'vertex',
-      context.commandPrompt('DIMANGULAR', context.l10n.prompt_specify_vertex),
+      context.commandPrompt(context.l10n.prompt_specify_vertex),
     );
     context.input
       ..setMarkers([vertex])
       ..setPreview((cursor) => [OverlayLine(vertex, cursor)]);
     final first = await context.resolvePoint(
       'first',
-      context.commandPrompt(
-        'DIMANGULAR',
-        context.l10n.prompt_specify_first_ray_point,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_first_ray_point),
       basePoint: vertex,
     );
     context.input
@@ -97,10 +94,7 @@ class DrawDimAngularCommand extends FanCadCommand {
       );
     final second = await context.resolvePoint(
       'second',
-      context.commandPrompt(
-        'DIMANGULAR',
-        context.l10n.prompt_specify_second_ray_point,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_second_ray_point),
       basePoint: vertex,
     );
     context.input
@@ -110,7 +104,7 @@ class DrawDimAngularCommand extends FanCadCommand {
       );
     final dimLine = await context.resolvePoint(
       'dimLine',
-      context.commandPrompt('DIMANGULAR', context.l10n.prompt_specify_dim_arc),
+      context.commandPrompt(context.l10n.prompt_specify_dim_arc),
       basePoint: vertex,
     );
     context.input
@@ -179,10 +173,7 @@ Future<CommandResult> _dimAngularFromObjects(CommandContext context) async {
   } else {
     context.selection.clear();
     final firstPick = await context.input.selection(
-      context.commandPrompt(
-        'DIMANGULAR',
-        context.l10n.prompt_select_arc_or_first_line,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_arc_or_first_line),
       useExistingSelection: false,
       single: true,
     );
@@ -193,10 +184,7 @@ Future<CommandResult> _dimAngularFromObjects(CommandContext context) async {
       return _dimAngularFromArc(context, id1);
     }
     final secondPick = await context.input.selection(
-      context.commandPrompt(
-        'DIMANGULAR',
-        context.l10n.prompt_select_second_line,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_second_line),
       useExistingSelection: false,
       single: true,
     );
@@ -229,7 +217,7 @@ Future<CommandResult> _dimAngularFromObjects(CommandContext context) async {
     );
   final dimLine = await context.resolvePoint(
     'dimLine',
-    context.commandPrompt('DIMANGULAR', context.l10n.prompt_specify_dim_arc),
+    context.commandPrompt(context.l10n.prompt_specify_dim_arc),
     basePoint: vertex,
   );
   context.input
@@ -272,7 +260,7 @@ Future<CommandResult> _dimAngularFromArc(
     );
   final dimLine = await context.resolvePoint(
     'dimLine',
-    context.commandPrompt('DIMANGULAR', context.l10n.prompt_specify_dim_arc),
+    context.commandPrompt(context.l10n.prompt_specify_dim_arc),
     basePoint: target.center,
   );
   context.input

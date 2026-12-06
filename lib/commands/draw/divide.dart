@@ -48,10 +48,7 @@ class DrawDivideCommand extends FanCadCommand {
     } else {
       context.selection.clear();
       final picked = await context.input.selection(
-        context.commandPrompt(
-          'DIVIDE',
-          context.l10n.prompt_select_object_to_divide,
-        ),
+        context.commandPrompt(context.l10n.prompt_select_object_to_divide),
         useExistingSelection: false,
         single: true,
       );
@@ -72,7 +69,7 @@ class DrawDivideCommand extends FanCadCommand {
     final segments =
         context.args.integer('segments') ??
         await context.input.integer(
-          context.commandPrompt('DIVIDE', context.l10n.prompt_enter_segments),
+          context.commandPrompt(context.l10n.prompt_enter_segments),
           defaultValue: 2,
         );
     if (segments < 2) {
@@ -87,10 +84,7 @@ class DrawDivideCommand extends FanCadCommand {
     }
     if (!await acceptPointPlacement(
       context,
-      context.commandPrompt(
-        'DIVIDE',
-        context.l10n.prompt_place_n_points(points.length),
-      ),
+      context.commandPrompt(context.l10n.prompt_place_n_points(points.length)),
       points,
     )) {
       return const CommandResult.cancelled();

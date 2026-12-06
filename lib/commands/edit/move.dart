@@ -32,7 +32,6 @@ class EditMoveCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) => editTransform(
     context,
     label: 'Move',
-    verb: 'MOVE',
     copy: false,
     matrix: (from, to) => Mat3.translation(to.x - from.x, to.y - from.y),
   );

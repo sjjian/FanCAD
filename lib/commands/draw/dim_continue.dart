@@ -90,10 +90,7 @@ class DrawDimContinueCommand extends FanCadCommand {
         ..setMarkers([current.definitionPoints[1]])
         ..setPreview((cursor) => _dimContinueOverlay(current, cursor));
       final origin = await context.input.pointOrNull(
-        context.commandPrompt(
-          'DIMCONTINUE',
-          context.l10n.prompt_specify_next_ext_origin,
-        ),
+        context.commandPrompt(context.l10n.prompt_specify_next_ext_origin),
       );
       if (origin == null) break;
       final next = DimensionOperations.continueDimension(
@@ -223,7 +220,6 @@ class DrawDimBaselineCommand extends FanCadCommand {
         ..setPreview((cursor) => _dimBaselineOverlay(current, cursor, spacing));
       final origin = await context.input.pointOrNull(
         context.commandPrompt(
-          'DIMBASELINE',
           context.l10n.prompt_specify_second_ext_origin_alt,
         ),
       );
@@ -271,10 +267,7 @@ Future<DimensionEntity?> _resolveContinuedDimension(
   if (context.input.isInteractive) {
     context.selection.clear();
     final picked = await context.input.selection(
-      context.commandPrompt(
-        'DIMCONTINUE',
-        context.l10n.prompt_select_linear_aligned_dim,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_linear_aligned_dim),
       useExistingSelection: false,
       single: true,
     );

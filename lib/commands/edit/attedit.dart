@@ -50,10 +50,7 @@ class EditAtteditCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'ATTEDIT',
-        context.l10n.prompt_select_block_reference,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_block_reference),
     );
     final inserts = [
       for (final id in ids)

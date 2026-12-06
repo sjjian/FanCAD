@@ -80,14 +80,8 @@ Future<CommandResult> _trimOrExtend(
   final edgeIds = await context.resolveSelection(
     'edges',
     extend
-        ? context.commandPrompt(
-            'EXTEND',
-            context.l10n.prompt_select_boundary_edges,
-          )
-        : context.commandPrompt(
-            'TRIM',
-            context.l10n.prompt_select_cutting_edges,
-          ),
+        ? context.commandPrompt(context.l10n.prompt_select_boundary_edges)
+        : context.commandPrompt(context.l10n.prompt_select_cutting_edges),
   );
   if (edgeIds.isEmpty) return const CommandResult.cancelled();
   // The edges are now fixed; clearing the selection stops the next prompt
@@ -115,7 +109,6 @@ Future<CommandResult> _trimOrExtend(
     } else {
       final picked = await context.input.selection(
         context.commandPrompt(
-          verb,
           extend
               ? context.l10n.prompt_select_object_to_extend
               : context.l10n.prompt_select_object_to_trim,

@@ -157,7 +157,7 @@ class BlockEditCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final requested = (await context.resolveText(
       'name',
-      context.commandPrompt('BEDIT', context.l10n.prompt_enter_block_name),
+      context.commandPrompt(context.l10n.prompt_enter_block_name),
       nameMode: InputNameMode.existing,
       candidates: blockCandidates(context, includeXref: false),
       validator: (raw) => insertableBlock(context.document, raw) == null

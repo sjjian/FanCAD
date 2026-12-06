@@ -38,15 +38,12 @@ class EditScaleCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'SCALE',
-        context.l10n.prompt_select_objects_to_scale,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_objects_to_scale),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
     final base = await context.resolvePoint(
       'base',
-      context.commandPrompt('SCALE', context.l10n.prompt_specify_base_point),
+      context.commandPrompt(context.l10n.prompt_specify_base_point),
     );
 
     var factor = context.args.number('factor');
@@ -60,10 +57,7 @@ class EditScaleCommand extends FanCadCommand {
             : Mat3.scalingAbout(scale, scale, base);
       });
       factor = await context.input.number(
-        context.commandPrompt(
-          'SCALE',
-          context.l10n.prompt_specify_scale_factor,
-        ),
+        context.commandPrompt(context.l10n.prompt_specify_scale_factor),
         defaultValue: 1,
       );
       context.input.setPreview(null);

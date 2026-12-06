@@ -30,7 +30,7 @@ abstract class _RegionBooleanCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(verb, context.l10n.prompt_select_objects),
+      context.commandPrompt(context.l10n.prompt_select_objects),
     );
     if (ids.length < 2) {
       return CommandResult.failed('$verb needs at least two REGION objects.');

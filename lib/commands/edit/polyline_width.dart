@@ -36,7 +36,7 @@ class EditPolylineWidthCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt('PEDIT', context.l10n.prompt_select_plines_width),
+      context.commandPrompt(context.l10n.prompt_select_plines_width),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
 
@@ -54,10 +54,7 @@ class EditPolylineWidthCommand extends FanCadCommand {
     final width =
         context.args.number('width') ??
         await context.input.number(
-          context.commandPrompt(
-            'PEDIT',
-            context.l10n.prompt_specify_polyline_width,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_polyline_width),
           defaultValue: targets.first.constantWidth,
         );
     if (width < 0) {

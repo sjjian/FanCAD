@@ -36,10 +36,7 @@ class ViewUnitsCommand extends FanCadCommand {
     final current = context.document.insUnits;
     final raw = await context.resolveText(
       'units',
-      context.commandPrompt(
-        'UNITS',
-        context.l10n.prompt_enter_units(current.label),
-      ),
+      context.commandPrompt(context.l10n.prompt_enter_units(current.label)),
       defaultValue: current.label,
     );
     final parsed = InsUnits.parse(raw);

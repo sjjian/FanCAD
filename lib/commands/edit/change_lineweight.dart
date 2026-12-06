@@ -35,12 +35,12 @@ class EditChangeLineweightCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt('LWEIGHT', context.l10n.prompt_select_objects),
+      context.commandPrompt(context.l10n.prompt_select_objects),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
     final raw = await context.resolveText(
       'weight',
-      context.commandPrompt('LWEIGHT', context.l10n.prompt_enter_lineweight),
+      context.commandPrompt(context.l10n.prompt_enter_lineweight),
     );
     final weight = LineWeight.tryParse(raw);
     if (weight == null) {

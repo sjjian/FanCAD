@@ -29,7 +29,7 @@ class DrawPointCommand extends FanCadCommand {
     context.input.setPreview((cursor) => [OverlayPoint(cursor)]);
     final at = await context.resolvePoint(
       'at',
-      context.commandPrompt('POINT', context.l10n.prompt_specify_a_location),
+      context.commandPrompt(context.l10n.prompt_specify_a_location),
     );
     context.input.setPreview(null);
     return commitDraw(context, 'Point', [

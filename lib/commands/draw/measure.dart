@@ -54,10 +54,7 @@ class DrawMeasureCommand extends FanCadCommand {
     } else {
       context.selection.clear();
       final picked = await context.input.selection(
-        context.commandPrompt(
-          'MEASURE',
-          context.l10n.prompt_select_object_to_measure,
-        ),
+        context.commandPrompt(context.l10n.prompt_select_object_to_measure),
         useExistingSelection: false,
         single: true,
       );
@@ -104,10 +101,7 @@ class DrawMeasureCommand extends FanCadCommand {
     final spacing =
         context.args.number('spacing') ??
         await context.input.distance(
-          context.commandPrompt(
-            'MEASURE',
-            context.l10n.prompt_specify_segment_length,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_segment_length),
           basePoint: pick,
         );
     context.input

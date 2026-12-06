@@ -75,11 +75,9 @@ class DrawLeaderCommand extends FanCadCommand {
         final pick = await context.input.pointOrKeyword(
           points.isEmpty
               ? context.commandPrompt(
-                  'LEADER',
                   context.l10n.prompt_specify_first_leader_point,
                 )
               : context.commandPrompt(
-                  'LEADER',
                   context.l10n.prompt_specify_next_point_esc,
                 ),
           keywords: keywords,
@@ -110,7 +108,6 @@ class DrawLeaderCommand extends FanCadCommand {
         (context.input.isInteractive
             ? await context.input.text(
                 context.commandPrompt(
-                  'LEADER',
                   context.l10n.prompt_enter_annotation_none,
                 ),
                 defaultValue: '',

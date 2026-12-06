@@ -49,10 +49,7 @@ class EditHatchCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'HATCHEDIT',
-        context.l10n.prompt_select_hatch_objects,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_hatch_objects),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
 

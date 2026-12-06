@@ -38,17 +38,14 @@ class DrawEllipseCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final center = await context.resolvePoint(
       'center',
-      context.commandPrompt('ELLIPSE', context.l10n.prompt_specify_center),
+      context.commandPrompt(context.l10n.prompt_specify_center),
     );
     context.input
       ..setMarkers([center])
       ..setPreview((cursor) => [OverlayLine(center, cursor)]);
     final axisEnd = await context.resolvePoint(
       'axisEnd',
-      context.commandPrompt(
-        'ELLIPSE',
-        context.l10n.prompt_specify_axis_endpoint,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_axis_endpoint),
       basePoint: center,
     );
 
@@ -67,7 +64,6 @@ class DrawEllipseCommand extends FanCadCommand {
         context.args.number('otherRadius') ??
         await context.input.distance(
           context.commandPrompt(
-            'ELLIPSE',
             context.l10n.prompt_specify_other_axis_distance,
           ),
           basePoint: center,

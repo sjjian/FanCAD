@@ -27,10 +27,7 @@ class EditCloseCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'PEDIT',
-        context.l10n.prompt_select_plines_to_close,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_plines_to_close),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
 

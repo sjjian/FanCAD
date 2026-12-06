@@ -58,7 +58,7 @@ class EditInsertCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final requested = (await context.resolveText(
       'name',
-      context.commandPrompt('INSERT', context.l10n.prompt_enter_block_name),
+      context.commandPrompt(context.l10n.prompt_enter_block_name),
       nameMode: InputNameMode.existing,
       candidates: blockCandidates(context),
       validator: (raw) => insertableBlock(context.document, raw) == null
@@ -153,7 +153,6 @@ class EditInsertCommand extends FanCadCommand {
     while (points.isEmpty) {
       final pick = await context.input.pointOrKeyword(
         context.commandPrompt(
-          'INSERT',
           multiple
               ? context.l10n.prompt_specify_insertion_point
               : context.l10n.prompt_specify_insertion_point_or,
@@ -170,10 +169,7 @@ class EditInsertCommand extends FanCadCommand {
     if (!multiple) return points;
     while (true) {
       final next = await context.input.pointOrNull(
-        context.commandPrompt(
-          'INSERT',
-          context.l10n.prompt_specify_next_insertion_esc,
-        ),
+        context.commandPrompt(context.l10n.prompt_specify_next_insertion_esc),
       );
       if (next == null) break;
       points.add(next);

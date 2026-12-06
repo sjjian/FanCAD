@@ -34,12 +34,12 @@ class EditCopyCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt('COPY', context.l10n.prompt_select_objects),
+      context.commandPrompt(context.l10n.prompt_select_objects),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
     final from = await context.resolvePoint(
       'from',
-      context.commandPrompt('COPY', context.l10n.prompt_specify_base_point),
+      context.commandPrompt(context.l10n.prompt_specify_base_point),
     );
     installTransformPreview(
       context,
@@ -49,7 +49,7 @@ class EditCopyCommand extends FanCadCommand {
     );
     final first = await context.resolvePoint(
       'to',
-      context.commandPrompt('COPY', context.l10n.prompt_specify_second_point),
+      context.commandPrompt(context.l10n.prompt_specify_second_point),
       basePoint: from,
     );
     final destinations = <Vec2>[
@@ -65,10 +65,7 @@ class EditCopyCommand extends FanCadCommand {
           (cursor) => Mat3.translation(cursor.x - from.x, cursor.y - from.y),
         );
         final next = await context.input.pointOrNull(
-          context.commandPrompt(
-            'COPY',
-            context.l10n.prompt_specify_second_point_esc,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_second_point_esc),
           basePoint: from,
         );
         if (next == null) break;

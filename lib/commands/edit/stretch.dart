@@ -44,20 +44,14 @@ class EditStretchCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final first = await context.resolvePoint(
       'corner1',
-      context.commandPrompt(
-        'STRETCH',
-        context.l10n.prompt_specify_crossing_first_corner,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_crossing_first_corner),
     );
     context.input.setPreview(
       (cursor) => [OverlayRect(first, cursor, crossing: true)],
     );
     final second = await context.resolvePoint(
       'corner2',
-      context.commandPrompt(
-        'STRETCH',
-        context.l10n.prompt_specify_opposite_corner,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_opposite_corner),
       basePoint: first,
     );
     context.input.setPreview(null);
@@ -78,7 +72,7 @@ class EditStretchCommand extends FanCadCommand {
 
     final from = await context.resolvePoint(
       'from',
-      context.commandPrompt('STRETCH', context.l10n.prompt_specify_base_point),
+      context.commandPrompt(context.l10n.prompt_specify_base_point),
     );
     context.input.setPreview((cursor) {
       final delta = cursor - from;
@@ -104,10 +98,7 @@ class EditStretchCommand extends FanCadCommand {
     });
     final to = await context.resolvePoint(
       'to',
-      context.commandPrompt(
-        'STRETCH',
-        context.l10n.prompt_specify_second_point,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_second_point),
       basePoint: from,
     );
     context.input.setPreview(null);

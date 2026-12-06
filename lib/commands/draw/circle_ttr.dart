@@ -68,10 +68,7 @@ class DrawCircleTtrCommand extends FanCadCommand {
     } else {
       context.selection.clear();
       final firstPick = await context.input.selection(
-        context.commandPrompt(
-          'CIRCLE',
-          context.l10n.prompt_select_first_tangent,
-        ),
+        context.commandPrompt(context.l10n.prompt_select_first_tangent),
         useExistingSelection: false,
         single: true,
       );
@@ -79,10 +76,7 @@ class DrawCircleTtrCommand extends FanCadCommand {
       id1 = firstPick.first;
       firstSide = context.input.lastPick;
       final secondPick = await context.input.selection(
-        context.commandPrompt(
-          'CIRCLE',
-          context.l10n.prompt_select_second_tangent,
-        ),
+        context.commandPrompt(context.l10n.prompt_select_second_tangent),
         useExistingSelection: false,
         single: true,
       );
@@ -125,7 +119,7 @@ class DrawCircleTtrCommand extends FanCadCommand {
     final radius =
         context.args.number('radius') ??
         await context.input.distance(
-          context.commandPrompt('CIRCLE', context.l10n.prompt_specify_radius),
+          context.commandPrompt(context.l10n.prompt_specify_radius),
           basePoint: pick1,
         );
     context.input

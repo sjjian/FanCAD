@@ -43,20 +43,14 @@ class EditOffsetCommand extends FanCadCommand {
     final distance =
         context.args.number('distance') ??
         await context.input.number(
-          context.commandPrompt(
-            'OFFSET',
-            context.l10n.prompt_specify_offset_distance,
-          ),
+          context.commandPrompt(context.l10n.prompt_specify_offset_distance),
         );
     if (distance <= 0) {
       return const CommandResult.failed('The distance must be positive.');
     }
     final ids = await context.resolveSelection(
       'ids',
-      context.commandPrompt(
-        'OFFSET',
-        context.l10n.prompt_select_objects_to_offset,
-      ),
+      context.commandPrompt(context.l10n.prompt_select_objects_to_offset),
     );
     if (ids.isEmpty) return const CommandResult.cancelled();
 
@@ -79,7 +73,7 @@ class EditOffsetCommand extends FanCadCommand {
     });
     final side = await context.resolvePoint(
       'side',
-      context.commandPrompt('OFFSET', context.l10n.prompt_specify_offset_side),
+      context.commandPrompt(context.l10n.prompt_specify_offset_side),
     );
     context.input.setPreview(null);
 

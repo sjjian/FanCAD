@@ -403,12 +403,12 @@ extension FanCadCommandCopy on CommandContext {
   AppLocalizations get l10n =>
       lookupAppLocalizations(Locale(FanCadLanguage.parse(services.locale)));
 
-  /// CAD command-line step without the verb.
+  /// CAD command-line step.
   ///
-  /// The verb used to be prefixed here, which made the guide HUD repeat the
-  /// command name. The title now comes from the command descriptor; history
-  /// still records the accepted value.
-  String commandPrompt(String verb, String step) => step;
+  /// The command name comes from the descriptor and is shown by the guide HUD,
+  /// so repeating it inside the step would duplicate it; history still records
+  /// the accepted value.
+  String commandPrompt(String step) => step;
 }
 
 /// Registry search plus leftover Chinese titles the English index cannot see.

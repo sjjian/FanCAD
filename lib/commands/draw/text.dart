@@ -60,7 +60,7 @@ class DrawTextCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final content = await context.resolveText(
       'content',
-      context.commandPrompt('TEXT', context.l10n.prompt_enter_text),
+      context.commandPrompt(context.l10n.prompt_enter_text),
     );
     if (content.isEmpty) {
       return const CommandResult.cancelled('No text was entered.');
@@ -81,10 +81,7 @@ class DrawTextCommand extends FanCadCommand {
         (style.height > 0
             ? style.height
             : await context.input.number(
-                context.commandPrompt(
-                  'TEXT',
-                  context.l10n.prompt_specify_height,
-                ),
+                context.commandPrompt(context.l10n.prompt_specify_height),
                 defaultValue: 2.5,
               ));
     if (height <= 0) {
@@ -107,10 +104,7 @@ class DrawTextCommand extends FanCadCommand {
     });
     final at = await context.resolvePoint(
       'at',
-      context.commandPrompt(
-        'TEXT',
-        context.l10n.prompt_specify_insertion_point,
-      ),
+      context.commandPrompt(context.l10n.prompt_specify_insertion_point),
     );
     context.input.setPreview(null);
 
