@@ -1,7 +1,55 @@
 import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
 
-import 'param.dart';
+/// The type of a command parameter.
+///
+/// The same declaration drives three consumers: the interactive command line
+/// (which prompt to show), the plugin bridge (how to decode a JSON value), and
+/// the AI tool schema (what JSON Schema to advertise). Keeping one enum means a
+/// command author cannot accidentally support one entry point but not another.
+enum ParamType {
+  /// Free text.
+  text,
+
+  /// A real number.
+  number,
+
+  /// A whole number.
+  integer,
+
+  /// True or false, prompted as a Yes/No keyword.
+  boolean,
+
+  /// A 2D model-space coordinate, picked with the crosshair.
+  point,
+
+  /// A length, picked as two points or typed.
+  distance,
+
+  /// An angle in degrees on the wire, radians internally.
+  angle,
+
+  /// A single entity, picked by clicking.
+  entity,
+
+  /// A set of entities, picked by window or by clicking.
+  selection,
+
+  /// A layer name, offered as a dropdown.
+  layer,
+
+  /// A block name.
+  block,
+
+  /// One of the choices declared by a keyword input.
+  choice,
+
+  /// An arbitrary JSON object, for plugin-defined payloads.
+  json,
+
+  /// A list of 2D vertices, advertised as `[[x, y], ...]`.
+  points,
+}
 
 /// How an empty answer is treated.
 enum InputEmptyPolicy {

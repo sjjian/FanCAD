@@ -5,7 +5,6 @@ import 'package:fancad_core/fancad_core.dart';
 import 'command.dart';
 import 'command_input_base.dart';
 import 'input.dart';
-import 'param.dart';
 
 /// A non-interactive [CommandInput] that answers every prompt from a supplied
 /// argument map.

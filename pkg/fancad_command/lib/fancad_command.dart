@@ -12,5 +12,4 @@ export 'src/command.dart';
 export 'src/command_input_base.dart';
 export 'src/disposable.dart';
 export 'src/input.dart';
-export 'src/param.dart';
 export 'src/registry.dart';
