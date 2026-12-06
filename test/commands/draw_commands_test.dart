@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1431,7 +1431,7 @@ Future<CommandResult> _runScripted(
 
 /// Answers point-or-keyword prompts from a script so Undo/Close can be tested
 /// without a pointer race.
-class _ScriptedInput extends CommandInputBase {
+class _ScriptedInput extends CommandInput {
   _ScriptedInput(this._answers);
 
   final List<Object?> _answers;

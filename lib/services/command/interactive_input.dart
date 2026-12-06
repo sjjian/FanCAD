@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
@@ -19,7 +19,7 @@ import 'selection_step.dart';
 /// is torn down. That is what makes `LINE` feel right: the same prompt accepts a
 /// click, `10,20`, `@50<30`, or Escape, and the command that issued it does not
 /// know or care which happened.
-class InteractiveCommandInput extends CommandInputBase {
+class InteractiveCommandInput extends CommandInput {
   InteractiveCommandInput({
     required this.sessionId,
     required this.tools,
@@ -331,10 +331,10 @@ class InteractiveCommandInput extends CommandInputBase {
         completer: Completer<Object?>(),
         accept: (raw) {
           final direct = CoordinateParser.parseDistance(raw);
-          if (direct != null) return validateOrNull(spec, direct);
+          if (direct != null) return spec.tryValidate(direct);
           final asPoint = CoordinateParser.parse(raw, base: anchor);
           if (asPoint != null && anchor != null) {
-            return validateOrNull(spec, anchor.distanceTo(asPoint));
+            return spec.tryValidate(anchor.distanceTo(asPoint));
           }
           return null;
         },
@@ -378,7 +378,7 @@ class InteractiveCommandInput extends CommandInputBase {
         completer: Completer<Object?>(),
         accept: (raw) {
           final parsed = CoordinateParser.parseAngle(raw);
-          return parsed == null ? null : validateOrNull(spec, parsed);
+          return parsed == null ? null : spec.tryValidate(parsed);
         },
       ),
     );
@@ -418,7 +418,7 @@ class InteractiveCommandInput extends CommandInputBase {
           final parsed = raw.isEmpty
               ? defaultValue
               : CoordinateParser.parseDistance(raw);
-          return validateOrNull(spec, parsed);
+          return spec.tryValidate(parsed);
         },
       ),
     );
@@ -444,7 +444,7 @@ class InteractiveCommandInput extends CommandInputBase {
         allowEmpty: defaultValue != null,
         accept: (raw) {
           final parsed = raw.isEmpty ? defaultValue : int.tryParse(raw.trim());
-          return validateOrNull(spec, parsed);
+          return spec.tryValidate(parsed);
         },
       ),
     );
@@ -489,7 +489,7 @@ class InteractiveCommandInput extends CommandInputBase {
         accept: (raw) {
           final matched = matchInputCandidate(candidates, raw);
           final parsed = matched?.value ?? (raw.isEmpty ? defaultValue : raw);
-          return validateOrNull(spec, parsed);
+          return spec.tryValidate(parsed);
         },
       ),
     );
@@ -532,7 +532,7 @@ class InteractiveCommandInput extends CommandInputBase {
             final parsed = raw.isEmpty
                 ? defaultOption
                 : ArgsCommandInput.matchKeyword(raw, spec.options);
-            return validateOrNull(spec, parsed);
+            return spec.tryValidate(parsed);
           },
         ),
       );
@@ -703,7 +703,7 @@ class InteractiveCommandInput extends CommandInputBase {
 ///
 /// This is how an assistant turn that omitted a point becomes a canvas pick
 /// instead of a cancelled tool call.
-class FallbackCommandInput extends CommandInputBase {
+class FallbackCommandInput extends CommandInput {
   FallbackCommandInput({required this.primary, required this.fallbackOf});
 
   final ArgsCommandInput primary;

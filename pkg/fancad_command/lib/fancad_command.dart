@@ -7,9 +7,7 @@ library;
 
 export 'package:fancad_core/fancad_core.dart' show CommandCancelled;
 
-export 'src/args_input.dart';
-export 'src/command.dart';
-export 'src/command_input_base.dart';
+export 'src/command.dart' hide RenderStatsSource;
 export 'src/disposable.dart';
 export 'src/input.dart';
 export 'src/registry.dart';

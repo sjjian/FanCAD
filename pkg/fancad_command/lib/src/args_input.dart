@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:fancad_core/fancad_core.dart';
 
 import 'command.dart';
-import 'command_input_base.dart';
 import 'input.dart';
 
 /// A non-interactive [CommandInput] that answers every prompt from a supplied
@@ -15,7 +14,7 @@ import 'input.dart';
 /// parameter of a matching type. A command that asks for two points in sequence
 /// is therefore satisfied by `{'start': [0,0], 'end': [10,10]}` without knowing
 /// anything about the caller.
-class ArgsCommandInput extends CommandInputBase {
+class ArgsCommandInput extends CommandInput {
   ArgsCommandInput({
     required this.args,
     required List<CommandParam> params,
@@ -169,7 +168,7 @@ class ArgsCommandInput extends CommandInputBase {
       final distanceSpec = spec as DistanceInputSpec;
       final parsed = _asDouble(_takeFor(spec)) ?? distanceSpec.defaultValue;
       if (parsed == null) _missing(action);
-      return validateValue(spec, parsed) as T?;
+      return distanceSpec.validate(parsed) as T?;
     }
 
     if (spec is AngleInputSpec) {
@@ -177,7 +176,7 @@ class ArgsCommandInput extends CommandInputBase {
       final degrees = _asDouble(_takeFor(spec)) ?? angleSpec.defaultValue;
       if (degrees == null) _missing(action);
       // ParamType.angle is degrees on the wire, radians internally.
-      final parsed = validateValue<double>(angleSpec, degrees);
+      final parsed = angleSpec.validate(degrees);
       return (parsed * math.pi / 180) as T?;
     }
 
@@ -185,7 +184,7 @@ class ArgsCommandInput extends CommandInputBase {
       final numberSpec = spec as NumberInputSpec;
       final parsed = _asDouble(_takeFor(spec)) ?? numberSpec.defaultValue;
       if (parsed == null) _missing(action);
-      return validateValue(spec, parsed) as T?;
+      return numberSpec.validate(parsed) as T?;
     }
 
     if (spec is IntegerInputSpec) {
@@ -193,14 +192,14 @@ class ArgsCommandInput extends CommandInputBase {
       final parsed =
           _asDouble(_takeFor(spec))?.round() ?? integerSpec.defaultValue;
       if (parsed == null) _missing(action);
-      return validateValue(spec, parsed) as T?;
+      return integerSpec.validate(parsed) as T?;
     }
 
     if (spec is TextInputSpec) {
       final textSpec = spec as TextInputSpec;
       final parsed = _takeFor(spec)?.toString() ?? textSpec.defaultValue;
       if (parsed == null) _missing(action);
-      return validateValue(spec, parsed) as T?;
+      return textSpec.validate(parsed) as T?;
     }
 
     if (spec is KeywordInputSpec) {
@@ -208,7 +207,7 @@ class ArgsCommandInput extends CommandInputBase {
       final raw = _takeFor(spec)?.toString() ?? keywordSpec.defaultOption;
       if (raw == null) _missing(action);
       final matched = matchKeyword(raw, keywordSpec.options) ?? raw;
-      return validateValue(spec, matched) as T?;
+      return keywordSpec.validate(matched) as T?;
     }
 
     if (spec is ConfirmInputSpec) {

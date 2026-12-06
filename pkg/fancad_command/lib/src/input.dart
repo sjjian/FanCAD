@@ -348,20 +348,46 @@ sealed class InputSpec<T> {
     }
   }
 
+  /// Applies [validator] to a resolved [value], returning null when rejected.
+  ///
+  /// An interactive host uses this so a bad answer re-prompts instead of
+  /// ending the command.
+  T? tryValidate(T? value) {
+    if (value == null) return null;
+    final validator = this.validator;
+    if (validator == null) return value;
+    final result = validator(value is String ? value : '$value');
+    return result.canAccept ? result.value : null;
+  }
+
+  /// Applies [validator] to [value] and throws when rejected.
+  ///
+  /// Non-interactive hosts use this so AI, MCP and scripts reject the same
+  /// values a person would have to correct at the prompt.
+  T validate(T value) {
+    final validator = this.validator;
+    if (validator == null) return value;
+    final result = validator(value is String ? value : '$value');
+    if (result.canAccept && result.value != null) return result.value as T;
+    throw CommandCancelled(
+      result.error ?? 'Invalid value for ${effectivePresentation.action}',
+    );
+  }
+
   /// Description line shared by every schema fragment.
-  String get schemaDescription =>
+  String get _schemaDescription =>
       description.isEmpty ? (name ?? 'value') : description;
 
   /// Wire shape for this input, without the leading description.
   ///
   /// Each concrete spec owns its own shape, so a new input type cannot
   /// silently advertise another type's JSON Schema.
-  Map<String, Object?> get schemaFields;
+  Map<String, Object?> get _schemaFields;
 
   /// The JSON Schema fragment advertised to the language model.
   Map<String, Object?> toJsonSchema() => {
-    'description': schemaDescription,
-    ...schemaFields,
+    'description': _schemaDescription,
+    ..._schemaFields,
   };
 
   @override
@@ -424,12 +450,12 @@ class PointInputSpec extends InputSpec<Vec2> {
   final List<Vec2> markers;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'array',
     'items': {'type': 'number'},
     'minItems': 2,
     'maxItems': 2,
-    'description': '$schemaDescription as [x, y] in drawing units',
+    'description': '$_schemaDescription as [x, y] in drawing units',
   };
 }
 
@@ -479,12 +505,12 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
   final List<Vec2> markers;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'array',
     'items': {'type': 'number'},
     'minItems': 2,
     'maxItems': 2,
-    'description': '$schemaDescription as [x, y] in drawing units',
+    'description': '$_schemaDescription as [x, y] in drawing units',
   };
 }
 
@@ -518,7 +544,7 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
   final int? maxPoints;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'array',
     'minItems': 2,
     'items': {
@@ -527,7 +553,7 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
       'minItems': 2,
       'maxItems': 2,
     },
-    'description': '$schemaDescription as [[x, y], [x, y], ...]',
+    'description': '$_schemaDescription as [[x, y], [x, y], ...]',
   };
 }
 
@@ -577,7 +603,7 @@ class DistanceInputSpec extends InputSpec<double> {
   final num? max;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'number',
     if (min != null) 'minimum': min,
     if (max != null) 'maximum': max,
@@ -630,7 +656,7 @@ class AngleInputSpec extends InputSpec<double> {
   final num? max;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'number',
     if (min != null) 'minimum': min,
     if (max != null) 'maximum': max,
@@ -679,7 +705,7 @@ class NumberInputSpec extends InputSpec<double> {
   final num? max;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'number',
     if (min != null) 'minimum': min,
     if (max != null) 'maximum': max,
@@ -727,7 +753,7 @@ class IntegerInputSpec extends InputSpec<int> {
   @override
   final num? max;
   @override
-  Map<String, Object?> get schemaFields => {'type': 'integer'};
+  Map<String, Object?> get _schemaFields => {'type': 'integer'};
 }
 
 /// Waits for text.
@@ -775,7 +801,7 @@ class TextInputSpec extends InputSpec<String> {
   final InputNameMode nameMode;
   final InputCandidates? candidates;
   @override
-  Map<String, Object?> get schemaFields => {'type': 'string'};
+  Map<String, Object?> get _schemaFields => {'type': 'string'};
 }
 
 /// Waits for one of [options].
@@ -833,7 +859,7 @@ class KeywordInputSpec extends InputSpec<String> {
   List<String> get schemaOptions => options;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'string',
     if (type == ParamType.choice) 'enum': schemaOptions,
   };
@@ -869,7 +895,7 @@ class ConfirmInputSpec extends InputSpec<bool> {
          defaultValue: defaultValue,
        );
   @override
-  Map<String, Object?> get schemaFields => {'type': 'boolean'};
+  Map<String, Object?> get _schemaFields => {'type': 'boolean'};
 }
 
 /// Declarative filter for a selection step.
@@ -952,10 +978,10 @@ class SelectionInputSpec extends InputSpec<List<int>> {
   final bool autoAcceptSingleOnChange;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'array',
     'items': {'type': 'integer'},
-    'description': '$schemaDescription (entity ids)',
+    'description': '$_schemaDescription (entity ids)',
   };
 }
 
@@ -984,7 +1010,7 @@ class EntityInputSpec extends InputSpec<int> {
 
   final SelectionFilter? filter;
   @override
-  Map<String, Object?> get schemaFields => {'type': 'integer'};
+  Map<String, Object?> get _schemaFields => {'type': 'integer'};
 }
 
 /// Waits for a rectangular window.
@@ -1013,7 +1039,7 @@ class WindowInputSpec extends InputSpec<Bounds2> {
   final PreviewBuilder? preview;
 
   @override
-  Map<String, Object?> get schemaFields => {
+  Map<String, Object?> get _schemaFields => {
     'type': 'array',
     'minItems': 2,
     'items': {
@@ -1022,7 +1048,7 @@ class WindowInputSpec extends InputSpec<Bounds2> {
       'minItems': 2,
       'maxItems': 2,
     },
-    'description': '$schemaDescription as [[x, y], [x, y], ...]',
+    'description': '$_schemaDescription as [[x, y], [x, y], ...]',
   };
 }
 
@@ -1044,7 +1070,7 @@ class JsonInputSpec extends InputSpec<Object?> {
     super.defaultValue,
   });
   @override
-  Map<String, Object?> get schemaFields => {'type': 'object'};
+  Map<String, Object?> get _schemaFields => {'type': 'object'};
 }
 
 /// One option offered by an input, such as a keyword or a small enumeration.

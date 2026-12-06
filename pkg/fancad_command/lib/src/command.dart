@@ -77,7 +77,7 @@ class CommandResult {
 
   @JsonKey(toJson: _statusName)
   final CommandStatus status;
-  @JsonKey(toJson: omitEmptyString)
+  @JsonKey(toJson: _omitEmptyString)
   final String message;
 
   /// Structured payload. Returned verbatim to plugins and, for AI tool calls,
@@ -128,8 +128,8 @@ abstract class CommandInput {
   /// True when a missing prompt may be redirected to the crosshair.
   ///
   /// Scripted and plugin callers stay false so an unanswered vertex is an
-  /// error. An AI [FallbackCommandInput] reports true without becoming
-  /// [isInteractive] until the person actually takes over.
+  /// error. An AI host that can hand a prompt to the person reports true
+  /// without becoming [isInteractive] until the person actually takes over.
   bool get canHandOff => false;
 
   /// Set when the run was cancelled; long loops should poll it.
@@ -137,86 +137,16 @@ abstract class CommandInput {
 
   /// Resolves one typed input requirement.
   ///
-  /// This is the single primitive behind every convenience method below. A
-  /// scripted host answers from arguments, an interactive host opens an input
-  /// session, and a fallback host hands the prompt to the person when needed.
+  /// This is the single primitive behind [CommandInputPrompts]. A scripted
+  /// host answers from arguments, an interactive host opens an input session,
+  /// and a fallback host hands the prompt to the person when needed.
   Future<T?> ask<T>(InputSpec<T> spec);
-
-  /// Picks a point. [basePoint] draws a rubber band from that anchor.
-  ///
-  /// [name] ties the prompt to a declared parameter so a scripted caller can
-  /// answer it by name; ad-hoc prompts leave it null.
-  Future<Vec2> point(String message, {Vec2? basePoint, String? name});
-
-  /// Picks a point, returning null instead of throwing when cancelled.
-  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint, String? name});
-
-  /// Picks a point or one of [keywords] at the same prompt.
-  ///
-  /// Returns null when the user finishes or cancels, the same way
-  /// [pointOrNull] does. A typed unique prefix of a keyword wins over a
-  /// coordinate, so `u` is Undo and `10,20` is still a point.
-  Future<PointOrKeyword?> pointOrKeyword(
-    String message, {
-    Vec2? basePoint,
-    List<String> keywords = const [],
-    String? name,
-  });
 
   /// The last point the user picked, including a selection click.
   ///
   /// Commands such as TTR use this as the side hint; scripted callers leave it
   /// null and fall back to the entity itself.
   Vec2? get lastPick;
-
-  /// A length, entered numerically or by picking a second point.
-  Future<double> distance(String message, {Vec2? basePoint, String? name});
-
-  /// An angle in radians.
-  Future<double> angle(String message, {Vec2? basePoint, String? name});
-
-  Future<double> number(String message, {double? defaultValue, String? name});
-
-  Future<int> integer(String message, {int? defaultValue, String? name});
-
-  Future<String> text(
-    String message, {
-    String? defaultValue,
-    InputNameMode nameMode = InputNameMode.free,
-    InputCandidates? candidates,
-    InputValidator<String>? validator,
-    String? name,
-  });
-
-  /// One of [options]. Values are matched case-insensitively by prefix, the
-  /// way AutoCAD keyword prompts work.
-  Future<String> keyword(
-    String message,
-    List<String> options, {
-    String? defaultOption,
-    String? name,
-  });
-
-  Future<bool> confirm(
-    String message, {
-    bool defaultValue = false,
-    String? name,
-  });
-
-  /// Picks one entity and returns its id.
-  Future<int> entity(String message, {SelectionFilter? filter, String? name});
-
-  /// Picks entities. Returns the current selection when the caller already has
-  /// one and [useExistingSelection] is set.
-  Future<List<int>> selection(
-    String message, {
-    bool useExistingSelection = true,
-    bool single = false,
-    String? name,
-  });
-
-  /// Picks a rectangular window in model space.
-  Future<Bounds2> window(String message, {String? name});
 
   /// Writes a line to the command history pane.
   void write(String message);
@@ -230,10 +160,177 @@ abstract class CommandInput {
   /// move, which is what lets a command show the rectangle it is about to draw
   /// while still being written as a straight-line script. Non-interactive hosts
   /// ignore it, so a command needs no branch for the AI or scripting case.
-  void setPreview(PreviewBuilder? builder);
+  void setPreview(PreviewBuilder? builder) {}
 
   /// Extra points to mark, typically the vertices collected so far.
-  void setMarkers(List<Vec2> points);
+  void setMarkers(List<Vec2> points) {}
+}
+
+/// Convenience prompts built on [CommandInput.ask].
+///
+/// A host only has to answer [CommandInput.ask] and expose the session state;
+/// these helpers keep the interactive, scripted and fallback hosts from growing
+/// three copies of the same parameter rules. The spec owns the presentation,
+/// default and validation rules, so adding an input type does not touch a host.
+extension CommandInputPrompts on CommandInput {
+  Future<Vec2> point(String message, {Vec2? basePoint, String? name}) async {
+    final value = await ask(
+      PointInputSpec.prompt(message, name: name, basePoint: basePoint),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint, String? name}) =>
+      ask(
+        PointInputSpec.prompt(
+          message,
+          name: name,
+          basePoint: basePoint,
+          emptyPolicy: InputEmptyPolicy.finish,
+        ),
+      );
+
+  Future<PointOrKeyword?> pointOrKeyword(
+    String message, {
+    Vec2? basePoint,
+    List<String> keywords = const [],
+    String? name,
+  }) => ask(
+    PointOrKeywordInputSpec.prompt(
+      message,
+      name: name,
+      basePoint: basePoint,
+      keywords: keywords,
+    ),
+  );
+
+  Future<double> distance(
+    String message, {
+    Vec2? basePoint,
+    String? name,
+  }) async {
+    final value = await ask(
+      DistanceInputSpec.prompt(message, name: name, basePoint: basePoint),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<double> angle(String message, {Vec2? basePoint, String? name}) async {
+    final value = await ask(
+      AngleInputSpec.prompt(message, name: name, basePoint: basePoint),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<double> number(
+    String message, {
+    double? defaultValue,
+    String? name,
+  }) async {
+    final value = await ask(
+      NumberInputSpec.prompt(message, name: name, defaultValue: defaultValue),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<int> integer(String message, {int? defaultValue, String? name}) async {
+    final value = await ask(
+      IntegerInputSpec.prompt(message, name: name, defaultValue: defaultValue),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<String> text(
+    String message, {
+    String? defaultValue,
+    InputNameMode nameMode = InputNameMode.free,
+    InputCandidates? candidates,
+    InputValidator<String>? validator,
+    String? name,
+  }) async {
+    final value = await ask(
+      TextInputSpec.prompt(
+        message,
+        name: name,
+        defaultValue: defaultValue,
+        nameMode: nameMode,
+        candidates: candidates,
+        validator: validator,
+      ),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<String> keyword(
+    String message,
+    List<String> options, {
+    String? defaultOption,
+    String? name,
+  }) async {
+    final value = await ask(
+      KeywordInputSpec.prompt(
+        message,
+        options,
+        name: name,
+        defaultOption: defaultOption,
+      ),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<bool> confirm(
+    String message, {
+    bool defaultValue = false,
+    String? name,
+  }) async {
+    final value = await ask(
+      ConfirmInputSpec.prompt(message, name: name, defaultValue: defaultValue),
+    );
+    return value ?? defaultValue;
+  }
+
+  Future<int> entity(
+    String message, {
+    SelectionFilter? filter,
+    String? name,
+  }) async {
+    final value = await ask(
+      EntityInputSpec.prompt(message, name: name, filter: filter),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<List<int>> selection(
+    String message, {
+    bool useExistingSelection = true,
+    bool single = false,
+    String? name,
+  }) async {
+    final value = await ask(
+      SelectionInputSpec.prompt(
+        message,
+        name: name,
+        useExistingSelection: useExistingSelection,
+        single: single,
+      ),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<Bounds2> window(String message, {String? name}) async {
+    final value = await ask(WindowInputSpec.prompt(message, name: name));
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
 }
 
 /// Host services a command may call: notifications, view control, file dialogs.
@@ -585,7 +682,7 @@ typedef CommandHandler =
 
 String _statusName(CommandStatus status) => status.name;
 
-String? omitEmptyString(String value) => value.isEmpty ? null : value;
+String? _omitEmptyString(String value) => value.isEmpty ? null : value;
 
 Map<String, Object?>? _transactionChange(CommittedTransaction? transaction) {
   if (transaction == null) return null;
@@ -642,7 +739,7 @@ class CommandDescriptor {
 
   /// Longer explanation. Doubles as the tool description sent to the model, so
   /// it should read as instructions rather than as UI copy.
-  @JsonKey(toJson: omitEmptyString)
+  @JsonKey(toJson: _omitEmptyString)
   final String description;
 
   @JsonKey(toJson: _paramsToJson)
@@ -686,7 +783,7 @@ class CommandDescriptor {
   final String? when;
 
   /// The plugin that contributed this command; empty for built-ins.
-  @JsonKey(toJson: omitEmptyString)
+  @JsonKey(toJson: _omitEmptyString)
   final String extensionId;
 
   /// Whether pressing Enter on an empty command line repeats it.
