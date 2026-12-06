@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 
 const _category = 'Modify';
 
@@ -82,6 +83,13 @@ class EditTrimCommand extends Command {
   @override
   Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
       _trimOrExtend(run, session, extend: false);
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => _trimOrExtendPreview(document, partial, current, extend: false);
 }
 
 class EditExtendCommand extends Command {
@@ -93,6 +101,46 @@ class EditExtendCommand extends Command {
   @override
   Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
       _trimOrExtend(run, session, extend: true);
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => _trimOrExtendPreview(document, partial, current, extend: true);
+}
+
+/// Ghosts the curve as it would look after the pick, using the same
+/// [EditOperations] the command executes.
+PreviewBuilder? _trimOrExtendPreview(
+  CadDocument document,
+  CommandParams partial,
+  InputDecl current, {
+  required bool extend,
+}) {
+  if (current.name != 'pick') return null;
+  final targetId = partial.value<int>('target');
+  if (targetId == null) return null;
+  final target = document.entity(targetId);
+  if (target is! Curve) return null;
+  final edges = [
+    for (final id in partial.value<List<int>>('edges') ?? const <int>[])
+      ?document.entity(id),
+  ];
+  if (edges.isEmpty) return null;
+  return (cursor) {
+    final CadEntity? result;
+    if (extend) {
+      result = EditOperations.extend(target, edges, cursor);
+    } else {
+      final crossings = [
+        for (final edge in edges)
+          ...EditOperations.crossingsAlong(target, edge),
+      ];
+      result = EditOperations.trim(target, crossings, cursor);
+    }
+    return result == null ? const [] : previewOutline(document, result);
+  };
 }
 
 Future<CommandResult> _trimOrExtend(

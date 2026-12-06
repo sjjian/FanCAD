@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 
 const _category = 'Modify';
 
@@ -45,6 +46,7 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.point,
       name: 'pick1',
+      interactive: true,
       required: false,
       description: 'Point on the first line that marks the side to keep',
     ),
@@ -141,6 +143,51 @@ class EditFilletCommand extends Command {
       },
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'pick1') return null;
+    final radius = partial.value<double>('radius') ?? 0;
+    if (radius < 0) return null;
+    final firstId = partial.value<int>('first');
+    if (firstId == null) return null;
+    final first = document.entity(firstId);
+    if (first == null) return null;
+    final secondId = partial.value<int>('second');
+    if (first is PolylineEntity && (secondId == null || secondId == firstId)) {
+      if (radius <= 0) return null;
+      return (cursor) {
+        final result = EditOperations.filletPolylineVertex(
+          first,
+          cursor,
+          radius,
+        );
+        return result == null ? const [] : previewOutline(document, result);
+      };
+    }
+    final second = secondId == null ? null : document.entity(secondId);
+    if (first is! LineEntity || second is! LineEntity) return null;
+    final pick2 = second.midpoint;
+    return (cursor) {
+      final result = EditOperations.filletLines(
+        first,
+        second,
+        radius,
+        cursor,
+        pick2,
+      );
+      if (result == null) return const [];
+      return [
+        ...previewOutline(document, result.first),
+        ...previewOutline(document, result.second),
+        if (result.arc case final arc?) ...previewOutline(document, arc),
+      ];
+    };
   }
 }
 

@@ -943,6 +943,66 @@ void main() {
     expect(app.document.entities.whereType<PointEntity>(), isNotEmpty);
   });
 
+  test('fillet asks for the polyline vertex to round', () async {
+    final app = Headless();
+    final drawn = await app.run('draw.rectangle', {
+      'corner1': [0, 0],
+      'corner2': [10, 10],
+    });
+    final id = (drawn.data!['ids']! as List).first as int;
+    app.workspace.active!.selection.replace([id]);
+
+    final running = app.workspace.run('edit.fillet', args: {'radius': 2});
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'first');
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'second');
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'pick1');
+
+    final supplied = app.workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    expect(supplied['status'], 'ok');
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    final polyline = app.document.entity(id)! as PolylineEntity;
+    expect(polyline.vertexCount, 5);
+  });
+
+  test('chamfer asks for the polyline vertex to bevel', () async {
+    final app = Headless();
+    final drawn = await app.run('draw.rectangle', {
+      'corner1': [0, 0],
+      'corner2': [10, 10],
+    });
+    final id = (drawn.data!['ids']! as List).first as int;
+    app.workspace.active!.selection.replace([id]);
+
+    final running = app.workspace.run('edit.chamfer', args: {'dist1': 2});
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'first');
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'second');
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'pick1');
+
+    final supplied = app.workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    expect(supplied['status'], 'ok');
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    final polyline = app.document.entity(id)! as PolylineEntity;
+    expect(polyline.vertexCount, 5);
+  });
+
   test('insert asks for the insertion point', () async {
     final app = Headless();
     app.document.addEntity(

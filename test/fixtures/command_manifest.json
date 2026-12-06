@@ -1412,7 +1412,8 @@
         {
           "kind": "point",
           "name": "pick1",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -1725,7 +1726,8 @@
         {
           "kind": "point",
           "name": "pick1",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",

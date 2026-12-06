@@ -4,8 +4,11 @@ import 'package:fancad/commands/draw/dim_linear.dart';
 import 'package:fancad/commands/draw/dim_radius.dart';
 import 'package:fancad/commands/draw/mtext.dart';
 import 'package:fancad/commands/draw/text.dart';
+import 'package:fancad/commands/edit/chamfer.dart';
+import 'package:fancad/commands/edit/fillet.dart';
 import 'package:fancad/commands/edit/insert.dart';
 import 'package:fancad/commands/edit/mirror.dart';
+import 'package:fancad/commands/edit/trim.dart';
 import 'package:fancad/commands/edit/offset.dart';
 import 'package:fancad/commands/edit/rotate.dart';
 import 'package:fancad_command/fancad_command.dart';
@@ -141,6 +144,78 @@ void main() {
     ]) {
       expect(preview!(const Vec2(8, 0)), isNotEmpty);
     }
+  });
+
+  test('fillet preview rounds the corner at the pick', () {
+    final second = document.addEntity(
+      const LineEntity(id: 0, start: Vec2(10, 0), end: Vec2(10, 10)),
+    );
+    final preview = const EditFilletCommand().preview(
+      document,
+      CommandParams(
+        values: {'first': lineId, 'second': second.id, 'radius': 2.0},
+      ),
+      const InputDecl(kind: InputKind.point, name: 'pick1'),
+    );
+
+    expect(preview!(const Vec2(5, 0)), isNotEmpty);
+  });
+
+  test('chamfer preview bevels the corner at the pick', () {
+    final second = document.addEntity(
+      const LineEntity(id: 0, start: Vec2(10, 0), end: Vec2(10, 10)),
+    );
+    final preview = const EditChamferCommand().preview(
+      document,
+      CommandParams(
+        values: {'first': lineId, 'second': second.id, 'dist1': 2.0},
+      ),
+      const InputDecl(kind: InputKind.point, name: 'pick1'),
+    );
+
+    expect(preview!(const Vec2(5, 0)), isNotEmpty);
+  });
+
+  test('trim preview shows the part that stays', () {
+    final edge = document.addEntity(
+      const LineEntity(id: 0, start: Vec2(5, -5), end: Vec2(5, 5)),
+    );
+    final preview = const EditTrimCommand().preview(
+      document,
+      CommandParams(
+        values: {
+          'edges': [edge.id],
+          'target': lineId,
+        },
+      ),
+      const InputDecl(kind: InputKind.point, name: 'pick'),
+    );
+
+    final ghost = preview!(const Vec2(8, 0)).whereType<OverlayPolyline>().first;
+
+    expect(ghost.points.last.x, closeTo(5, 1e-9));
+    expect(ghost.points.last.y, closeTo(0, 1e-9));
+  });
+
+  test('extend preview shows the lengthened curve', () {
+    final edge = document.addEntity(
+      const LineEntity(id: 0, start: Vec2(15, -5), end: Vec2(15, 5)),
+    );
+    final preview = const EditExtendCommand().preview(
+      document,
+      CommandParams(
+        values: {
+          'edges': [edge.id],
+          'target': lineId,
+        },
+      ),
+      const InputDecl(kind: InputKind.point, name: 'pick'),
+    );
+
+    final ghost = preview!(const Vec2(9, 0)).whereType<OverlayPolyline>().first;
+
+    expect(ghost.points.last.x, closeTo(15, 1e-9));
+    expect(ghost.points.last.y, closeTo(0, 1e-9));
   });
 
   test('text preview follows the insertion point', () {
