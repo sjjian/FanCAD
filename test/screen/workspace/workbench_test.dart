@@ -1465,6 +1465,34 @@ void main() {
     expect(tab.document.entity(line.id), isNull);
   });
 
+  testWidgets('Enter accepts a selection step right after the first pick', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    await tester.pump();
+
+    final pending = workspace.run('edit.erase');
+    await tester.pump();
+
+    final canvas = tester.getRect(find.byType(CadCanvas));
+    final screen = tab.viewport.viewport.toScreen(const Vec2(5, 0));
+    await tester.tapAt(Offset(canvas.left + screen.dx, canvas.top + screen.dy));
+    await tester.pump();
+    expect(tab.selection.ids, contains(line.id));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+
+    final result = await pending;
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entity(line.id), isNull);
+  });
+
   testWidgets('clicking the canvas focuses the canvas, not the command line', (
     tester,
   ) async {

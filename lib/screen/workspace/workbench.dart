@@ -91,6 +91,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     _sidebarSplit.addListener(_noteViewOcclusion);
     _assistantSplit.addListener(_noteViewOcclusion);
     _noteViewOcclusion();
+    HardwareKeyboard.instance.addHandler(_onHardwareEnter);
     HardwareKeyboard.instance.addHandler(_onHardwareEscape);
     HardwareKeyboard.instance.addHandler(_onHardwareCopy);
     HardwareKeyboard.instance.addHandler(_onHardwareFind);
@@ -128,6 +129,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareEnter);
     HardwareKeyboard.instance.removeHandler(_onHardwareEscape);
     HardwareKeyboard.instance.removeHandler(_onHardwareCopy);
     HardwareKeyboard.instance.removeHandler(_onHardwareFind);
@@ -182,6 +184,28 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
       return true;
     });
     return found;
+  }
+
+  /// Enter accepts a waiting step from anywhere that is not a text field.
+  ///
+  /// The canvas route is [CommandKeyRouter], but focus does not always land
+  /// there: a click can leave it on a chip, and macOS delivers Enter to the
+  /// text input rather than the focus tree. Accepting here, before the key is
+  /// dispatched, makes a selection step answerable as soon as it has an
+  /// object.
+  bool _onHardwareEnter(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    if (event.logicalKey != LogicalKeyboardKey.enter &&
+        event.logicalKey != LogicalKeyboardKey.numpadEnter) {
+      return false;
+    }
+    // A text field owns its own Enter: the command field submits, a dialog
+    // field inserts, and search confirms a match.
+    if (_focusInEditableText()) return false;
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    final workspace = ref.read(workspaceNotifierProvider.notifier);
+    if (workspace.commandLine.activePrompt == null) return false;
+    return workspace.acceptActivePrompt();
   }
 
   /// Text fields on macOS swallow Escape before Focus.onKeyEvent. This runs

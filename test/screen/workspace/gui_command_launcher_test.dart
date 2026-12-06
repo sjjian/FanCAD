@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fancad/fancad.dart';
 import 'package:fancad/screen/workspace/gui_command_launcher.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';
@@ -414,6 +415,66 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(workspace.commandLine.activePrompt?.message, contains('base'));
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
+  testWidgets('Enter accepts a step when no field has focus', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+
+    final pending = workspace.run('edit.erase');
+    // Guarded so a regression fails the expectation below instead of hanging
+    // on a prompt that never resolves.
+    final guarded = pending.then(
+      (result) => result,
+      onError: (Object _) => const CommandResult.cancelled(),
+    );
+    unawaited(guarded);
+    await tester.pump();
+    tab.selection.replace([line.id]);
+    await tester.pump();
+
+    // A click can leave focus on a chrome chip instead of the canvas.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, isNot('canvas'));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isFalse);
+
+    final result = await guarded;
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entity(line.id), isNull);
+  });
+
+  testWidgets('Block takes Enter after the first pick', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    await tester.pump();
+
+    await _runCommandLine(tester, 'B');
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    final canvas = tester.getRect(find.byType(CadCanvas));
+    final screen = tab.viewport.viewport.toScreen(const Vec2(5, 0));
+    await tester.tapAt(Offset(canvas.left + screen.dx, canvas.top + screen.dy));
+    await tester.pump();
+    expect(tab.selection.ids, contains(line.id));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(workspace.commandLine.activePrompt?.message, contains('block name'));
 
     workspace.commandLine.cancelPending();
     await tester.pump();
