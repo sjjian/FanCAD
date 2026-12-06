@@ -1074,58 +1074,177 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     ChangeSource source = ChangeSource.user,
     DocumentTab? tab,
   }) async {
-    final descriptor = commandCatalog.findForExecution(idOrAlias);
-    if (descriptor == null) {
-      commandLine.writeError('Unknown command: $idOrAlias');
-      return CommandResult.failed('Unknown command: $idOrAlias');
+    final plan = _planCommandRun(
+      idOrAlias,
+      entry: _CommandEntry.interactive,
+      args: args,
+      source: source,
+      requestedTab: tab,
+    );
+    if (plan.result != null) return plan.result!;
+    if (plan.failure != null) {
+      commandLine.writeError(plan.failure!);
+      return CommandResult.failed(plan.failure!);
     }
-    if (_store.assistantBusy && !_isHostCommand(descriptor.id)) {
-      final message =
-          'The assistant is working. Stop it before starting a command.';
-      commandLine.writeError(message);
-      return CommandResult.failed(message);
-    }
-    final shell = active;
-    final openingShell = shell != null && shell.isOpeningShell;
-    if (openingShell &&
-        descriptor.id != 'file.close' &&
-        !_isHostCommand(descriptor.id)) {
-      final message = shell.loading
-          ? 'Still opening ${shell.title}.'
-          : shell.openError;
-      commandLine.writeError(message);
-      return CommandResult.failed(message);
-    }
-    if (tab == null && activeDrawing == null) {
-      final message = _missingDocumentMessage(descriptor.id);
-      if (message != null &&
-          !(descriptor.id == 'file.close' && active != null)) {
-        commandLine.writeError(message);
-        return CommandResult.failed(message);
-      }
-    }
-    // Host commands that must not invent a leftover blank tab: file pickers
-    // that the user can cancel, and settings, which has no document at all.
-    // A start tab is reused for New, and promoted when a drawing command runs.
-    final target =
-        tab ??
-        activeDrawing ??
-        (openingShell && descriptor.id == 'file.close'
-            ? shell
-            : (_isHostCommand(descriptor.id)
-                  ? (active ?? _transient())
-                  : newDocument(title: 'Drawing1')));
-    final taggedArgs = tagCommandArgs(args, descriptor.params);
+    final target = plan.tab!;
     final result = await commandRuntime.run(
-      descriptor: descriptor,
-      session: target.session,
+      descriptor: plan.descriptor!,
+      session: plan.session!,
       tools: target.tools,
-      args: taggedArgs,
+      args: plan.args!,
       source: source,
     );
-    _report(descriptor, result, target.session.id);
+    _report(plan.descriptor!, result, plan.session!.id);
     _rememberResult(result);
     return result;
+  }
+
+  /// Resolves one command run for either entry point.
+  ///
+  /// Both the interactive command line and headless callers take the same path
+  /// through descriptor lookup, extension admission, the opening-shell and
+  /// start-page rules, target selection and AI concurrency. The callers keep
+  /// only what is genuinely different: how the input is built and how the
+  /// result is reported.
+  _CommandRunPlan _planCommandRun(
+    String idOrAlias, {
+    required _CommandEntry entry,
+    Map<String, Object?> args = const {},
+    ChangeSource source = ChangeSource.user,
+    DocumentTab? requestedTab,
+    DocumentSession? requestedSession,
+    String? requestedTabName,
+  }) {
+    final descriptor = commandCatalog.findForExecution(idOrAlias);
+    if (descriptor == null) {
+      return _CommandRunPlan.failure('Unknown command: $idOrAlias');
+    }
+    final host = _isHostCommand(descriptor.id);
+    if (entry == _CommandEntry.interactive && _store.assistantBusy && !host) {
+      return _CommandRunPlan.failure(
+        'The assistant is working. Stop it before starting a command.',
+      );
+    }
+    if (entry != _CommandEntry.interactive) {
+      final isExtensionCommand = descriptor.id.startsWith('extension.');
+      final wantsExtension = entry == _CommandEntry.extension;
+      if (isExtensionCommand != wantsExtension) {
+        return _CommandRunPlan.failure(
+          isExtensionCommand
+              ? '${descriptor.id} cannot be called through runHeadless.'
+              : 'Not a saved extension: $idOrAlias',
+        );
+      }
+    }
+    final taggedArgs = tagCommandArgs(args, descriptor.params);
+
+    if (requestedTabName != null && requestedTabName.trim().isNotEmpty) {
+      final found = findDrawing(requestedTabName);
+      if (found == null) {
+        return _CommandRunPlan.failure(
+          drawingNotFoundMessage(requestedTabName),
+        );
+      }
+      requestedSession = found.session;
+    }
+
+    final current = active;
+    final openingShell = current != null && current.isOpeningShell;
+    // An interactive run always guards against the shell. A headless caller
+    // that named its own session is allowed to run on it.
+    final shellBlocks =
+        openingShell &&
+        !host &&
+        (entry == _CommandEntry.interactive || requestedSession == null);
+    final wantsShell = shellBlocks && descriptor.id == 'file.close';
+    if (shellBlocks && !wantsShell) {
+      final message = current.loading
+          ? 'Still opening ${current.title}.'
+          : current.openError;
+      return _CommandRunPlan.failure(message);
+    }
+
+    if (entry == _CommandEntry.interactive) {
+      if (requestedTab == null && activeDrawing == null) {
+        final message = _missingDocumentMessage(descriptor.id);
+        if (message != null &&
+            !(descriptor.id == 'file.close' && current != null)) {
+          return _CommandRunPlan.failure(message);
+        }
+      }
+      // Host commands that must not invent a leftover blank tab: file pickers
+      // that the user can cancel, and settings, which has no document at all.
+      // A start tab is reused for New, and promoted when a drawing command runs.
+      final tab =
+          requestedTab ??
+          activeDrawing ??
+          (wantsShell
+              ? current
+              : (host
+                    ? (current ?? _transient())
+                    : newDocument(title: 'Drawing1')));
+      return _CommandRunPlan.target(
+        descriptor: descriptor,
+        args: taggedArgs,
+        session: tab.session,
+        tab: tab,
+      );
+    }
+
+    // Headless close is answered from the shell itself, without asking a
+    // command handler to close a document that never finished opening.
+    if (wantsShell) {
+      closeSession(current.session, force: true);
+      return _CommandRunPlan.handled(const CommandResult.ok());
+    }
+    if (requestedSession == null && current?.isStartPage == true && !host) {
+      newDocument();
+    }
+    final target =
+        requestedSession ??
+        activeDrawing?.session ??
+        (host ? active?.session : null);
+    if (target == null) {
+      // New opens the first tab. List and activate only read the tab strip.
+      // Extensions only touch files in their folder. All of them have to run
+      // when the window is empty.
+      if (_runsWithoutDocument(descriptor.id)) {
+        return _CommandRunPlan.target(
+          descriptor: descriptor,
+          args: taggedArgs,
+          session: _transient().session,
+        );
+      }
+      return _CommandRunPlan.failure('No drawing is open');
+    }
+    if (source == ChangeSource.ai) {
+      final running = commandRuntime.runningFor(target.id);
+      if (running != null && descriptor.risk != CommandRisk.readOnly) {
+        return _CommandRunPlan.failure(
+          '$running is running. Stop it or wait before changing the drawing.',
+        );
+      }
+    }
+    return _CommandRunPlan.target(
+      descriptor: descriptor,
+      args: taggedArgs,
+      session: target,
+      tab: _hostForSession(target),
+    );
+  }
+
+  /// Whether [id] can run when no drawing is open.
+  static bool _runsWithoutDocument(String id) =>
+      id == 'file.new' ||
+      id == 'file.list' ||
+      id == 'file.activate' ||
+      id.startsWith('extensions.');
+
+  DocumentTab? _hostForSession(DocumentSession session) {
+    for (final tab in _hosts.values) {
+      if (identical(tab.session, session)) return tab;
+    }
+    return null;
   }
 
   static bool _isHostCommand(String id) =>
@@ -1346,92 +1465,19 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     void Function(String message)? log,
     required bool isExtension,
   }) async {
-    final descriptor = commandCatalog.findForExecution(idOrAlias);
-    if (descriptor == null) {
-      return CommandResult.failed('Unknown command: $idOrAlias');
-    }
-    final isExtensionCommand = descriptor.id.startsWith('extension.');
-    if (isExtensionCommand != isExtension) {
-      return CommandResult.failed(
-        isExtensionCommand
-            ? '${descriptor.id} cannot be called through runHeadless.'
-            : 'Not a saved extension: $idOrAlias',
-      );
-    }
-    final taggedArgs = tagCommandArgs(args, descriptor.params);
-    if (tab != null && tab.trim().isNotEmpty) {
-      final found = findDrawing(tab);
-      if (found == null) {
-        return CommandResult.failed(drawingNotFoundMessage(tab));
-      }
-      session = found.session;
-    }
-    final current = active;
-    if (session == null &&
-        current != null &&
-        current.isOpeningShell &&
-        !_isHostCommand(descriptor.id)) {
-      if (descriptor.id == 'file.close') {
-        closeSession(current.session, force: true);
-        return const CommandResult.ok();
-      }
-      final message = current.loading
-          ? 'Still opening ${current.title}.'
-          : current.openError;
-      return CommandResult.failed(message);
-    }
-    if (session == null &&
-        current?.isStartPage == true &&
-        !_isHostCommand(descriptor.id)) {
-      newDocument();
-    }
-    final target =
-        session ??
-        activeDrawing?.session ??
-        (_isHostCommand(descriptor.id) ? active?.session : null);
-    if (target == null) {
-      // New opens the first tab. List and activate only read the tab strip.
-      // Extensions only touch files in their folder. All of them have to run
-      // when the window is empty.
-      if (descriptor.id == 'file.new' ||
-          descriptor.id == 'file.list' ||
-          descriptor.id == 'file.activate' ||
-          descriptor.id.startsWith('extensions.')) {
-        final result = await commands.run(
-          descriptor.id,
-          args: taggedArgs,
-          source: source,
-          contextBuilder: (each) {
-            final commandArgs = CommandArgs(taggedArgs);
-            return CommandContext(
-              session: _transient().session,
-              args: commandArgs,
-              input: HeadlessCommandInput(
-                args: commandArgs,
-                params: each.params,
-                log: log ?? commandLine.write,
-              ),
-              services: this,
-              source: source,
-              commandId: each.id,
-            );
-          },
-        );
-        _notifySkippedLocks(result);
-        _rememberResult(result);
-        return result;
-      }
-      return CommandResult.failed('No drawing is open');
-    }
-    final runningOnTarget = commandRuntime.runningFor(target.id);
-    if (source == ChangeSource.ai &&
-        runningOnTarget != null &&
-        descriptor.risk != CommandRisk.readOnly) {
-      return CommandResult.failed(
-        '$runningOnTarget is running. Stop it or wait before changing '
-        'the drawing.',
-      );
-    }
+    final plan = _planCommandRun(
+      idOrAlias,
+      entry: isExtension ? _CommandEntry.extension : _CommandEntry.headless,
+      args: args,
+      source: source,
+      requestedSession: session,
+      requestedTabName: tab,
+    );
+    if (plan.result != null) return plan.result!;
+    if (plan.failure != null) return CommandResult.failed(plan.failure!);
+    final descriptor = plan.descriptor!;
+    final target = plan.session!;
+    final taggedArgs = plan.args!;
     InteractiveCommandInput? handed;
     CommandController? handedSession;
     try {
@@ -2281,6 +2327,56 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     }
     return p.normalize(file.absolute.path);
   }
+}
+
+/// The entry point a command run came through.
+enum _CommandEntry {
+  /// A person typed or clicked it on a drawing tab.
+  interactive,
+
+  /// A script, AI tool call, MCP request or test supplied arguments.
+  headless,
+
+  /// One saved `extension.<name>` script.
+  extension,
+}
+
+/// Where one command run should execute, or why it cannot.
+class _CommandRunPlan {
+  _CommandRunPlan.target({
+    required this.descriptor,
+    required this.args,
+    required this.session,
+    this.tab,
+  }) : failure = null,
+       result = null;
+
+  _CommandRunPlan.failure(this.failure)
+    : descriptor = null,
+      args = null,
+      session = null,
+      tab = null,
+      result = null;
+
+  _CommandRunPlan.handled(this.result)
+    : descriptor = null,
+      args = null,
+      session = null,
+      tab = null,
+      failure = null;
+
+  final CommandDescriptor? descriptor;
+  final Map<String, Object?>? args;
+  final DocumentSession? session;
+
+  /// The tab that owns [session] when the plan has one.
+  final DocumentTab? tab;
+
+  /// Why the run cannot start, shown to the caller.
+  final String? failure;
+
+  /// A result the planner answered itself, such as closing an opening shell.
+  final CommandResult? result;
 }
 
 /// The workspace service. Prefer [WorkspaceNotifier] at new call sites.
