@@ -1,5 +1,4 @@
 import 'package:fancad_command/fancad_command.dart';
-import 'package:fancad_core/fancad_core.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'command_state.freezed.dart';
@@ -45,17 +44,15 @@ abstract class CommandSelectionView with _$CommandSelectionView {
 /// idle tab or forget to clear one when the command ends. The run in
 /// `command_run.dart` owns the transitions; hosts only render this.
 ///
-/// The prompt message lives on the command line, and the field's text lives in
-/// [CommandInputView]; this state only carries what belongs to the run itself.
+/// Everything else lives where it belongs: the prompt message on the command
+/// line, the field text in [CommandInputView], and the title/kind in the
+/// registry. This state only carries what the run alone knows.
 @freezed
 sealed class CommandState with _$CommandState {
   const factory CommandState.idle({String? lastCommandId}) = CommandIdle;
 
   const factory CommandState.running({
     required String commandId,
-    required String title,
-    required ChangeSource source,
     CommandSelectionView? selection,
-    String? status,
   }) = CommandRunning;
 }

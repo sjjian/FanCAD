@@ -96,11 +96,6 @@ class CommandRuns implements CommandRunHost {
   /// Clears an attached session after its caller finished the command.
   void end(CommandRun run) => run.end();
 
-  /// Cancels the command waiting on [tabId] without touching its neighbours.
-  void cancel(String tabId) {
-    runIfAny(tabId)?.cancel();
-  }
-
   /// Drops everything belonging to a closed tab, including its repeat history.
   void removeTab(String tabId) {
     _runs.remove(tabId)?.dispose();

@@ -19,7 +19,6 @@ class InputSession {
     required this.tabId,
     required this.commandLine,
     required this.state,
-    this.run,
   });
 
   /// Drawing tab this session belongs to.
@@ -29,9 +28,6 @@ class InputSession {
 
   /// The run-owned prompt state the hub shows for the current prompt.
   final CommandPromptState state;
-
-  /// Reports the prompt status to the command run, when one owns it.
-  final CommandRun? run;
 
   /// The request this session is currently offering, if any.
   PendingEntry? _entry;
@@ -86,10 +82,8 @@ class InputSession {
   }
 
   /// Updates this tab's idle prompt without touching another drawing.
-  void setStatus(String message) {
-    commandLine.setStatus(message, tabId: tabId);
-    run?.setStatus(message);
-  }
+  void setStatus(String message) =>
+      commandLine.setStatus(message, tabId: tabId);
 
   /// Drops the outstanding prompt, as a superseded input does.
   void cancel([String reason = 'Superseded']) =>

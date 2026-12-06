@@ -108,13 +108,7 @@ class CommandRun {
       previous.cancel();
       _input = null;
     }
-    _emit(
-      CommandState.running(
-        commandId: descriptor.id,
-        title: descriptor.title,
-        source: source,
-      ),
-    );
+    _emit(CommandState.running(commandId: descriptor.id));
 
     CommandInput? active;
     CommandResult? result;
@@ -176,28 +170,12 @@ class CommandRun {
     _generation++;
     _clearPrompt();
     _input = input;
-    _emit(
-      CommandState.running(
-        commandId: descriptor.id,
-        title: descriptor.title,
-        source: source,
-      ),
-    );
+    _emit(CommandState.running(commandId: descriptor.id));
   }
 
   /// Clears an attached session after its caller finished the command.
   void end() {
     _generation++;
-    _input = null;
-    _clearPrompt();
-    _emit(CommandState.idle(lastCommandId: _lastCommandId));
-  }
-
-  /// Cancels the command waiting on this tab.
-  void cancel() {
-    if (_disposed) return;
-    _generation++;
-    _input?.cancel();
     _input = null;
     _clearPrompt();
     _emit(CommandState.idle(lastCommandId: _lastCommandId));
@@ -216,34 +194,8 @@ class CommandRun {
     }
   }
 
-  /// Opens the current prompt's candidate list.
-  void openCandidates() => _prompt?.openCandidates();
-
-  /// Hides the current prompt's candidate list.
-  void closeCandidates({bool forEscape = false}) =>
-      _prompt?.closeCandidates(forEscape: forEscape);
-
-  /// Moves the highlighted candidate row.
-  void moveCandidate(int delta) => _prompt?.moveCandidate(delta);
-
-  /// Records text typed into the prompt.
-  void updateQuery(String text) => _prompt?.updateQuery(text);
-
-  /// Mirrors text already shown in the prompt field.
-  void syncText(String text) => _prompt?.syncText(text);
-
-  /// Whether an Escape that closed the list already happened.
-  bool takeEscapeConsumed() => _prompt?.takeEscapeConsumed() ?? false;
-
-  /// Drops the note when another key proves the Escape press has passed.
-  void forgetEscapeConsumed() => _prompt?.forgetEscapeConsumed();
-
   void updateSelection(CommandSelectionView? selection) {
     _updateRunning((current) => current.copyWith(selection: selection));
-  }
-
-  void setStatus(String status) {
-    _updateRunning((current) => current.copyWith(status: status));
   }
 
   /// Releases the run when its tab closes.

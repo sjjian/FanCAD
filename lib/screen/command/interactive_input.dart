@@ -49,7 +49,6 @@ class InteractiveCommandInput extends CommandInput {
     tabId: sessionId,
     commandLine: commandLine,
     state: run.promptState,
-    run: run,
   );
 
   /// The object-selection step currently waiting, if any.

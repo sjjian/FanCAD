@@ -669,11 +669,11 @@ return running(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String? lastCommandId)?  idle,TResult Function( String commandId,  String title,  ChangeSource source,  CommandSelectionView? selection,  String? status)?  running,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String? lastCommandId)?  idle,TResult Function( String commandId,  CommandSelectionView? selection)?  running,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CommandIdle() when idle != null:
 return idle(_that.lastCommandId);case CommandRunning() when running != null:
-return running(_that.commandId,_that.title,_that.source,_that.selection,_that.status);case _:
+return running(_that.commandId,_that.selection);case _:
   return orElse();
 
 }
@@ -691,11 +691,11 @@ return running(_that.commandId,_that.title,_that.source,_that.selection,_that.st
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String? lastCommandId)  idle,required TResult Function( String commandId,  String title,  ChangeSource source,  CommandSelectionView? selection,  String? status)  running,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String? lastCommandId)  idle,required TResult Function( String commandId,  CommandSelectionView? selection)  running,}) {final _that = this;
 switch (_that) {
 case CommandIdle():
 return idle(_that.lastCommandId);case CommandRunning():
-return running(_that.commandId,_that.title,_that.source,_that.selection,_that.status);}
+return running(_that.commandId,_that.selection);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -709,11 +709,11 @@ return running(_that.commandId,_that.title,_that.source,_that.selection,_that.st
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String? lastCommandId)?  idle,TResult? Function( String commandId,  String title,  ChangeSource source,  CommandSelectionView? selection,  String? status)?  running,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String? lastCommandId)?  idle,TResult? Function( String commandId,  CommandSelectionView? selection)?  running,}) {final _that = this;
 switch (_that) {
 case CommandIdle() when idle != null:
 return idle(_that.lastCommandId);case CommandRunning() when running != null:
-return running(_that.commandId,_that.title,_that.source,_that.selection,_that.status);case _:
+return running(_that.commandId,_that.selection);case _:
   return null;
 
 }
@@ -791,14 +791,11 @@ as String?,
 
 
 class CommandRunning implements CommandState {
-  const CommandRunning({required this.commandId, required this.title, required this.source, this.selection, this.status});
+  const CommandRunning({required this.commandId, this.selection});
   
 
  final  String commandId;
- final  String title;
- final  ChangeSource source;
  final  CommandSelectionView? selection;
- final  String? status;
 
 /// Create a copy of CommandState
 /// with the given fields replaced by the non-null parameter values.
@@ -810,16 +807,16 @@ $CommandRunningCopyWith<CommandRunning> get copyWith => _$CommandRunningCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandRunning&&(identical(other.commandId, commandId) || other.commandId == commandId)&&(identical(other.title, title) || other.title == title)&&(identical(other.source, source) || other.source == source)&&(identical(other.selection, selection) || other.selection == selection)&&(identical(other.status, status) || other.status == status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandRunning&&(identical(other.commandId, commandId) || other.commandId == commandId)&&(identical(other.selection, selection) || other.selection == selection));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,commandId,title,source,selection,status);
+int get hashCode => Object.hash(runtimeType,commandId,selection);
 
 @override
 String toString() {
-  return 'CommandState.running(commandId: $commandId, title: $title, source: $source, selection: $selection, status: $status)';
+  return 'CommandState.running(commandId: $commandId, selection: $selection)';
 }
 
 
@@ -830,7 +827,7 @@ abstract mixin class $CommandRunningCopyWith<$Res> implements $CommandStateCopyW
   factory $CommandRunningCopyWith(CommandRunning value, $Res Function(CommandRunning) _then) = _$CommandRunningCopyWithImpl;
 @useResult
 $Res call({
- String commandId, String title, ChangeSource source, CommandSelectionView? selection, String? status
+ String commandId, CommandSelectionView? selection
 });
 
 
@@ -847,14 +844,11 @@ class _$CommandRunningCopyWithImpl<$Res>
 
 /// Create a copy of CommandState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? commandId = null,Object? title = null,Object? source = null,Object? selection = freezed,Object? status = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? commandId = null,Object? selection = freezed,}) {
   return _then(CommandRunning(
 commandId: null == commandId ? _self.commandId : commandId // ignore: cast_nullable_to_non_nullable
-as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
-as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
-as ChangeSource,selection: freezed == selection ? _self.selection : selection // ignore: cast_nullable_to_non_nullable
-as CommandSelectionView?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String?,
+as String,selection: freezed == selection ? _self.selection : selection // ignore: cast_nullable_to_non_nullable
+as CommandSelectionView?,
   ));
 }
 
