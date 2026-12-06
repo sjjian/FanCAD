@@ -471,6 +471,23 @@ class SelectionFilter {
   }
 }
 
+/// Resolves an AutoCAD-style keyword: exact match, then unique prefix.
+///
+/// Used by both the headless and interactive hosts so a keyword prompt behaves
+/// the same however the value arrives.
+String? matchInputKeyword(String input, List<String> options) {
+  final normalized = input.trim().toLowerCase();
+  if (normalized.isEmpty) return null;
+  for (final option in options) {
+    if (option.toLowerCase() == normalized) return option;
+  }
+  final matches = [
+    for (final option in options)
+      if (option.toLowerCase().startsWith(normalized)) option,
+  ];
+  return matches.length == 1 ? matches.first : null;
+}
+
 /// One option offered by an input, such as a keyword or a small enumeration.
 @immutable
 class InputOption {

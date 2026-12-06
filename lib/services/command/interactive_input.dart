@@ -259,7 +259,7 @@ class InteractiveCommandInput extends CommandInput {
         completer: Completer<Object?>(),
         keywords: keywords,
         accept: (raw) {
-          final matched = ArgsCommandInput.matchKeyword(raw, keywords);
+          final matched = matchInputKeyword(raw, keywords);
           if (matched != null) return PointOrKeyword.keyword(matched);
           final point = CoordinateParser.parse(raw, base: anchor);
           return point == null ? null : PointOrKeyword.point(point);
@@ -277,7 +277,7 @@ class InteractiveCommandInput extends CommandInput {
         if (value is PointOrKeyword) return value;
         if (value is Vec2) return PointOrKeyword.point(value);
         if (value is String) {
-          final matched = ArgsCommandInput.matchKeyword(value, keywords);
+          final matched = matchInputKeyword(value, keywords);
           return matched == null ? null : PointOrKeyword.keyword(matched);
         }
         return null;
@@ -499,10 +499,7 @@ class InteractiveCommandInput extends CommandInput {
   Future<String> _keyword(KeywordInputSpec spec) async {
     final supplied = _preSupplied({ParamType.choice, ParamType.text});
     if (supplied != null) {
-      final matched = ArgsCommandInput.matchKeyword(
-        supplied.toString(),
-        spec.options,
-      );
+      final matched = matchInputKeyword(supplied.toString(), spec.options);
       if (matched != null) return matched;
     }
     final defaultOption = spec.defaultOption;
@@ -530,7 +527,7 @@ class InteractiveCommandInput extends CommandInput {
           accept: (raw) {
             final parsed = raw.isEmpty
                 ? defaultOption
-                : ArgsCommandInput.matchKeyword(raw, spec.options);
+                : matchInputKeyword(raw, spec.options);
             return spec.tryValidate(parsed);
           },
         ),
@@ -705,7 +702,7 @@ class InteractiveCommandInput extends CommandInput {
 class FallbackCommandInput extends CommandInput {
   FallbackCommandInput({required this.primary, required this.fallbackOf});
 
-  final ArgsCommandInput primary;
+  final HeadlessCommandInput primary;
   final CommandInput Function() fallbackOf;
 
   CommandInput? _fallback;

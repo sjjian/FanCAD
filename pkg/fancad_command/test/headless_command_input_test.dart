@@ -10,33 +10,33 @@ void main() {
         params: const <CommandParam>[
           KeywordInputSpec(name: 'mode', options: ['center', 'end']),
         ],
-        invoke: (ArgsCommandInput input) =>
+        invoke: (HeadlessCommandInput input) =>
             input.keyword('mode', ['center', 'end']),
       ),
       (
         name: 'a missing number cannot invent a value',
         params: const <CommandParam>[NumberInputSpec(name: 'n')],
-        invoke: (ArgsCommandInput input) => input.number('n'),
+        invoke: (HeadlessCommandInput input) => input.number('n'),
       ),
       (
         name: 'a missing integer cannot invent a value',
         params: const <CommandParam>[IntegerInputSpec(name: 'i')],
-        invoke: (ArgsCommandInput input) => input.integer('i'),
+        invoke: (HeadlessCommandInput input) => input.integer('i'),
       ),
       (
         name: 'a missing text cannot invent a value',
         params: const <CommandParam>[TextInputSpec(name: 'name')],
-        invoke: (ArgsCommandInput input) => input.text('name'),
+        invoke: (HeadlessCommandInput input) => input.text('name'),
       ),
       (
         name: 'a missing distance cannot invent a measure',
         params: const <CommandParam>[DistanceInputSpec(name: 'len')],
-        invoke: (ArgsCommandInput input) => input.distance('len'),
+        invoke: (HeadlessCommandInput input) => input.distance('len'),
       ),
       (
         name: 'a missing angle cannot invent a measure',
         params: const <CommandParam>[AngleInputSpec(name: 'rot')],
-        invoke: (ArgsCommandInput input) => input.angle('rot'),
+        invoke: (HeadlessCommandInput input) => input.angle('rot'),
       ),
       (
         name: 'an empty selection cannot invent a pick',
@@ -46,11 +46,12 @@ void main() {
             description: 'Entities to operate on',
           ),
         ],
-        invoke: (ArgsCommandInput input) => input.selection('Select objects:'),
+        invoke: (HeadlessCommandInput input) =>
+            input.selection('Select objects:'),
       ),
     ],
     (c) {
-      final input = ArgsCommandInput(
+      final input = HeadlessCommandInput(
         args: CommandArgs.empty(),
         params: c.params,
       );
@@ -59,17 +60,17 @@ void main() {
   );
 
   test('a blank keyword cannot invent an option', () {
-    expect(ArgsCommandInput.matchKeyword('  ', ['center', 'end']), isNull);
+    expect(matchInputKeyword('  ', ['center', 'end']), isNull);
   });
 
   test('an ambiguous prefix cannot invent a keyword', () {
-    expect(ArgsCommandInput.matchKeyword('c', ['center', 'close']), isNull);
-    expect(ArgsCommandInput.matchKeyword('ce', ['center', 'close']), 'center');
-    expect(ArgsCommandInput.matchKeyword('nope', ['center', 'end']), isNull);
+    expect(matchInputKeyword('c', ['center', 'close']), isNull);
+    expect(matchInputKeyword('ce', ['center', 'close']), 'center');
+    expect(matchInputKeyword('nope', ['center', 'end']), isNull);
   });
 
   test('a missing optional point cannot invent a coordinate', () async {
-    final input = ArgsCommandInput(
+    final input = HeadlessCommandInput(
       args: CommandArgs.empty(),
       params: const <CommandParam>[PointInputSpec(name: 'at')],
     );
@@ -79,7 +80,7 @@ void main() {
   test(
     'ask resolves the same declared value as a convenience method',
     () async {
-      final input = ArgsCommandInput(
+      final input = HeadlessCommandInput(
         args: CommandArgs({'n': 7}),
         params: const <CommandParam>[NumberInputSpec(name: 'n')],
       );
@@ -95,7 +96,7 @@ void main() {
   );
 
   test('ask keeps an optional point optional', () async {
-    final input = ArgsCommandInput(
+    final input = HeadlessCommandInput(
       args: CommandArgs.empty(),
       params: const <CommandParam>[PointInputSpec(name: 'at')],
     );
@@ -113,7 +114,7 @@ void main() {
   test(
     'a missing confirm uses the default rather than inventing yes',
     () async {
-      final input = ArgsCommandInput(
+      final input = HeadlessCommandInput(
         args: CommandArgs.empty(),
         params: const <CommandParam>[ConfirmInputSpec(name: 'ok')],
       );
@@ -125,7 +126,7 @@ void main() {
   test(
     'a missing number uses the default rather than inventing a value',
     () async {
-      final input = ArgsCommandInput(
+      final input = HeadlessCommandInput(
         args: CommandArgs.empty(),
         params: const <CommandParam>[
           NumberInputSpec(name: 'n', defaultValue: 4),
@@ -136,7 +137,7 @@ void main() {
   );
 
   test('a cancelled input cannot invent a point pick', () async {
-    final input = ArgsCommandInput(
+    final input = HeadlessCommandInput(
       args: CommandArgs.empty(),
       params: const <CommandParam>[PointInputSpec(name: 'at')],
     )..cancel();
@@ -149,7 +150,7 @@ void main() {
   });
 
   test('ask collects a declared run of points', () async {
-    final input = ArgsCommandInput(
+    final input = HeadlessCommandInput(
       args: CommandArgs({
         'a': [0, 0],
         'b': [10, 5],
@@ -176,7 +177,7 @@ void main() {
   });
 
   test('ask refuses a point run shorter than its minimum', () async {
-    final input = ArgsCommandInput(
+    final input = HeadlessCommandInput(
       args: CommandArgs({
         'a': [0, 0],
       }),
@@ -197,7 +198,7 @@ void main() {
   });
 
   test('ask enforces a validator before the command sees a value', () async {
-    final input = ArgsCommandInput(
+    final input = HeadlessCommandInput(
       args: CommandArgs({'name': 'PART'}),
       params: const <CommandParam>[TextInputSpec(name: 'name')],
     );
@@ -224,7 +225,7 @@ void main() {
   });
 
   test('ask accepts a value rewritten by a validator', () async {
-    final input = ArgsCommandInput(
+    final input = HeadlessCommandInput(
       args: CommandArgs({'name': 'part'}),
       params: const <CommandParam>[TextInputSpec(name: 'name')],
     );

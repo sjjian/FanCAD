@@ -88,7 +88,7 @@ void main() {
       contextBuilder: (descriptor) => CommandContext(
         session: session,
         args: CommandArgs(args),
-        input: ArgsCommandInput(
+        input: HeadlessCommandInput(
           args: CommandArgs(args),
           params: descriptor.params,
           selection: session.selection,
@@ -491,7 +491,7 @@ void main() {
         contextBuilder: (descriptor) => CommandContext(
           session: lineSession,
           args: CommandArgs(args),
-          input: ArgsCommandInput(
+          input: HeadlessCommandInput(
             args: CommandArgs(args),
             params: descriptor.params,
             selection: lineSession.selection,

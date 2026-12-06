@@ -14,8 +14,8 @@ import 'command_input.dart';
 /// parameter of a matching type. A command that asks for two points in sequence
 /// is therefore satisfied by `{'start': [0,0], 'end': [10,10]}` without knowing
 /// anything about the caller.
-class ArgsCommandInput extends CommandInput {
-  ArgsCommandInput({
+class HeadlessCommandInput extends CommandInput {
+  HeadlessCommandInput({
     required this.args,
     required List<CommandParam> params,
     SelectionSet? selection,
@@ -113,7 +113,7 @@ class ArgsCommandInput extends CommandInput {
           _lastPick = parsed;
           return PointOrKeyword.point(parsed) as T?;
         }
-        final matched = matchKeyword(
+        final matched = matchInputKeyword(
           supplied.toString(),
           pointKeywordSpec.keywords,
         );
@@ -130,7 +130,7 @@ class ArgsCommandInput extends CommandInput {
           _lastPick = parsed;
           return PointOrKeyword.point(parsed) as T?;
         }
-        final matched = matchKeyword(
+        final matched = matchInputKeyword(
           value?.toString() ?? '',
           pointKeywordSpec.keywords,
         );
@@ -142,7 +142,7 @@ class ArgsCommandInput extends CommandInput {
       }
       final choice = _take({ParamType.choice, ParamType.text});
       if (choice != null) {
-        final matched = matchKeyword(
+        final matched = matchInputKeyword(
           choice.toString(),
           pointKeywordSpec.keywords,
         );
@@ -206,7 +206,7 @@ class ArgsCommandInput extends CommandInput {
       final keywordSpec = spec as KeywordInputSpec;
       final raw = _takeFor(spec)?.toString() ?? keywordSpec.defaultOption;
       if (raw == null) _missing(action);
-      final matched = matchKeyword(raw, keywordSpec.options) ?? raw;
+      final matched = matchInputKeyword(raw, keywordSpec.options) ?? raw;
       return keywordSpec.validate(matched) as T?;
     }
 
@@ -283,19 +283,5 @@ class ArgsCommandInput extends CommandInput {
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value.trim());
     return null;
-  }
-
-  /// Resolves an AutoCAD-style keyword: exact match, then unique prefix.
-  static String? matchKeyword(String input, List<String> options) {
-    final normalized = input.trim().toLowerCase();
-    if (normalized.isEmpty) return null;
-    for (final option in options) {
-      if (option.toLowerCase() == normalized) return option;
-    }
-    final matches = [
-      for (final option in options)
-        if (option.toLowerCase().startsWith(normalized)) option,
-    ];
-    return matches.length == 1 ? matches.first : null;
   }
 }

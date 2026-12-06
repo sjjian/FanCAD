@@ -332,7 +332,10 @@ void main() {
       CommandContext contextOf(CommandDescriptor descriptor) => CommandContext(
         session: session,
         args: CommandArgs.empty(),
-        input: ArgsCommandInput(args: CommandArgs.empty(), params: const []),
+        input: HeadlessCommandInput(
+          args: CommandArgs.empty(),
+          params: const [],
+        ),
         commandId: descriptor.id,
       );
 
@@ -378,11 +381,11 @@ void main() {
     });
   });
 
-  group('ArgsCommandInput', () {
+  group('HeadlessCommandInput', () {
     test(
       'answers prompts from the argument map in declaration order',
       () async {
-        final input = ArgsCommandInput(
+        final input = HeadlessCommandInput(
           args: CommandArgs({
             'start': [0, 0],
             'end': {'x': 4, 'y': 0},
@@ -429,7 +432,7 @@ void main() {
     );
 
     test('window uses two points and cancel stops a later prompt', () async {
-      final input = ArgsCommandInput(
+      final input = HeadlessCommandInput(
         args: CommandArgs({
           'a': [0, 0],
           'b': [4, 2],
@@ -443,7 +446,7 @@ void main() {
       input.cancel();
       expect(input.isCancelled, isTrue);
       expect(
-        () => ArgsCommandInput(
+        () => HeadlessCommandInput(
           args: CommandArgs.empty(),
           params: const [PointInputSpec(name: 'at')],
         ).point('at'),
@@ -452,7 +455,7 @@ void main() {
     });
 
     test('pointOrKeyword returns a point, a keyword, or null', () async {
-      final input = ArgsCommandInput(
+      final input = HeadlessCommandInput(
         args: CommandArgs({
           'start': [0, 0],
           'end': [4, 0],
@@ -483,7 +486,7 @@ void main() {
     test(
       'a declared point param with no value is a cancelled prompt',
       () async {
-        final input = ArgsCommandInput(
+        final input = HeadlessCommandInput(
           args: CommandArgs({
             'start': [0, 0],
           }),
@@ -501,9 +504,9 @@ void main() {
     );
 
     test('matchKeyword requires a unique prefix', () {
-      expect(ArgsCommandInput.matchKeyword('ce', ['center', 'end']), 'center');
-      expect(ArgsCommandInput.matchKeyword('e', ['end', 'edge']), isNull);
-      expect(ArgsCommandInput.matchKeyword('END', ['end']), 'end');
+      expect(matchInputKeyword('ce', ['center', 'end']), 'center');
+      expect(matchInputKeyword('e', ['end', 'edge']), isNull);
+      expect(matchInputKeyword('END', ['end']), 'end');
     });
   });
 
@@ -519,7 +522,10 @@ void main() {
           'name': 'X',
           'ids': [9],
         }),
-        input: ArgsCommandInput(args: CommandArgs.empty(), params: const []),
+        input: HeadlessCommandInput(
+          args: CommandArgs.empty(),
+          params: const [],
+        ),
       );
       expect(await context.resolvePoint('at', 'p'), const Vec2(1, 2));
       expect(await context.resolveNumber('n', 'n'), 3);
@@ -529,7 +535,10 @@ void main() {
         CommandContext(
           session: session,
           args: CommandArgs.empty(),
-          input: ArgsCommandInput(args: CommandArgs.empty(), params: const []),
+          input: HeadlessCommandInput(
+            args: CommandArgs.empty(),
+            params: const [],
+          ),
         ).resolveSelection('ids', 's'),
         throwsA(isA<CommandCancelled>()),
       );

@@ -1474,10 +1474,7 @@ class _ScriptedInput extends CommandInput {
       final value = _next();
       if (value == null) return null;
       if (value is String) {
-        final matched = ArgsCommandInput.matchKeyword(
-          value,
-          pointKeywordSpec.keywords,
-        );
+        final matched = matchInputKeyword(value, pointKeywordSpec.keywords);
         return (matched == null ? null : PointOrKeyword.keyword(matched)) as T?;
       }
       if (value is Vec2) {
