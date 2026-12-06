@@ -1137,26 +1137,13 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     _input.clear();
   }
 
+  /// Leaves search mode, the only mode the hub offers a switch for.
+  ///
+  /// Search opens from Ctrl/Cmd+F, FIND or the object menu, so command mode
+  /// has no switch of its own to press.
   void _toggleMode() {
-    if (_searching) {
-      _leaveSearch();
-      widget.focusNode.requestFocus();
-      return;
-    }
-    // A command prompt owns the field. Text search would stack its own results
-    // over the candidate list on the same input, so stay in command mode and
-    // close any list the prompt already opened.
-    final state = _promptInput;
-    if (_model.isAwaitingInput) {
-      if (state?.candidatesOpen == true) {
-        state!.closeCandidates();
-        setState(() {});
-      }
-      return;
-    }
-    final tab = widget.workspace.active;
-    if (tab == null || tab.isStartPage || tab.isOpeningShell) return;
-    tab.textSearch.request();
+    _leaveSearch();
+    widget.focusNode.requestFocus();
   }
 
   Widget _textMatchControls(FanCadTokens tokens) {

@@ -221,7 +221,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('text search cannot stack on a waiting candidate prompt', (
+  testWidgets('a waiting candidate prompt offers no mode switch', (
     tester,
   ) async {
     final container = await pumpWorkbench(tester, document: true);
@@ -240,9 +240,10 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('command-candidates')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
-    await tester.pump();
-    expect(find.byKey(const Key('command-candidates')), findsNothing);
+    // Search would stack its own results over the candidate list, so the hub
+    // keeps the prompt and hides the switch rather than switching modes.
+    expect(find.byKey(const Key('canvas-hud-mode-switch')), findsNothing);
+    expect(find.byKey(const Key('command-candidates')), findsOneWidget);
     expect(tab.textSearch.open, isFalse);
     expect(workspace.commandLine.isAwaitingInput, isTrue);
 
