@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:fancad_core/fancad_core.dart';
 
-import 'command.dart';
-import 'input.dart';
+import 'command_context.dart';
+import 'command_input.dart';
 
 /// A non-interactive [CommandInput] that answers every prompt from a supplied
 /// argument map.

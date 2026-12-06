@@ -1,6 +1,21 @@
 import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
 
+part 'command_input_point.dart';
+part 'command_input_point_or_keyword.dart';
+part 'command_input_point_run.dart';
+part 'command_input_distance.dart';
+part 'command_input_angle.dart';
+part 'command_input_number.dart';
+part 'command_input_integer.dart';
+part 'command_input_text.dart';
+part 'command_input_keyword.dart';
+part 'command_input_confirm.dart';
+part 'command_input_selection.dart';
+part 'command_input_entity.dart';
+part 'command_input_window.dart';
+part 'command_input_json.dart';
+
 /// The type of a command parameter.
 ///
 /// The same declaration drives three consumers: the interactive command line
@@ -432,494 +447,6 @@ sealed class InputSpec<T> {
 /// value type stays checked.
 typedef CommandParam = InputSpec<Object?>;
 
-/// Waits for one point.
-class PointInputSpec extends InputSpec<Vec2> {
-  const PointInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.point,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.point},
-    super.defaultValue,
-    this.basePoint,
-    this.preview,
-    this.markers = const [],
-  });
-
-  /// One crosshair prompt for [message].
-  PointInputSpec.prompt(
-    String message, {
-    String? name,
-    Vec2? basePoint,
-    PreviewBuilder? preview,
-    List<Vec2> markers = const [],
-    InputEmptyPolicy emptyPolicy = InputEmptyPolicy.invalid,
-  }) : this(
-         name: name,
-         presentation: _prompt(message),
-         basePoint: basePoint,
-         preview: preview,
-         markers: markers,
-         emptyPolicy: emptyPolicy,
-       );
-
-  final Vec2? basePoint;
-  final PreviewBuilder? preview;
-  final List<Vec2> markers;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'items': {'type': 'number'},
-    'minItems': 2,
-    'maxItems': 2,
-    'description': '$_schemaDescription as [x, y] in drawing units',
-  };
-}
-
-/// Waits for one point or one of [keywords].
-class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
-  const PointOrKeywordInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.point,
-    super.description,
-    super.required,
-    super.emptyPolicy = InputEmptyPolicy.finish,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {
-      ParamType.point,
-      ParamType.choice,
-      ParamType.text,
-    },
-    super.defaultValue,
-    this.basePoint,
-    this.keywords = const [],
-    this.preview,
-    this.markers = const [],
-  });
-
-  /// One prompt that accepts a point or one of [keywords].
-  PointOrKeywordInputSpec.prompt(
-    String message, {
-    String? name,
-    Vec2? basePoint,
-    List<String> keywords = const [],
-    PreviewBuilder? preview,
-    List<Vec2> markers = const [],
-  }) : this(
-         name: name,
-         presentation: _prompt(message, options: keywords),
-         basePoint: basePoint,
-         keywords: keywords,
-         preview: preview,
-         markers: markers,
-       );
-
-  final Vec2? basePoint;
-  final List<String> keywords;
-  final PreviewBuilder? preview;
-  final List<Vec2> markers;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'items': {'type': 'number'},
-    'minItems': 2,
-    'maxItems': 2,
-    'description': '$_schemaDescription as [x, y] in drawing units',
-  };
-}
-
-/// Waits for a run of points, finished by an empty Enter.
-///
-/// This is the continuous-point shape used by LINE, PLINE and COPY, so a
-/// command can ask for the whole run instead of writing its own point loop.
-class PointRunInputSpec extends InputSpec<List<Vec2>> {
-  const PointRunInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.points,
-    super.description,
-    super.required,
-    super.emptyPolicy = InputEmptyPolicy.finish,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.point},
-    super.defaultValue,
-    this.basePoint,
-    this.preview,
-    this.markers = const [],
-    this.minPoints = 1,
-    this.maxPoints,
-  });
-
-  final Vec2? basePoint;
-  final PreviewBuilder? preview;
-  final List<Vec2> markers;
-  final int minPoints;
-  final int? maxPoints;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'minItems': 2,
-    'items': {
-      'type': 'array',
-      'items': {'type': 'number'},
-      'minItems': 2,
-      'maxItems': 2,
-    },
-    'description': '$_schemaDescription as [[x, y], [x, y], ...]',
-  };
-}
-
-/// Waits for a length, entered as a number or picked as two points.
-class DistanceInputSpec extends InputSpec<double> {
-  const DistanceInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.distance,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.distance, ParamType.number},
-    super.defaultValue,
-    this.basePoint,
-    this.preview,
-    this.markers = const [],
-    this.min,
-    this.max,
-  });
-
-  /// One length prompt for [message].
-  DistanceInputSpec.prompt(
-    String message, {
-    String? name,
-    Vec2? basePoint,
-    PreviewBuilder? preview,
-    List<Vec2> markers = const [],
-  }) : this(
-         name: name,
-         presentation: _prompt(message),
-         basePoint: basePoint,
-         preview: preview,
-         markers: markers,
-       );
-
-  final Vec2? basePoint;
-  final PreviewBuilder? preview;
-  final List<Vec2> markers;
-
-  @override
-  final num? min;
-
-  @override
-  final num? max;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'number',
-    if (min != null) 'minimum': min,
-    if (max != null) 'maximum': max,
-  };
-}
-
-/// Waits for an angle, entered in degrees on the command line.
-class AngleInputSpec extends InputSpec<double> {
-  const AngleInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.angle,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.angle, ParamType.number},
-    super.defaultValue,
-    this.basePoint,
-    this.preview,
-    this.markers = const [],
-    this.min,
-    this.max,
-  });
-
-  /// One angle prompt for [message].
-  AngleInputSpec.prompt(
-    String message, {
-    String? name,
-    Vec2? basePoint,
-    PreviewBuilder? preview,
-    List<Vec2> markers = const [],
-  }) : this(
-         name: name,
-         presentation: _prompt(message),
-         basePoint: basePoint,
-         preview: preview,
-         markers: markers,
-       );
-
-  final Vec2? basePoint;
-  final PreviewBuilder? preview;
-  final List<Vec2> markers;
-
-  @override
-  final num? min;
-
-  @override
-  final num? max;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'number',
-    if (min != null) 'minimum': min,
-    if (max != null) 'maximum': max,
-  };
-}
-
-/// Waits for a real number.
-class NumberInputSpec extends InputSpec<double> {
-  const NumberInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.number,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.number, ParamType.distance},
-    super.defaultValue,
-    this.min,
-    this.max,
-  });
-
-  /// One number prompt for [message], with the usual default handling.
-  NumberInputSpec.prompt(
-    String message, {
-    String? name,
-    double? defaultValue,
-    num? min,
-    num? max,
-  }) : this(
-         name: name,
-         presentation: _prompt(message, defaultLabel: defaultValue?.toString()),
-         defaultValue: defaultValue,
-         emptyPolicy: defaultValue == null
-             ? InputEmptyPolicy.invalid
-             : InputEmptyPolicy.acceptDefault,
-         min: min,
-         max: max,
-       );
-
-  @override
-  final num? min;
-
-  @override
-  final num? max;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'number',
-    if (min != null) 'minimum': min,
-    if (max != null) 'maximum': max,
-  };
-}
-
-/// Waits for a whole number.
-class IntegerInputSpec extends InputSpec<int> {
-  const IntegerInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.integer,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.integer, ParamType.number},
-    super.defaultValue,
-    this.min,
-    this.max,
-  });
-
-  /// One integer prompt for [message], with the usual default handling.
-  IntegerInputSpec.prompt(
-    String message, {
-    String? name,
-    int? defaultValue,
-    num? min,
-    num? max,
-  }) : this(
-         name: name,
-         presentation: _prompt(message, defaultLabel: defaultValue?.toString()),
-         defaultValue: defaultValue,
-         emptyPolicy: defaultValue == null
-             ? InputEmptyPolicy.invalid
-             : InputEmptyPolicy.acceptDefault,
-         min: min,
-         max: max,
-       );
-
-  @override
-  final num? min;
-
-  @override
-  final num? max;
-  @override
-  Map<String, Object?> get _schemaFields => {'type': 'integer'};
-}
-
-/// Waits for text.
-class TextInputSpec extends InputSpec<String> {
-  const TextInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.text,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {
-      ParamType.text,
-      ParamType.layer,
-      ParamType.block,
-      ParamType.choice,
-    },
-    super.defaultValue,
-    this.nameMode = InputNameMode.free,
-    this.candidates,
-  });
-
-  /// One text prompt for [message], with the usual default handling.
-  TextInputSpec.prompt(
-    String message, {
-    String? name,
-    String? defaultValue,
-    InputNameMode nameMode = InputNameMode.free,
-    InputCandidates? candidates,
-    InputValidator<String>? validator,
-  }) : this(
-         name: name,
-         presentation: _prompt(message, defaultLabel: defaultValue),
-         defaultValue: defaultValue,
-         nameMode: nameMode,
-         candidates: candidates,
-         validator: validator,
-         emptyPolicy: defaultValue == null
-             ? InputEmptyPolicy.invalid
-             : InputEmptyPolicy.acceptDefault,
-       );
-
-  final InputNameMode nameMode;
-  final InputCandidates? candidates;
-  @override
-  Map<String, Object?> get _schemaFields => {'type': 'string'};
-}
-
-/// Waits for one of [options].
-class KeywordInputSpec extends InputSpec<String> {
-  const KeywordInputSpec({
-    String? name,
-    String? prompt,
-    ParamType type = ParamType.choice,
-    String description = '',
-    bool required = true,
-    InputEmptyPolicy emptyPolicy = InputEmptyPolicy.invalid,
-    InputPresentation? presentation,
-    InputValidator<String>? validator,
-    Set<ParamType> paramTypes = const {ParamType.choice, ParamType.text},
-    required this.options,
-    String? defaultOption,
-  }) : super(
-         name: name,
-         prompt: prompt,
-         type: type,
-         description: description,
-         required: required,
-         emptyPolicy: emptyPolicy,
-         presentation: presentation,
-         validator: validator,
-         paramTypes: paramTypes,
-         defaultValue: defaultOption,
-       );
-
-  /// One keyword prompt for [message] offering [options].
-  KeywordInputSpec.prompt(
-    String message,
-    List<String> options, {
-    String? name,
-    String? defaultOption,
-  }) : this(
-         name: name,
-         presentation: _prompt(
-           message,
-           options: options,
-           defaultLabel: defaultOption,
-         ),
-         options: options,
-         defaultOption: defaultOption,
-         emptyPolicy: defaultOption == null
-             ? InputEmptyPolicy.invalid
-             : InputEmptyPolicy.acceptDefault,
-       );
-
-  final List<String> options;
-
-  String? get defaultOption => defaultValue;
-
-  @override
-  List<String> get schemaOptions => options;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'string',
-    if (type == ParamType.choice) 'enum': schemaOptions,
-  };
-}
-
-/// Waits for a yes/no answer.
-class ConfirmInputSpec extends InputSpec<bool> {
-  const ConfirmInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.boolean,
-    super.description,
-    super.required,
-    super.emptyPolicy = InputEmptyPolicy.acceptDefault,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.boolean},
-    super.defaultValue = false,
-  });
-
-  /// One Yes/No prompt for [message].
-  ConfirmInputSpec.prompt(
-    String message, {
-    String? name,
-    bool defaultValue = false,
-  }) : this(
-         name: name,
-         presentation: _prompt(
-           message,
-           options: const ['Yes', 'No'],
-           defaultLabel: defaultValue ? 'Yes' : 'No',
-         ),
-         defaultValue: defaultValue,
-       );
-  @override
-  Map<String, Object?> get _schemaFields => {'type': 'boolean'};
-}
-
 /// Declarative filter for a selection step.
 ///
 /// A command says what it can accept instead of passing a predicate that
@@ -942,157 +469,6 @@ class SelectionFilter {
     if (layers != null && !layers.contains(entity.props.layer)) return false;
     return true;
   }
-}
-
-/// Waits for one or more selected entities.
-class SelectionInputSpec extends InputSpec<List<int>> {
-  const SelectionInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.selection,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.selection, ParamType.entity},
-    super.defaultValue,
-    this.mode = SelectionMode.multiple,
-    this.minCount = 1,
-    this.initial = SelectionInitial.keep,
-    this.filter,
-    this.useExistingSelection = true,
-    this.autoAcceptSingleOnChange = true,
-  });
-
-  /// One pick prompt for [message].
-  SelectionInputSpec.prompt(
-    String message, {
-    String? name,
-    bool useExistingSelection = true,
-    bool single = false,
-  }) : this(
-         name: name,
-         presentation: _prompt(message),
-         mode: single ? SelectionMode.single : SelectionMode.multiple,
-         initial: useExistingSelection
-             ? SelectionInitial.keep
-             : SelectionInitial.clear,
-         useExistingSelection: useExistingSelection,
-       );
-
-  final SelectionMode mode;
-  final int minCount;
-  final SelectionInitial initial;
-  final SelectionFilter? filter;
-
-  /// Whether a non-interactive run may answer from the live selection.
-  ///
-  /// An interactive run always shows the step, with [initial] deciding whether
-  /// the current selection is its starting value. Scripts and AI calls also
-  /// accept explicit ids before this fallback.
-  final bool useExistingSelection;
-
-  /// Whether a single pick accepts immediately.
-  ///
-  /// A preselection that already contains one object still waits for Enter;
-  /// only a selection change after the step starts auto-accepts.
-  final bool autoAcceptSingleOnChange;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'items': {'type': 'integer'},
-    'description': '$_schemaDescription (entity ids)',
-  };
-}
-
-/// Waits for one entity id.
-class EntityInputSpec extends InputSpec<int> {
-  const EntityInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.entity,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.entity},
-    super.defaultValue,
-    this.filter,
-  });
-
-  /// One entity pick for [message].
-  EntityInputSpec.prompt(
-    String message, {
-    String? name,
-    SelectionFilter? filter,
-  }) : this(name: name, presentation: _prompt(message), filter: filter);
-
-  final SelectionFilter? filter;
-  @override
-  Map<String, Object?> get _schemaFields => {'type': 'integer'};
-}
-
-/// Waits for a rectangular window.
-class WindowInputSpec extends InputSpec<Bounds2> {
-  const WindowInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.points,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.point},
-    super.defaultValue,
-    this.preview,
-  });
-
-  /// One window prompt for [message].
-  WindowInputSpec.prompt(
-    String message, {
-    String? name,
-    PreviewBuilder? preview,
-  }) : this(name: name, presentation: _prompt(message), preview: preview);
-
-  final PreviewBuilder? preview;
-
-  @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'minItems': 2,
-    'items': {
-      'type': 'array',
-      'items': {'type': 'number'},
-      'minItems': 2,
-      'maxItems': 2,
-    },
-    'description': '$_schemaDescription as [[x, y], [x, y], ...]',
-  };
-}
-
-/// Carries a structured JSON value for plugins.
-///
-/// This type is schema-only: callers supply it as a parameter, and an
-/// interactive run never has a text prompt for it.
-class JsonInputSpec extends InputSpec<Object?> {
-  const JsonInputSpec({
-    super.name,
-    super.prompt,
-    super.type = ParamType.json,
-    super.description,
-    super.required,
-    super.emptyPolicy,
-    super.presentation,
-    super.validator,
-    super.paramTypes = const {ParamType.json},
-    super.defaultValue,
-  });
-  @override
-  Map<String, Object?> get _schemaFields => {'type': 'object'};
 }
 
 /// One option offered by an input, such as a keyword or a small enumeration.
@@ -1279,3 +655,223 @@ class InputValidation<T> {
 
 /// Validates raw text for one input spec.
 typedef InputValidator<T> = InputValidation<T> Function(String raw);
+
+/// Supplies command input.
+///
+/// A command written once against this interface works in all three entry
+/// points: interactively at the crosshair, non-interactively from a script or
+/// plugin, and as an AI tool call. The implementation decides where a value
+/// comes from; the command never knows the difference.
+abstract class CommandInput {
+  /// Whether prompts can actually reach a user. AI and script callers report
+  /// false, which lets a command choose a sensible non-interactive path
+  /// instead of hanging.
+  bool get isInteractive;
+
+  /// True when a missing prompt may be redirected to the crosshair.
+  ///
+  /// Scripted and plugin callers stay false so an unanswered vertex is an
+  /// error. An AI host that can hand a prompt to the person reports true
+  /// without becoming [isInteractive] until the person actually takes over.
+  bool get canHandOff => false;
+
+  /// Set when the run was cancelled; long loops should poll it.
+  bool get isCancelled;
+
+  /// Resolves one typed input requirement.
+  ///
+  /// This is the single primitive behind [CommandInputPrompts]. A scripted
+  /// host answers from arguments, an interactive host opens an input session,
+  /// and a fallback host hands the prompt to the person when needed.
+  Future<T?> ask<T>(InputSpec<T> spec);
+
+  /// The last point the user picked, including a selection click.
+  ///
+  /// Commands such as TTR use this as the side hint; scripted callers leave it
+  /// null and fall back to the entity itself.
+  Vec2? get lastPick;
+
+  /// Writes a line to the command history pane.
+  void write(String message);
+
+  /// Updates the transient status line without adding history.
+  void status(String message);
+
+  /// Installs live feedback for the prompts that follow.
+  ///
+  /// The builder is called with the resolved cursor position on every pointer
+  /// move, which is what lets a command show the rectangle it is about to draw
+  /// while still being written as a straight-line script. Non-interactive hosts
+  /// ignore it, so a command needs no branch for the AI or scripting case.
+  void setPreview(PreviewBuilder? builder) {}
+
+  /// Extra points to mark, typically the vertices collected so far.
+  void setMarkers(List<Vec2> points) {}
+}
+
+/// Convenience prompts built on [CommandInput.ask].
+///
+/// A host only has to answer [CommandInput.ask] and expose the session state;
+/// these helpers keep the interactive, scripted and fallback hosts from growing
+/// three copies of the same parameter rules. The spec owns the presentation,
+/// default and validation rules, so adding an input type does not touch a host.
+extension CommandInputPrompts on CommandInput {
+  Future<Vec2> point(String message, {Vec2? basePoint, String? name}) async {
+    final value = await ask(
+      PointInputSpec.prompt(message, name: name, basePoint: basePoint),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint, String? name}) =>
+      ask(
+        PointInputSpec.prompt(
+          message,
+          name: name,
+          basePoint: basePoint,
+          emptyPolicy: InputEmptyPolicy.finish,
+        ),
+      );
+
+  Future<PointOrKeyword?> pointOrKeyword(
+    String message, {
+    Vec2? basePoint,
+    List<String> keywords = const [],
+    String? name,
+  }) => ask(
+    PointOrKeywordInputSpec.prompt(
+      message,
+      name: name,
+      basePoint: basePoint,
+      keywords: keywords,
+    ),
+  );
+
+  Future<double> distance(
+    String message, {
+    Vec2? basePoint,
+    String? name,
+  }) async {
+    final value = await ask(
+      DistanceInputSpec.prompt(message, name: name, basePoint: basePoint),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<double> angle(String message, {Vec2? basePoint, String? name}) async {
+    final value = await ask(
+      AngleInputSpec.prompt(message, name: name, basePoint: basePoint),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<double> number(
+    String message, {
+    double? defaultValue,
+    String? name,
+  }) async {
+    final value = await ask(
+      NumberInputSpec.prompt(message, name: name, defaultValue: defaultValue),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<int> integer(String message, {int? defaultValue, String? name}) async {
+    final value = await ask(
+      IntegerInputSpec.prompt(message, name: name, defaultValue: defaultValue),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<String> text(
+    String message, {
+    String? defaultValue,
+    InputNameMode nameMode = InputNameMode.free,
+    InputCandidates? candidates,
+    InputValidator<String>? validator,
+    String? name,
+  }) async {
+    final value = await ask(
+      TextInputSpec.prompt(
+        message,
+        name: name,
+        defaultValue: defaultValue,
+        nameMode: nameMode,
+        candidates: candidates,
+        validator: validator,
+      ),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<String> keyword(
+    String message,
+    List<String> options, {
+    String? defaultOption,
+    String? name,
+  }) async {
+    final value = await ask(
+      KeywordInputSpec.prompt(
+        message,
+        options,
+        name: name,
+        defaultOption: defaultOption,
+      ),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<bool> confirm(
+    String message, {
+    bool defaultValue = false,
+    String? name,
+  }) async {
+    final value = await ask(
+      ConfirmInputSpec.prompt(message, name: name, defaultValue: defaultValue),
+    );
+    return value ?? defaultValue;
+  }
+
+  Future<int> entity(
+    String message, {
+    SelectionFilter? filter,
+    String? name,
+  }) async {
+    final value = await ask(
+      EntityInputSpec.prompt(message, name: name, filter: filter),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<List<int>> selection(
+    String message, {
+    bool useExistingSelection = true,
+    bool single = false,
+    String? name,
+  }) async {
+    final value = await ask(
+      SelectionInputSpec.prompt(
+        message,
+        name: name,
+        useExistingSelection: useExistingSelection,
+        single: single,
+      ),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  Future<Bounds2> window(String message, {String? name}) async {
+    final value = await ask(WindowInputSpec.prompt(message, name: name));
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+}

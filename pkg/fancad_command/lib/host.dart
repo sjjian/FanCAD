@@ -7,5 +7,5 @@
 library;
 
 export 'fancad_command.dart';
-export 'src/args_input.dart';
-export 'src/command.dart' show RenderStatsSource;
+export 'src/args_command_input.dart';
+export 'src/command_services.dart' show RenderStatsSource;

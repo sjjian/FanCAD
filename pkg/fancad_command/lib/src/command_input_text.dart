@@ -1,0 +1,49 @@
+part of 'command_input.dart';
+
+/// Waits for text.
+class TextInputSpec extends InputSpec<String> {
+  const TextInputSpec({
+    super.name,
+    super.prompt,
+    super.type = ParamType.text,
+    super.description,
+    super.required,
+    super.emptyPolicy,
+    super.presentation,
+    super.validator,
+    super.paramTypes = const {
+      ParamType.text,
+      ParamType.layer,
+      ParamType.block,
+      ParamType.choice,
+    },
+    super.defaultValue,
+    this.nameMode = InputNameMode.free,
+    this.candidates,
+  });
+
+  /// One text prompt for [message], with the usual default handling.
+  TextInputSpec.prompt(
+    String message, {
+    String? name,
+    String? defaultValue,
+    InputNameMode nameMode = InputNameMode.free,
+    InputCandidates? candidates,
+    InputValidator<String>? validator,
+  }) : this(
+         name: name,
+         presentation: _prompt(message, defaultLabel: defaultValue),
+         defaultValue: defaultValue,
+         nameMode: nameMode,
+         candidates: candidates,
+         validator: validator,
+         emptyPolicy: defaultValue == null
+             ? InputEmptyPolicy.invalid
+             : InputEmptyPolicy.acceptDefault,
+       );
+
+  final InputNameMode nameMode;
+  final InputCandidates? candidates;
+  @override
+  Map<String, Object?> get _schemaFields => {'type': 'string'};
+}

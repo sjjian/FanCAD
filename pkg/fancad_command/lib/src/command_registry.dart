@@ -6,9 +6,10 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 import 'command.dart';
+import 'command_context.dart';
 import 'disposable.dart';
 
-part 'registry.g.dart';
+part 'command_registry.g.dart';
 
 /// A record of one command execution, for the command history pane and for AI
 /// context ("what did the user just do?").

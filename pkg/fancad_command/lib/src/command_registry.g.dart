@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'registry.dart';
+part of 'command_registry.dart';
 
 // **************************************************************************
 // JsonSerializableGenerator
