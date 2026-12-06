@@ -96,7 +96,11 @@ class CommandLineNotifier extends _$CommandLineNotifier {
   @override
   CommandLineModel build() {
     historyLimit = ref.read(commandLineHistoryLimitOverrideProvider) ?? 500;
-    ref.onDispose(() => _pending?.cancel('Closed'));
+    ref.onDispose(() {
+      for (final entry in _pendingByTab.values) {
+        entry.cancel('Closed');
+      }
+    });
     return CommandLineModel(
       pane: CommandPaneModel(isExpanded: _commandExpanded),
     );
@@ -122,16 +126,41 @@ class CommandLineNotifier extends _$CommandLineNotifier {
 
   CommandLineModel get _store => state;
 
-  PendingEntry? _pending;
-  int _recallIndex = -1;
+  /// One prompt per drawing tab. Switching tabs swaps the visible prompt
+  /// instead of letting one drawing's command line bleed into another.
+  final Map<String, PendingEntry> _pendingByTab = {};
+  final Map<String, String> _statusByTab = {};
+  final Map<String, List<String>> _enteredByTab = {};
+  final Map<String, int> _recallByTab = {};
+  String? _activeTabId;
 
-  PendingEntry? get pending => _pending;
+  String get _activeKey => _activeTabId ?? '';
+
+  PendingEntry? get pending => _pendingByTab[_activeKey];
+
+  /// The prompt belonging to [tabId], or the active prompt when null.
+  PendingEntry? pendingFor(String? tabId) => _pendingByTab[tabId ?? _activeKey];
+
+  /// Switches the command line to [tabId] without touching any pending future.
+  void setActiveTab(String? tabId) {
+    if (_activeTabId == tabId) return;
+    _activeTabId = tabId;
+    final key = tabId ?? '';
+    _setStore(
+      _store.copyWith(
+        prompt: _pendingByTab[key]?.prompt,
+        status: _statusByTab[key] ?? '',
+        offeredInput: null,
+        entered: List<String>.from(_enteredByTab[key] ?? const []),
+      ),
+    );
+  }
 
   /// The prompt to display: whatever a running command last asked for, or the
   /// idle prompt.
-  String get promptText => _pending?.message ?? _store.status;
+  String get promptText => pending?.message ?? _store.status;
 
-  bool get isAwaitingInput => _pending != null;
+  bool get isAwaitingInput => pending != null;
 
   void write(String message, {HistoryLevel level = HistoryLevel.normal}) {
     if (message.isEmpty) return;
@@ -150,9 +179,12 @@ class CommandLineNotifier extends _$CommandLineNotifier {
   void writeSuccess(String message) =>
       write(message, level: HistoryLevel.success);
 
-  /// Sets the idle prompt, which is what a tool shows while it waits.
-  void setStatus(String message) {
-    if (_store.status == message) return;
+  /// Sets the idle prompt for [tabId], which is what a tool shows while it
+  /// waits.
+  void setStatus(String message, {String? tabId}) {
+    final key = tabId ?? _activeKey;
+    _statusByTab[key] = message;
+    if (key != _activeKey || _store.status == message) return;
     _setStore(_store.copyWith(status: message));
   }
 
@@ -170,53 +202,67 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     return text;
   }
 
-  /// Registers a pending request and returns its future.
+  /// Registers a pending request on [tabId] and returns its future.
   ///
-  /// Only one request can be outstanding: a command that prompts twice does so
-  /// sequentially, and a second command cannot start while the first is
-  /// waiting, because it would be ambiguous which one the keyboard is talking
-  /// to.
-  Future<Object?> request(PendingEntry entry) {
-    _pending?.cancel('Superseded by a new prompt');
-    _pending = entry;
+  /// Each drawing tab has its own outstanding request, so one drawing can wait
+  /// for a point while another keeps working. Switching tabs swaps which
+  /// request the keyboard talks to.
+  Future<Object?> request(PendingEntry entry, {String? tabId}) {
+    final key = tabId ?? _activeKey;
+    _pendingByTab[key]?.cancel('Superseded by a new prompt');
+    _pendingByTab[key] = entry;
     write(entry.message, level: HistoryLevel.prompt);
-    _setStore(_store.copyWith(prompt: entry.prompt));
+    if (key == _activeKey) {
+      _setStore(_store.copyWith(prompt: entry.prompt));
+    }
     return entry.completer.future.whenComplete(() {
-      if (_pending == entry) {
-        _pending = null;
-        _setStore(_store.copyWith(prompt: null));
+      if (_pendingByTab[key] == entry) {
+        _pendingByTab.remove(key);
+        if (key == _activeKey) {
+          _setStore(_store.copyWith(prompt: null));
+        }
       }
     });
   }
 
-  /// Cancels the outstanding request, as Escape does.
-  void cancelPending([String reason = 'Cancelled']) {
-    final entry = _pending;
+  /// Cancels the request outstanding on the active tab, as Escape does.
+  void cancelPending([String reason = 'Cancelled']) =>
+      cancelPendingFor(_activeKey, reason);
+
+  /// Cancels the request outstanding on [tabId] without touching other tabs.
+  void cancelPendingFor(String tabId, [String reason = 'Cancelled']) {
+    final entry = _pendingByTab.remove(tabId);
     if (entry == null) return;
-    _pending = null;
     entry.cancel(reason);
     write('*Cancel*', level: HistoryLevel.warning);
-    _setStore(_store.copyWith(prompt: null));
+    if (tabId == _activeKey) {
+      _setStore(_store.copyWith(prompt: null));
+    }
   }
 
   /// Ends an optional prompt without cancelling the command.
-  bool finishPending() {
-    final entry = _pending;
+  bool finishPending({String? tabId}) {
+    final key = tabId ?? _activeKey;
+    final entry = _pendingByTab[key];
     if (entry == null || !entry.allowFinish) return false;
-    _pending = null;
+    _pendingByTab.remove(key);
     entry.finish();
-    _setStore(_store.copyWith(prompt: null));
+    if (key == _activeKey) {
+      _setStore(_store.copyWith(prompt: null));
+    }
     return true;
   }
 
   /// Satisfies the outstanding request from the pointer rather than the
   /// keyboard. Returns false when nothing was waiting.
-  bool supplyFromPointer(Object? value) {
-    final entry = _pending;
+  bool supplyFromPointer(Object? value, {String? tabId}) {
+    final key = tabId ?? _activeKey;
+    final entry = _pendingByTab.remove(key);
     if (entry == null) return false;
-    _pending = null;
     entry.supply(value);
-    _setStore(_store.copyWith(prompt: null));
+    if (key == _activeKey) {
+      _setStore(_store.copyWith(prompt: null));
+    }
     return true;
   }
 
@@ -225,24 +271,26 @@ class CommandLineNotifier extends _$CommandLineNotifier {
   /// Returns the text when it was not consumed by a pending prompt, in which
   /// case the caller should treat it as a command to run.
   String? submit(String raw) {
+    final key = _activeKey;
     final text = raw.trim();
     if (text.isNotEmpty) {
-      final entered = [..._store.entered]..remove(text);
+      final entered = [...(_enteredByTab[key] ?? _store.entered)]..remove(text);
       entered.add(text);
       while (entered.length > 64) {
         entered.removeAt(0);
       }
+      _enteredByTab[key] = entered;
       _setStore(_store.copyWith(entered: entered));
     }
-    _recallIndex = -1;
+    _recallByTab[key] = -1;
 
-    final entry = _pending;
+    final entry = _pendingByTab[key];
     if (entry == null) return text;
 
     if (text.isEmpty && !entry.allowEmpty) {
       // An empty Enter at a prompt that needs a value means "I'm done", which
       // for most prompts is a cancel.
-      _pending = null;
+      _pendingByTab.remove(key);
       entry.cancel();
       _setStore(_store.copyWith(prompt: null));
       return null;
@@ -254,7 +302,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
       write(entry.message, level: HistoryLevel.prompt);
       return null;
     }
-    _pending = null;
+    _pendingByTab.remove(key);
     write('  $text');
     entry.supply(resolved);
     _setStore(_store.copyWith(prompt: null));
@@ -265,25 +313,33 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     state = next;
   }
 
-  /// Walks back through previously entered lines.
+  /// Walks back through the active tab's previously entered lines.
   String? recallPrevious() {
-    if (_store.entered.isEmpty) return null;
-    if (_recallIndex < 0) {
-      _recallIndex = _store.entered.length - 1;
-    } else if (_recallIndex > 0) {
-      _recallIndex--;
-    }
-    return _store.entered[_recallIndex];
+    final key = _activeKey;
+    final entered = _enteredByTab[key] ?? _store.entered;
+    if (entered.isEmpty) return null;
+    final index = _recallByTab[key] ?? -1;
+    final next = index < 0
+        ? entered.length - 1
+        : index > 0
+        ? index - 1
+        : index;
+    _recallByTab[key] = next;
+    return entered[next];
   }
 
   String? recallNext() {
-    if (_store.entered.isEmpty || _recallIndex < 0) return null;
-    if (_recallIndex >= _store.entered.length - 1) {
-      _recallIndex = -1;
+    final key = _activeKey;
+    final entered = _enteredByTab[key] ?? _store.entered;
+    final index = _recallByTab[key] ?? -1;
+    if (entered.isEmpty || index < 0) return null;
+    if (index >= entered.length - 1) {
+      _recallByTab[key] = -1;
       return '';
     }
-    _recallIndex++;
-    return _store.entered[_recallIndex];
+    final next = index + 1;
+    _recallByTab[key] = next;
+    return entered[next];
   }
 }
 

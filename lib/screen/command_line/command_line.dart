@@ -184,8 +184,7 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _clear();
       return;
     }
-    final matches = searchCommandsLocalized(
-      widget.workspace.commands,
+    final matches = widget.workspace.commandCatalog.search(
       query,
       context.l10n,
       limit: CommandSuggest.limit,
@@ -754,7 +753,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     if (remaining == null) return;
     // A command typed in the hub takes the same GUI path as a suggestion
     // click, so commands with a form open it instead of silently prompting.
-    final parsed = widget.workspace.commands.parseCommandLine(remaining);
+    final parsed = widget.workspace.commandCatalog.parseCommandLine(remaining);
     if (parsed != null && parsed.isResolved && parsed.args.isEmpty) {
       unawaited(
         runCommandFromGui(context, widget.workspace, parsed.descriptor!),

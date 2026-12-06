@@ -29,6 +29,38 @@ void main() {
       }
     });
 
+    test('the UI policy hides every redesign group', () {
+      final catalog = workspace.commandCatalog;
+      final hidden = <String>{};
+      for (final descriptor in workspace.commands.all) {
+        final shouldHide =
+            descriptor.id.startsWith('query.') ||
+            descriptor.id.startsWith('layout.') ||
+            descriptor.id == 'edit.stretch' ||
+            descriptor.id == 'print.export';
+        expect(
+          catalog.isVisible(descriptor),
+          !shouldHide,
+          reason: '${descriptor.id} visibility should be ${!shouldHide}',
+        );
+        if (shouldHide) hidden.add(descriptor.id);
+      }
+
+      expect(hidden, contains('query.area'));
+      expect(hidden, contains('layout.list'));
+      expect(hidden, contains('edit.stretch'));
+      expect(hidden, contains('print.export'));
+    });
+
+    test('a hidden command answers only to its full id', () async {
+      final byId = await run('query.summary');
+      expect(byId.status, CommandStatus.ok, reason: byId.message);
+
+      final byAlias = await run('summary');
+      expect(byAlias.status, CommandStatus.failed);
+      expect(byAlias.message, contains('Unknown command'));
+    });
+
     test('every command exposes a valid tool schema', () {
       for (final descriptor in workspace.commands.all) {
         final schema = descriptor.toolSchema();

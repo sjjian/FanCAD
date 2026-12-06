@@ -65,6 +65,57 @@ void main() {
       expect(line.state.lines, isEmpty);
     });
 
+    test('prompts, status and recall follow the active tab', () {
+      final line = commandLine();
+      line.setActiveTab('a');
+
+      line
+          .request(
+            PendingEntry(
+              message: 'A point:',
+              completer: Completer<Object?>(),
+              accept: (raw) => CoordinateParser.parse(raw),
+            ),
+            tabId: 'a',
+          )
+          .ignore();
+      expect(line.pending?.message, 'A point:');
+      expect(line.state.prompt?.message, 'A point:');
+
+      line.setActiveTab('b');
+      expect(line.pending, isNull);
+      expect(line.state.prompt, isNull);
+      expect(line.submit('B1'), 'B1');
+      expect(line.state.entered, ['B1']);
+
+      line
+          .request(
+            PendingEntry(
+              message: 'B point:',
+              completer: Completer<Object?>(),
+              accept: (raw) => CoordinateParser.parse(raw),
+            ),
+            tabId: 'b',
+          )
+          .ignore();
+      expect(line.pending?.message, 'B point:');
+
+      line.setActiveTab('a');
+      expect(line.pending?.message, 'A point:');
+      expect(line.state.entered, isEmpty);
+
+      line.setStatus('A idle', tabId: 'a');
+      line.setActiveTab('b');
+      expect(line.state.status, isEmpty);
+      line.setActiveTab('a');
+      expect(line.state.status, 'A idle');
+
+      line.cancelPendingFor('b', 'Done with B');
+      expect(line.pending?.message, 'A point:');
+      line.cancelPendingFor('a');
+      expect(line.pending, isNull);
+    });
+
     test('a leftover log click offers text without submitting it', () {
       final line = commandLine();
       line.offerInput('LINE');

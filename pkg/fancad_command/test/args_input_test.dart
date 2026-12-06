@@ -70,6 +70,40 @@ void main() {
   });
 
   test(
+    'ask resolves the same declared value as a convenience method',
+    () async {
+      final input = ArgsCommandInput(
+        args: CommandArgs({'n': 7}),
+        params: const [ParamSpec(name: 'n', type: ParamType.number)],
+      );
+      expect(
+        await input.ask(
+          const NumberInputSpec(
+            presentation: InputPresentation(action: 'n', placeholder: 'n'),
+          ),
+        ),
+        7,
+      );
+    },
+  );
+
+  test('ask keeps an optional point optional', () async {
+    final input = ArgsCommandInput(
+      args: CommandArgs.empty(),
+      params: const [ParamSpec.point('at')],
+    );
+    expect(
+      await input.ask(
+        const PointInputSpec(
+          presentation: InputPresentation(action: 'at', placeholder: 'at'),
+          emptyPolicy: InputEmptyPolicy.finish,
+        ),
+      ),
+      isNull,
+    );
+  });
+
+  test(
     'a missing confirm uses the default rather than inventing yes',
     () async {
       final input = ArgsCommandInput(
@@ -105,5 +139,97 @@ void main() {
       () => input.point('Specify point:'),
       throwsA(isA<CommandCancelled>()),
     );
+  });
+
+  test('ask collects a declared run of points', () async {
+    final input = ArgsCommandInput(
+      args: CommandArgs({
+        'a': [0, 0],
+        'b': [10, 5],
+      }),
+      params: const [
+        ParamSpec.point('a'),
+        ParamSpec.point('b'),
+        ParamSpec.point('c'),
+      ],
+    );
+    final points = await input.ask(
+      const PointRunInputSpec(
+        presentation: InputPresentation(
+          action: 'points',
+          placeholder: 'points',
+        ),
+        minPoints: 2,
+      ),
+    );
+    expect(points, isNotNull);
+    expect(points!.length, 2);
+    expect(points[0].x, 0);
+    expect(points[1].y, 5);
+  });
+
+  test('ask refuses a point run shorter than its minimum', () async {
+    final input = ArgsCommandInput(
+      args: CommandArgs({
+        'a': [0, 0],
+      }),
+      params: const [ParamSpec.point('a')],
+    );
+    expect(
+      () => input.ask(
+        const PointRunInputSpec(
+          presentation: InputPresentation(
+            action: 'points',
+            placeholder: 'points',
+          ),
+          minPoints: 2,
+        ),
+      ),
+      throwsA(isA<CommandCancelled>()),
+    );
+  });
+
+  test('ask enforces a validator before the command sees a value', () async {
+    final input = ArgsCommandInput(
+      args: CommandArgs({'name': 'PART'}),
+      params: const [ParamSpec(name: 'name', type: ParamType.text)],
+    );
+    expect(
+      () => input.ask(
+        TextInputSpec(
+          presentation: const InputPresentation(
+            action: 'name',
+            placeholder: 'name',
+          ),
+          validator: (raw) => raw == 'PART'
+              ? const InputValidation.reject('PART already exists')
+              : InputValidation.accept(raw),
+        ),
+      ),
+      throwsA(
+        isA<CommandCancelled>().having(
+          (error) => error.reason,
+          'reason',
+          'PART already exists',
+        ),
+      ),
+    );
+  });
+
+  test('ask accepts a value rewritten by a validator', () async {
+    final input = ArgsCommandInput(
+      args: CommandArgs({'name': 'part'}),
+      params: const [ParamSpec(name: 'name', type: ParamType.text)],
+    );
+    final value = await input.ask(
+      TextInputSpec(
+        presentation: const InputPresentation(
+          action: 'name',
+          placeholder: 'name',
+        ),
+        validator: (raw) => InputValidation.accept(raw.toUpperCase()),
+      ),
+    );
+    expect(value, 'PART');
   });
 }

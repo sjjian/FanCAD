@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fancad/fancad.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -506,6 +507,105 @@ void main() {
     );
   });
 
+  testWidgets('hidden command groups stay out of command matches', (
+    tester,
+  ) async {
+    await pumpWorkbench(tester, document: true);
+    expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
+
+    await tester.enterText(_commandField, 'query.area');
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
+    expect(
+      find.byKey(const Key('canvas-command-suggest-row-query.area')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a hidden command runs by full id but not by alias', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    var runs = 0;
+    final registration = workspace.commands.register(
+      CommandDescriptor(
+        id: 'query.probe',
+        title: 'Probe',
+        description: 'Test-only read-only command.',
+        aliases: const ['qprobe'],
+        handler: (_) async {
+          runs++;
+          return const CommandResult.ok();
+        },
+      ),
+    );
+    addTearDown(registration.dispose);
+
+    await tester.enterText(_commandField, 'qprobe');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+    expect(runs, 0);
+
+    await tester.enterText(_commandField, 'query.probe');
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+
+    expect(runs, 1);
+  });
+
+  testWidgets('a rejected input keeps the prompt open', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final applied = <String>[];
+    final registration = workspace.commands.register(
+      CommandDescriptor(
+        id: 'test.namedProbe',
+        title: 'Named probe',
+        description: 'Test-only command that reads one validated name.',
+        handler: (context) async {
+          final name = await context.input.text(
+            'Name',
+            validator: (raw) => raw == 'taken'
+                ? const InputValidation.reject('name is taken')
+                : InputValidation.accept(raw),
+          );
+          applied.add(name);
+          return const CommandResult.ok();
+        },
+      ),
+    );
+    addTearDown(registration.dispose);
+
+    await tester.enterText(_commandField, 'test.namedProbe');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    await tester.enterText(_commandField, 'taken');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(applied, isEmpty);
+
+    await tester.enterText(_commandField, 'fresh');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isFalse);
+    expect(applied, ['fresh']);
+  });
+
   testWidgets('a prompt waiting for input does not open command matches', (
     tester,
   ) async {
@@ -787,6 +887,39 @@ void main() {
     expect(workspace.active!.textSearch.open, isTrue);
     expect(workspace.state.runningCommand, isNull);
     expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
+  });
+
+  testWidgets('switching drawings swaps the waiting command prompt', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final first = workspace.active!;
+    final second = workspace.newDocument(title: 'Beta');
+    workspace.activateTab(first);
+    await tester.pump();
+
+    await tester.enterText(_commandField, 'LINE');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    final prompt = workspace.commandLine.state.prompt?.message;
+    expect(prompt, isNotNull);
+
+    workspace.activateTab(second);
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isFalse);
+    expect(_commandText(tester), isEmpty);
+
+    workspace.activateTab(first);
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(workspace.commandLine.state.prompt?.message, prompt);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+    await tester.pump();
   });
 
   testWidgets('switching drawings keeps a typed command', (tester) async {

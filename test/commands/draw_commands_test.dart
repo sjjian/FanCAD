@@ -1431,7 +1431,7 @@ Future<CommandResult> _runScripted(
 
 /// Answers point-or-keyword prompts from a script so Undo/Close can be tested
 /// without a pointer race.
-class _ScriptedInput implements CommandInput {
+class _ScriptedInput extends CommandInputBase {
   _ScriptedInput(this._answers);
 
   final List<Object?> _answers;
@@ -1453,87 +1453,42 @@ class _ScriptedInput implements CommandInput {
   Vec2? get lastPick => _lastPick;
 
   @override
-  Future<Vec2> point(String message, {Vec2? basePoint}) async {
-    final value = await pointOrNull(message, basePoint: basePoint);
-    if (value == null) throw const CommandCancelled();
-    return value;
-  }
-
-  @override
-  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint}) async {
-    final pick = await pointOrKeyword(message, basePoint: basePoint);
-    return pick?.point;
-  }
-
-  @override
-  Future<PointOrKeyword?> pointOrKeyword(
-    String message, {
-    Vec2? basePoint,
-    List<String> keywords = const [],
-  }) async {
-    final value = _next();
-    if (value == null) return null;
-    if (value is String) {
-      final matched = ArgsCommandInput.matchKeyword(value, keywords);
-      return matched == null ? null : PointOrKeyword.keyword(matched);
+  Future<T?> ask<T>(InputSpec<T> spec) async {
+    if (spec is PointInputSpec) {
+      final value = _next();
+      if (value == null) {
+        if (spec.emptyPolicy == InputEmptyPolicy.finish ||
+            spec.emptyPolicy == InputEmptyPolicy.acceptNull) {
+          return null;
+        }
+        throw const CommandCancelled();
+      }
+      if (value is Vec2) {
+        _lastPick = value;
+        return value as T?;
+      }
+      return null;
     }
-    if (value is Vec2) {
-      _lastPick = value;
-      return PointOrKeyword.point(value);
+    if (spec is PointOrKeywordInputSpec) {
+      final pointKeywordSpec = spec as PointOrKeywordInputSpec;
+      final value = _next();
+      if (value == null) return null;
+      if (value is String) {
+        final matched = ArgsCommandInput.matchKeyword(
+          value,
+          pointKeywordSpec.keywords,
+        );
+        return (matched == null ? null : PointOrKeyword.keyword(matched)) as T?;
+      }
+      if (value is Vec2) {
+        _lastPick = value;
+        return PointOrKeyword.point(value) as T?;
+      }
+      return null;
     }
-    return null;
-  }
-
-  @override
-  Future<double> distance(String message, {Vec2? basePoint}) async {
-    throw const CommandCancelled();
-  }
-
-  @override
-  Future<double> angle(String message, {Vec2? basePoint}) async {
-    throw const CommandCancelled();
-  }
-
-  @override
-  Future<double> number(String message, {double? defaultValue}) async {
-    throw const CommandCancelled();
-  }
-
-  @override
-  Future<int> integer(String message, {int? defaultValue}) async {
-    throw const CommandCancelled();
-  }
-
-  @override
-  Future<String> text(String message, {String? defaultValue}) async {
-    throw const CommandCancelled();
-  }
-
-  @override
-  Future<String> keyword(
-    String message,
-    List<String> options, {
-    String? defaultOption,
-  }) async {
-    throw const CommandCancelled();
-  }
-
-  @override
-  Future<bool> confirm(String message, {bool defaultValue = false}) async {
-    return defaultValue;
-  }
-
-  @override
-  Future<List<int>> selection(
-    String message, {
-    bool useExistingSelection = true,
-    bool single = false,
-  }) async {
-    throw const CommandCancelled();
-  }
-
-  @override
-  Future<Bounds2> window(String message) async {
+    if (spec is ConfirmInputSpec) {
+      return (spec as ConfirmInputSpec).defaultValue as T?;
+    }
     throw const CommandCancelled();
   }
 

@@ -120,6 +120,26 @@ void main() {
     expect(find.byKey(const Key('activity-editor')), findsNothing);
   });
 
+  testWidgets('the command list omits hidden command groups', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+
+    workspace.revealPanel('commands');
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('commands-filter')), findsOneWidget);
+    expect(find.byKey(const Key('commands-command-query.area')), findsNothing);
+    expect(find.byKey(const Key('commands-command-layout.list')), findsNothing);
+    expect(
+      find.byKey(const Key('commands-command-edit.stretch')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('commands-command-print.export')),
+      findsNothing,
+    );
+  });
+
   testWidgets('the start page magnifier searches every recent file', (
     tester,
   ) async {

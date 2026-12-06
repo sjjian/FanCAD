@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:fancad_core/fancad_core.dart';
 
 import 'command.dart';
+import 'input/command_input_base.dart';
+import 'input/input_spec.dart';
 import 'param.dart';
 
 /// A non-interactive [CommandInput] that answers every prompt from a supplied
@@ -13,7 +15,7 @@ import 'param.dart';
 /// declaration order, so a command that asks for two points in sequence is
 /// satisfied by `{'start': [0,0], 'end': [10,10]}` without the command knowing
 /// anything about the caller.
-class ArgsCommandInput implements CommandInput {
+class ArgsCommandInput extends CommandInputBase {
   ArgsCommandInput({
     required this.args,
     required List<ParamSpec> params,
@@ -72,145 +74,152 @@ class ArgsCommandInput implements CommandInput {
   Vec2? get lastPick => _lastPick;
 
   @override
-  Future<Vec2> point(String message, {Vec2? basePoint}) async {
-    final value = _take({ParamType.point});
-    final parsed = CommandArgs.parsePoint(value);
-    if (parsed == null) _missing(message);
-    _lastPick = parsed;
-    return parsed;
-  }
+  Future<T?> ask<T>(InputSpec<T> spec) async {
+    final action = spec.presentation.action;
 
-  @override
-  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint}) async {
-    final value = _take({ParamType.point});
-    final parsed = CommandArgs.parsePoint(value);
-    if (parsed != null) _lastPick = parsed;
-    return parsed;
-  }
+    if (spec is PointInputSpec) {
+      final parsed = CommandArgs.parsePoint(_take(spec.paramTypes));
+      if (parsed == null) {
+        if (spec.emptyPolicy == InputEmptyPolicy.finish ||
+            spec.emptyPolicy == InputEmptyPolicy.acceptNull) {
+          return null;
+        }
+        _missing(action);
+      }
+      _lastPick = parsed;
+      return parsed as T?;
+    }
 
-  @override
-  Future<PointOrKeyword?> pointOrKeyword(
-    String message, {
-    Vec2? basePoint,
-    List<String> keywords = const [],
-  }) async {
-    final pointParam = _nextParam({ParamType.point});
-    if (pointParam != null) {
-      args.consume(pointParam.name);
-      final value = args[pointParam.name] ?? pointParam.defaultValue;
-      final parsed = CommandArgs.parsePoint(value);
-      if (parsed != null) {
+    if (spec is PointOrKeywordInputSpec) {
+      final pointKeywordSpec = spec as PointOrKeywordInputSpec;
+      final pointParam = _nextParam({ParamType.point});
+      if (pointParam != null) {
+        args.consume(pointParam.name);
+        final value = args[pointParam.name] ?? pointParam.defaultValue;
+        final parsed = CommandArgs.parsePoint(value);
+        if (parsed != null) {
+          _lastPick = parsed;
+          return PointOrKeyword.point(parsed) as T?;
+        }
+        final raw = value?.toString();
+        if (raw != null) {
+          final matched = matchKeyword(raw, pointKeywordSpec.keywords);
+          if (matched != null) {
+            return PointOrKeyword.keyword(matched) as T?;
+          }
+        }
+        // A declared point param with no value is a missing required prompt,
+        // not "the caller is done". Extra vertices have no ParamSpec and fall
+        // through to the null below.
+        _missing(action);
+      }
+      final choice = _take({ParamType.choice, ParamType.text});
+      if (choice != null) {
+        final matched = matchKeyword(
+          choice.toString(),
+          pointKeywordSpec.keywords,
+        );
+        if (matched != null) return PointOrKeyword.keyword(matched) as T?;
+      }
+      return null;
+    }
+
+    if (spec is PointRunInputSpec) {
+      final runSpec = spec as PointRunInputSpec;
+      final points = <Vec2>[];
+      while (runSpec.maxPoints == null || points.length < runSpec.maxPoints!) {
+        final parsed = CommandArgs.parsePoint(_take(runSpec.paramTypes));
+        if (parsed == null) break;
+        points.add(parsed);
         _lastPick = parsed;
-        return PointOrKeyword.point(parsed);
       }
-      final raw = value?.toString();
-      if (raw != null) {
-        final matched = matchKeyword(raw, keywords);
-        if (matched != null) return PointOrKeyword.keyword(matched);
+      if (points.length < runSpec.minPoints) _missing(action);
+      return points as T?;
+    }
+
+    if (spec is DistanceInputSpec) {
+      final distanceSpec = spec as DistanceInputSpec;
+      final parsed = _asDouble(_take(distanceSpec.paramTypes));
+      if (parsed == null) _missing(action);
+      return validateValue(distanceSpec, parsed) as T?;
+    }
+
+    if (spec is AngleInputSpec) {
+      final angleSpec = spec as AngleInputSpec;
+      final degrees = _asDouble(_take(angleSpec.paramTypes));
+      if (degrees == null) _missing(action);
+      // ParamType.angle is degrees on the wire, radians internally.
+      final parsed = validateValue(angleSpec, degrees);
+      return (parsed * math.pi / 180) as T?;
+    }
+
+    if (spec is NumberInputSpec) {
+      final numberSpec = spec as NumberInputSpec;
+      final parsed =
+          _asDouble(_take(numberSpec.paramTypes)) ?? numberSpec.defaultValue;
+      if (parsed == null) _missing(action);
+      return validateValue(numberSpec, parsed) as T?;
+    }
+
+    if (spec is IntegerInputSpec) {
+      final integerSpec = spec as IntegerInputSpec;
+      final parsed =
+          _asDouble(_take(integerSpec.paramTypes))?.round() ??
+          integerSpec.defaultValue;
+      if (parsed == null) _missing(action);
+      return validateValue(integerSpec, parsed) as T?;
+    }
+
+    if (spec is TextInputSpec) {
+      final textSpec = spec as TextInputSpec;
+      final parsed =
+          _take(textSpec.paramTypes)?.toString() ?? textSpec.defaultValue;
+      if (parsed == null) _missing(action);
+      return validateValue(textSpec, parsed) as T?;
+    }
+
+    if (spec is KeywordInputSpec) {
+      final keywordSpec = spec as KeywordInputSpec;
+      final raw =
+          _take(keywordSpec.paramTypes)?.toString() ??
+          keywordSpec.defaultOption;
+      if (raw == null) _missing(action);
+      final matched = matchKeyword(raw, keywordSpec.options) ?? raw;
+      return validateValue(keywordSpec, matched) as T?;
+    }
+
+    if (spec is ConfirmInputSpec) {
+      final confirmSpec = spec as ConfirmInputSpec;
+      final value = _take(confirmSpec.paramTypes);
+      if (value == null) return confirmSpec.defaultValue as T?;
+      return (CommandArgs({'v': value}).boolean('v') ??
+              confirmSpec.defaultValue)
+          as T?;
+    }
+
+    if (spec is SelectionInputSpec) {
+      final selectionSpec = spec as SelectionInputSpec;
+      final param = _nextParam(selectionSpec.paramTypes);
+      if (param != null) {
+        args.consume(param.name);
+        final ids = args.ids(param.name);
+        if (ids != null && ids.isNotEmpty) return ids as T?;
       }
-      // A declared point param with no value is a missing required prompt,
-      // not "the caller is done". Extra vertices have no ParamSpec and fall
-      // through to the null below.
-      _missing(message);
+      if (selectionSpec.useExistingSelection) {
+        final existing = _selection?.ids.toList();
+        if (existing != null && existing.isNotEmpty) return existing as T?;
+      }
+      _missing(action);
     }
-    final choice = _take({ParamType.choice, ParamType.text});
-    if (choice != null) {
-      final matched = matchKeyword(choice.toString(), keywords);
-      if (matched != null) return PointOrKeyword.keyword(matched);
+
+    if (spec is WindowInputSpec) {
+      final first = CommandArgs.parsePoint(_take(spec.paramTypes));
+      final second = CommandArgs.parsePoint(_take(spec.paramTypes));
+      if (first == null || second == null) _missing(action);
+      return Bounds2.fromCorners(first, second) as T?;
     }
-    return null;
-  }
 
-  @override
-  Future<double> distance(String message, {Vec2? basePoint}) async {
-    final value = _take({ParamType.distance, ParamType.number});
-    final parsed = _asDouble(value);
-    if (parsed == null) _missing(message);
-    return parsed;
-  }
-
-  @override
-  Future<double> angle(String message, {Vec2? basePoint}) async {
-    final value = _take({ParamType.angle, ParamType.number});
-    final parsed = _asDouble(value);
-    if (parsed == null) _missing(message);
-    // ParamType.angle is degrees on the wire, radians internally.
-    return parsed * math.pi / 180;
-  }
-
-  @override
-  Future<double> number(String message, {double? defaultValue}) async {
-    final value = _take({ParamType.number, ParamType.distance});
-    final parsed = _asDouble(value) ?? defaultValue;
-    if (parsed == null) _missing(message);
-    return parsed;
-  }
-
-  @override
-  Future<int> integer(String message, {int? defaultValue}) async {
-    final value = _take({ParamType.integer, ParamType.number});
-    final parsed = _asDouble(value)?.round() ?? defaultValue;
-    if (parsed == null) _missing(message);
-    return parsed;
-  }
-
-  @override
-  Future<String> text(String message, {String? defaultValue}) async {
-    final value = _take({
-      ParamType.text,
-      ParamType.layer,
-      ParamType.block,
-      ParamType.choice,
-    });
-    final parsed = value?.toString() ?? defaultValue;
-    if (parsed == null) _missing(message);
-    return parsed;
-  }
-
-  @override
-  Future<String> keyword(
-    String message,
-    List<String> options, {
-    String? defaultOption,
-  }) async {
-    final value = _take({ParamType.choice, ParamType.text});
-    final raw = value?.toString() ?? defaultOption;
-    if (raw == null) _missing(message);
-    return matchKeyword(raw, options) ?? raw;
-  }
-
-  @override
-  Future<bool> confirm(String message, {bool defaultValue = false}) async {
-    final value = _take({ParamType.boolean});
-    if (value == null) return defaultValue;
-    return CommandArgs({'v': value}).boolean('v') ?? defaultValue;
-  }
-
-  @override
-  Future<List<int>> selection(
-    String message, {
-    bool useExistingSelection = true,
-    bool single = false,
-  }) async {
-    final param = _nextParam({ParamType.selection, ParamType.entity});
-    if (param != null) {
-      args.consume(param.name);
-      final ids = args.ids(param.name);
-      if (ids != null && ids.isNotEmpty) return ids;
-    }
-    if (useExistingSelection) {
-      final existing = _selection?.ids.toList();
-      if (existing != null && existing.isNotEmpty) return existing;
-    }
-    _missing(message);
-  }
-
-  @override
-  Future<Bounds2> window(String message) async {
-    final first = CommandArgs.parsePoint(_take({ParamType.point}));
-    final second = CommandArgs.parsePoint(_take({ParamType.point}));
-    if (first == null || second == null) _missing(message);
-    return Bounds2.fromCorners(first, second);
+    throw UnsupportedError('Unsupported input spec: ${spec.runtimeType}');
   }
 
   @override

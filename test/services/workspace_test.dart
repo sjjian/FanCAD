@@ -238,6 +238,103 @@ void main() {
     pending.ignore();
   });
 
+  test('an interactive failure stays in history without a notice', () async {
+    final ws = workspace();
+    ws.newDocument(title: 'A');
+    final registration = ws.commands.register(
+      CommandDescriptor(
+        id: 'test.fail',
+        title: 'Fail',
+        handler: (_) async => const CommandResult.failed('boom'),
+      ),
+    );
+    addTearDown(registration.dispose);
+
+    final result = await ws.run('test.fail');
+    expect(result.status, CommandStatus.failed);
+    expect(ws.state.notices, isEmpty);
+    expect(
+      ws.commandLine.state.lines.any(
+        (line) => line.text.contains('Fail: boom'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('two drawings keep independent prompts and running commands', () async {
+    final ws = workspace();
+    final a = ws.newDocument(title: 'A');
+    final b = ws.newDocument(title: 'B');
+    ws.activateTab(a);
+    await pumpEventQueue();
+
+    final aRun = ws.run('draw.line');
+    await pumpEventQueue();
+    expect(ws.state.runningCommand, 'draw.line');
+    expect(
+      ws.commandLine.pendingFor(a.session.id)?.message,
+      contains('first point'),
+    );
+
+    ws.activateTab(b);
+    await pumpEventQueue();
+    expect(ws.state.runningCommand, isNull);
+    expect(ws.commandLine.pending, isNull);
+
+    final bRun = ws.run('draw.circle');
+    await pumpEventQueue();
+    expect(ws.state.runningCommand, 'draw.circle');
+    expect(
+      ws.commandLine.pendingFor(b.session.id)?.message,
+      contains('center'),
+    );
+
+    ws.activateTab(a);
+    await pumpEventQueue();
+    expect(ws.state.runningCommand, 'draw.line');
+    expect(
+      ws.commandLine.pendingFor(a.session.id)?.message,
+      contains('first point'),
+    );
+    expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
+
+    ws.commandLine.cancelPendingFor(a.session.id);
+    expect((await aRun).status, CommandStatus.cancelled);
+    await pumpEventQueue();
+    expect(ws.commandLine.pendingFor(a.session.id), isNull);
+    expect(ws.state.runningCommand, isNull);
+    expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
+
+    ws.activateTab(b);
+    await pumpEventQueue();
+    expect(ws.state.runningCommand, 'draw.circle');
+    ws.commandLine.cancelPendingFor(b.session.id);
+    expect((await bRun).status, CommandStatus.cancelled);
+  });
+
+  test('closing a tab cancels only that tab command', () async {
+    final ws = workspace();
+    final a = ws.newDocument(title: 'A');
+    final b = ws.newDocument(title: 'B');
+    ws.activateTab(a);
+
+    final aRun = ws.run('draw.line');
+    await pumpEventQueue();
+    ws.activateTab(b);
+    final bRun = ws.run('draw.circle');
+    await pumpEventQueue();
+
+    expect(ws.closeSession(a.session), isTrue);
+    expect((await aRun).status, CommandStatus.cancelled);
+    await pumpEventQueue();
+    expect(ws.commandLine.pendingFor(a.session.id), isNull);
+    expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
+    expect(ws.state.runningCommand, 'draw.circle');
+
+    ws.commandLine.cancelPendingFor(b.session.id);
+    expect((await bRun).status, CommandStatus.cancelled);
+  });
+
   test('closeSession refuses a dirty drawing and force-closes it', () {
     final ws = workspace();
     final tab = ws.newDocument(title: 'A');

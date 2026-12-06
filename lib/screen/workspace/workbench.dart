@@ -932,7 +932,7 @@ class _CommandMatchListState extends State<_CommandMatchList> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final l10n = context.l10n;
-    final all = widget.workspace.commands.all.toList()
+    final all = widget.workspace.commandCatalog.all.toList()
       ..sort((a, b) {
         final category = a.category.compareTo(b.category);
         if (category != 0) return category;
@@ -953,9 +953,8 @@ class _CommandMatchListState extends State<_CommandMatchList> {
               ]))
                 descriptor,
           ];
-    final lastId = widget.workspace.commands.lastCommandId;
-    final last = _query.trim().isEmpty && lastId != null
-        ? widget.workspace.commands.find(lastId)
+    final last = _query.trim().isEmpty
+        ? widget.workspace.commandCatalog.lastUsed
         : null;
     final byCategory = <String, List<CommandDescriptor>>{};
     for (final descriptor in commands) {

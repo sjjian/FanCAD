@@ -6,6 +6,9 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:meta/meta.dart';
 
+import 'input/input_candidate.dart';
+import 'input/input_spec.dart';
+import 'input/input_validation.dart';
 import 'param.dart';
 
 part 'command.g.dart';
@@ -112,23 +115,6 @@ class CommandResult {
 
 enum CommandStatus { ok, cancelled, failed }
 
-/// A point pick that can also accept a keyword at the same prompt.
-///
-/// This is what makes `Specify next point or [Undo/Close]:` one question
-/// instead of two: the pointer supplies a [point], the command line can supply
-/// either a coordinate or a [keyword], and Escape still finishes.
-@immutable
-class PointOrKeyword {
-  const PointOrKeyword.point(this.point) : keyword = null;
-  const PointOrKeyword.keyword(this.keyword) : point = null;
-
-  final Vec2? point;
-  final String? keyword;
-
-  bool get isPoint => point != null;
-  bool get isKeyword => keyword != null;
-}
-
 /// Supplies command input.
 ///
 /// A command written once against this interface works in all three entry
@@ -150,6 +136,13 @@ abstract class CommandInput {
 
   /// Set when the run was cancelled; long loops should poll it.
   bool get isCancelled;
+
+  /// Resolves one typed input requirement.
+  ///
+  /// This is the single primitive behind every convenience method below. A
+  /// scripted host answers from arguments, an interactive host opens an input
+  /// session, and a fallback host hands the prompt to the person when needed.
+  Future<T?> ask<T>(InputSpec<T> spec);
 
   /// Picks a point. [basePoint] draws a rubber band from that anchor.
   Future<Vec2> point(String message, {Vec2? basePoint});
@@ -184,7 +177,13 @@ abstract class CommandInput {
 
   Future<int> integer(String message, {int? defaultValue});
 
-  Future<String> text(String message, {String? defaultValue});
+  Future<String> text(
+    String message, {
+    String? defaultValue,
+    InputNameMode nameMode = InputNameMode.free,
+    InputCandidates? candidates,
+    InputValidator<String>? validator,
+  });
 
   /// One of [options]. Values are matched case-insensitively by prefix, the
   /// way AutoCAD keyword prompts work.
