@@ -28,6 +28,7 @@ class CommandHub extends StatelessWidget {
     required this.onAccept,
     required this.onCancel,
     required this.onToggleMode,
+    this.fieldLink,
     this.trailing,
   });
 
@@ -57,6 +58,10 @@ class CommandHub extends StatelessWidget {
 
   /// Search match controls, shown only while the field is searching text.
   final Widget? trailing;
+
+  /// Leader on the field itself. The candidate list follows it so it can sit
+  /// flush with the field instead of the whole command bar.
+  final LayerLink? fieldLink;
 
   @override
   Widget build(BuildContext context) {
@@ -93,18 +98,21 @@ class CommandHub extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    child: FanCadTextField(
-                      controller: input,
-                      focusNode: focusNode,
-                      hintText: searching
-                          ? l10n.hint_search_text
-                          : awaiting
-                          ? placeholder
-                          : l10n.hint_type_command,
-                      onSubmitted: onSubmitted,
+                  child: _FieldAnchor(
+                    link: fieldLink,
+                    child: Focus(
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      child: FanCadTextField(
+                        controller: input,
+                        focusNode: focusNode,
+                        hintText: searching
+                            ? l10n.hint_search_text
+                            : awaiting
+                            ? placeholder
+                            : l10n.hint_type_command,
+                        onSubmitted: onSubmitted,
+                      ),
                     ),
                   ),
                 ),
@@ -194,5 +202,22 @@ class CommandHub extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Marks the field as a [LayerLink] leader when the hub is shown with a
+/// floating candidate list. Without a link the child is returned untouched so
+/// standalone panes keep their current tree.
+class _FieldAnchor extends StatelessWidget {
+  const _FieldAnchor({required this.link, required this.child});
+
+  final LayerLink? link;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final link = this.link;
+    if (link == null) return child;
+    return CompositedTransformTarget(link: link, child: child);
   }
 }

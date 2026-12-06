@@ -139,6 +139,9 @@ class _HudDockState extends State<_HudDock> {
   /// list, a tap anywhere else closes it.
   final Object _inputRegion = Object();
 
+  /// Anchor for the candidate overlay, which sits above the field itself.
+  final LayerLink _fieldLink = LayerLink();
+
   @override
   void dispose() {
     _input.dispose();
@@ -186,6 +189,8 @@ class _HudDockState extends State<_HudDock> {
           child: CommandCandidates(
             workspace: widget.workspace,
             onPick: _pickCandidate,
+            anchor: _fieldLink,
+            tapRegionGroupId: _inputRegion,
           ),
         ),
         _HudCard(
@@ -201,6 +206,7 @@ class _HudDockState extends State<_HudDock> {
                   commandFocus: widget.commandFocus,
                   input: _input,
                   suggestKey: _suggestKey,
+                  fieldLink: _fieldLink,
                 ),
               ),
             ],
@@ -386,12 +392,14 @@ class _CommandBar extends StatelessWidget {
     required this.commandFocus,
     required this.input,
     required this.suggestKey,
+    required this.fieldLink,
   });
 
   final Workspace workspace;
   final FocusNode commandFocus;
   final TextEditingController input;
   final GlobalKey<CommandSuggestState> suggestKey;
+  final LayerLink fieldLink;
 
   @override
   Widget build(BuildContext context) {
@@ -403,6 +411,7 @@ class _CommandBar extends StatelessWidget {
         focusNode: commandFocus,
         input: input,
         suggestKey: suggestKey,
+        fieldLink: fieldLink,
       ),
     );
   }

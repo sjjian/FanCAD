@@ -112,6 +112,36 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('the candidate list sits on the field and above it', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putBlock(const BlockRecord(name: 'PART'));
+
+    await _runCommandLine(tester, 'INSERT');
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(field);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+
+    final fieldRect = tester.getRect(field);
+    final listRect = tester.getRect(
+      find.byKey(const Key('command-candidates')),
+    );
+    expect(listRect.left, closeTo(fieldRect.left, 0.5));
+    expect(fieldRect.top - listRect.bottom, closeTo(commandCandidateGap, 0.5));
+    expect(listRect.width, lessThanOrEqualTo(commandCandidateMaxWidth));
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
   testWidgets('Down opens candidates, Tab completes, Escape closes first', (
     tester,
   ) async {

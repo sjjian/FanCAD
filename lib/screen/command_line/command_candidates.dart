@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fancad_command/fancad_command.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,120 +10,177 @@ import '../../services/command_line.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 
-/// The existing-name list above the command hub.
+/// Gap between the field top and the bottom of the candidate list.
+@visibleForTesting
+const commandCandidateGap = 4.0;
+
+/// Widest the list may grow, so a long block or layer name stays a popup.
+@visibleForTesting
+const commandCandidateMaxWidth = 360.0;
+
+/// The existing-name list above the command field.
 ///
 /// It reads the active [InputState], so typing, arrow keys and Escape all
 /// change one source of truth. A pick hands the value back through the normal
 /// command-line submit path instead of bypassing it.
-class CommandCandidates extends ConsumerWidget {
+///
+/// The list floats in the [Overlay] and is anchored to the field, not to the
+/// command card: it can sit four pixels above the field while the card keeps
+/// its height, and it never pushes the canvas or the action bar around.
+class CommandCandidates extends ConsumerStatefulWidget {
   const CommandCandidates({
     super.key,
     required this.workspace,
     required this.onPick,
+    required this.anchor,
+    required this.tapRegionGroupId,
   });
 
   final Workspace workspace;
   final ValueChanged<String> onPick;
 
+  /// Leader on the command field. The list follows its left edge.
+  final LayerLink anchor;
+
+  /// Shared with the field, so a tap on the list is not an outside tap.
+  final Object tapRegionGroupId;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CommandCandidates> createState() => _CommandCandidatesState();
+}
+
+class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
+  final OverlayPortalController _portal = OverlayPortalController();
+
+  @override
+  void initState() {
+    super.initState();
+    // The overlay child stays mounted and renders nothing while no list is
+    // due. Showing it on demand would add a frame between the key and the
+    // list, and the controller would start hidden after every re-attach.
+    _portal.show();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // A new prompt changes the active session's state object, so rebuild with
     // the prompt rather than only when the field text changes.
     ref.watch(commandLineNotifierProvider.select((model) => model.prompt));
     final activeId = ref.watch(
       workspaceNotifierProvider.select((state) => state.activeSessionId),
     );
+    // The field's width decides the list's width, and a window resize is the
+    // only thing that changes it without an input event.
+    MediaQuery.sizeOf(context);
     // A new command installs a new InputState even when its first prompt reads
     // exactly like the previous command's last one. Listening to the runtime
     // makes this widget reattach to the state that is actually live.
     return ListenableBuilder(
-      listenable: workspace.commandRuntime,
+      listenable: widget.workspace.commandRuntime,
       builder: (context, _) {
         final state = activeId == null
             ? null
-            : workspace.inputStateFor(activeId);
-        if (state == null) return const SizedBox.shrink();
-        final tab = workspace.active;
+            : widget.workspace.inputStateFor(activeId);
+        final tab = widget.workspace.active;
         final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
             ? tab.textSearch
             : null;
         return ListenableBuilder(
-          listenable: search == null
-              ? state
-              : Listenable.merge([state, search]),
-          builder: (context, _) =>
-              _buildList(context, state, searching: search?.open == true),
+          listenable: Listenable.merge([?state, ?search]),
+          builder: (context, _) => OverlayPortal(
+            controller: _portal,
+            overlayChildBuilder: (context) =>
+                _buildOverlay(context, state, searching: search?.open == true),
+          ),
         );
       },
     );
   }
 
-  Widget _buildList(
+  Widget _buildOverlay(
     BuildContext context,
-    InputState state, {
+    InputState? state, {
     required bool searching,
   }) {
     // Search mode uses the same field for drawn text. A command's candidate
     // list must not sit on top of those results.
-    if (searching || !state.candidatesOpen) return const SizedBox.shrink();
+    if (searching || state == null || !state.candidatesOpen) {
+      return const SizedBox.shrink();
+    }
+    final width = _widthFor();
+    if (width <= 0) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.topLeft,
+      child: CompositedTransformFollower(
+        link: widget.anchor,
+        showWhenUnlinked: false,
+        targetAnchor: Alignment.topLeft,
+        followerAnchor: Alignment.bottomLeft,
+        offset: const Offset(0, -commandCandidateGap),
+        child: SizedBox(
+          width: width,
+          child: TapRegion(
+            groupId: widget.tapRegionGroupId,
+            child: _buildCard(context, state),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The list defaults to the field width. Capping it keeps long names from
+  /// turning the popup into a panel, and the field already ends before the
+  /// card does, so the list can never reach the window edge.
+  double _widthFor() {
+    final fieldWidth = widget.anchor.leaderSize?.width ?? 0;
+    final basis = fieldWidth > 0 ? fieldWidth : commandCandidateMaxWidth;
+    return math.min(commandCandidateMaxWidth, basis);
+  }
+
+  Widget _buildCard(BuildContext context, InputState state) {
     final tokens = context.tokens;
     final l10n = context.l10n;
     final empty = state.candidates.isEmpty;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(
-          left: 32,
-          right: FanCadTokens.space2,
-          bottom: 4,
+    return Material(
+      color: tokens.surfaceOverlay,
+      elevation: 8,
+      shadowColor: Colors.black.withValues(alpha: 0.35),
+      borderRadius: BorderRadius.circular(FanCadTokens.radius),
+      child: Container(
+        key: const Key('command-candidates'),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(FanCadTokens.radius),
+          border: Border.all(color: tokens.borderStrong),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Material(
-            color: tokens.surfaceOverlay,
-            elevation: 8,
-            shadowColor: Colors.black.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(FanCadTokens.radius),
-            child: Container(
-              key: const Key('command-candidates'),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(FanCadTokens.radius),
-                border: Border.all(color: tokens.borderStrong),
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxHeight: FanCadTokens.rowHeight * 8,
-                ),
-                child: empty
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: FanCadTokens.space2,
-                          vertical: FanCadTokens.space2,
-                        ),
-                        child: Text(
-                          state.emptyLabel ?? l10n.candidate_no_match,
-                          key: const Key('command-candidates-empty'),
-                          style: tokens.bodyStyle.copyWith(
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        padding: EdgeInsets.zero,
-                        itemCount: state.candidates.length,
-                        itemBuilder: (context, index) {
-                          final candidate = state.candidates[index];
-                          return _CandidateRow(
-                            candidate: candidate,
-                            highlighted: index == state.highlighted,
-                            onTap: () => onPick(candidate.value),
-                          );
-                        },
-                      ),
-              ),
-            ),
+          constraints: const BoxConstraints(
+            maxHeight: FanCadTokens.rowHeight * 8,
           ),
+          child: empty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: FanCadTokens.space2,
+                    vertical: FanCadTokens.space2,
+                  ),
+                  child: Text(
+                    state.emptyLabel ?? l10n.candidate_no_match,
+                    key: const Key('command-candidates-empty'),
+                    style: tokens.bodyStyle.copyWith(color: tokens.textMuted),
+                  ),
+                )
+              : ListView.builder(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  itemCount: state.candidates.length,
+                  itemBuilder: (context, index) {
+                    final candidate = state.candidates[index];
+                    return _CandidateRow(
+                      candidate: candidate,
+                      highlighted: index == state.highlighted,
+                      onTap: () => widget.onPick(candidate.value),
+                    );
+                  },
+                ),
         ),
       ),
     );

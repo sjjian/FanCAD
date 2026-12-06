@@ -592,6 +592,7 @@ class CommandLinePane extends ConsumerStatefulWidget {
     required this.focusNode,
     this.input,
     this.suggestKey,
+    this.fieldLink,
   });
 
   final Workspace workspace;
@@ -604,6 +605,9 @@ class CommandLinePane extends ConsumerStatefulWidget {
   final TextEditingController? input;
 
   final GlobalKey<CommandSuggestState>? suggestKey;
+
+  /// Leader for the candidate list that floats above the field.
+  final LayerLink? fieldLink;
 
   @override
   ConsumerState<CommandLinePane> createState() => _CommandLinePaneState();
@@ -1080,6 +1084,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         },
         onCancel: _cancelPrompt,
         onToggleMode: _toggleMode,
+        fieldLink: widget.fieldLink,
         trailing: searching ? _textMatchControls(context.tokens) : null,
       );
     }
