@@ -1,8 +1,11 @@
 import 'package:fancad/commands/command_host.dart';
 import 'package:fancad/commands/draw/circle.dart';
+import 'package:fancad/commands/draw/dim_continue.dart';
 import 'package:fancad/commands/draw/dim_linear.dart';
 import 'package:fancad/commands/draw/dim_radius.dart';
+import 'package:fancad/commands/draw/hatch.dart';
 import 'package:fancad/commands/draw/mtext.dart';
+import 'package:fancad/commands/draw/region.dart';
 import 'package:fancad/commands/draw/text.dart';
 import 'package:fancad/commands/edit/chamfer.dart';
 import 'package:fancad/commands/edit/fillet.dart';
@@ -143,6 +146,45 @@ void main() {
       const DrawDimDiameterCommand().preview(document, params, dimLine),
     ]) {
       expect(preview!(const Vec2(8, 0)), isNotEmpty);
+    }
+  });
+
+  test('hatch and region previews outline the boundary at the pick', () {
+    document.addEntity(
+      EditOperations.rectangle(Vec2.zero(), const Vec2(10, 10))!,
+    );
+    const inside = InputDecl(kind: InputKind.point, name: 'inside');
+    for (final preview in [
+      const DrawHatchCommand().preview(document, const CommandParams(), inside),
+      const DrawRegionCommand().preview(
+        document,
+        const CommandParams(),
+        inside,
+      ),
+    ]) {
+      final loop = preview!(
+        const Vec2(5, 5),
+      ).whereType<OverlayPolyline>().single;
+      expect(loop.closed, isTrue);
+      expect(loop.points, hasLength(4));
+    }
+  });
+
+  test('dimension chain previews follow the next origin', () {
+    final base = document.addEntity(
+      DimensionOperations.linearDimension(
+        Vec2.zero(),
+        const Vec2(10, 0),
+        const Vec2(0, 5),
+      )!,
+    );
+    const next = InputDecl(kind: InputKind.point, name: 'next');
+    final params = CommandParams(values: {'base': base.id});
+    for (final preview in [
+      const DrawDimContinueCommand().preview(document, params, next),
+      const DrawDimBaselineCommand().preview(document, params, next),
+    ]) {
+      expect(preview!(const Vec2(20, 0)), isNotEmpty);
     }
   });
 

@@ -94,7 +94,34 @@ class DrawHatchCommand extends Command {
       ),
     ]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'inside') return null;
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    return (cursor) {
+      final candidates = ids.isEmpty
+          ? document.activeEntities
+          : [for (final id in ids) ?document.entity(id)];
+      return hatchLoopOutlines(
+        EditOperations.boundaryFromPick(candidates, cursor),
+      );
+    };
+  }
 }
+
+/// Closed outlines for the boundary loops a hatch pick would fill.
+List<OverlayPolyline> hatchLoopOutlines(Iterable<HatchLoop> loops) => [
+  for (final loop in loops)
+    OverlayPolyline([
+      for (var i = 0; i + 1 < loop.vertices.length; i += 2)
+        Vec2(loop.vertices[i], loop.vertices[i + 1]),
+    ], closed: true),
+];
 
 List<HatchLoop> _hatchLoops(
   DocumentSession session, {

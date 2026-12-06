@@ -65,6 +65,24 @@ class DrawRegionCommand extends Command {
       ),
     ]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'inside') return null;
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    return (cursor) {
+      final candidates = ids.isEmpty
+          ? document.activeEntities
+          : [for (final id in ids) ?document.entity(id)];
+      return hatchLoopOutlines(
+        EditOperations.boundaryFromPick(candidates, cursor),
+      );
+    };
+  }
 }
 
 RegionGeometry? _regionGeometry(

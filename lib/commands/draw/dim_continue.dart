@@ -95,6 +95,21 @@ class DrawDimContinueCommand extends Command {
   @override
   Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
       _execute(run, session, spacing: 0, label: 'Continue Dimension');
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'next') return null;
+    final baseId = partial.value<int>('base');
+    final base = baseId == null
+        ? null
+        : continuableDimension(document.entity(baseId));
+    if (base == null) return null;
+    return (cursor) => dimContinueOverlay(base, cursor);
+  }
 }
 
 class DrawDimBaselineCommand extends Command {
@@ -122,6 +137,23 @@ class DrawDimBaselineCommand extends Command {
       spacing: spacing,
       label: 'Baseline Dimension',
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'next') return null;
+    final baseId = partial.value<int>('base');
+    final base = baseId == null
+        ? null
+        : continuableDimension(document.entity(baseId));
+    if (base == null) return null;
+    final spacing = partial.value<double>('spacing') ?? 8;
+    if (spacing <= 1e-9) return null;
+    return (cursor) => dimBaselineOverlay(base, cursor, spacing);
   }
 }
 
