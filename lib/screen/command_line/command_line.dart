@@ -188,7 +188,8 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       return;
     }
     final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
-    final awaiting = activeId != null &&
+    final awaiting =
+        activeId != null &&
         ref.read(commandViewProvider(activeId)).current != null;
     final query = widget.input.text;
     if (awaiting || query.trim().isEmpty || textSearchCommand(query) != null) {
@@ -817,7 +818,9 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       if (!mounted) return;
       switch (result) {
         case AddRejected(:final error):
-          setState(() => _error = _commandInputError(context.l10n, current, error));
+          setState(
+            () => _error = _commandInputError(context.l10n, current, error),
+          );
           return;
         default:
           setState(() => _error = null);
@@ -992,13 +995,13 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(
-      workspaceNotifierProvider.select((s) => s.activeSessionId),
-      (_, next) {
-        _retarget(next);
-        _error = null;
-      },
-    );
+    ref.listen(workspaceNotifierProvider.select((s) => s.activeSessionId), (
+      _,
+      next,
+    ) {
+      _retarget(next);
+      _error = null;
+    });
     ref.listen(commandLineNotifierProvider.select((s) => s.offeredInput), (
       previous,
       next,
@@ -1038,7 +1041,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final placeholder = current == null
         ? ''
         : current.kind == InputKind.selection
-        ? '$message · ${context.l10n.selected_count(selectionCount)}'
+        ? '$message · ${selectionCount == 0 ? context.l10n.selected_count_min(0, 1) : context.l10n.selected_count(selectionCount)}'
         : '$message · $hint';
     // The Enter button and inline error follow the session. A selection step
     // answers through the live selection instead of the field.

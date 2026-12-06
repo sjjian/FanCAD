@@ -7,6 +7,7 @@ import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../commands/clipboard/capture.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/command_input.dart';
 import '../../../models/command_session.dart';
@@ -93,12 +94,11 @@ class _CommandCanvasPresenterState
     }
   }
 
-  DocumentTab? get _tab =>
-      ref
-          .read(workspaceNotifierProvider.notifier)
-          .tabs
-          .where((tab) => tab.session.id == widget.tabId)
-          .firstOrNull;
+  DocumentTab? get _tab => ref
+      .read(workspaceNotifierProvider.notifier)
+      .tabs
+      .where((tab) => tab.session.id == widget.tabId)
+      .firstOrNull;
 
   void _sync(CommandSessionModel state) {
     final commandId = state.commandId;
@@ -153,7 +153,11 @@ class _CommandCanvasPresenterState
     adapter.start();
   }
 
-  void _syncPoint(CommandSessionModel state, InputDecl decl, String? commandId) {
+  void _syncPoint(
+    CommandSessionModel state,
+    InputDecl decl,
+    String? commandId,
+  ) {
     final anchor = _anchorOf(state, decl);
     final token = 'point|${decl.name}|$anchor|$commandId';
     if (token == _token) return;
@@ -167,6 +171,7 @@ class _CommandCanvasPresenterState
       preview: _previewFor(commandId, state, decl),
     );
     _pointTool = tool;
+    tool.hover = widget.tools.hoverPoint;
     widget.tools.push(tool);
     tool.result.then(
       (point) {
@@ -202,6 +207,7 @@ class _CommandCanvasPresenterState
       preview: _previewFor(commandId, state, decl),
     );
     _pointTool = tool;
+    tool.hover = widget.tools.hoverPoint;
     widget.tools.push(tool);
     tool.result.then(
       (point) {
@@ -274,6 +280,15 @@ class _CommandCanvasPresenterState
     CommandSessionModel state,
     InputDecl decl,
   ) {
+    if (commandId == 'edit.pasteClip' || commandId == 'edit.pasteBlock') {
+      final clip = ref.read(workspaceNotifierProvider.notifier).clipboard.clip;
+      if (clip == null || clip.isEmpty) return null;
+      final shapes = pastePreviewShapes(clip);
+      final base = clip.basePoint;
+      return (cursor) => [
+        for (final shape in shapes) shape.translated(cursor - base),
+      ];
+    }
     if (decl.kind != InputKind.distance) return null;
     final from = decl.from;
     final anchor = from == null ? null : state.values?.value<Vec2>(from);
@@ -391,6 +406,7 @@ class PointRunAdapter implements CommandTextSink {
             ],
     );
     _tool = tool;
+    tool.hover = tools.hoverPoint;
     tools.push(tool);
     tool.result.then(
       (point) {
@@ -407,9 +423,7 @@ class PointRunAdapter implements CommandTextSink {
   void _cancelTool() {
     final tool = _tool;
     _tool = null;
-    if (tool != null &&
-        identical(tools.activeTool, tool) &&
-        !tool.isComplete) {
+    if (tool != null && identical(tools.activeTool, tool) && !tool.isComplete) {
       tools.cancel();
     }
   }
