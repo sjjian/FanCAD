@@ -67,13 +67,24 @@ class AngleInputSpec extends InputSpec<double> {
 
   @override
   bool accepts(InputSpec<Object?> declared) =>
-      declared is AngleInputSpec || declared is NumberInputSpec;
+      declared is AngleInputSpec ||
+      declared is NumberInputSpec ||
+      super.accepts(declared);
 
   @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'number',
-    'description': '$_schemaDescription (degrees)',
-    if (min != null) 'minimum': min,
-    if (max != null) 'maximum': max,
-  };
+  InputValue encode(double value) => InputValue.number(value);
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'number',
+    required: ['value'],
+    fields: {
+      'value': {
+        'type': 'number',
+        'description': 'Degrees',
+        if (min != null) 'minimum': min,
+        if (max != null) 'maximum': max,
+      },
+    },
+  );
 }

@@ -39,10 +39,25 @@ class ConfirmInputSpec extends InputSpec<bool> {
 
   @override
   InputValue? parseText(String raw) {
-    final parsed = CommandArgs({'v': raw}).boolean('v');
-    return parsed == null ? null : InputValue.boolean(parsed);
+    final normalized = raw.trim().toLowerCase();
+    if (const {'y', 'yes', 'true', '1', 'on'}.contains(normalized)) {
+      return InputValue.boolean(true);
+    }
+    if (const {'n', 'no', 'false', '0', 'off'}.contains(normalized)) {
+      return InputValue.boolean(false);
+    }
+    return null;
   }
 
   @override
-  Map<String, Object?> get _schemaFields => {'type': 'boolean'};
+  InputValue encode(bool value) => InputValue.boolean(value);
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'boolean',
+    required: ['value'],
+    fields: {
+      'value': {'type': 'boolean'},
+    },
+  );
 }

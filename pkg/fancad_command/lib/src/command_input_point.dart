@@ -53,10 +53,22 @@ class PointInputSpec extends InputSpec<Vec2> {
   }
 
   @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'items': {'type': 'number'},
-    'minItems': 2,
-    'maxItems': 2,
-  };
+  InputValue encode(Vec2 value) => InputValue.point(value.x, value.y);
+
+  @override
+  InputValue? normalize(Object? raw) {
+    if (raw is InputValue || raw is String) return super.normalize(raw);
+    final point = CommandArgs.parsePoint(raw);
+    return point == null ? null : InputValue.point(point.x, point.y);
+  }
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'point',
+    required: ['x', 'y'],
+    fields: {
+      'x': {'type': 'number'},
+      'y': {'type': 'number'},
+    },
+  );
 }

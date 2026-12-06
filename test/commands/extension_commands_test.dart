@@ -292,7 +292,7 @@ void main() {
         'type': 'integer',
         'prompt': 'Count',
         'required': false,
-        'default': 3,
+        'default': {'kind': 'number', 'value': 3},
       },
     ]);
 
@@ -305,8 +305,8 @@ void main() {
     });
     expect(ran.status, CommandStatus.ok);
     expect(ran.data!['args'], {
-      'center': [1.0, 2.0],
-      'count': 3,
+      'center': {'kind': 'point', 'x': 1.0, 'y': 2.0},
+      'count': {'kind': 'number', 'value': 3},
     });
   });
 
@@ -316,7 +316,7 @@ void main() {
       'content': '/**\n * param by: angle = 90 Angle\n */\n1\n',
     });
     Future<Object?> angleOf(Future<CommandResult> running) async =>
-        ((await running).data!['args'] as Map)['by'];
+        (((await running).data!['args'] as Map)['by'] as Map)['value'];
 
     expect(await angleOf(invoke('turn', {'by': 30})), closeTo(30, 1e-9));
     expect(await angleOf(invoke('turn')), closeTo(90, 1e-9));

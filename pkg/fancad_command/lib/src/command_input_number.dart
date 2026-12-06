@@ -58,14 +58,25 @@ class NumberInputSpec extends InputSpec<double> {
 
   @override
   bool accepts(InputSpec<Object?> declared) =>
-      declared is NumberInputSpec || declared is DistanceInputSpec;
+      declared is NumberInputSpec ||
+      declared is DistanceInputSpec ||
+      super.accepts(declared);
 
   @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'number',
-    if (min != null) 'minimum': min,
-    if (max != null) 'maximum': max,
-  };
+  InputValue encode(double value) => InputValue.number(value);
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'number',
+    required: ['value'],
+    fields: {
+      'value': {
+        'type': 'number',
+        if (min != null) 'minimum': min,
+        if (max != null) 'maximum': max,
+      },
+    },
+  );
 }
 
 InputValidation<T> _checkRange<T extends num>(T value, num? min, num? max) {

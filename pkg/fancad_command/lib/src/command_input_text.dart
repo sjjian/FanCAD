@@ -53,8 +53,24 @@ class TextInputSpec extends InputSpec<String> {
   /// A text prompt also accepts a declared choice, which is still a string.
   @override
   bool accepts(InputSpec<Object?> declared) =>
-      declared is TextInputSpec || declared is KeywordInputSpec;
+      declared is TextInputSpec ||
+      declared is KeywordInputSpec ||
+      super.accepts(declared);
 
   @override
-  Map<String, Object?> get _schemaFields => {'type': 'string'};
+  InputValue encode(String value) => InputValue.text(value);
+
+  @override
+  InputValue? normalize(Object? raw) => raw is String || raw is InputValue
+      ? super.normalize(raw)
+      : (raw == null ? null : InputValue.text('$raw'));
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'text',
+    required: ['value'],
+    fields: {
+      'value': {'type': 'string'},
+    },
+  );
 }

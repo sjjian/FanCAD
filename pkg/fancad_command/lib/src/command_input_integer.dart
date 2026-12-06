@@ -62,12 +62,23 @@ class IntegerInputSpec extends InputSpec<int> {
 
   @override
   bool accepts(InputSpec<Object?> declared) =>
-      declared is IntegerInputSpec || declared is NumberInputSpec;
+      declared is IntegerInputSpec ||
+      declared is NumberInputSpec ||
+      super.accepts(declared);
 
   @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'integer',
-    if (min != null) 'minimum': min,
-    if (max != null) 'maximum': max,
-  };
+  InputValue encode(int value) => InputValue.number(value);
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'number',
+    required: ['value'],
+    fields: {
+      'value': {
+        'type': 'integer',
+        if (min != null) 'minimum': min,
+        if (max != null) 'maximum': max,
+      },
+    },
+  );
 }

@@ -36,7 +36,7 @@ class FileOpenRecentCommand extends FanCadCommand {
       return const CommandResult.failed('There are no recent files.');
     }
     var path = context.args.text('path')?.trim();
-    if (path == null || path.isEmpty) {
+    if (path == null) {
       path = (await context.input.keyword(
         context.l10n.prompt_open_recent,
         recent,

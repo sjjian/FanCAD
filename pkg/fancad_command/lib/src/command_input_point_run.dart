@@ -54,18 +54,35 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
   }
 
   @override
-  bool accepts(InputSpec<Object?> declared) => declared is PointInputSpec;
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is PointInputSpec || super.accepts(declared);
 
   @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'minItems': 2,
-    'items': {
-      'type': 'array',
-      'items': {'type': 'number'},
-      'minItems': 2,
-      'maxItems': 2,
+  InputValue encode(List<Vec2> value) => InputValue.points(value);
+
+  @override
+  InputValue? normalize(Object? raw) {
+    if (raw is InputValue || raw is String) return super.normalize(raw);
+    final points = CommandArgs.parsePoints(raw);
+    return points.isEmpty ? null : InputValue.points(points);
+  }
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'points',
+    required: ['points'],
+    fields: {
+      'points': {
+        'type': 'array',
+        'minItems': 2,
+        'items': {
+          'type': 'array',
+          'items': {'type': 'number'},
+          'minItems': 2,
+          'maxItems': 2,
+        },
+        'description': '$_schemaDescription as [[x, y], [x, y], ...]',
+      },
     },
-    'description': '$_schemaDescription as [[x, y], [x, y], ...]',
-  };
+  );
 }

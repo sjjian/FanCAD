@@ -128,12 +128,24 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   /// A pre-supplied value for the next accepted parameter, or null.
-  Object? _preSupplied(InputSpec<Object?> prompt) {
+  ///
+  /// The value is decoded with the prompt spec, not the declared one, so a
+  /// distance prompt can still be answered by a declared number and a
+  /// selection prompt by a declared entity.
+  T? _preSupplied<T>(InputSpec<T> prompt) {
     final param = _nextParam(prompt);
     if (param == null) return null;
     final name = param.name!;
     args.consume(name);
-    return args[name] ?? param.defaultValue;
+    final value = args.value(name, param);
+    if (value == null) {
+      final fallback = param.defaultValue;
+      if (fallback == null) return null;
+      final decoded = prompt.unwrap(param.encode(fallback));
+      return decoded.canAccept ? decoded.value : null;
+    }
+    final decoded = prompt.unwrap(value);
+    return decoded.canAccept ? decoded.value : null;
   }
 
   Future<Object?> _request(PendingEntry entry) => _session.request(entry);
@@ -192,7 +204,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<Vec2?> _point(PointInputSpec spec) async {
-    final supplied = CommandArgs.parsePoint(_preSupplied(spec));
+    final supplied = _preSupplied(spec);
     if (supplied != null) {
       lastPoint = supplied;
       return supplied;
@@ -235,10 +247,10 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<PointOrKeyword?> _pointOrKeyword(PointOrKeywordInputSpec spec) async {
-    final supplied = CommandArgs.parsePoint(_preSupplied(spec));
+    final supplied = _preSupplied(spec);
     if (supplied != null) {
-      lastPoint = supplied;
-      return PointOrKeyword.point(supplied);
+      if (supplied.isPoint) lastPoint = supplied.point;
+      return supplied;
     }
 
     final anchor = spec.basePoint ?? lastPoint;
@@ -309,7 +321,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<double> _distance(DistanceInputSpec spec) async {
-    final supplied = _asDouble(_preSupplied(spec));
+    final supplied = _preSupplied(spec);
     if (supplied != null) return supplied;
 
     final anchor = spec.basePoint ?? lastPoint;
@@ -355,9 +367,8 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<double> _angle(AngleInputSpec spec) async {
-    final supplied = _asDouble(_preSupplied(spec));
-    // The declared angle is degrees; geometry uses radians.
-    if (supplied != null) return supplied * math.pi / 180;
+    final supplied = _preSupplied(spec);
+    if (supplied != null) return supplied;
 
     final anchor = spec.basePoint ?? lastPoint;
     final tool = PointPromptTool(
@@ -372,8 +383,10 @@ class InteractiveCommandInput extends CommandInput {
         kind: CommandPromptKind.measure,
         completer: Completer<Object?>(),
         accept: (raw) {
-          final parsed = CoordinateParser.parseAngle(raw);
-          return parsed == null ? null : spec.tryValidate(parsed);
+          final radians = CoordinateParser.parseAngle(raw);
+          return radians == null
+              ? null
+              : spec.tryValidate(radians * 180 / math.pi);
         },
       ),
     );
@@ -383,7 +396,10 @@ class InteractiveCommandInput extends CommandInput {
         tools.push(tool);
         return tool.result.then((picked) {
           lastPoint = picked;
-          return anchor == null ? picked.angle : (picked - anchor).angle;
+          final radians = anchor == null
+              ? picked.angle
+              : (picked - anchor).angle;
+          return radians * 180 / math.pi;
         });
       },
       fromKeyboard: typed,
@@ -395,7 +411,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<double> _number(NumberInputSpec spec) async {
-    final supplied = _asDouble(_preSupplied(spec));
+    final supplied = _preSupplied(spec);
     if (supplied != null) return supplied;
     final defaultValue = spec.defaultValue;
     final label = defaultValue == null
@@ -421,8 +437,8 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<int> _integer(IntegerInputSpec spec) async {
-    final supplied = _asDouble(_preSupplied(spec));
-    if (supplied != null) return supplied.round();
+    final supplied = _preSupplied(spec);
+    if (supplied != null) return supplied;
     final defaultValue = spec.defaultValue;
     final label = defaultValue == null
         ? spec.effectivePresentation.action
@@ -446,8 +462,8 @@ class InteractiveCommandInput extends CommandInput {
 
   Future<String> _text(TextInputSpec spec) async {
     final supplied = _preSupplied(spec);
-    if (supplied != null && supplied.toString().isNotEmpty) {
-      return supplied.toString();
+    if (supplied != null && supplied.isNotEmpty) {
+      return supplied;
     }
     final defaultValue = spec.defaultValue;
     final label = defaultValue == null || defaultValue.isEmpty
@@ -485,10 +501,7 @@ class InteractiveCommandInput extends CommandInput {
 
   Future<String> _keyword(KeywordInputSpec spec) async {
     final supplied = _preSupplied(spec);
-    if (supplied != null) {
-      final matched = matchInputKeyword(supplied.toString(), spec.options);
-      if (matched != null) return matched;
-    }
+    if (supplied != null) return supplied;
     final defaultOption = spec.defaultOption;
     final label = defaultOption == null
         ? '${spec.effectivePresentation.action} [${spec.options.join('/')}]'
@@ -528,10 +541,7 @@ class InteractiveCommandInput extends CommandInput {
 
   Future<bool> _confirm(ConfirmInputSpec spec) async {
     final supplied = _preSupplied(spec);
-    if (supplied != null) {
-      final parsed = CommandArgs({'v': supplied}).boolean('v');
-      if (parsed != null) return parsed;
-    }
+    if (supplied != null) return supplied;
     final answer = await _keyword(
       KeywordInputSpec(
         presentation: InputPresentation(
@@ -564,7 +574,8 @@ class InteractiveCommandInput extends CommandInput {
     if (param != null) {
       final name = param.name!;
       args.consume(name);
-      final ids = args.ids(name);
+      final value = args.value(name, param);
+      final ids = value == null ? null : spec.unwrap(value).value;
       // Explicit ids are caller intent; the filter only narrows interactive
       // picks and a canvas selection, not ids supplied by a script or AI.
       if (ids != null && ids.isNotEmpty) return ids;

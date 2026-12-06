@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:test/test.dart';
@@ -141,49 +139,58 @@ void main() {
 
   group('InputSpec', () {
     test('JSON schema matches the parameter kind', () {
-      expect(const PointInputSpec(name: 'at').toJsonSchema()['type'], 'array');
-      expect(
-        const SelectionInputSpec(
-          name: 'ids',
-          description: 'Entities to operate on',
-        ).toJsonSchema()['type'],
-        'array',
-      );
-      expect(
-        const KeywordInputSpec(
-          name: 'kind',
-          options: ['A', 'B'],
-        ).toJsonSchema()['enum'],
-        ['A', 'B'],
-      );
-      expect(
-        const NumberInputSpec(
-          name: 'n',
-          min: 0,
-          max: 10,
-        ).toJsonSchema()['minimum'],
-        0,
-      );
+      Map<String, Object?> kindOf(Map<String, Object?> schema) =>
+          (schema['properties']! as Map<String, Object?>)['kind']!
+              as Map<String, Object?>;
+
+      final point = const PointInputSpec(name: 'at').toJsonSchema();
+      expect(point['type'], 'object');
+      expect(kindOf(point)['const'], 'point');
+
+      final selection = const SelectionInputSpec(
+        name: 'ids',
+        description: 'Entities to operate on',
+      ).toJsonSchema();
+      expect(kindOf(selection)['const'], 'selection');
+
+      final keyword = const KeywordInputSpec(
+        name: 'kind',
+        options: ['A', 'B'],
+      ).toJsonSchema();
+      expect(kindOf(keyword)['const'], 'text');
+      final keywordValue =
+          (keyword['properties']! as Map<String, Object?>)['value']!
+              as Map<String, Object?>;
+      expect(keywordValue['enum'], ['A', 'B']);
+
+      final number = const NumberInputSpec(
+        name: 'n',
+        min: 0,
+        max: 10,
+      ).toJsonSchema();
+      expect(kindOf(number)['const'], 'number');
+      final numberValue =
+          (number['properties']! as Map<String, Object?>)['value']!
+              as Map<String, Object?>;
+      expect(numberValue['minimum'], 0);
+
       expect(
         const TextInputSpec(name: 'layer').effectivePrompt,
         'Specify layer:',
       );
-      expect(
-        const JsonInputSpec(name: 'payload').toJsonSchema()['type'],
-        'object',
-      );
-      expect(
-        const PointRunInputSpec(name: 'points').toJsonSchema()['type'],
-        'array',
-      );
-      expect(
-        const TextInputSpec(name: 'cell').toJsonSchema()['type'],
-        'string',
-      );
-      expect(
-        const EntityInputSpec(name: 'id').toJsonSchema()['type'],
-        'integer',
-      );
+
+      final json = const JsonInputSpec(name: 'payload').toJsonSchema();
+      expect(kindOf(json)['const'], 'json');
+
+      final points = const PointRunInputSpec(name: 'points').toJsonSchema();
+      expect(kindOf(points)['const'], 'points');
+
+      final text = const TextInputSpec(name: 'cell').toJsonSchema();
+      expect(kindOf(text)['const'], 'text');
+
+      final entity = const EntityInputSpec(name: 'id').toJsonSchema();
+      expect(kindOf(entity)['const'], 'entity');
+
       expect(
         const TextInputSpec(name: 'opt', required: false).toString(),
         contains('?'),
@@ -413,7 +420,7 @@ void main() {
         expect(await input.point('s'), const Vec2.zero());
         expect(await input.pointOrNull('e'), const Vec2(4, 0));
         expect(await input.distance('d'), 4);
-        expect(await input.angle('a'), closeTo(math.pi / 2, 1e-12));
+        expect(await input.angle('a'), 90);
         expect(await input.number('n'), 2.5);
         expect(await input.integer('i'), 3);
         expect(await input.text('t'), 'A');

@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
-
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_extension/fancad_extension.dart';
@@ -566,29 +564,23 @@ Map<String, Object?> _paramJson(CommandParam param) => {
   'type': param.wireName,
   'prompt': param.effectivePrompt,
   'required': param.required,
-  if (param.defaultValue != null) 'default': param.defaultValue,
+  if (param.defaultValue != null)
+    'default': param.encode(param.defaultValue!).toJson(),
 };
 
 /// Asks for one declared parameter, in declaration order.
 ///
-/// The spec drives the prompt, so the extension layer no longer repeats the
-/// point/text/selection switch. Only wire normalization stays here: a point
-/// becomes `[x, y]`, an angle becomes degrees, and data-only parameters are
-/// read from the caller instead of being prompted.
+/// The input spec drives the prompt and the value model, so this bridge only
+/// forwards the tagged JSON a script receives.
 Future<Object?> _ask(CommandContext context, CommandParam param) async {
   if (param is JsonInputSpec || param is PointRunInputSpec) {
     final name = param.name;
-    return name == null ? null : context.args[name];
+    return name == null ? null : context.args.value(name, param)?.toJson();
   }
 
-  final value = await context.input.ask(param);
-  if (value is Vec2) {
-    context.input.setMarkers([value]);
-    return [value.x, value.y];
+  final value = await context.input.value(param);
+  if (value is PointValue) {
+    context.input.setMarkers([Vec2(value.x, value.y)]);
   }
-  if (param is AngleInputSpec && value is num) {
-    // AngleInputSpec carries radians internally; the extension wire is degrees.
-    return value * 180 / math.pi;
-  }
-  return value;
+  return value?.toJson();
 }

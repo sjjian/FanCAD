@@ -65,6 +65,7 @@ class EditRotateCommand extends FanCadCommand {
         context.commandPrompt(context.l10n.prompt_specify_rotation_angle),
         basePoint: base,
       );
+      angle *= math.pi / 180;
       context.input.setPreview(null);
     }
     return applyEditTransform(

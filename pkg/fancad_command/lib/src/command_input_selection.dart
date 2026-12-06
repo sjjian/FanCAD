@@ -58,10 +58,14 @@ class SelectionInputSpec extends InputSpec<List<int>> {
 
   @override
   InputValidation<List<int>> unwrap(InputValue value) {
-    if (value is! SelectionValue) {
+    final ids = switch (value) {
+      SelectionValue(:final ids) => ids,
+      EntityValue(:final id) => [id],
+      _ => null,
+    };
+    if (ids == null) {
       return InputValidation.reject('Expected a list of entity ids');
     }
-    final ids = value.ids;
     if (mode == SelectionMode.single && ids.length != 1) {
       return InputValidation.reject('Expected exactly one entity id');
     }
@@ -73,18 +77,53 @@ class SelectionInputSpec extends InputSpec<List<int>> {
 
   @override
   InputValue? parseText(String raw) {
-    final ids = CommandArgs({'ids': raw}).ids('ids');
-    return ids == null ? null : InputValue.selection(ids);
+    final parts = raw.split(RegExp(r'[,\s]+')).where((part) => part.isNotEmpty);
+    final ids = <int>[];
+    for (final part in parts) {
+      final id = int.tryParse(part);
+      if (id != null) ids.add(id);
+    }
+    return ids.isEmpty ? null : InputValue.selection(ids);
   }
 
   @override
   bool accepts(InputSpec<Object?> declared) =>
-      declared is SelectionInputSpec || declared is EntityInputSpec;
+      declared is SelectionInputSpec ||
+      declared is EntityInputSpec ||
+      super.accepts(declared);
 
   @override
-  Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'items': {'type': 'integer'},
-    'description': '$_schemaDescription (entity ids)',
-  };
+  InputValue encode(List<int> value) => InputValue.selection(value);
+
+  @override
+  InputValue? normalize(Object? raw) {
+    if (raw is int) return InputValue.selection([raw]);
+    if (raw is num) return InputValue.selection([raw.toInt()]);
+    if (raw is List) {
+      final ids = <int>[];
+      for (final item in raw) {
+        if (item is num) {
+          ids.add(item.toInt());
+        } else if (item is String) {
+          final id = int.tryParse(item.trim());
+          if (id != null) ids.add(id);
+        }
+      }
+      return ids.isEmpty ? null : InputValue.selection(ids);
+    }
+    return super.normalize(raw);
+  }
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'selection',
+    required: ['ids'],
+    fields: {
+      'ids': {
+        'type': 'array',
+        'items': {'type': 'integer'},
+        'description': '$_schemaDescription (entity ids)',
+      },
+    },
+  );
 }

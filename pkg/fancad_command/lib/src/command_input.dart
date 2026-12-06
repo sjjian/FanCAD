@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
@@ -36,6 +35,25 @@ InputPresentation _prompt(
   options: [for (final option in options) InputOption(option)],
   defaultLabel: defaultLabel,
 );
+
+/// Builds the JSON Schema for one tagged [InputValue] variant.
+///
+/// Every parameter uses the same envelope: `kind` selects the variant and the
+/// remaining field carries the value. Keeping the envelope here means a
+/// command's schema and the value the command receives cannot drift apart.
+Map<String, Object?> _tagSchema(
+  String kind, {
+  required Map<String, Object?> fields,
+  List<String> required = const [],
+}) => {
+  'type': 'object',
+  'additionalProperties': false,
+  'required': ['kind', ...required],
+  'properties': {
+    'kind': {'const': kind},
+    ...fields,
+  },
+};
 
 /// How an empty answer is treated.
 enum InputEmptyPolicy {
@@ -182,6 +200,36 @@ sealed class InputSpec<T> {
   /// This is where units, ranges and cardinality are applied, so every entry
   /// point (script, AI, MCP, crosshair) resolves the same value the same way.
   InputValidation<T> unwrap(InputValue value);
+
+  /// Encodes a resolved value back into the shared model.
+  ///
+  /// The inverse of [unwrap]; used by hosts that return a value in the tagged
+  /// wire form, such as the extension bridge.
+  InputValue encode(T value);
+
+  /// Reads one caller value, accepting the tagged JSON and the earlier raw
+  /// shapes while callers migrate.
+  ///
+  /// Tagged values are the contract. The raw branch exists only so a saved
+  /// script or a test that still sends `[0, 0]` keeps working; new callers
+  /// should send `{"kind":"point","x":0,"y":0}`.
+  InputValue? normalize(Object? raw) {
+    if (raw is InputValue) return raw;
+    if (raw is Map) {
+      final kind = raw['kind'];
+      if (kind is String) {
+        try {
+          return InputValue.fromJson(Map<String, Object?>.from(raw));
+        } on Object {
+          return null;
+        }
+      }
+    }
+    if (raw is String) return parseText(raw);
+    if (raw is num) return InputValue.number(raw);
+    if (raw is bool) return InputValue.boolean(raw);
+    return null;
+  }
 
   /// Parses one command-line token into the shared value model.
   ///
@@ -332,84 +380,82 @@ class CommandArgs {
 
   bool has(String name) => _values[name] != null;
 
-  void set(String name, Object? value) => _values[name] = value;
+  void set(String name, Object? value) {
+    _values[name] = value;
+    _normalized.removeWhere((key, _) => key.$1 == name);
+  }
 
   Object? operator [](String name) => _values[name];
 
+  final Map<(String, Type), InputValue?> _normalized = {};
+
+  /// The shared value behind [name], normalized with [spec].
+  ///
+  /// A command may read the same argument through more than one accessor, so
+  /// the normalized form is cached per name and spec kind. Callers that only
+  /// need a scalar use [text], [number] and the other helpers below.
+  InputValue? value(String name, InputSpec<Object?> spec) {
+    final key = (name, spec.runtimeType);
+    if (_normalized.containsKey(key)) return _normalized[key];
+    final raw = _values[name];
+    if (raw == null) return null;
+    final normalized = raw is InputValue ? raw : spec.normalize(raw);
+    _normalized[key] = normalized;
+    return normalized;
+  }
+
   String? text(String name) {
-    final value = _values[name];
-    if (value == null) return null;
-    return value is String ? value : value.toString();
+    final value = this.value(name, const TextInputSpec());
+    return value == null ? null : const TextInputSpec().unwrap(value).value;
   }
 
   double? number(String name) {
-    final value = _values[name];
-    if (value is num) return value.toDouble();
-    if (value is String) return double.tryParse(value.trim());
-    return null;
+    final value = this.value(name, const NumberInputSpec());
+    if (value == null) return null;
+    return const NumberInputSpec().unwrap(value).value;
   }
 
   int? integer(String name) {
-    final value = _values[name];
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    if (value is String) return int.tryParse(value.trim());
-    return null;
+    final value = this.value(name, const IntegerInputSpec());
+    if (value == null) return null;
+    return const IntegerInputSpec().unwrap(value).value;
   }
 
   bool? boolean(String name) {
-    final value = _values[name];
-    if (value is bool) return value;
-    if (value is num) return value != 0;
-    if (value is String) {
-      final normalized = value.trim().toLowerCase();
-      if (const {'y', 'yes', 'true', '1', 'on'}.contains(normalized)) {
-        return true;
-      }
-      if (const {'n', 'no', 'false', '0', 'off'}.contains(normalized)) {
-        return false;
-      }
-    }
-    return null;
+    final value = this.value(name, const ConfirmInputSpec());
+    if (value == null) return null;
+    return const ConfirmInputSpec().unwrap(value).value;
   }
 
-  /// Accepts `[x, y]`, `{'x': .., 'y': ..}` or a `"x,y"` string.
+  /// Accepts a tagged point, `[x, y]`, `{'x': .., 'y': ..}` or `"x,y"`.
   Vec2? point(String name) {
-    final value = _values[name];
-    return parsePoint(value);
+    final value = this.value(name, const PointInputSpec());
+    if (value == null) return null;
+    return const PointInputSpec().unwrap(value).value;
   }
 
   /// Leftover-safe vertex list: array, JSON string, wrapped map, or flat pairs.
   List<Vec2> points(String name) {
-    final value = _values[name] ?? _values['vertices'];
-    return parsePoints(value);
+    final raw = _values[name] ?? _values['vertices'];
+    if (raw == null) return const [];
+    const spec = PointRunInputSpec(minPoints: 0);
+    final value = raw is InputValue ? raw : spec.normalize(raw);
+    if (value == null) return const [];
+    return spec.unwrap(value).value ?? const [];
   }
 
   /// Accepts a list of ids, a single id, or a comma separated string.
   List<int>? ids(String name) {
-    final value = _values[name];
+    final value = this.value(name, const SelectionInputSpec(minCount: 0));
     if (value == null) return null;
-    if (value is int) return [value];
-    if (value is List) {
-      return [
-        for (final item in value)
-          if (item is num)
-            item.toInt()
-          else if (item is String && int.tryParse(item) != null)
-            int.parse(item),
-      ];
-    }
-    if (value is String) {
-      final parts = value.split(RegExp(r'[,\s]+')).where((p) => p.isNotEmpty);
-      final parsed = [for (final part in parts) ?int.tryParse(part)];
-      return parsed.isEmpty ? null : parsed;
-    }
-    return null;
+    return const SelectionInputSpec(minCount: 0).unwrap(value).value;
   }
 
   Map<String, Object?>? object(String name) {
-    final value = _values[name];
-    return value is Map<String, Object?> ? value : null;
+    final value = this.value(name, const JsonInputSpec());
+    if (value == null) return null;
+    final decoded = const JsonInputSpec().unwrap(value).value;
+    return decoded is Map<String, Object?> ? decoded : null;
   }
 
   static Vec2? parsePoint(Object? value) {
@@ -720,6 +766,17 @@ abstract class CommandInput {
   /// host answers from arguments, an interactive host opens an input session,
   /// and a fallback host hands the prompt to the person when needed.
   Future<T?> ask<T>(InputSpec<T> spec);
+
+  /// Resolves one requirement in the shared value model.
+  ///
+  /// This is what a bridge or tool result needs: the same value regardless of
+  /// whether it came from a caller or a prompt. The default implementation
+  /// asks for the typed value and encodes it back, so a host only has to
+  /// implement [ask].
+  Future<InputValue?> value(InputSpec<Object?> spec) async {
+    final resolved = await ask(spec);
+    return resolved == null ? null : spec.encode(resolved);
+  }
 
   /// Answers prompts from an up-front argument map.
   ///

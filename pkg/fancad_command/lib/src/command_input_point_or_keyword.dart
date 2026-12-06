@@ -47,9 +47,17 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
     PointValue(:final x, :final y) => InputValidation.accept(
       PointOrKeyword.point(Vec2(x, y)),
     ),
-    TextValue(:final value) => InputValidation.accept(
-      PointOrKeyword.keyword(value),
-    ),
+    TextValue(:final value) =>
+      keywords.isEmpty
+          ? InputValidation.accept(PointOrKeyword.keyword(value))
+          : switch (matchInputKeyword(value, keywords)) {
+              final matched? => InputValidation.accept(
+                PointOrKeyword.keyword(matched),
+              ),
+              null => InputValidation.reject(
+                'Expected one of ${keywords.join(', ')}',
+              ),
+            },
     _ => InputValidation.reject('Expected a point or a keyword'),
   };
 
@@ -65,14 +73,39 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
   bool accepts(InputSpec<Object?> declared) =>
       declared is PointInputSpec ||
       declared is KeywordInputSpec ||
-      declared is TextInputSpec;
+      declared is TextInputSpec ||
+      super.accepts(declared);
+
+  @override
+  InputValue encode(PointOrKeyword value) => value.isPoint
+      ? InputValue.point(value.point!.x, value.point!.y)
+      : InputValue.text(value.keyword!);
+
+  @override
+  InputValue? normalize(Object? raw) {
+    if (raw is InputValue || raw is String) return super.normalize(raw);
+    final point = CommandArgs.parsePoint(raw);
+    return point == null ? null : InputValue.point(point.x, point.y);
+  }
 
   @override
   Map<String, Object?> get _schemaFields => {
-    'type': 'array',
-    'items': {'type': 'number'},
-    'minItems': 2,
-    'maxItems': 2,
-    'description': '$_schemaDescription as [x, y] in drawing units',
+    'oneOf': [
+      _tagSchema(
+        'point',
+        required: ['x', 'y'],
+        fields: {
+          'x': {'type': 'number'},
+          'y': {'type': 'number'},
+        },
+      ),
+      _tagSchema(
+        'text',
+        required: ['value'],
+        fields: {
+          'value': {'type': 'string'},
+        },
+      ),
+    ],
   };
 }

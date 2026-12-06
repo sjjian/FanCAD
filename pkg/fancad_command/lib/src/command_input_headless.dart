@@ -59,27 +59,6 @@ class _ArgsCommandInput extends CommandInput {
     return null;
   }
 
-  /// The value for a named prompt, before falling back to declaration order.
-  Object? _takeNamed(InputSpec<Object?> spec) {
-    final name = spec.name;
-    if (name == null || args.isConsumed(name)) return null;
-    final value = args[name];
-    if (value == null) return null;
-    args.consume(name);
-    return value;
-  }
-
-  Object? _take(InputSpec<Object?> prompt) {
-    final param = _nextParam(prompt);
-    if (param == null) return null;
-    final name = param.name!;
-    args.consume(name);
-    final value = args[name];
-    return value ?? param.defaultValue;
-  }
-
-  Object? _takeFor(InputSpec<Object?> spec) => _takeNamed(spec) ?? _take(spec);
-
   Never _missing(String message) =>
       throw CommandCancelled('No value supplied for prompt: "$message"');
 
@@ -89,174 +68,120 @@ class _ArgsCommandInput extends CommandInput {
   @override
   Future<T?> ask<T>(InputSpec<T> spec) async {
     final action = spec.effectivePresentation.action;
-
-    if (spec is PointInputSpec) {
-      final parsed = CommandArgs.parsePoint(_takeFor(spec));
-      if (parsed == null) {
-        if (spec.emptyPolicy == InputEmptyPolicy.finish ||
-            spec.emptyPolicy == InputEmptyPolicy.acceptNull) {
-          return null;
-        }
-        _missing(action);
-      }
-      _lastPick = parsed;
-      return parsed as T?;
+    if (spec is WindowInputSpec) {
+      final points = _takePoints(spec, max: 2);
+      if (points.length != 2) _missing(action);
+      return spec.unwrap(InputValue.points(points)).value;
     }
-
-    if (spec is PointOrKeywordInputSpec) {
-      final pointKeywordSpec = spec as PointOrKeywordInputSpec;
-      final supplied = _takeNamed(pointKeywordSpec);
-      if (supplied != null) {
-        final parsed = CommandArgs.parsePoint(supplied);
-        if (parsed != null) {
-          _lastPick = parsed;
-          return PointOrKeyword.point(parsed) as T?;
-        }
-        final matched = matchInputKeyword(
-          supplied.toString(),
-          pointKeywordSpec.keywords,
-        );
-        if (matched != null) return PointOrKeyword.keyword(matched) as T?;
-        _missing(action);
-      }
-      final pointParam = _nextParam(const PointInputSpec());
-      if (pointParam != null) {
-        final name = pointParam.name!;
-        args.consume(name);
-        final value = args[name] ?? pointParam.defaultValue;
-        final parsed = CommandArgs.parsePoint(value);
-        if (parsed != null) {
-          _lastPick = parsed;
-          return PointOrKeyword.point(parsed) as T?;
-        }
-        final matched = matchInputKeyword(
-          value?.toString() ?? '',
-          pointKeywordSpec.keywords,
-        );
-        if (matched != null) return PointOrKeyword.keyword(matched) as T?;
-        // A declared point param with no value is a missing required prompt,
-        // not "the caller is done". Extra vertices have no parameter and fall
-        // through to the null below.
-        _missing(action);
-      }
-      final choice = _take(pointKeywordSpec);
-      if (choice != null) {
-        final matched = matchInputKeyword(
-          choice.toString(),
-          pointKeywordSpec.keywords,
-        );
-        if (matched != null) return PointOrKeyword.keyword(matched) as T?;
-      }
-      return null;
-    }
-
     if (spec is PointRunInputSpec) {
       final runSpec = spec as PointRunInputSpec;
-      final points = <Vec2>[];
-      while (runSpec.maxPoints == null || points.length < runSpec.maxPoints!) {
-        final parsed = CommandArgs.parsePoint(_takeFor(spec));
-        if (parsed == null) break;
-        points.add(parsed);
-        _lastPick = parsed;
-      }
+      final points = _takePoints(runSpec, max: runSpec.maxPoints);
       if (points.length < runSpec.minPoints) _missing(action);
+      if (points.isNotEmpty) _lastPick = points.last;
       return points as T?;
     }
-
-    if (spec is DistanceInputSpec) {
-      final distanceSpec = spec as DistanceInputSpec;
-      final parsed = _asDouble(_takeFor(spec)) ?? distanceSpec.defaultValue;
-      if (parsed == null) _missing(action);
-      return distanceSpec.validate(parsed) as T?;
-    }
-
-    if (spec is AngleInputSpec) {
-      final angleSpec = spec as AngleInputSpec;
-      final degrees = _asDouble(_takeFor(spec)) ?? angleSpec.defaultValue;
-      if (degrees == null) _missing(action);
-      // The declared angle is degrees; geometry uses radians.
-      final parsed = angleSpec.validate(degrees);
-      return (parsed * math.pi / 180) as T?;
-    }
-
-    if (spec is NumberInputSpec) {
-      final numberSpec = spec as NumberInputSpec;
-      final parsed = _asDouble(_takeFor(spec)) ?? numberSpec.defaultValue;
-      if (parsed == null) _missing(action);
-      return numberSpec.validate(parsed) as T?;
-    }
-
-    if (spec is IntegerInputSpec) {
-      final integerSpec = spec as IntegerInputSpec;
-      final parsed =
-          _asDouble(_takeFor(spec))?.round() ?? integerSpec.defaultValue;
-      if (parsed == null) _missing(action);
-      return integerSpec.validate(parsed) as T?;
-    }
-
-    if (spec is TextInputSpec) {
-      final textSpec = spec as TextInputSpec;
-      final parsed = _takeFor(spec)?.toString() ?? textSpec.defaultValue;
-      if (parsed == null) _missing(action);
-      return textSpec.validate(parsed) as T?;
-    }
-
-    if (spec is KeywordInputSpec) {
-      final keywordSpec = spec as KeywordInputSpec;
-      final raw = _takeFor(spec)?.toString() ?? keywordSpec.defaultOption;
-      if (raw == null) _missing(action);
-      final matched = matchInputKeyword(raw, keywordSpec.options) ?? raw;
-      return keywordSpec.validate(matched) as T?;
-    }
-
-    if (spec is ConfirmInputSpec) {
-      final confirmSpec = spec as ConfirmInputSpec;
-      final value = _takeFor(spec);
-      if (value == null) return (confirmSpec.defaultValue ?? false) as T?;
-      return (CommandArgs({'v': value}).boolean('v') ??
-              confirmSpec.defaultValue ??
-              false)
-          as T?;
-    }
-
-    if (spec is EntityInputSpec) {
-      final value = _takeFor(spec);
-      final id = value is num ? value.toInt() : int.tryParse('$value');
-      if (id == null) _missing(action);
-      return id as T?;
-    }
-
-    if (spec is SelectionInputSpec) {
-      final selectionSpec = spec as SelectionInputSpec;
-      final param = _nextParam(selectionSpec);
-      if (param != null) {
-        final name = param.name!;
-        args.consume(name);
-        final ids = args.ids(name);
-        if (ids != null && ids.isNotEmpty) return ids as T?;
+    if (spec is PointOrKeywordInputSpec) {
+      // A vertex loop ends when the caller runs out of arguments. A declared
+      // point that was reached but had no value is a missing input instead.
+      final param = _nextParam(spec);
+      if (param == null) return null;
+      final name = param.name!;
+      args.consume(name);
+      final value =
+          args.value(name, param) ??
+          (param.defaultValue == null
+              ? null
+              : param.encode(param.defaultValue!));
+      if (value == null) {
+        if (param is PointInputSpec) _missing(action);
+        return null;
       }
+      final inner = spec as PointOrKeywordInputSpec;
+      final decoded = inner.unwrap(value);
+      if (!decoded.canAccept) _missing(action);
+      final resolved = inner.validate(decoded.value!);
+      if (resolved.isPoint) _lastPick = resolved.point;
+      return resolved as T;
+    }
+
+    var value = _takeValue(spec);
+    if (value == null && spec is SelectionInputSpec) {
+      final selectionSpec = spec as SelectionInputSpec;
       if (selectionSpec.useExistingSelection) {
         final existing = _selection?.ids.toList();
-        if (existing != null && existing.isNotEmpty) return existing as T?;
+        if (existing != null && existing.isNotEmpty) {
+          value = InputValue.selection(existing);
+        }
       }
-      _missing(action);
     }
+    if (value == null) return _empty(spec, action) as T?;
 
-    if (spec is WindowInputSpec) {
-      final first = CommandArgs.parsePoint(_takeFor(spec));
-      final second = CommandArgs.parsePoint(_take(spec));
-      if (first == null || second == null) _missing(action);
-      return Bounds2.fromCorners(first, second) as T?;
+    final decoded = spec.unwrap(value);
+    if (!decoded.canAccept) _missing(action);
+    final resolved = spec.validate(decoded.value as T);
+    if (resolved is Vec2) _lastPick = resolved;
+    if (resolved is PointOrKeyword && resolved.isPoint) {
+      _lastPick = resolved.point;
     }
+    return resolved;
+  }
 
-    if (spec is JsonInputSpec) {
-      final jsonSpec = spec as JsonInputSpec;
-      final value = _takeFor(spec);
-      if (value == null && jsonSpec.required) _missing(action);
-      return value as T?;
+  /// A named argument first, then the next unconsumed parameter this prompt
+  /// accepts.
+  InputValue? _takeValue(InputSpec<Object?> spec) {
+    final name = spec.name;
+    if (name != null && !args.isConsumed(name)) {
+      final value = args.value(name, spec);
+      if (value != null) {
+        args.consume(name);
+        return value;
+      }
     }
+    final param = _nextParam(spec);
+    if (param == null) return null;
+    final paramName = param.name!;
+    args.consume(paramName);
+    return args.value(paramName, param) ??
+        (param.defaultValue == null ? null : param.encode(param.defaultValue!));
+  }
 
-    throw UnsupportedError('Unsupported input spec: ${spec.runtimeType}');
+  /// Collects up to [max] accepted point parameters into one run.
+  List<Vec2> _takePoints(InputSpec<Object?> prompt, {int? max}) {
+    final points = <Vec2>[];
+    while (max == null || points.length < max) {
+      final param = _nextParam(prompt);
+      if (param == null) break;
+      final name = param.name!;
+      args.consume(name);
+      final value = args.value(name, param);
+      if (value == null) {
+        final fallback = param.defaultValue;
+        if (fallback == null) break;
+        final decoded = prompt.unwrap(param.encode(fallback)).value;
+        if (decoded is Vec2) points.add(decoded);
+        if (decoded is List<Vec2>) points.addAll(decoded);
+        continue;
+      }
+      switch (value) {
+        case PointValue(:final x, :final y):
+          points.add(Vec2(x, y));
+        case PointsValue(points: final run):
+          points.addAll(run);
+        default:
+          break;
+      }
+    }
+    return points;
+  }
+
+  Object? _empty(InputSpec<Object?> spec, String action) {
+    if (spec.emptyPolicy == InputEmptyPolicy.finish ||
+        spec.emptyPolicy == InputEmptyPolicy.acceptNull ||
+        !spec.required) {
+      return null;
+    }
+    if (spec.defaultValue != null) return spec.defaultValue;
+    _missing(action);
   }
 
   @override
@@ -277,10 +202,4 @@ class _ArgsCommandInput extends CommandInput {
 
   @override
   void setMarkers(List<Vec2> points) {}
-
-  static double? _asDouble(Object? value) {
-    if (value is num) return value.toDouble();
-    if (value is String) return double.tryParse(value.trim());
-    return null;
-  }
 }

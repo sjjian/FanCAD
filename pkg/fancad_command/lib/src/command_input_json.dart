@@ -36,5 +36,16 @@ class JsonInputSpec extends InputSpec<Object?> {
   }
 
   @override
-  Map<String, Object?> get _schemaFields => {'type': 'object'};
+  InputValue encode(Object? value) => InputValue.json(value);
+
+  @override
+  InputValue? normalize(Object? raw) =>
+      raw is InputValue ? raw : (raw == null ? null : InputValue.json(raw));
+
+  @override
+  Map<String, Object?> get _schemaFields => _tagSchema(
+    'json',
+    required: ['value'],
+    fields: {'value': <String, Object?>{}},
+  );
 }

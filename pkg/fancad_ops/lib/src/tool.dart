@@ -9,7 +9,9 @@ const perfToolName = 'perf';
 
 /// Wire shape so models do not nest `path` inside `args`.
 const fancadCallExample =
-    '{"action":"run","path":"draw.circle","args":{"center":[0,0],"radius":10}}';
+    '{"action":"run","path":"draw.circle","args":{'
+    '"center":{"kind":"point","x":0,"y":0},'
+    '"radius":{"kind":"number","value":10}}}';
 
 /// Instructions that teach progressive discovery instead of listing 150 tools.
 const fancadToolDescription =
@@ -22,6 +24,8 @@ const fancadToolDescription =
     'lists that group; help path=draw.line returns parameters. schema '
     'path=draw.line returns JSON Schema. run path=draw.line args={...} '
     'executes. path is a sibling of action, never inside args. '
+    'Every argument is a tagged value such as {"kind":"point","x":0,"y":0} '
+    'or {"kind":"text","value":"WALLS"}; the schema shows the exact shape. '
     'Example: $fancadCallExample. '
     'For a drawing that is open but not showing, call file.list and pass tab.';
 
