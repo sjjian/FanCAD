@@ -56,7 +56,7 @@ class EditApplyCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final raw = context.args['operations'];
+    final raw = context.args.json('operations');
     if (raw is! List) {
       return const CommandResult.failed(
         'edit.apply needs operations, an array of edits.',

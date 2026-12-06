@@ -57,7 +57,7 @@ class EditAtteditCommand extends FanCadCommand {
     if (inserts.isEmpty) {
       return const CommandResult.failed('ATTEDIT needs a block reference.');
     }
-    final supplied = _stringMap(context.args['values']);
+    final supplied = _stringMap(context.args.json('values'));
     final tag = context.args.text('tag')?.trim();
     final hasValue = context.args.has('value');
     final value = context.args.text('value');

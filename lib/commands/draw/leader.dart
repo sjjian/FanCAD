@@ -53,7 +53,7 @@ class DrawLeaderCommand extends FanCadCommand {
   @override
   Future<CommandResult> run(CommandContext context) async {
     final layer = context.document.currentLayer;
-    var points = pointList(context.args['points']);
+    var points = context.args.points('points');
     if (points.length < 2) {
       points = [];
       while (true) {

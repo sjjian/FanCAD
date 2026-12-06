@@ -426,10 +426,15 @@ class CommandArgs {
     return const SelectionInputSpec(minCount: 0).unwrap(value).value;
   }
 
-  Map<String, Object?>? object(String name) {
+  /// Decodes a JSON parameter: an object, an array or a scalar.
+  Object? json(String name) {
     final value = this.value(name, const JsonInputSpec());
     if (value == null) return null;
-    final decoded = const JsonInputSpec().unwrap(value).value;
+    return const JsonInputSpec().unwrap(value).value;
+  }
+
+  Map<String, Object?>? object(String name) {
+    final decoded = json(name);
     return decoded is Map<String, Object?> ? decoded : null;
   }
 

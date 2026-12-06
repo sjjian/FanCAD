@@ -53,7 +53,7 @@ class DrawDimContinueCommand extends FanCadCommand {
     }
 
     final supplied = [
-      ...pointList(context.args['points']),
+      ...context.args.points('points'),
       ?context.args.point('next'),
     ];
     final layer = EntityProps(layer: context.document.currentLayer);
@@ -177,7 +177,7 @@ class DrawDimBaselineCommand extends FanCadCommand {
       );
     }
     final supplied = [
-      ...pointList(context.args['points']),
+      ...context.args.points('points'),
       ?context.args.point('next'),
     ];
     final layer = EntityProps(layer: context.document.currentLayer);

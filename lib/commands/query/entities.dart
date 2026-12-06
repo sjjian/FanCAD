@@ -52,7 +52,7 @@ class QueryEntitiesCommand extends FanCadCommand {
     final layer = context.args.text('layer');
     final kind = context.args.text('kind')?.toLowerCase();
     final limit = context.args.integer('limit') ?? 200;
-    final windowValues = context.args['window'];
+    final windowValues = context.args.json('window');
     Bounds2? window;
     if (windowValues is List && windowValues.length >= 4) {
       final numbers = [

@@ -761,6 +761,24 @@ void main() {
       expect(text.hAlign, TextHAlign.left);
     });
 
+    test('a tagged tool call reaches the leader arguments', () async {
+      final result = await run('draw.leader', {
+        'points': {
+          'kind': 'points',
+          'points': [
+            [0, 0],
+            [8, 6],
+          ],
+        },
+        'text': {'kind': 'text', 'value': 'HOLE'},
+      });
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      final leader = document.entities.whereType<LeaderEntity>().single;
+      expect(leader.grips(), const [Vec2(0, 0), Vec2(8, 6), Vec2(10.5, 6)]);
+      expect(document.entities.whereType<TextEntity>().single.content, 'HOLE');
+    });
+
     test('leader refuses a single point', () async {
       final result = await run('draw.leader', {
         'points': [

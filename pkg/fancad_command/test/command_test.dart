@@ -87,6 +87,10 @@ void main() {
           'value': {'k': 1},
         },
         'shape': {'kind': 'circle', 'r': 5},
+        'window': {
+          'kind': 'json',
+          'value': [0, 0, 10, 10],
+        },
       });
       expect(args.text('label'), 'WALLS');
       expect(args.integer('count'), 3);
@@ -97,6 +101,7 @@ void main() {
       expect(args.points('vertices'), const [Vec2(0, 0), Vec2(10, 5)]);
       expect(args.object('payload'), {'k': 1});
       expect(args.object('shape'), {'kind': 'circle', 'r': 5});
+      expect(args.json('window'), [0, 0, 10, 10]);
     });
 
     test('parsePoint accepts lists, maps and Vec2', () {

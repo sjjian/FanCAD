@@ -55,10 +55,7 @@ class EditCopyCommand extends FanCadCommand {
       context.commandPrompt(context.l10n.prompt_specify_second_point),
       basePoint: from,
     );
-    final destinations = <Vec2>[
-      first,
-      ...editPointList(context.args['destinations']),
-    ];
+    final destinations = <Vec2>[first, ...context.args.points('destinations')];
     if (context.input.isInteractive && !context.args.has('destinations')) {
       while (true) {
         installTransformPreview(

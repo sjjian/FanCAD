@@ -72,10 +72,7 @@ class EditInsertCommand extends FanCadCommand {
       return const CommandResult.failed('Insert scale cannot be zero.');
     }
     final rotation = (context.args.number('rotation') ?? 0) * math.pi / 180;
-    var points = [
-      ?context.args.point('at'),
-      ...editPointList(context.args['points']),
-    ];
+    var points = [?context.args.point('at'), ...context.args.points('points')];
     if (points.isEmpty && context.input.isInteractive) {
       context.input.setPreview(
         _insertPreview(context, block.name, scale: scale, rotation: rotation),
