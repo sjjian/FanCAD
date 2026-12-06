@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:fancad_command/fancad_command.dart';
-import 'package:fancad_core/fancad_core.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_extension/fancad_extension.dart';
 import 'package:path/path.dart' as p;
 
-import '../command_base.dart';
+import '../command.dart';
 import 'guide.dart';
 import 'paths.dart';
 
@@ -223,29 +223,31 @@ class ExtensionEntry {
   final String name;
   final String? description;
   final String? usage;
-  final List<CommandParam> params;
+  final List<InputDecl> params;
   final String? error;
   final bool enabled;
 }
 
-class ExtensionsDocCommand extends FanCadCommand {
+class ExtensionsDocCommand extends Command {
   const ExtensionsDocCommand();
 
   @override
-  String get id => 'extensions.doc';
+  CommandSpec get spec => const CommandSpec(
+    id: 'extensions.doc',
+    title: 'Extension Guide',
+    category: _category,
+    description: 'Returns how to write a saved extension.',
+    inputs: [],
+  );
+
   @override
   bool get requiresDrawing => false;
-  @override
-  String get title => 'Extension Guide';
-  @override
-  String get category => _category;
-  @override
-  String get description => 'Returns how to write a saved extension.';
+
   @override
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     return const CommandResult.ok(
       message: 'Extension guide',
       data: {'guide': extensionGuide},
@@ -253,27 +255,29 @@ class ExtensionsDocCommand extends FanCadCommand {
   }
 }
 
-class ExtensionsListCommand extends FanCadCommand {
+class ExtensionsListCommand extends Command {
   ExtensionsListCommand(this.extensions);
 
   final ExtensionCommands extensions;
 
   @override
-  String get id => 'extensions.list';
+  CommandSpec get spec => const CommandSpec(
+    id: 'extensions.list',
+    title: 'List Extensions',
+    category: _category,
+    description:
+        'Lists each saved extension with its description, usage, parameters, and last error.',
+    inputs: [],
+  );
+
   @override
   bool get requiresDrawing => false;
-  @override
-  String get title => 'List Extensions';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
-      'Lists each saved extension with its description, usage, parameters, and last error.';
+
   @override
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final entries = extensions.list();
     return CommandResult.ok(
       message: '${entries.length} extension(s)',
@@ -295,33 +299,30 @@ class ExtensionsListCommand extends FanCadCommand {
   }
 }
 
-class ExtensionsReadCommand extends FanCadCommand {
+class ExtensionsReadCommand extends Command {
   ExtensionsReadCommand(this.extensions);
 
   final ExtensionCommands extensions;
 
   @override
-  String get id => 'extensions.read';
-  @override
-  bool get requiresDrawing => false;
-  @override
-  String get title => 'Read Extension';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
-      'Reads one saved extension, including its description, usage, and parameters.';
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  List<CommandParam> get params => const [TextInputSpec(name: 'name')];
+  CommandSpec get spec => const CommandSpec(
+    id: 'extensions.read',
+    title: 'Read Extension',
+    category: _category,
+    description:
+        'Reads one saved extension, including its description, usage, and parameters.',
+    inputs: [InputDecl(kind: InputKind.text, name: 'name')],
+  );
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = await context.resolveText(
-      'name',
-      context.l10n.prompt_extension_name,
-    );
+  bool get requiresDrawing => false;
+
+  @override
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final name = run.value<String>('name') ?? '';
     final file = extensions.fileFor(name);
     if (file == null) {
       return CommandResult.failed('"$name" is not an extension name');
@@ -344,39 +345,34 @@ class ExtensionsReadCommand extends FanCadCommand {
   }
 }
 
-class ExtensionsWriteCommand extends FanCadCommand {
+class ExtensionsWriteCommand extends Command {
   ExtensionsWriteCommand(this.extensions);
 
   final ExtensionCommands extensions;
 
   @override
-  String get id => 'extensions.write';
-  @override
-  bool get requiresDrawing => false;
-  @override
-  String get title => 'Write Extension';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
-      'Creates or overwrites one saved extension. Put description, usage, and params in the opening comment.';
-  @override
-  CommandRisk get risk => CommandRisk.destructive;
-  @override
-  AiExposure get aiExposure => AiExposure.approvalRequired;
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name'),
-    TextInputSpec(name: 'content'),
-  ];
+  CommandSpec get spec => const CommandSpec(
+    id: 'extensions.write',
+    title: 'Write Extension',
+    category: _category,
+    description:
+        'Creates or overwrites one saved extension. Put description, usage, and params in the opening comment.',
+    inputs: [
+      InputDecl(kind: InputKind.text, name: 'name'),
+      InputDecl(kind: InputKind.text, name: 'content', required: false),
+    ],
+  );
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = await context.resolveText(
-      'name',
-      context.l10n.prompt_extension_name,
-    );
-    final content = context.args.text('content');
+  bool get requiresDrawing => false;
+
+  @override
+  CommandRisk get risk => CommandRisk.destructive;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final name = run.value<String>('name') ?? '';
+    final content = run.value<String>('content');
     if (content == null) {
       return const CommandResult.failed(
         'extensions.write needs content. Open the extension editor instead.',
@@ -397,34 +393,29 @@ class ExtensionsWriteCommand extends FanCadCommand {
   }
 }
 
-class ExtensionsDeleteCommand extends FanCadCommand {
+class ExtensionsDeleteCommand extends Command {
   ExtensionsDeleteCommand(this.extensions);
 
   final ExtensionCommands extensions;
 
   @override
-  String get id => 'extensions.delete';
-  @override
-  bool get requiresDrawing => false;
-  @override
-  String get title => 'Delete Extension';
-  @override
-  String get category => _category;
-  @override
-  String get description => 'Deletes one saved extension.';
-  @override
-  CommandRisk get risk => CommandRisk.destructive;
-  @override
-  AiExposure get aiExposure => AiExposure.approvalRequired;
-  @override
-  List<CommandParam> get params => const [TextInputSpec(name: 'name')];
+  CommandSpec get spec => const CommandSpec(
+    id: 'extensions.delete',
+    title: 'Delete Extension',
+    category: _category,
+    description: 'Deletes one saved extension.',
+    inputs: [InputDecl(kind: InputKind.text, name: 'name')],
+  );
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = await context.resolveText(
-      'name',
-      context.l10n.prompt_extension_name,
-    );
+  bool get requiresDrawing => false;
+
+  @override
+  CommandRisk get risk => CommandRisk.destructive;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final name = run.value<String>('name') ?? '';
     final file = extensions.fileFor(name);
     if (file == null) {
       return CommandResult.failed('"$name" is not an extension name');
@@ -445,23 +436,32 @@ class ExtensionsDeleteCommand extends FanCadCommand {
   }
 }
 
-class ExtensionsRunCommand extends FanCadCommand {
+class ExtensionsRunCommand extends Command {
   ExtensionsRunCommand(this.extensions);
 
   final ExtensionCommands extensions;
 
   @override
-  String get id => 'extensions.run';
+  CommandSpec get spec => const CommandSpec(
+    id: 'extensions.run',
+    title: 'Run Extension',
+    category: _category,
+    description:
+        'Runs JavaScript passed as source without saving it. '
+        'A saved extension is the command extension.<name>, which asks for the parameters declared in its opening comment.',
+    inputs: [
+      InputDecl(
+        kind: InputKind.text,
+        name: 'source',
+        required: false,
+        description: 'JavaScript to run without saving. It has no parameters.',
+      ),
+    ],
+  );
+
   @override
   bool get requiresDrawing => false;
-  @override
-  String get title => 'Run Extension';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
-      'Runs JavaScript passed as source without saving it. '
-      'A saved extension is the command extension.<name>, which asks for the parameters declared in its opening comment.';
+
   @override
   CommandRisk get risk => CommandRisk.destructive;
 
@@ -469,17 +469,10 @@ class ExtensionsRunCommand extends FanCadCommand {
   /// MCP run a saved file through `extension.<name>`. The command line uses the same id.
   @override
   AiExposure get aiExposure => AiExposure.hostOnly;
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'source',
-      description: 'JavaScript to run without saving. It has no parameters.',
-    ),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final inline = context.args.text('source');
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final inline = run.value<String>('source');
     if (inline == null || inline.trim().isEmpty) {
       return const CommandResult.failed(
         'source is required. A saved extension runs as extension.<name>',
@@ -500,7 +493,7 @@ class ExtensionsRunCommand extends FanCadCommand {
 }
 
 /// One saved extension, addressed as `extension.<name>` and, when free, by its name.
-class ExtensionInvokeCommand extends FanCadCommand {
+class ExtensionInvokeCommand extends Command {
   ExtensionInvokeCommand(this.extensions, this.entry, {this.alias});
 
   final ExtensionCommands extensions;
@@ -508,25 +501,43 @@ class ExtensionInvokeCommand extends FanCadCommand {
   final String? alias;
 
   @override
-  String get id => 'extension.${entry.name}';
-  @override
-  String get title => entry.name;
-  @override
-  String get category => _category;
-  @override
-  String get description =>
-      entry.description ?? entry.usage ?? 'Runs the ${entry.name} extension.';
-  @override
-  List<String> get aliases => alias == null ? const [] : [alias!];
-  @override
-  List<CommandParam> get params => entry.params;
-  @override
-  CommandRisk get risk => CommandRisk.destructive;
-  @override
-  AiExposure get aiExposure => AiExposure.approvalRequired;
+  CommandSpec get spec => CommandSpec(
+    id: 'extension.${entry.name}',
+    title: entry.name,
+    category: _category,
+    description:
+        entry.description ?? entry.usage ?? 'Runs the ${entry.name} extension.',
+    aliases: alias == null ? const [] : [alias!],
+    inputs: entry.params,
+  );
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  bool get requiresDrawing => false;
+
+  @override
+  CommandRisk get risk => CommandRisk.destructive;
+
+  @override
+  Future<CommandResult> run(CommandContext context) {
+    if (!context.isInteractive && !context.canHandOff) {
+      final missing = [
+        for (final input in entry.params)
+          if (input.required &&
+              context.args[input.name] == null &&
+              input.defaultValue == null)
+            input.name,
+      ];
+      if (missing.isNotEmpty) {
+        return Future.value(
+          CommandResult.failed('$id needs ${missing.join(', ')}'),
+        );
+      }
+    }
+    return super.run(context);
+  }
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final file = extensions.fileFor(entry.name);
     if (file == null || !file.existsSync()) {
       return CommandResult.failed('No such extension: ${entry.name}');
@@ -534,23 +545,9 @@ class ExtensionInvokeCommand extends FanCadCommand {
     final source = file.readAsStringSync();
     final problem = extensionNote(source).problem;
     if (problem != null) return CommandResult.failed('${entry.name}: $problem');
-    if (!context.input.isInteractive && !context.input.canHandOff) {
-      final missing = [
-        for (final param in params)
-          if (param.required &&
-              param.name != null &&
-              !context.args.has(param.name!) &&
-              param.defaultValue == null)
-            param.name,
-      ];
-      if (missing.isNotEmpty) {
-        return CommandResult.failed('$id needs ${missing.join(', ')}');
-      }
-    }
-    final values = <String, Object?>{};
-    for (final param in params) {
-      values[param.name!] = await _ask(context, param);
-    }
+    final values = <String, Object?>{
+      for (final param in entry.params) param.name: _jsonValue(run, param),
+    };
     final result = await extensions.runSource(
       source,
       args: values,
@@ -571,28 +568,18 @@ class ExtensionInvokeCommand extends FanCadCommand {
   }
 }
 
-Map<String, Object?> _paramJson(CommandParam param) => {
+Map<String, Object?> _paramJson(InputDecl param) => {
   'name': param.name,
-  'type': param.wireName,
-  'prompt': param.effectivePrompt,
+  'type': wireNameOfKind(param.kind),
+  'prompt': param.prompt ?? param.description,
   'required': param.required,
   if (param.defaultValue != null)
-    'default': param.encode(param.defaultValue!).toJson(),
+    'default': encodeInputValue(param.defaultValue, param),
 };
 
-/// Asks for one declared parameter, in declaration order.
-///
-/// The input spec drives the prompt and the value model, so this bridge only
-/// forwards the tagged JSON a script receives.
-Future<Object?> _ask(CommandContext context, CommandParam param) async {
-  if (param is JsonInputSpec || param is PointRunInputSpec) {
-    final name = param.name;
-    return name == null ? null : context.args.value(name, param)?.toJson();
-  }
-
-  final value = await context.input.value(param);
-  if (value is PointValue) {
-    context.input.setMarkers([Vec2(value.x, value.y)]);
-  }
-  return value?.toJson();
+/// The JSON a script receives for one collected value.
+Object? _jsonValue(CommandRun run, InputDecl param) {
+  final typed = run.value<Object?>(param.name) ?? param.defaultValue;
+  if (typed == null) return null;
+  return encodeInputValue(typed, param);
 }

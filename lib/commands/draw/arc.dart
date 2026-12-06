@@ -1,78 +1,60 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawArcCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.arc',
+  title: 'Arc',
+  category: _category,
+  description:
+      'Draws a circular arc through three points: start, a point on the arc, '
+      'and end.',
+  aliases: ['a', 'arc'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'start',
+      description: 'Start of the arc',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'via',
+      from: 'start',
+      description: 'A point the arc passes through',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'end',
+      from: 'via',
+      description: 'End of the arc',
+    ),
+  ],
+);
+
+class DrawArcCommand extends Command {
   const DrawArcCommand();
 
   @override
-  String get id => 'draw.arc';
-  @override
-  String get title => 'Arc';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['a', 'arc'];
+  CommandSpec get spec => _spec;
+
   @override
   String? get icon => 'arc';
-  @override
-  String get description =>
-      'Draws a circular arc through three points: start, a point on the arc, '
-      'and end.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'start', description: 'Start of the arc'),
-    PointInputSpec(name: 'via', description: 'A point the arc passes through'),
-    PointInputSpec(name: 'end', description: 'End of the arc'),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final start = run.value<Vec2>('start')!;
+    final via = run.value<Vec2>('via')!;
+    final end = run.value<Vec2>('end')!;
     final props = EntityProps(layer: context.document.currentLayer);
-    final start = await context.resolvePoint(
-      'start',
-      context.commandPrompt(context.l10n.prompt_specify_start_point),
-    );
-    context.input
-      ..setMarkers([start])
-      ..setPreview((cursor) => [OverlayLine(start, cursor)]);
-    final via = await context.resolvePoint(
-      'via',
-      context.commandPrompt(context.l10n.prompt_specify_second_point_on_arc),
-      basePoint: start,
-    );
-
-    context.input
-      ..setMarkers([start, via])
-      ..setPreview((cursor) {
-        final arc = EditOperations.arcThrough(start, via, cursor);
-        if (arc == null) return [OverlayLine(start, cursor)];
-        return [
-          OverlayArc(
-            center: arc.center,
-            radius: arc.radius,
-            startAngle: arc.startAngle,
-            sweep: arc.sweep,
-          ),
-        ];
-      });
-    final end = await context.resolvePoint(
-      'end',
-      context.commandPrompt(context.l10n.prompt_specify_end_point),
-      basePoint: via,
-    );
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-
     final arc = EditOperations.arcThrough(start, via, end, props: props);
     if (arc == null) {
-      // Three collinear points describe a straight line. Producing the line
-      // is more useful than refusing, and it is what the user drew.
+      // Three collinear points describe a straight line. Producing the line is
+      // more useful than refusing, and it is what the user drew.
       return commitDraw(
         context,
         'Line',

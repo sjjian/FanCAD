@@ -1,61 +1,62 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'layout_helpers.dart';
 
 const _category = 'Output';
 
-class LayoutOrderCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layout.order',
+  title: 'Layout Order',
+  category: _category,
+  description:
+      'Moves a paper tab in the layout strip. Model stays first. '
+      'index is the destination among paper tabs (0 = first paper). '
+      'Or pass before / after another tab name.',
+  aliases: ['layoutorder', 'movelayout'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'name',
+      required: false,
+      description: 'Tab to move. Defaults to the current paper layout.',
+    ),
+    InputDecl(
+      kind: InputKind.integer,
+      name: 'index',
+      required: false,
+      description: 'Destination among paper tabs, from 0',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'before',
+      required: false,
+      description: 'Insert before this tab',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'after',
+      required: false,
+      description: 'Insert after this tab',
+    ),
+  ],
+);
+
+class LayoutOrderCommand extends Command {
   const LayoutOrderCommand();
 
   @override
-  String get id => 'layout.order';
-  @override
-  String get title => 'Layout Order';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['layoutorder', 'movelayout'];
-  @override
-  String get description =>
-      'Moves a paper tab in the layout strip. Model stays first. '
-      'index is the destination among paper tabs (0 = first paper). '
-      'Or pass before / after another tab name.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'name',
-      description: 'Tab to move. Defaults to the current paper layout.',
-      required: false,
-    ),
-    IntegerInputSpec(
-      name: 'index',
-      description: 'Destination among paper tabs, from 0',
-      required: false,
-    ),
-    TextInputSpec(
-      name: 'before',
-      description: 'Insert before this tab',
-      required: false,
-    ),
-    TextInputSpec(
-      name: 'after',
-      description: 'Insert after this tab',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    var requested = context.args.text('name')?.trim() ?? '';
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) {
-      if (context.document.activeLayout.isModelSpace) {
-        requested = await context.resolveText(
-          'name',
-          context.l10n.prompt_layout_to_move,
-        );
-      } else {
+      if (!context.document.activeLayout.isModelSpace) {
         requested = context.document.activeLayoutName;
+      } else {
+        return const CommandResult.failed('No layout was chosen.');
       }
     }
     final source = layoutNamed(context.document, requested);
@@ -66,9 +67,9 @@ class LayoutOrderCommand extends FanCadCommand {
       return const CommandResult.failed('Model stays first.');
     }
 
-    final index = context.args.integer('index');
-    final before = context.args.text('before')?.trim() ?? '';
-    final after = context.args.text('after')?.trim() ?? '';
+    final index = run.value<int>('index');
+    final before = run.value<String>('before')?.trim() ?? '';
+    final after = run.value<String>('after')?.trim() ?? '';
     final destCount = [
       if (index != null) 'index',
       if (before.isNotEmpty) 'before',

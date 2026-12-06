@@ -1,4 +1,5 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:test/test.dart';
 
@@ -13,45 +14,54 @@ void main() {
     registry = CommandRegistry()
       ..register(
         CommandDescriptor(
-          id: 'draw.line',
-          title: 'Line',
-          category: 'Draw',
-          description: 'Draws a segment.',
-          aliases: const ['L'],
-          params: const [
-            PointInputSpec(name: 'start'),
-            PointInputSpec(name: 'end'),
+      spec: CommandSpec(
+        id: 'draw.line',
+        title: 'Line',
+        category: 'Draw',
+        description: 'Draws a segment.',
+        aliases: const ['L'],
+        inputs: const [
+            InputDecl(kind: InputKind.point, name: 'start'),
+            InputDecl(kind: InputKind.point, name: 'end'),
           ],
-          handler: (_) async => const CommandResult.ok(message: 'drew'),
-        ),
+      ),
+      handler: (_) async => const CommandResult.ok(message: 'drew'),
+    ),
       )
       ..register(
         CommandDescriptor(
-          id: 'query.summary',
-          title: 'Summary',
-          category: 'Query',
-          risk: CommandRisk.readOnly,
-          handler: (_) async => const CommandResult.ok(data: {'n': 0}),
-        ),
+      spec: CommandSpec(
+        id: 'query.summary',
+        title: 'Summary',
+        category: 'Query',
+        inputs: const [],
+      ),
+      risk: CommandRisk.readOnly,
+      handler: (_) async => const CommandResult.ok(data: {'n': 0}),
+    ),
       )
       ..register(
         CommandDescriptor(
-          id: 'file.open',
-          title: 'Open',
-          category: 'File',
-          aiExposure: AiExposure.hidden,
-          params: const [TextInputSpec(name: 'path')],
-          handler: (_) async => const CommandResult.ok(),
-        ),
+      spec: CommandSpec(
+        id: 'file.open',
+        title: 'Open',
+        category: 'File',
+        inputs: const [InputDecl(kind: InputKind.text, name: 'path')],
+      ),
+      handler: (_) async => const CommandResult.ok(),
+    ),
       )
       ..register(
         CommandDescriptor(
-          id: 'plugins.write',
-          title: 'Write Extension File',
-          category: 'Extensions',
-          aiExposure: AiExposure.hostOnly,
-          handler: (_) async => const CommandResult.ok(),
-        ),
+      spec: CommandSpec(
+        id: 'plugins.write',
+        title: 'Write Extension File',
+        category: 'Extensions',
+        inputs: const [],
+      ),
+      aiExposure: AiExposure.hostOnly,
+      handler: (_) async => const CommandResult.ok(),
+    ),
       );
     catalog = OperationCatalog()
       ..addProvider(
@@ -70,7 +80,7 @@ void main() {
           groupTitle: 'Session',
           title: 'Supply',
           description: 'Feed the running command.',
-          params: const [PointInputSpec(name: 'point')],
+          inputs: const [InputDecl(kind: InputKind.point, name: 'point')],
           risk: CommandRisk.readOnly,
           execute: (args, {tab}) async => {
             'status': 'ok',
@@ -139,7 +149,7 @@ void main() {
   });
 
   test(
-    'hidden file commands and host tools appear and resolve aliases',
+    'file commands and host tools appear; hostOnly stays out and aliases resolve',
     () async {
       expect(catalog.find('file.open'), isNotNull);
       expect(catalog.find('plugins.write'), isNull);
@@ -173,12 +183,14 @@ void main() {
       catalog.register(
         operationFromCommand(
           CommandDescriptor(
-            id: 'draw.polyline',
-            title: 'Polyline',
-            description: 'Draws a connected sequence of segments.',
-            params: const [PointRunInputSpec(name: 'points', required: false)],
-            handler: (_) async => const CommandResult.ok(),
-          ),
+      spec: CommandSpec(
+        id: 'draw.polyline',
+        title: 'Polyline',
+        description: 'Draws a connected sequence of segments.',
+        inputs: const [InputDecl(kind: InputKind.points, name: 'points', required: false)],
+      ),
+      handler: (_) async => const CommandResult.ok(),
+    ),
           (id, args, {tab}) async => const CommandResult.cancelled(),
         ),
       );

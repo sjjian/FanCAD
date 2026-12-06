@@ -8,7 +8,8 @@ environment:
 
 workspace:
   - pkg/fancad_core
-  - pkg/fancad_command
+  - pkg/fancad_command_runtime
+  - pkg/fancad_command_v2
   - pkg/fancad_render
   - pkg/fancad_extension
   - pkg/fancad_widget
@@ -27,8 +28,10 @@ dependencies:
 
   fancad_core:
     path: pkg/fancad_core
-  fancad_command:
-    path: pkg/fancad_command
+  fancad_command_runtime:
+    path: pkg/fancad_command_runtime
+  fancad_command_v2:
+    path: pkg/fancad_command_v2
   fancad_render:
     path: pkg/fancad_render
   fancad_extension:

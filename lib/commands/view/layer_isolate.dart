@@ -1,34 +1,31 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
-import 'layer_helpers.dart';
+import '../command.dart';
 
 const _layers = 'Layers';
 
-class LayerIsolateCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layer.isolate',
+  title: 'Isolate Layer',
+  category: _layers,
+  description: 'Turns off every layer except the named one.',
+  aliases: ['layiso'],
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Layer name'),
+  ],
+);
+
+class LayerIsolateCommand extends Command {
   const LayerIsolateCommand();
 
   @override
-  String get id => 'layer.isolate';
-  @override
-  String get title => 'Isolate Layer';
-  @override
-  String get category => _layers;
-  @override
-  List<String> get aliases => const ['layiso'];
-  @override
-  String get description => 'Turns off every layer except the named one.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Layer name'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = await resolveLayerName(
-      context,
-      context.l10n.prompt_enter_layer_to_isolate,
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final raw = (run.value<String>('name') ?? '').trim();
+    final name = context.document.layer(raw)?.name ?? raw;
     if (context.document.layer(name) == null) {
       return CommandResult.failed('There is no layer named "$name".');
     }

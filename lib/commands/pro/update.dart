@@ -1,7 +1,8 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'layout_helpers.dart';
 
 const _category = 'Output';
@@ -11,49 +12,50 @@ const _category = 'Output';
 /// This replaces `layout.rename`, `layout.set` and `layout.pagesetup`. Only
 /// [makeActive] switches without a transaction; every property change is one
 /// undo step.
-class LayoutUpdateCommand extends FanCadCommand {
-  const LayoutUpdateCommand();
-
-  @override
-  String get id => 'layout.update';
-  @override
-  String get title => 'Edit Layout';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'layout.update',
+  title: 'Edit Layout',
+  category: _category,
+  description:
       'Renames a paper layout, changes its sheet size or plot placement, or '
-      'switches the active layout. Model can be activated but not resized.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'switches the active layout. Model can be activated but not resized.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'name',
       description: 'Layout to edit. Defaults to the current paper tab.',
       required: false,
     ),
-    TextInputSpec(name: 'newName', required: false),
-    DistanceInputSpec(name: 'width', required: false),
-    DistanceInputSpec(name: 'height', required: false),
-    AngleInputSpec(name: 'rotation', required: false),
-    PointInputSpec(name: 'corner1', required: false),
-    PointInputSpec(name: 'corner2', required: false),
-    ConfirmInputSpec(name: 'window', required: false),
-    DistanceInputSpec(name: 'scale', required: false),
-    ConfirmInputSpec(name: 'fit', required: false),
-    PointInputSpec(name: 'offset', required: false),
-    ConfirmInputSpec(name: 'makeActive', required: false),
-  ];
+    InputDecl(kind: InputKind.text, name: 'newName', required: false),
+    InputDecl(kind: InputKind.distance, name: 'width', required: false),
+    InputDecl(kind: InputKind.distance, name: 'height', required: false),
+    InputDecl(kind: InputKind.angle, name: 'rotation', required: false),
+    InputDecl(kind: InputKind.point, name: 'corner1', required: false),
+    InputDecl(kind: InputKind.point, name: 'corner2', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'window', required: false),
+    InputDecl(kind: InputKind.distance, name: 'scale', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'fit', required: false),
+    InputDecl(kind: InputKind.point, name: 'offset', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'makeActive', required: false),
+  ],
+);
+
+class LayoutUpdateCommand extends Command {
+  const LayoutUpdateCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    var requested = context.args.text('name')?.trim() ?? '';
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) requested = context.document.activeLayoutName;
     final source = layoutNamed(context.document, requested);
     if (source == null) {
       return CommandResult.failed('No layout named $requested');
     }
 
-    final makeActive = context.args.boolean('makeActive') ?? false;
+    final makeActive = run.value<bool>('makeActive') ?? false;
     if (source.isModelSpace &&
         const [
           'width',
@@ -65,10 +67,10 @@ class LayoutUpdateCommand extends FanCadCommand {
           'corner1',
           'corner2',
           'window',
-        ].any(context.args.has)) {
+        ].any(run.has)) {
       return const CommandResult.failed('Model has no paper size.');
     }
-    final requestedName = context.args.text('newName')?.trim() ?? '';
+    final requestedName = run.value<String>('newName')?.trim() ?? '';
     final newName = requestedName.isEmpty ? source.name : requestedName;
     final rename = newName != source.name;
     if (rename && source.isModelSpace) {
@@ -88,7 +90,7 @@ class LayoutUpdateCommand extends FanCadCommand {
       }
     }
 
-    final changed = _changedLayout(context, source);
+    final changed = _changedLayout(run, context, source);
     if (changed.error != null) return CommandResult.failed(changed.error!);
     final updated = changed.layout;
 
@@ -159,10 +161,14 @@ class LayoutUpdateCommand extends FanCadCommand {
     context.view.zoomTo(null);
   }
 
-  _LayoutChange _changedLayout(CommandContext context, Layout layout) {
+  _LayoutChange _changedLayout(
+    CommandRun run,
+    CommandContext context,
+    Layout layout,
+  ) {
     if (layout.isModelSpace) return _LayoutChange(layout: layout);
-    final width = context.args.number('width') ?? layout.paperWidth;
-    final height = context.args.number('height') ?? layout.paperHeight;
+    final width = run.value<double>('width') ?? layout.paperWidth;
+    final height = run.value<double>('height') ?? layout.paperHeight;
     if (width <= 0 || height <= 0) {
       return _LayoutChange(
         layout: layout,
@@ -170,24 +176,24 @@ class LayoutUpdateCommand extends FanCadCommand {
       );
     }
     final rotationArg =
-        context.args.number('rotation') ?? context.args.integer('rotation');
+        run.value<double>('rotation') ?? run.value<int>('rotation');
     final rotation = rotationArg == null
         ? layout.plotRotation
         : Layout.normalizePlotRotation(rotationArg);
-    final window = _plotWindow(context, layout);
+    final window = _plotWindow(run, context, layout);
     if (window.error != null) {
       return _LayoutChange(layout: layout, error: window.error);
     }
-    final clearWindow = context.args.boolean('window') == false;
-    final fit = context.args.boolean('fit') ?? layout.plotFit;
-    final scale = context.args.number('scale') ?? layout.plotScale;
+    final clearWindow = run.value<bool>('window') == false;
+    final fit = run.value<bool>('fit') ?? layout.plotFit;
+    final scale = run.value<double>('scale') ?? layout.plotScale;
     if (!fit && scale <= 0) {
       return _LayoutChange(
         layout: layout,
         error: 'Plot scale must be positive.',
       );
     }
-    final offset = context.args.point('offset');
+    final offset = run.value<Vec2>('offset');
     final offsetX = offset?.x ?? layout.plotOffsetX;
     final offsetY = offset?.y ?? layout.plotOffsetY;
 
@@ -223,12 +229,16 @@ class LayoutUpdateCommand extends FanCadCommand {
     );
   }
 
-  static _WindowChange _plotWindow(CommandContext context, Layout layout) {
-    if (context.args.boolean('window') == false) {
+  static _WindowChange _plotWindow(
+    CommandRun run,
+    CommandContext context,
+    Layout layout,
+  ) {
+    if (run.value<bool>('window') == false) {
       return const _WindowChange();
     }
-    final first = context.args.point('corner1');
-    final second = context.args.point('corner2');
+    final first = run.value<Vec2>('corner1');
+    final second = run.value<Vec2>('corner2');
     if (first == null && second == null) return const _WindowChange();
     if (first == null || second == null) {
       return const _WindowChange(error: 'Plot window needs both corners.');

@@ -1,37 +1,38 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditReverseCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.reverse',
+  title: 'Reverse',
+  category: _category,
+  description:
+      'Reverses the direction of selected lines and polylines. The drawn '
+      'shape stays the same; start and end swap, which matters for linetypes '
+      'and for commands that follow a chain.',
+  aliases: ['reverse', 'rev'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class EditReverseCommand extends Command {
   const EditReverseCommand();
 
   @override
-  String get id => 'edit.reverse';
-  @override
-  String get title => 'Reverse';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['reverse', 'rev'];
-  @override
-  String get description =>
-      'Reverses the direction of selected lines and polylines. The drawn '
-      'shape stays the same; start and end swap, which matters for linetypes '
-      'and for commands that follow a chain.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_lines_or_plines),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final reversed = <CadEntity>[];

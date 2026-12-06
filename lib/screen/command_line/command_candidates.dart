@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../models/command_interaction.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/command/command_runs.dart';
 import '../../services/workspace.dart';
-import '../command_input/prompt_view.dart';
+import '../widgets/interaction/prompt_view.dart';
 import '../widgets/tokens.dart';
 
 /// Gap between the field top and the bottom of the candidate list.

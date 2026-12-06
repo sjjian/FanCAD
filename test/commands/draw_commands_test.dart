@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/host.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1343,14 +1343,28 @@ void main() {
     test(
       'LINE undo drops the last vertex and Close returns to the start',
       () async {
-        final result = await _runScripted(workspace, 'draw.line', const [
-          Vec2.zero(),
-          Vec2(10, 0),
-          Vec2(10, 10),
-          'Undo',
-          Vec2(0, 10),
-          'Close',
-        ]);
+        final running = workspace.run('draw.line');
+        Future<void> answer(Map<String, Object?> value) async {
+          await Future<void>.delayed(Duration.zero);
+          expect(workspace.supplyInteractive(value)['status'], 'ok');
+        }
+
+        await answer({
+          'point': [0, 0],
+        });
+        await answer({
+          'point': [10, 0],
+        });
+        await answer({
+          'point': [10, 10],
+        });
+        await answer({'keyword': 'Undo'});
+        await answer({
+          'point': [0, 10],
+        });
+        await answer({'keyword': 'Close'});
+
+        final result = await running;
         expect(result.status, CommandStatus.ok, reason: result.message);
         final lines = document.entities.whereType<LineEntity>().toList();
         expect(lines, hasLength(3));
@@ -1364,12 +1378,24 @@ void main() {
     );
 
     test('PLINE Close seals the last vertex back to the first', () async {
-      final result = await _runScripted(workspace, 'draw.polyline', const [
-        Vec2.zero(),
-        Vec2(8, 0),
-        Vec2(8, 6),
-        'Close',
-      ]);
+      final running = workspace.run('draw.polyline');
+      Future<void> answer(Map<String, Object?> value) async {
+        await Future<void>.delayed(Duration.zero);
+        expect(workspace.supplyInteractive(value)['status'], 'ok');
+      }
+
+      await answer({
+        'point': [0, 0],
+      });
+      await answer({
+        'point': [8, 0],
+      });
+      await answer({
+        'point': [8, 6],
+      });
+      await answer({'keyword': 'Close'});
+
+      final result = await running;
       expect(result.status, CommandStatus.ok, reason: result.message);
       final polyline = document.entities.whereType<PolylineEntity>().single;
       expect(polyline.closed, isTrue);
@@ -1428,94 +1454,4 @@ void main() {
       expect(document.entityCount, 0);
     });
   });
-}
-
-Future<CommandResult> _runScripted(
-  Workspace workspace,
-  String id,
-  List<Object?> answers,
-) async {
-  final descriptor = workspace.commands.find(id)!;
-  return await descriptor.handler(
-    CommandContext(
-      session: workspace.active!.session,
-      args: CommandArgs.empty(),
-      input: _ScriptedInput(answers),
-      services: workspace.commandServices,
-      commandId: id,
-    ),
-  );
-}
-
-/// Answers point-or-keyword prompts from a script so Undo/Close can be tested
-/// without a pointer race.
-class _ScriptedInput extends CommandInput {
-  _ScriptedInput(this._answers);
-
-  final List<Object?> _answers;
-  int _index = 0;
-  Vec2? _lastPick;
-
-  Object? _next() => _index < _answers.length ? _answers[_index++] : null;
-
-  @override
-  bool get isInteractive => true;
-
-  @override
-  bool get canHandOff => false;
-
-  @override
-  bool get isCancelled => false;
-
-  @override
-  Vec2? get lastPick => _lastPick;
-
-  @override
-  Future<T?> ask<T>(InputSpec<T> spec) async {
-    if (spec is PointInputSpec) {
-      final value = _next();
-      if (value == null) {
-        if (spec.emptyPolicy == InputEmptyPolicy.finish ||
-            spec.emptyPolicy == InputEmptyPolicy.acceptNull) {
-          return null;
-        }
-        throw const CommandCancelled();
-      }
-      if (value is Vec2) {
-        _lastPick = value;
-        return value as T?;
-      }
-      return null;
-    }
-    if (spec is PointOrKeywordInputSpec) {
-      final pointKeywordSpec = spec as PointOrKeywordInputSpec;
-      final value = _next();
-      if (value == null) return null;
-      if (value is String) {
-        final matched = matchInputKeyword(value, pointKeywordSpec.keywords);
-        return (matched == null ? null : PointOrKeyword.keyword(matched)) as T?;
-      }
-      if (value is Vec2) {
-        _lastPick = value;
-        return PointOrKeyword.point(value) as T?;
-      }
-      return null;
-    }
-    if (spec is ConfirmInputSpec) {
-      return (spec as ConfirmInputSpec).defaultValue as T?;
-    }
-    throw const CommandCancelled();
-  }
-
-  @override
-  void write(String message) {}
-
-  @override
-  void status(String message) {}
-
-  @override
-  void setPreview(PreviewBuilder? builder) {}
-
-  @override
-  void setMarkers(List<Vec2> points) {}
 }

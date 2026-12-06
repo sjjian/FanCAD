@@ -1,76 +1,52 @@
-import 'dart:math' as math;
-
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawEllipseCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.ellipse',
+  title: 'Ellipse',
+  category: _category,
+  description:
+      'Draws an ellipse from a centre, one axis endpoint, and the distance '
+      'to the other axis.',
+  aliases: ['el', 'ellipse'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'center',
+      description: 'Centre of the ellipse',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'axisEnd',
+      from: 'center',
+      description: 'End of the first axis',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'otherRadius',
+      from: 'center',
+      description: 'Distance from the centre to the other axis',
+    ),
+  ],
+);
+
+class DrawEllipseCommand extends Command {
   const DrawEllipseCommand();
 
   @override
-  String get id => 'draw.ellipse';
-  @override
-  String get title => 'Ellipse';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['el', 'ellipse'];
-  @override
-  String get description =>
-      'Draws an ellipse from a centre, one axis endpoint, and the distance '
-      'to the other axis.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'center', description: 'Centre of the ellipse'),
-    PointInputSpec(name: 'axisEnd', description: 'End of the first axis'),
-    DistanceInputSpec(
-      name: 'otherRadius',
-      description: 'Distance from the centre to the other axis',
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final center = await context.resolvePoint(
-      'center',
-      context.commandPrompt(context.l10n.prompt_specify_center),
-    );
-    context.input
-      ..setMarkers([center])
-      ..setPreview((cursor) => [OverlayLine(center, cursor)]);
-    final axisEnd = await context.resolvePoint(
-      'axisEnd',
-      context.commandPrompt(context.l10n.prompt_specify_axis_endpoint),
-      basePoint: center,
-    );
-
-    context.input
-      ..setMarkers([center, axisEnd])
-      ..setPreview((cursor) {
-        final ellipse = EditOperations.ellipse(
-          center: center,
-          axisEnd: axisEnd,
-          otherRadius: center.distanceTo(cursor),
-        );
-        if (ellipse == null) return [OverlayLine(center, axisEnd)];
-        return _ellipseOverlay(ellipse);
-      });
-    final otherRadius =
-        context.args.number('otherRadius') ??
-        await context.input.distance(
-          context.commandPrompt(
-            context.l10n.prompt_specify_other_axis_distance,
-          ),
-          basePoint: center,
-        );
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final center = run.value<Vec2>('center')!;
+    final axisEnd = run.value<Vec2>('axisEnd')!;
+    final otherRadius = run.value<double>('otherRadius')!;
     final ellipse = EditOperations.ellipse(
       center: center,
       axisEnd: axisEnd,
@@ -84,27 +60,4 @@ class DrawEllipseCommand extends FanCadCommand {
     }
     return commitDraw(context, 'Ellipse', [ellipse]);
   }
-}
-
-List<OverlayShape> _ellipseOverlay(EllipseEntity ellipse) {
-  final majorLength = ellipse.majorAxis.length;
-  final points = Flatten.ellipse(
-    center: ellipse.center,
-    major: ellipse.majorAxis,
-    ratio: ellipse.ratio,
-    startParam: 0,
-    endParam: math.pi * 2,
-    tolerance: math.max(majorLength * 0.02, 0.05),
-  );
-  return [
-    OverlayPolyline([
-      for (var i = 0; i + 1 < points.length; i += 2)
-        Vec2(points[i], points[i + 1]),
-    ], closed: true),
-    OverlayLine(
-      ellipse.center,
-      ellipse.center + ellipse.majorAxis,
-      dashed: true,
-    ),
-  ];
 }

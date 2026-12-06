@@ -1,38 +1,39 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'describe.dart';
 
 const _category = 'Inquiry';
 
-class QueryListCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.list',
+  title: 'List',
+  category: _category,
+  description: 'Reports the full properties of the selected objects.',
+  aliases: ['li', 'list'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class QueryListCommand extends Command {
   const QueryListCommand();
 
   @override
-  String get id => 'query.list';
-  @override
-  String get title => 'List';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['li', 'list'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Reports the full properties of the selected objects.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects),
-    );
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final records = <Map<String, Object?>>[];
     var written = 0;
@@ -42,12 +43,12 @@ class QueryListCommand extends FanCadCommand {
       final record = describeEntity(context.document, entity);
       records.add(record);
       if (written < 20) {
-        context.input.write(_formatRecord(entity, record));
+        context.write(_formatRecord(entity, record));
         written++;
       }
     }
     if (records.length > 20) {
-      context.input.write('... and ${records.length - 20} more.');
+      context.write('... and ${records.length - 20} more.');
     }
     context.ui.revealPanel('properties');
     return CommandResult(

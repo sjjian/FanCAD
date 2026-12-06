@@ -1,63 +1,51 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditMatchPropCommand extends FanCadCommand {
-  const EditMatchPropCommand();
-
-  @override
-  String get id => 'edit.matchProp';
-  @override
-  String get title => 'Match Properties';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['ma', 'matchprop'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.matchProp',
+  title: 'Match Properties',
+  category: _category,
+  description:
       'Copies layer, colour, linetype, lineweight and the other display '
       'properties from a source object onto the destination objects. '
-      'Visibility is left alone so isolate and hide stay intact.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
+      'Visibility is left alone so isolate and hide stay intact.',
+  aliases: ['ma', 'matchprop'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.entity,
       name: 'source',
       description: 'Object whose properties are copied',
     ),
-    SelectionInputSpec(
+    InputDecl(
+      kind: InputKind.selection,
       name: 'ids',
       description: 'Objects that receive the properties',
     ),
-  ];
+  ],
+);
+
+class EditMatchPropCommand extends Command {
+  const EditMatchPropCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final suppliedSource = context.args.integer('source');
-    final int sourceId;
-    if (suppliedSource != null) {
-      sourceId = suppliedSource;
-    } else {
-      context.selection.clear();
-      final picked = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_source_object),
-        single: true,
-      );
-      if (picked.isEmpty) return const CommandResult.cancelled();
-      sourceId = picked.first;
-    }
+  CommandSpec get spec => _spec;
 
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final sourceId = run.value<int>('source');
+    if (sourceId == null) return const CommandResult.cancelled();
     final source = context.document.entity(sourceId);
     if (source == null) {
       return const CommandResult.failed('The source object no longer exists.');
     }
 
-    context.selection.clear();
-    final destinations = (await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_destination_objects),
-    )).where((id) => id != sourceId).toList();
+    final destinations = (run.value<List<int>>('ids') ?? const <int>[])
+        .where((id) => id != sourceId)
+        .toList();
     if (destinations.isEmpty) return const CommandResult.cancelled();
 
     final committed = context.edit('Match Properties', (transaction) {

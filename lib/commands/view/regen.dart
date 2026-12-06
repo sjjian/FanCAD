@@ -1,26 +1,28 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _view = 'View';
 
-class ViewRegenCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'view.regen',
+  title: 'Regenerate',
+  category: _view,
+  description:
+      'Rebuilds the display list, discarding cached curve tessellations.',
+  aliases: ['re', 'regen'],
+  inputs: [],
+);
+
+class ViewRegenCommand extends Command {
   const ViewRegenCommand();
 
   @override
-  String get id => 'view.regen';
-  @override
-  String get title => 'Regenerate';
-  @override
-  String get category => _view;
-  @override
-  List<String> get aliases => const ['re', 'regen'];
-  @override
-  String get description =>
-      'Rebuilds the display list, discarding cached curve tessellations.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     context.view.invalidate();
     return const CommandResult.ok(message: 'Display regenerated.');
   }

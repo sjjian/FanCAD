@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fancad_command/host.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../models/command_interaction.dart';
 
 import '../commands/builtins.dart';
 import '../commands/file/commands.dart';
@@ -19,14 +20,16 @@ import '../models/workspace.dart';
 import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
+import '../models/command_interaction.dart';
 import 'command/command_runs.dart';
-import 'command_catalog.dart';
+import 'command/interaction.dart';
 import 'command_line.dart';
 import 'fonts.dart';
 import 'frame_timing.dart';
 import 'layout.dart';
 import 'providers.dart';
 import 'shx_fonts.dart';
+import 'visible_commands.dart';
 import 'workspace_command_services.dart';
 
 part 'workspace.g.dart';
@@ -94,7 +97,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   @override
   WorkspaceModel build() {
     commands = ref.read(commandRegistryProvider);
-    commandCatalog = CommandCatalog(commands);
+    visibleCommands = VisibleCommands(commands);
     clipboard = ref.read(clipboardProvider);
     drawingFiles = ref.read(drawingFilesProvider);
     _drawing = ref.read(appSettingsProvider).workspace;
@@ -176,7 +179,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   ///
   /// [commands] remains the execution registry so MCP, AI and explicit ids
   /// still reach commands that are not currently offered in the UI.
-  late CommandCatalog commandCatalog;
+  late VisibleCommands visibleCommands;
 
   late DrawingFileService drawingFiles;
   late WorkspaceStore _drawing;
@@ -259,7 +262,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
 
   /// Command sessions of every open drawing tab.
   ///
-  /// The runtime itself lives in `fancad_command`; the workbench binds it to
+  /// The runtime itself lives in `fancad_command_runtime`; the workbench binds it to
   /// the interaction host. Resolved lazily so a rebuild of this notifier does
   /// not read a second runtime.
   late final CommandRuns commandRuns = ref.read(commandRunsProvider);
@@ -367,11 +370,59 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   }
 
   /// Points collected by the active tab's in-flight interactive command.
+  Map<String, Object?> _supplyInteraction(
+    String tabId,
+    InteractionModel model,
+    Map<String, Object?> args,
+  ) {
+    final notifier = ref.read(tabInteractionProvider(tabId).notifier);
+    final point = parsePointValue(args['point']);
+    if (point != null) {
+      if (model is PointInteractionModel) {
+        notifier.accept(point);
+      } else {
+        notifier.pick(point);
+      }
+      return {
+        'status': 'ok',
+        'supplied': 'point',
+        'point': [point.x, point.y],
+      };
+    }
+    final number = args['number'];
+    if (number is num) {
+      notifier.accept(number.toDouble());
+      return {'status': 'ok', 'supplied': 'number', 'number': number};
+    }
+    final keyword = '${args['keyword'] ?? ''}'.trim();
+    if (keyword.isNotEmpty) {
+      notifier.option(keyword);
+      return {'status': 'ok', 'supplied': 'keyword', 'keyword': keyword};
+    }
+    final rawIds = args['ids'];
+    final ids = rawIds is List
+        ? [
+            for (final id in rawIds)
+              if (id is num) id.toInt(),
+          ]
+        : const <int>[];
+    if (ids.isNotEmpty) {
+      notifier.accept(ids);
+      return {'status': 'ok', 'supplied': 'ids', 'ids': ids};
+    }
+    final text = args['text'];
+    if (text is String) {
+      notifier.accept(text);
+      return {'status': 'ok', 'supplied': 'text', 'text': text};
+    }
+    return {'status': 'failed', 'message': 'No value to supply.'};
+  }
+
   int get collectedPointCount {
     final id = _store.activeSessionId;
     return (id == null
             ? null
-            : commandRuns.inputFor(id)?.collectedPointCount) ??
+            : commandRuns.runIfAny(id)?.collectedPointCount) ??
         _store.collectedPointCount;
   }
 
@@ -431,6 +482,13 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
 
   /// Feeds a value into the command line prompt the human is sitting in.
   Map<String, Object?> supplyInteractive(Map<String, Object?> args) {
+    final activeId = _store.activeSessionId;
+    if (activeId != null) {
+      final model = ref.read(tabInteractionProvider(activeId));
+      if (model != null) {
+        return _supplyInteraction(activeId, model, args);
+      }
+    }
     final pending = commandLine.pending;
     if (pending == null) {
       return {
@@ -438,7 +496,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
         'message': 'No command is waiting for input.',
       };
     }
-    final point = CommandArgs.parsePoint(args['point']);
+    final point = parsePointValue(args['point']);
     if (point != null) {
       commandLine.supplyFromPointer(point);
       return {
@@ -1115,7 +1173,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     DocumentSession? requestedSession,
     String? requestedTabName,
   }) {
-    final descriptor = commandCatalog.findForExecution(idOrAlias);
+    final descriptor = visibleCommands.findForExecution(idOrAlias);
     if (descriptor == null) {
       return _CommandRunPlan.failure('Unknown command: $idOrAlias');
     }
@@ -1136,7 +1194,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
         );
       }
     }
-    final taggedArgs = tagCommandArgs(args, descriptor.params);
+    final rawArgs = args;
 
     if (requestedTabName != null && requestedTabName.trim().isNotEmpty) {
       final found = findDrawing(requestedTabName);
@@ -1185,7 +1243,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
                     : newDocument(title: 'Drawing1')));
       return _CommandRunPlan.target(
         descriptor: descriptor,
-        args: taggedArgs,
+        args: rawArgs,
         session: tab.session,
         tab: tab,
       );
@@ -1211,7 +1269,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       if (_runsWithoutDocument(descriptor.id)) {
         return _CommandRunPlan.target(
           descriptor: descriptor,
-          args: taggedArgs,
+          args: rawArgs,
           session: _transient().session,
         );
       }
@@ -1227,7 +1285,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     }
     return _CommandRunPlan.target(
       descriptor: descriptor,
-      args: taggedArgs,
+      args: rawArgs,
       session: target,
       tab: _hostForSession(target),
     );
@@ -1275,6 +1333,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     final tab = active;
     if (tab != null && tab.viewport.revertInteraction()) return;
     if (tab != null && tab.tools.cancelGesture()) return;
+    final id = tab?.session.id;
+    if (id != null && ref.read(tabInteractionProvider(id)) != null) {
+      ref.read(tabInteractionProvider(id).notifier).cancel();
+      return;
+    }
     if (commandLine.isAwaitingInput) {
       commandLine.cancelPending();
       return;
@@ -1406,7 +1469,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   /// fall back to the current selection. An AI write while a person is in a
   /// command is refused; a missing point on an AI run hands off to the
   /// crosshair instead of cancelling. A saved extension is refused; chat and MCP
-  /// use [runExtension], and the command line uses [run].
+  /// use [runForCaller], and the command line uses [run].
   Future<CommandResult> runHeadless(
     String idOrAlias, {
     Map<String, Object?> args = const {},
@@ -1426,8 +1489,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
 
   /// Runs one saved script, `extension.<name>`, from supplied arguments.
   ///
-  /// Chat and MCP run a saved script here. The command line uses [run].
-  /// [runHeadless] refuses the same id, and a snippet cannot `commands.execute` it.
+  /// Chat and MCP reach this through [runForCaller]. The command line uses
+  /// [run]. [runHeadless] refuses the same id, and a snippet cannot
+  /// `commands.execute` it.
   Future<CommandResult> runExtension(
     String idOrAlias, {
     Map<String, Object?> args = const {},
@@ -1444,6 +1508,31 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     log: log,
     isExtension: true,
   );
+
+  /// Runs [idOrAlias] for a caller that is not the user.
+  ///
+  /// A saved script goes through the extension runner, which applies its own
+  /// gate; everything else runs headless. Chat and MCP share this routing and
+  /// differ only in [source], so it is written once instead of in both.
+  Future<CommandResult> runForCaller(
+    String idOrAlias, {
+    required ChangeSource source,
+    Map<String, Object?> args = const {},
+    DocumentSession? session,
+    String? tab,
+    void Function(String message)? log,
+  }) {
+    final found = commands.find(idOrAlias);
+    return _runWithArguments(
+      idOrAlias,
+      args: args,
+      source: source,
+      session: session,
+      tab: tab,
+      log: log,
+      isExtension: found != null && found.id.startsWith('extension.'),
+    );
+  }
 
   Future<CommandResult> _runWithArguments(
     String idOrAlias, {
@@ -1466,67 +1555,18 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     if (plan.failure != null) return CommandResult.failed(plan.failure!);
     final descriptor = plan.descriptor!;
     final target = plan.session!;
-    final taggedArgs = plan.args!;
-    CommandInput? handed;
-    CommandRun? handedSession;
-    try {
-      final result = await commands.run(
-        descriptor.id,
-        args: taggedArgs,
-        source: source,
-        contextBuilder: (each) {
-          final commandArgs = CommandArgs(taggedArgs);
-          final argsInput = HeadlessCommandInput(
-            args: commandArgs,
-            params: each.params,
-            log: log ?? commandLine.write,
-          );
-          final CommandInput input;
-          if (source == ChangeSource.ai) {
-            input = FallbackCommandInput(
-              primary: argsInput,
-              fallbackOf: () {
-                final run = commandRuns.runFor(target.id);
-                handed = run.host.createInput(
-                  run: run,
-                  descriptor: descriptor,
-                  session: target,
-                  args: commandArgs,
-                  params: each.params,
-                );
-                handedSession = commandRuns.attach(
-                  descriptor: descriptor,
-                  session: target,
-                  input: handed!,
-                  source: source,
-                );
-                return handed!;
-              },
-            );
-          } else {
-            input = argsInput;
-          }
-          return CommandContext(
-            session: target,
-            args: commandArgs,
-            input: input,
-            services: commandServices,
-            source: source,
-            commandId: each.id,
-          );
-        },
-      );
-      _notifySkippedLocks(result);
-      _rememberResult(result);
-      return result;
-    } finally {
-      final ownsHandoff =
-          handedSession != null && identical(handedSession!.input, handed);
-      if (ownsHandoff) {
-        handed?.cancel();
-        commandRuns.end(handedSession!);
-      }
-    }
+    final result = await commandRuns
+        .runFor(target.id)
+        .run(
+          descriptor: descriptor,
+          session: target,
+          args: plan.args ?? args,
+          source: source,
+          log: log,
+        );
+    _notifySkippedLocks(result);
+    _rememberResult(result);
+    return result;
   }
 
   /// Surfaces a locked-layer refusal from a headless run.
@@ -1601,7 +1641,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       }
       return null;
     }
-    final parsed = commandCatalog.parseCommandLine(text);
+    final parsed = visibleCommands.parseForExecution(text);
     if (parsed == null) return null;
     if (!parsed.isResolved) {
       commandLine.writeError('Unknown command: ${parsed.verb}');

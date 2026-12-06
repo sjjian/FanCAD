@@ -1,7 +1,8 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _select = 'Select';
 
@@ -10,66 +11,72 @@ const _select = 'Select';
 /// Filters are ANDed. Headless callers must pass at least one filter; the GUI
 /// asks for one before it runs the command, and `select.all` stays the way to
 /// select everything.
-class SelectQueryCommand extends FanCadCommand {
-  const SelectQueryCommand();
-
-  @override
-  String get id => 'select.query';
-  @override
-  String get title => 'Quick Select';
-  @override
-  String get category => _select;
-  @override
-  List<String> get aliases => const ['qselect'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'select.query',
+  title: 'Quick Select',
+  category: _select,
+  description:
       'Selects objects matching any combination of layer, kind, colour, '
       'linetype, lineweight and block name. Filters are ANDed. At least one '
-      'filter is required; use select.all to select everything.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'filter is required; use select.all to select everything.',
+  aliases: ['qselect'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'layer',
       description: 'Restrict to one layer',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'kind',
       description: 'Restrict to one entity kind, for example line or circle',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'color',
       description: 'ACI index, #rrggbb, ByLayer or ByBlock',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'linetype',
       description: 'Linetype name, ByLayer or ByBlock',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'lineweight',
       description: 'Millimetres, hundredths, ByLayer, ByBlock or hairline',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'block',
       description: 'Restrict insert references to one block name',
       required: false,
     ),
-  ];
+  ],
+);
+
+class SelectQueryCommand extends Command {
+  const SelectQueryCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final layer = _clean(context.args.text('layer'));
-    final kindText = _clean(context.args.text('kind'));
-    final colorText = _clean(context.args.text('color'));
-    final lineTypeText = _clean(context.args.text('linetype'));
-    final weightText = _clean(context.args.text('lineweight'));
-    final blockText = _clean(context.args.text('block'));
+  CommandSpec get spec => _spec;
+
+  @override
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final layer = _clean(run.value<String>('layer'));
+    final kindText = _clean(run.value<String>('kind'));
+    final colorText = _clean(run.value<String>('color'));
+    final lineTypeText = _clean(run.value<String>('linetype'));
+    final weightText = _clean(run.value<String>('lineweight'));
+    final blockText = _clean(run.value<String>('block'));
 
     if (layer == null &&
         kindText == null &&

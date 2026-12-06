@@ -1,34 +1,38 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'commands.dart';
 
 const _category = 'File';
 
-class FileListCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'file.list',
+  title: 'List Drawings',
+  category: _category,
+  description:
+      'Lists every open drawing tab: id, title, path, dirty, whether it is '
+      'active, entity count, and the current layout. Use the id as the '
+      'fancad tab selector to operate on a drawing without switching the UI.',
+  inputs: [],
+);
+
+class FileListCommand extends Command {
   const FileListCommand(this.files);
+
+  @override
+  CommandSpec get spec => _spec;
 
   final FileCommands files;
 
   @override
-  String get id => 'file.list';
-  @override
   bool get requiresDrawing => false;
   @override
-  String get title => 'List Drawings';
-  @override
-  String get category => _category;
-  @override
   CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Lists every open drawing tab: id, title, path, dirty, whether it is '
-      'active, entity count, and the current layout. Use the id as the '
-      'fancad tab selector to operate on a drawing without switching the UI.';
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final sessions = files.listSessions?.call() ?? const <DocumentSession>[];
     final activeId = files.activeSessionId?.call();
     return CommandResult.ok(

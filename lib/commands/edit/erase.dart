@@ -1,39 +1,40 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditEraseCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.erase',
+  title: 'Erase',
+  category: _category,
+  description: 'Deletes the selected objects.',
+  aliases: ['e', 'erase', 'delete'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class EditEraseCommand extends Command {
   const EditEraseCommand();
 
   @override
-  String get id => 'edit.erase';
-  @override
-  String get title => 'Erase';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['e', 'erase', 'delete'];
-  @override
-  String? get icon => 'erase';
-  @override
-  CommandRisk get risk => CommandRisk.destructive;
-  @override
-  AiExposure get aiExposure => AiExposure.approvalRequired;
-  @override
-  String get description => 'Deletes the selected objects.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_erase),
-    );
+  String? get icon => 'erase';
+
+  @override
+  CommandRisk get risk => CommandRisk.destructive;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final committed = context.edit('Erase', (transaction) {
       transaction.eraseAll(ids);

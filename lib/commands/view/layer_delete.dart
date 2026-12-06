@@ -1,38 +1,35 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
-import 'layer_helpers.dart';
+import '../command.dart';
 
 const _layers = 'Layers';
 
-class LayerDeleteCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layer.delete',
+  title: 'Delete Layer',
+  category: _layers,
+  description:
+      'Deletes a layer and everything on it. The layer named 0 cannot be '
+      'deleted.',
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Layer name'),
+  ],
+);
+
+class LayerDeleteCommand extends Command {
   const LayerDeleteCommand();
 
   @override
-  String get id => 'layer.delete';
-  @override
-  String get title => 'Delete Layer';
-  @override
-  String get category => _layers;
-  @override
-  CommandRisk get risk => CommandRisk.destructive;
-  @override
-  AiExposure get aiExposure => AiExposure.approvalRequired;
-  @override
-  String get description =>
-      'Deletes a layer and everything on it. The layer named 0 cannot be '
-      'deleted.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Layer name'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = await resolveLayerName(
-      context,
-      context.l10n.prompt_enter_layer_to_delete,
-    );
+  CommandRisk get risk => CommandRisk.destructive;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final raw = (run.value<String>('name') ?? '').trim();
+    final name = context.document.layer(raw)?.name ?? raw;
     if (name == '0' || name.toLowerCase() == 'defpoints') {
       return const CommandResult.failed('This layer cannot be deleted.');
     }

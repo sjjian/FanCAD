@@ -1,102 +1,81 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawLineCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.line',
+  title: 'Line',
+  category: _category,
+  description:
+      'Draws one or more connected straight line segments. Supply start and '
+      'end to draw a single segment non-interactively.',
+  aliases: ['l', 'line'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'start',
+      description: 'Start of the first segment',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'end',
+      from: 'start',
+      description: 'End of the first segment',
+    ),
+  ],
+);
+
+class DrawLineCommand extends Command {
   const DrawLineCommand();
 
   @override
-  String get id => 'draw.line';
-  @override
-  String get title => 'Line';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['l', 'line'];
+  CommandSpec get spec => _spec;
+
   @override
   String? get icon => 'line';
-  @override
-  String get description =>
-      'Draws one or more connected straight line segments. Supply start and '
-      'end to draw a single segment non-interactively.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'start', description: 'Start of the first segment'),
-    PointInputSpec(name: 'end', description: 'End of the first segment'),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final layer = context.document.currentLayer;
-    final points = <Vec2>[];
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final props = EntityProps(layer: context.document.currentLayer);
     final created = <CadEntity>[];
-
-    // The first point has no rubber band to draw, so the preview only
-    // becomes interesting from the second prompt onwards. Undo and Close
-    // share that prompt so a mistyped vertex does not cancel the command.
-    while (true) {
-      final keywords = vertexKeywords(points.length);
-      context.input
-        ..setMarkers(List.of(points))
-        ..setPreview(
-          points.isEmpty
-              ? null
-              : (cursor) => [
-                  if (points.length > 1) OverlayPolyline(List.of(points)),
-                  OverlayLine(points.last, cursor),
-                ],
-        );
-      final pick = await context.input.pointOrKeyword(
-        points.isEmpty
-            ? context.commandPrompt(context.l10n.prompt_specify_first_point)
-            : context.commandPrompt(context.l10n.prompt_specify_next_point_esc),
-        keywords: keywords,
-      );
-      if (pick == null) break;
-      if (pick.keyword == 'Undo') {
-        if (created.isNotEmpty) created.removeLast();
-        if (points.isNotEmpty) points.removeLast();
-        continue;
-      }
-      if (pick.keyword == 'Close') {
-        if (points.length >= 3 &&
-            points.last.distanceTo(points.first) > 1e-12) {
+    final vertices = run.extra<List<Vec2>>('vertices');
+    if (vertices != null && vertices.length >= 2) {
+      for (var i = 0; i + 1 < vertices.length; i++) {
+        if (vertices[i].distanceTo(vertices[i + 1]) > 1e-12) {
           created.add(
             LineEntity(
               id: 0,
-              props: EntityProps(layer: layer),
-              start: points.last,
-              end: points.first,
+              props: props,
+              start: vertices[i],
+              end: vertices[i + 1],
             ),
           );
         }
-        break;
       }
-      final next = pick.point;
-      if (next == null) break;
-      if (points.isNotEmpty && next.distanceTo(points.last) > 1e-12) {
+      if ((run.extra<bool>('closed') ?? false) &&
+          vertices.length >= 3 &&
+          vertices.last.distanceTo(vertices.first) > 1e-12) {
         created.add(
           LineEntity(
             id: 0,
-            props: EntityProps(layer: layer),
-            start: points.last,
-            end: next,
+            props: props,
+            start: vertices.last,
+            end: vertices.first,
           ),
         );
       }
-      points.add(next);
-      // A non-interactive caller supplied exactly two points and has no way
-      // to answer a third prompt, so one segment is the whole command.
-      if (!context.input.isInteractive && points.length >= 2) break;
+    } else {
+      final start = run.value<Vec2>('start')!;
+      final end = run.value<Vec2>('end')!;
+      if (start.distanceTo(end) > 1e-12) {
+        created.add(LineEntity(id: 0, props: props, start: start, end: end));
+      }
     }
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-
     if (created.isEmpty) return const CommandResult.cancelled();
     return commitDraw(context, 'Line', created);
   }

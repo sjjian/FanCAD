@@ -1,37 +1,38 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditJoinCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.join',
+  title: 'Join',
+  category: _category,
+  description:
+      'Joins selected lines, arcs and open polylines whose endpoints meet '
+      'into a single polyline. A piece is reversed when that is how it '
+      'touches the chain; a loop whose ends meet is stored closed.',
+  aliases: ['j', 'join'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class EditJoinCommand extends Command {
   const EditJoinCommand();
 
   @override
-  String get id => 'edit.join';
-  @override
-  String get title => 'Join';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['j', 'join'];
-  @override
-  String get description =>
-      'Joins selected lines, arcs and open polylines whose endpoints meet '
-      'into a single polyline. A piece is reversed when that is how it '
-      'touches the chain; a loop whose ends meet is stored closed.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_join_objects),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     final pieces = <CadEntity>[
       for (final id in ids)
         if (context.document.entity(id) case final CadEntity entity)

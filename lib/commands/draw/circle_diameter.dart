@@ -1,59 +1,44 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawCircle2pCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.circle2p',
+  title: 'Circle (2 Points)',
+  category: _category,
+  description:
+      'Draws a circle whose diameter is the segment between two '
+      'points.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'first',
+      description: 'One end of the diameter',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'second',
+      from: 'first',
+      description: 'The other end of the diameter',
+    ),
+  ],
+);
+
+class DrawCircle2pCommand extends Command {
   const DrawCircle2pCommand();
 
   @override
-  String get id => 'draw.circle2p';
-  @override
-  String get title => 'Circle (2 Points)';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
-      'Draws a circle whose diameter is the segment between two '
-      'points.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'first', description: 'One end of the diameter'),
-    PointInputSpec(
-      name: 'second',
-      description: 'The other end of the diameter',
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final first = await context.resolvePoint(
-      'first',
-      context.commandPrompt(context.l10n.prompt_specify_first_diameter_end),
-    );
-    context.input
-      ..setMarkers([first])
-      ..setPreview(
-        (cursor) => [
-          OverlayArc(
-            center: first.lerp(cursor, 0.5),
-            radius: first.distanceTo(cursor) / 2,
-          ),
-          OverlayLine(first, cursor),
-        ],
-      );
-    final second = await context.resolvePoint(
-      'second',
-      context.commandPrompt(context.l10n.prompt_specify_second_diameter_end),
-      basePoint: first,
-    );
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final first = run.value<Vec2>('first')!;
+    final second = run.value<Vec2>('second')!;
     final radius = first.distanceTo(second) / 2;
     if (radius <= 0) {
       return const CommandResult.failed('The two points coincide.');

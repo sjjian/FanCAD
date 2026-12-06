@@ -567,25 +567,13 @@ class AssistantNotifier extends _$AssistantNotifier {
     final agent = AgentLoop(
       provider: provider,
       registry: workspace.commands,
-      execute: (id, args, {tab}) {
-        final found = workspace.commands.find(id);
-        if (found != null && found.id.startsWith('extension.')) {
-          return workspace.runExtension(
-            id,
-            args: args,
-            source: ChangeSource.ai,
-            session: session,
-            tab: tab,
-          );
-        }
-        return workspace.runHeadless(
-          id,
-          args: args,
-          source: ChangeSource.ai,
-          session: session,
-          tab: tab,
-        );
-      },
+      execute: (id, args, {tab}) => workspace.runForCaller(
+        id,
+        args: args,
+        source: ChangeSource.ai,
+        session: session,
+        tab: tab,
+      ),
       conversation: _chat.conversation,
       history: session?.history,
       policy: ApprovalPolicy(

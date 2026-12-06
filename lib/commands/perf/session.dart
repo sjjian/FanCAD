@@ -1,6 +1,7 @@
-import 'package:fancad_command/host.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Diagnostics';
 
@@ -9,30 +10,30 @@ const _category = 'Diagnostics';
 /// This is host diagnostics, not drawing business, so it lives on its own
 /// command ids and its own MCP tool. `query.session` stays a description of
 /// the drawing and the user's session.
-class PerfSessionCommand extends FanCadCommand {
-  const PerfSessionCommand();
-
-  @override
-  String get id => 'perf.session';
-  @override
-  String get title => 'Performance Snapshot';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['perf'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'perf.session',
+  title: 'Performance Snapshot',
+  category: _category,
+  description:
       'Returns live render statistics for the session: retained scene, build '
       'time, submitted segment and draw-call counts, block cache, text atlas '
       'and the rolling build/raster frame percentiles. Use perf.reset before '
-      'measuring a cold build.';
+      'measuring a cold build.',
+  aliases: ['perf'],
+  inputs: [],
+);
+
+class PerfSessionCommand extends Command {
+  const PerfSessionCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandSpec get spec => _spec;
+
+  @override
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final stats = context.renderStats;
     if (stats == null) {
       return const CommandResult.ok(

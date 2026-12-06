@@ -1,43 +1,45 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditTextContentCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.textContent',
+  title: 'Edit Text',
+  category: _category,
+  description:
+      'Changes the content of selected text, mtext, dimensions, '
+      'attributes or leaders. On a dimension, empty restores the measured '
+      'value and <> stands for that value, same as DIMEDIT.',
+  aliases: ['ddedit', 'ted'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'text',
+      required: false,
+      description: 'New content, or dimension override',
+    ),
+  ],
+);
+
+class EditTextContentCommand extends Command {
   const EditTextContentCommand();
 
   @override
-  String get id => 'edit.textContent';
-  @override
-  String get title => 'Edit Text';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['ddedit', 'ted'];
-  @override
-  String get description =>
-      'Changes the content of selected text, mtext, dimensions, '
-      'attributes or leaders. On a dimension, empty restores the measured '
-      'value and <> stands for that value, same as DIMEDIT.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(
-      name: 'text',
-      description: 'New content, or dimension override',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_text_mtext_dim),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <CadEntity>[
       for (final id in ids)
@@ -50,23 +52,18 @@ class EditTextContentCommand extends FanCadCommand {
       );
     }
 
-    final incoming = context.args.has('text')
-        ? (context.args.text('text') ?? '')
-        : await context.input.text(
-            context.commandPrompt(context.l10n.prompt_enter_new_text),
-            defaultValue: textEditFieldValue(
-              targets.first,
-              document: context.document,
-            ),
-          );
-    final text = context.args.has('text')
+    final hasText = run.has('text');
+    final incoming = hasText
+        ? (run.value<String>('text') ?? '')
+        : textEditFieldValue(targets.first, document: context.document);
+    final text = hasText
         ? incoming
         : textEditCommitValue(targets.first, incoming);
     if (targets.any(textEditRequiresContent) && text.isEmpty) {
       return const CommandResult.failed('Text cannot be empty.');
     }
 
-    final field = context.args.has('text') ? decodeDrawnText(text) : incoming;
+    final field = hasText ? decodeDrawnText(text) : incoming;
     final committed = context.edit('Edit Text', (transaction) {
       for (final entity in targets) {
         if (textEditFieldValue(entity, document: context.document) != field) {

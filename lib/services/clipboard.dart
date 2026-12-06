@@ -497,6 +497,17 @@ String _mappedName(Map<String, String> names, String original) {
 
 /// Process-wide CAD clipboard. One clip is shared across document tabs.
 class ClipboardStore {
+  ClipboardStore() {
+    latest = this;
+  }
+
+  /// The store the commands were built with, for the paste preview.
+  ///
+  /// A command hands its store to the runtime; the screen only needs to look
+  /// at the clip while a point prompt is open, so the most recently built
+  /// store is the same one that backs them.
+  static ClipboardStore? latest;
+
   ClipPayload? clip;
 
   bool get isEmpty => clip == null || clip!.isEmpty;

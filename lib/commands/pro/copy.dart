@@ -1,51 +1,50 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'layout_helpers.dart';
 
 const _category = 'Output';
 
-class LayoutCopyCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layout.copy',
+  title: 'Copy Layout',
+  category: _category,
+  description:
+      'Duplicates a paper layout: sheet size, viewports, and the '
+      'entities on that sheet. Model cannot be copied.',
+  aliases: ['layoutcopy', 'copylayout'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'name',
+      required: false,
+      description: 'Tab to copy. Defaults to the current paper layout.',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'to',
+      required: false,
+      description: 'Name of the new tab. Defaults to the next LayoutN.',
+    ),
+  ],
+);
+
+class LayoutCopyCommand extends Command {
   const LayoutCopyCommand();
 
   @override
-  String get id => 'layout.copy';
-  @override
-  String get title => 'Copy Layout';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['layoutcopy', 'copylayout'];
-  @override
-  String get description =>
-      'Duplicates a paper layout: sheet size, viewports, and the '
-      'entities on that sheet. Model cannot be copied.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'name',
-      description: 'Tab to copy. Defaults to the current paper layout.',
-      required: false,
-    ),
-    TextInputSpec(
-      name: 'to',
-      description: 'Name of the new tab. Defaults to the next LayoutN.',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    var requested = context.args.text('name')?.trim() ?? '';
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) {
-      if (context.document.activeLayout.isModelSpace) {
-        requested = await context.resolveText(
-          'name',
-          context.l10n.prompt_layout_to_copy,
-        );
-      } else {
+      if (!context.document.activeLayout.isModelSpace) {
         requested = context.document.activeLayoutName;
+      } else {
+        return const CommandResult.failed('No layout was chosen.');
       }
     }
     final source = layoutNamed(context.document, requested);
@@ -56,7 +55,7 @@ class LayoutCopyCommand extends FanCadCommand {
       return const CommandResult.failed('Model cannot be copied.');
     }
 
-    var destName = context.args.text('to')?.trim() ?? '';
+    var destName = run.value<String>('to')?.trim() ?? '';
     if (destName.isEmpty) destName = nextLayoutName(context.document);
     if (destName.toLowerCase() == 'model') {
       return const CommandResult.failed('Model is reserved.');

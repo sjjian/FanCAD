@@ -1,40 +1,37 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../../l10n/l10n.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-/// Deletes a block definition and every reference to it as one undoable step.
-class BlockDeleteCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'block.delete',
+  title: 'Delete Block',
+  category: _category,
+  description:
+      'Deletes a block definition together with every reference to it, '
+      'including references nested in other block definitions. Xrefs use '
+      'DETACH instead.',
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Block name'),
+  ],
+);
+
+class BlockDeleteCommand extends Command {
   const BlockDeleteCommand();
 
   @override
-  String get id => 'block.delete';
-  @override
-  String get title => 'Delete Block';
-  @override
-  String get category => _category;
-  @override
-  CommandRisk get risk => CommandRisk.destructive;
-  @override
-  AiExposure get aiExposure => AiExposure.approvalRequired;
-  @override
-  String get description =>
-      'Deletes a block definition together with every reference to it, '
-      'including references nested in other block definitions. Xrefs use '
-      'DETACH instead.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Block name'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final requested = (await context.resolveText(
-      'name',
-      context.commandPrompt(context.l10n.prompt_enter_block_name),
-    )).trim();
+  CommandRisk get risk => CommandRisk.destructive;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('Block deletion needs a name.');
     }

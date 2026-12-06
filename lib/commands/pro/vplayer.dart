@@ -1,50 +1,55 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'viewport_helpers.dart';
 
 const _category = 'Output';
 
-class LayoutVplayerCommand extends FanCadCommand {
-  const LayoutVplayerCommand();
-
-  @override
-  String get id => 'layout.vplayer';
-  @override
-  String get title => 'Viewport Layer Freeze';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['vplayer', 'vpfreeze', 'vpthaw'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'layout.vplayer',
+  title: 'Viewport Layer Freeze',
+  category: _category,
+  description:
       'Freezes or thaws layers in one paper viewport. Other windows and '
-      'model space keep their own visibility. Omit freeze to freeze.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'model space keep their own visibility. Omit freeze to freeze.',
+  aliases: ['vplayer', 'vpfreeze', 'vpthaw'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.integer,
+      name: 'index',
+      required: false,
+      description: 'Viewport index on the current layout, from 0',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'point',
+      required: false,
+      description: 'A point on the viewport to edit',
+    ),
+    InputDecl(
+      kind: InputKind.text,
       name: 'layers',
       description: 'Layer name, or a comma-separated list',
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'freeze',
+      required: false,
       description: 'true freezes, false thaws. Defaults to freeze',
-      required: false,
     ),
-    IntegerInputSpec(
-      name: 'index',
-      description: 'Viewport index on the current layout, from 0',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'point',
-      description: 'A point on the viewport to edit',
-      required: false,
-    ),
-  ];
+  ],
+);
+
+class LayoutVplayerCommand extends Command {
+  const LayoutVplayerCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final layout = context.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed(
@@ -55,15 +60,12 @@ class LayoutVplayerCommand extends FanCadCommand {
       return const CommandResult.failed('This layout has no viewports.');
     }
 
-    final index = await resolveViewportIndex(context, layout);
+    final index = _viewportIndex(run, context, layout);
     if (index == null) {
       return const CommandResult.failed('No viewport was selected.');
     }
 
-    final raw = await context.resolveText(
-      'layers',
-      context.commandPrompt(context.l10n.prompt_enter_layer_names),
-    );
+    final raw = run.value<String>('layers') ?? '';
     final requested = [
       for (final part in raw.split(RegExp(r'[,;]')))
         if (part.trim().isNotEmpty) part.trim(),
@@ -82,7 +84,7 @@ class LayoutVplayerCommand extends FanCadCommand {
     }
 
     final viewport = layout.viewports[index];
-    final freeze = context.args.boolean('freeze') ?? true;
+    final freeze = run.value<bool>('freeze') ?? true;
     final nextFrozen = <String>[
       for (final name in viewport.frozenLayers)
         if (freeze ||
@@ -127,4 +129,22 @@ class LayoutVplayerCommand extends FanCadCommand {
       transaction: committed,
     );
   }
+}
+
+/// The caller's index, the live selection, or the only viewport on the sheet.
+int? _viewportIndex(CommandRun run, CommandContext context, Layout layout) {
+  final requested = run.value<int>('index');
+  if (requested != null) {
+    return requested >= 0 && requested < layout.viewports.length
+        ? requested
+        : null;
+  }
+  final selected = context.selection.viewportIndices;
+  if (selected.length == 1 &&
+      selected.single >= 0 &&
+      selected.single < layout.viewports.length) {
+    return selected.single;
+  }
+  if (layout.viewports.length == 1) return 0;
+  return null;
 }

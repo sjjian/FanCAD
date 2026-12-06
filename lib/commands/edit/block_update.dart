@@ -1,48 +1,47 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
+const _spec = CommandSpec(
+  id: 'block.update',
+  title: 'Edit Block Info',
+  category: _category,
+  description:
+      'Changes a block name or description. A new name updates every '
+      'reference and keeps its attributes. Xrefs and layout blocks are '
+      'read-only. Omit a parameter to leave it unchanged.',
+  aliases: ['binfo'],
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Current name'),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'newName',
+      required: false,
+      description: 'New name; omit to keep the current one',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'description',
+      required: false,
+      description: 'New description; empty clears it',
+    ),
+  ],
+);
+
 /// Changes a block's name or description as one undoable step.
-class BlockUpdateCommand extends FanCadCommand {
+class BlockUpdateCommand extends Command {
   const BlockUpdateCommand();
 
   @override
-  String get id => 'block.update';
-  @override
-  String get title => 'Edit Block Info';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['binfo'];
-  @override
-  String get description =>
-      'Changes a block name or description. A new name updates every '
-      'reference and keeps its attributes. Xrefs and layout blocks are '
-      'read-only. Omit a parameter to leave it unchanged.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Current name'),
-    TextInputSpec(
-      name: 'newName',
-      description: 'New name; omit to keep the current one',
-      required: false,
-    ),
-    TextInputSpec(
-      name: 'description',
-      description: 'New description; empty clears it',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final requested = (await context.resolveText(
-      'name',
-      context.commandPrompt(context.l10n.prompt_enter_block_name),
-    )).trim();
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('Block information needs a name.');
     }
@@ -56,9 +55,9 @@ class BlockUpdateCommand extends FanCadCommand {
       return const CommandResult.failed('Xref block information is read-only.');
     }
 
-    final hasNewName = context.args.has('newName');
+    final hasNewName = run.has('newName');
     final newName = hasNewName
-        ? (context.args.text('newName') ?? '').trim()
+        ? (run.value<String>('newName') ?? '').trim()
         : block.name;
     if (hasNewName && newName.isEmpty) {
       return const CommandResult.failed('The new block name is empty.');
@@ -80,14 +79,14 @@ class BlockUpdateCommand extends FanCadCommand {
       }
     }
 
-    final hasDescription = context.args.has('description');
+    final hasDescription = run.has('description');
     if (!hasNewName && !hasDescription) {
       return const CommandResult.failed(
         'block.update needs a new name or description.',
       );
     }
     final description = hasDescription
-        ? (context.args.text('description') ?? '').trim()
+        ? (run.value<String>('description') ?? '').trim()
         : block.description;
     final descriptionChanged = description != block.description;
     if (!renaming && !descriptionChanged) {

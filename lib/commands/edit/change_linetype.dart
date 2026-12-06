@@ -1,47 +1,46 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditChangeLinetypeCommand extends FanCadCommand {
-  const EditChangeLinetypeCommand();
-
-  @override
-  String get id => 'edit.changeLinetype';
-  @override
-  String get title => 'Change Linetype';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['lt', 'linetype', 'chlt'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.changeLinetype',
+  title: 'Change Linetype',
+  category: _category,
+  description:
       'Sets the linetype of the selected objects. Stock names '
       '(DASHED, HIDDEN, CENTER, PHANTOM, DOT, DASHDOT, DIVIDE, Continuous) '
       'are added to the drawing if they are not there yet. ByLayer and '
-      'ByBlock inherit instead.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(
+      'ByBlock inherit instead.',
+  aliases: ['lt', 'linetype', 'chlt'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.text,
       name: 'linetype',
       description: 'Linetype name, ByLayer or ByBlock',
     ),
-  ];
+  ],
+);
+
+class EditChangeLinetypeCommand extends Command {
+  const EditChangeLinetypeCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-    final raw = (await context.resolveText(
-      'linetype',
-      context.commandPrompt(context.l10n.prompt_enter_linetype_name),
-    )).trim();
+    final raw = (run.value<String>('linetype') ?? '').trim();
     if (raw.isEmpty) {
       return const CommandResult.failed('A linetype name is required.');
     }

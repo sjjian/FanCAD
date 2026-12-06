@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:fancad_ai/fancad_ai.dart';
-import 'package:fancad_command/host.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:test/test.dart';
@@ -27,52 +28,60 @@ void main() {
     ran = [];
     registry.register(
       CommandDescriptor(
+      spec: CommandSpec(
         id: 'query.summary',
         title: 'Summary',
-        risk: CommandRisk.readOnly,
         description: 'Summarises the drawing.',
-        handler: (context) async {
+        inputs: const [],
+      ),
+      risk: CommandRisk.readOnly,
+      handler: (context) async {
           ran.add('query.summary');
           return CommandResult.ok(
             data: {'entityCount': context.document.entityCount},
           );
         },
-      ),
+    ),
     );
     registry.register(
       CommandDescriptor(
+      spec: CommandSpec(
         id: 'draw.line',
         title: 'Line',
         description: 'Draws a line.',
-        params: const [
-          PointInputSpec(name: 'start'),
-          PointInputSpec(name: 'end'),
+        inputs: const [
+          InputDecl(kind: InputKind.point, name: 'start'),
+          InputDecl(kind: InputKind.point, name: 'end'),
         ],
-        handler: (context) async {
+      ),
+      handler: (context) async {
           ran.add('draw.line');
           context.edit('LINE', (transaction) {
             transaction.add(
               LineEntity(
                 id: 0,
-                start: context.args.point('start') ?? const Vec2.zero(),
-                end: context.args.point('end') ?? const Vec2(1, 0),
+                start: parsePointValue(context.args['start']) ?? const Vec2.zero(),
+                end: parsePointValue(context.args['end']) ?? const Vec2(1, 0),
               ),
             );
           });
           return const CommandResult.ok(message: 'drew a line');
         },
-      ),
+    ),
     );
     registry.register(
       CommandDescriptor(
+      spec: CommandSpec(
         id: 'edit.erase',
         title: 'Erase',
-        risk: CommandRisk.destructive,
-        handler: (context) async {
+        inputs: const [],
+      ),
+      risk: CommandRisk.destructive,
+      handler: (context) async {
           ran.add('edit.erase');
           return const CommandResult.ok();
         },
-      ),
+    ),
     );
   });
 
@@ -87,12 +96,7 @@ void main() {
       source: ChangeSource.ai,
       contextBuilder: (descriptor) => CommandContext(
         session: session,
-        args: CommandArgs(tagCommandArgs(args, descriptor.params)),
-        input: HeadlessCommandInput(
-          args: CommandArgs(tagCommandArgs(args, descriptor.params)),
-          params: descriptor.params,
-          selection: session.selection,
-        ),
+        args: args,
         source: ChangeSource.ai,
         commandId: id,
       ),
@@ -182,10 +186,13 @@ void main() {
   test('a drawing png follows every tool result in that turn', () async {
     registry.register(
       CommandDescriptor(
+      spec: CommandSpec(
         id: 'print.export',
         title: 'Export',
-        risk: CommandRisk.readOnly,
-        handler: (context) async => CommandResult.ok(
+        inputs: const [],
+      ),
+      risk: CommandRisk.readOnly,
+      handler: (context) async => CommandResult.ok(
           data: {
             'bytes': 4,
             'image': {
@@ -194,7 +201,7 @@ void main() {
             },
           },
         ),
-      ),
+    ),
     );
     late List<LlmMessage> followUp;
     var round = 0;
@@ -381,18 +388,20 @@ void main() {
   });
 
   test(
-    'unknown and thrown tools become failed rows; hidden commands run',
+    'unknown and thrown tools become failed rows; an unlisted command still runs',
     () async {
       registry.register(
         CommandDescriptor(
-          id: 'view.zoomIn',
-          title: 'Zoom In',
-          aiExposure: AiExposure.hidden,
-          handler: (_) async {
+      spec: CommandSpec(
+        id: 'view.zoomIn',
+        title: 'Zoom In',
+        inputs: const [],
+      ),
+      handler: (_) async {
             ran.add('view.zoomIn');
             return const CommandResult.ok();
           },
-        ),
+    ),
       );
       final conversation = Conversation();
       final agent = AgentLoop(
@@ -459,25 +468,27 @@ void main() {
     final lineRegistry = CommandRegistry()
       ..register(
         CommandDescriptor(
-          id: 'draw.line',
-          title: 'Line',
-          params: const [
-            PointInputSpec(name: 'start'),
-            PointInputSpec(name: 'end'),
+      spec: CommandSpec(
+        id: 'draw.line',
+        title: 'Line',
+        inputs: const [
+            InputDecl(kind: InputKind.point, name: 'start'),
+            InputDecl(kind: InputKind.point, name: 'end'),
           ],
-          handler: (context) async {
+      ),
+      handler: (context) async {
             context.edit('LINE', (transaction) {
               transaction.add(
                 LineEntity(
                   id: 0,
-                  start: context.args.point('start') ?? const Vec2.zero(),
-                  end: context.args.point('end') ?? const Vec2(1, 0),
+                  start: parsePointValue(context.args['start']) ?? const Vec2.zero(),
+                  end: parsePointValue(context.args['end']) ?? const Vec2(1, 0),
                 ),
               );
             });
             return const CommandResult.ok();
           },
-        ),
+    ),
       );
     final lineSession = DocumentSession(id: 't', document: CadDocument());
     final provider = _IncompleteToolProvider();
@@ -490,12 +501,7 @@ void main() {
         source: ChangeSource.ai,
         contextBuilder: (descriptor) => CommandContext(
           session: lineSession,
-          args: CommandArgs(tagCommandArgs(args, descriptor.params)),
-          input: HeadlessCommandInput(
-            args: CommandArgs(tagCommandArgs(args, descriptor.params)),
-            params: descriptor.params,
-            selection: lineSession.selection,
-          ),
+          args: args,
           source: ChangeSource.ai,
           commandId: id,
         ),

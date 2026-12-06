@@ -1,66 +1,53 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditBlockCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.block',
+  title: 'Block',
+  category: _category,
+  description:
+      'Defines a named block from selected objects and replaces them '
+      'with one insert at the base point, so the drawing looks the same '
+      'and the definition can be inserted again.',
+  aliases: ['b', 'block'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Block name'),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'base',
+      description: 'Insertion base point',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'description',
+      required: false,
+      description: 'Optional description shown in the blocks panel',
+    ),
+  ],
+);
+
+class EditBlockCommand extends Command {
   const EditBlockCommand();
 
   @override
-  String get id => 'edit.block';
-  @override
-  String get title => 'Block';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['b', 'block'];
-  @override
-  String get description =>
-      'Defines a named block from selected objects and replaces them '
-      'with one insert at the base point, so the drawing looks the same '
-      'and the definition can be inserted again.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(name: 'name', description: 'Block name'),
-    PointInputSpec(name: 'base', description: 'Insertion base point'),
-    TextInputSpec(
-      name: 'description',
-      description: 'Optional description shown in the blocks panel',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-    final name = (await context.resolveText(
-      'name',
-      context.commandPrompt(context.l10n.prompt_enter_block_name),
-      nameMode: InputNameMode.newName,
-      validator: (raw) {
-        final value = raw.trim();
-        if (value.isEmpty) {
-          return InputValidation.reject(context.l10n.block_name_required);
-        }
-        if (value.startsWith('*')) {
-          return InputValidation.reject(context.l10n.block_name_reserved);
-        }
-        final taken = context.document.blocks.keys.any(
-          (existing) => existing.toUpperCase() == value.toUpperCase(),
-        );
-        return taken
-            ? InputValidation.reject(context.l10n.block_already_exists(value))
-            : InputValidation.accept(value);
-      },
-    )).trim();
+    final name = (run.value<String>('name') ?? '').trim();
     if (name.isEmpty) {
       return const CommandResult.failed('A block needs a name.');
     }
@@ -75,10 +62,7 @@ class EditBlockCommand extends FanCadCommand {
     if (taken) {
       return CommandResult.failed('A block named "$name" already exists.');
     }
-    final base = await context.resolvePoint(
-      'base',
-      context.commandPrompt(context.l10n.prompt_specify_insertion_base),
-    );
+    final base = run.value<Vec2>('base')!;
     final space = context.document.currentBlockName;
     final members = <CadEntity>[];
     for (final id in ids) {
@@ -96,13 +80,10 @@ class EditBlockCommand extends FanCadCommand {
     // block editor shows it. The insert still lands on the picked base, so the
     // drawing looks unchanged.
     final shift = Mat3.translation(-base.x, -base.y);
+    final description = run.value<String>('description')?.trim() ?? '';
     final committed = context.edit('Block', (transaction) {
       transaction.putBlock(
-        BlockRecord(
-          name: name,
-          entityIds: const [],
-          description: context.args.text('description')?.trim() ?? '',
-        ),
+        BlockRecord(name: name, entityIds: const [], description: description),
       );
       for (final entity in members) {
         transaction
@@ -138,7 +119,7 @@ class EditBlockCommand extends FanCadCommand {
     // confirmation than a line of text, and that is where edits continue.
     // Headless callers (MCP, extensions, a fully-specified AI call) keep the
     // insert on screen and leave the editor closed.
-    if (context.input.isInteractive) openBlockEditor(context, name);
+    if (context.isInteractive) openBlockEditor(context, name);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Block "$name": ${members.length} object(s) defined.',

@@ -1,76 +1,72 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawDimRadiusCommand extends FanCadCommand {
+const _radiusInputs = [
+  InputDecl(
+    kind: InputKind.entity,
+    name: 'target',
+    required: false,
+    description: 'Circle or arc to dimension',
+  ),
+  InputDecl(
+    kind: InputKind.point,
+    name: 'dimLine',
+    description: 'Arrow tip and text location',
+  ),
+  InputDecl(
+    kind: InputKind.text,
+    name: 'style',
+    required: false,
+    description: 'Dimension style. Defaults to the current DIMSTYLE.',
+  ),
+];
+
+const _spec = CommandSpec(
+  id: 'draw.dimRadius',
+  title: 'Radius Dimension',
+  category: _category,
+  description:
+      'Places a radius dimension on a circle or arc. The second pick is '
+      'the arrow tip; the text is the radius, prefixed with R.',
+  aliases: ['dimradius', 'dimrad'],
+  inputs: _radiusInputs,
+);
+
+const _diameterSpec = CommandSpec(
+  id: 'draw.dimDiameter',
+  title: 'Diameter Dimension',
+  category: _category,
+  description:
+      'Places a diameter dimension on a circle or arc. The second pick is '
+      'the arrow tip; the text is the diameter, prefixed with Ø.',
+  aliases: ['dimdiameter', 'dimdia'],
+  inputs: _radiusInputs,
+);
+
+class DrawDimRadiusCommand extends Command {
   const DrawDimRadiusCommand();
 
   @override
-  String get id => 'draw.dimRadius';
-  @override
-  String get title => 'Radius Dimension';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dimradius', 'dimrad'];
-  @override
-  String? get icon => 'dimension';
-  @override
-  String get description =>
-      'Places a radius dimension on a circle or arc. The second pick is '
-      'the arrow tip; the text is the radius, prefixed with R.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
-      name: 'target',
-      description: 'Circle or arc to dimension',
-      required: false,
-    ),
-    PointInputSpec(name: 'dimLine', description: 'Arrow tip and text location'),
-    dimStyleParam,
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final supplied = context.args.integer('target');
-    final int targetId;
-    if (supplied != null) {
-      targetId = supplied;
-    } else {
-      context.selection.clear();
-      final picked = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_arc_or_circle),
-        useExistingSelection: false,
-        single: true,
-      );
-      if (picked.isEmpty) return const CommandResult.cancelled();
-      targetId = picked.first;
-    }
-    final target = context.document.entity(targetId);
-    if (target == null || (target is! CircleEntity && target is! ArcEntity)) {
-      return const CommandResult.failed(
-        'Radius dimension needs a circle or an arc.',
-      );
-    }
-    final center = target is CircleEntity
-        ? target.center
-        : (target as ArcEntity).center;
-    context.input.setPreview((cursor) => [OverlayLine(center, cursor)]);
-    final dimLine = await context.resolvePoint(
-      'dimLine',
-      context.commandPrompt(context.l10n.prompt_specify_dim_line),
-      basePoint: center,
-    );
-    context.input.setPreview(null);
+  String? get icon => 'dimension';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final target = _dimensionTarget(run, context, 'Radius');
+    if (target.error != null) return CommandResult.failed(target.error!);
     final entity = DimensionOperations.radiusDimension(
-      target,
-      dimLine,
+      target.entity!,
+      run.value<Vec2>('dimLine')!,
       props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleName(context),
+      styleName: dimStyleNameOfRun(run, context),
     );
     if (entity == null) {
       return const CommandResult.failed(
@@ -81,76 +77,24 @@ class DrawDimRadiusCommand extends FanCadCommand {
   }
 }
 
-class DrawDimDiameterCommand extends FanCadCommand {
+class DrawDimDiameterCommand extends Command {
   const DrawDimDiameterCommand();
 
   @override
-  String get id => 'draw.dimDiameter';
-  @override
-  String get title => 'Diameter Dimension';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dimdiameter', 'dimdia'];
-  @override
-  String? get icon => 'dimension';
-  @override
-  String get description =>
-      'Places a diameter dimension on a circle or arc. The second pick is '
-      'the arrow tip; the text is the diameter, prefixed with Ø.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
-      name: 'target',
-      description: 'Circle or arc to dimension',
-      required: false,
-    ),
-    PointInputSpec(name: 'dimLine', description: 'Arrow tip and text location'),
-    dimStyleParam,
-  ];
+  CommandSpec get spec => _diameterSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final supplied = context.args.integer('target');
-    final int targetId;
-    if (supplied != null) {
-      targetId = supplied;
-    } else {
-      context.selection.clear();
-      final picked = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_arc_or_circle),
-        useExistingSelection: false,
-        single: true,
-      );
-      if (picked.isEmpty) return const CommandResult.cancelled();
-      targetId = picked.first;
-    }
-    final target = context.document.entity(targetId);
-    if (target == null || (target is! CircleEntity && target is! ArcEntity)) {
-      return const CommandResult.failed(
-        'Diameter dimension needs a circle or an arc.',
-      );
-    }
-    final center = target is CircleEntity
-        ? target.center
-        : (target as ArcEntity).center;
-    context.input.setPreview((cursor) {
-      final dir = cursor - center;
-      if (dir.length < 1e-9) return const <OverlayShape>[];
-      final far = center - dir.normalized() * dir.length;
-      return [OverlayLine(far, cursor)];
-    });
-    final dimLine = await context.resolvePoint(
-      'dimLine',
-      context.commandPrompt(context.l10n.prompt_specify_dim_line),
-      basePoint: center,
-    );
-    context.input.setPreview(null);
+  String? get icon => 'dimension';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final target = _dimensionTarget(run, context, 'Diameter');
+    if (target.error != null) return CommandResult.failed(target.error!);
     final entity = DimensionOperations.diameterDimension(
-      target,
-      dimLine,
+      target.entity!,
+      run.value<Vec2>('dimLine')!,
       props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleName(context),
+      styleName: dimStyleNameOfRun(run, context),
     );
     if (entity == null) {
       return const CommandResult.failed(
@@ -159,4 +103,20 @@ class DrawDimDiameterCommand extends FanCadCommand {
     }
     return commitDraw(context, 'Diameter Dimension', [entity]);
   }
+}
+
+({CadEntity? entity, String? error}) _dimensionTarget(
+  CommandRun run,
+  CommandContext context,
+  String label,
+) {
+  final targetId = run.value<int>('target');
+  if (targetId == null) {
+    return (entity: null, error: null);
+  }
+  final target = context.document.entity(targetId);
+  if (target == null || (target is! CircleEntity && target is! ArcEntity)) {
+    return (entity: null, error: '$label dimension needs a circle or an arc.');
+  }
+  return (entity: target, error: null);
 }

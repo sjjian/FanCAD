@@ -1,94 +1,104 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Draw';
 
-class AnnotDimstyleCommand extends FanCadCommand {
-  const AnnotDimstyleCommand();
-
-  @override
-  String get id => 'annot.dimstyle';
-  @override
-  String get title => 'Dimension Style';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dimstyle', '-dimstyle', 'ddim'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'annot.dimstyle',
+  title: 'Dimension Style',
+  category: _category,
+  description:
       'Creates or edits a dimension style. Regenerated dimensions read '
       'text height, arrow size, extension offsets, scale and decimal '
       'places from the named style. Omit the name to list styles or to '
-      'edit the current one.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'edit the current one.',
+  aliases: ['dimstyle', '-dimstyle', 'ddim'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'name',
       description: 'Style to create or edit. Omit to list or edit current.',
       required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'textHeight',
       description: 'DIMTXT, text height in drawing units',
       required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'arrowSize',
       description: 'DIMASZ, arrowhead size',
       required: false,
     ),
-    IntegerInputSpec(
+    InputDecl(
+      kind: InputKind.integer,
       name: 'decimalPlaces',
       description: 'DIMDEC, 0–8',
       required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'scale',
       description: 'DIMSCALE, overall scale',
       required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'extensionOffset',
       description: 'DIMEXO, gap from the origin to the extension line',
       required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'extensionExtend',
       description: 'DIMEXE, extension past the dimension line',
       required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'textGap',
       description: 'DIMGAP, stored for later text placement',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'textStyle',
       description: 'DIMTXSTY, text style name',
       required: false,
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'current',
       description: 'Make this the current dimension style',
       required: false,
     ),
-  ];
+  ],
+);
+
+class AnnotDimstyleCommand extends Command {
+  const AnnotDimstyleCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = context.args.text('name')?.trim() ?? '';
-    final makeCurrent = context.args.boolean('current') ?? false;
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final name = run.value<String>('name')?.trim() ?? '';
+    final makeCurrent = run.value<bool>('current') ?? false;
     final hasEdits =
-        context.args.number('textHeight') != null ||
-        context.args.number('arrowSize') != null ||
-        context.args.integer('decimalPlaces') != null ||
-        context.args.number('scale') != null ||
-        context.args.number('extensionOffset') != null ||
-        context.args.number('extensionExtend') != null ||
-        context.args.number('textGap') != null ||
-        (context.args.text('textStyle')?.trim().isNotEmpty ?? false);
+        run.value<double>('textHeight') != null ||
+        run.value<double>('arrowSize') != null ||
+        run.value<int>('decimalPlaces') != null ||
+        run.value<double>('scale') != null ||
+        run.value<double>('extensionOffset') != null ||
+        run.value<double>('extensionExtend') != null ||
+        run.value<double>('textGap') != null ||
+        (run.value<String>('textStyle')?.trim().isNotEmpty ?? false);
     if (name.isEmpty && !hasEdits && !makeCurrent) {
       return _listDimStyles(context);
     }
@@ -125,7 +135,7 @@ class AnnotDimstyleCommand extends FanCadCommand {
     }
 
     final base = existing ?? DimStyleDef(name: target);
-    final next = _dimStyleFromArgs(context, base);
+    final next = _dimStyleFromArgs(run, context, base);
     if (next.$1 != null) return CommandResult.failed(next.$1!);
     final style = next.$2!;
     final committed = context.edit('DimStyle', (transaction) {
@@ -182,19 +192,18 @@ Map<String, Object?> _dimStyleData(
 };
 
 (String?, DimStyleDef?) _dimStyleFromArgs(
+  CommandRun run,
   CommandContext context,
   DimStyleDef base,
 ) {
-  final textHeight = context.args.number('textHeight') ?? base.textHeight;
-  final arrowSize = context.args.number('arrowSize') ?? base.arrowSize;
-  final decimals = context.args.integer('decimalPlaces') ?? base.decimalPlaces;
-  final scale = context.args.number('scale') ?? base.scale;
-  final exo =
-      context.args.number('extensionOffset') ?? base.extensionLineOffset;
-  final exe =
-      context.args.number('extensionExtend') ?? base.extensionLineExtend;
-  final gap = context.args.number('textGap') ?? base.textGap;
-  final textStyle = context.args.text('textStyle')?.trim();
+  final textHeight = run.value<double>('textHeight') ?? base.textHeight;
+  final arrowSize = run.value<double>('arrowSize') ?? base.arrowSize;
+  final decimals = run.value<int>('decimalPlaces') ?? base.decimalPlaces;
+  final scale = run.value<double>('scale') ?? base.scale;
+  final exo = run.value<double>('extensionOffset') ?? base.extensionLineOffset;
+  final exe = run.value<double>('extensionExtend') ?? base.extensionLineExtend;
+  final gap = run.value<double>('textGap') ?? base.textGap;
+  final textStyle = run.value<String>('textStyle')?.trim();
   if (textHeight <= 0) {
     return ('Text height must be positive.', null);
   }

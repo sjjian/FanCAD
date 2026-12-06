@@ -1,19 +1,22 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../models/command_entry.dart';
+import '../../models/command_interaction.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
 import '../../services/command/command_runs.dart';
+import '../../services/command/interaction.dart';
 import '../../services/command_line.dart';
 import '../../services/providers.dart';
 import '../../services/workspace.dart';
-import '../command_input/prompt_view.dart';
+import '../widgets/interaction/prompt_view.dart';
+import 'interaction_hub.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import '../workspace/gui_command_launcher.dart';
@@ -39,7 +42,7 @@ class CommandSuggest extends ConsumerStatefulWidget {
 
   final TextEditingController input;
   final Workspace workspace;
-  final ValueChanged<CommandDescriptor> onAccept;
+  final ValueChanged<CommandEntry> onAccept;
 
   /// Enough rows to scan, short enough that the drawing stays visible.
   static const int limit = 8;
@@ -49,7 +52,7 @@ class CommandSuggest extends ConsumerStatefulWidget {
 }
 
 class CommandSuggestState extends ConsumerState<CommandSuggest> {
-  List<CommandDescriptor> _matches = const [];
+  List<CommandEntry> _matches = const [];
   List<TextSearchHit> _textHits = const [];
   bool _textMode = false;
   bool _textEmpty = false;
@@ -72,7 +75,7 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
   bool get isOpen =>
       _textMode ? _textHits.isNotEmpty || _textEmpty : _matches.isNotEmpty;
 
-  CommandDescriptor? get current =>
+  CommandEntry? get current =>
       !_textMode && _matches.isNotEmpty ? _matches[_highlighted] : null;
 
   TextSearchHit? get currentText {
@@ -190,7 +193,7 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _clear();
       return;
     }
-    final matches = widget.workspace.commandCatalog.search(
+    final matches = widget.workspace.visibleCommands.search(
       query,
       context.l10n,
       limit: CommandSuggest.limit,
@@ -807,12 +810,15 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     if (remaining == null) return;
     // A command typed in the hub takes the same GUI path as a suggestion
     // click, so commands with a form open it instead of silently prompting.
-    final parsed = widget.workspace.commandCatalog.parseCommandLine(remaining);
+    final parsed = widget.workspace.visibleCommands.parseForExecution(
+      remaining,
+    );
     if (parsed != null && parsed.isResolved && parsed.args.isEmpty) {
-      unawaited(
-        runCommandFromGui(context, widget.workspace, parsed.descriptor!),
-      );
-      return;
+      final entry = widget.workspace.visibleCommands.find(parsed.descriptor!.id);
+      if (entry != null) {
+        unawaited(runCommandFromGui(context, widget.workspace, entry));
+        return;
+      }
     }
     // Not consumed by a prompt, so it is a command to run. An empty line
     // repeats the previous command, which the workspace handles. Arguments
@@ -1026,6 +1032,10 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    if (activeId != null) {
+      final interaction = ref.watch(tabInteractionProvider(activeId));
+      if (interaction != null) return InteractionHub(tabId: activeId);
+    }
     // Every prompt — command or form — registers with the command line, so this
     // is the question the user is answering.
     final pendingPrompt = ref.watch(pendingPromptProvider);
@@ -1222,7 +1232,7 @@ class _CommandSuggestRow extends StatelessWidget {
     required this.onTap,
   });
 
-  final CommandDescriptor descriptor;
+  final CommandEntry descriptor;
   final bool isHighlighted;
   final String title;
   final VoidCallback onHover;

@@ -1,83 +1,65 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditArrayCommand extends FanCadCommand {
-  const EditArrayCommand();
-
-  @override
-  String get id => 'edit.array';
-  @override
-  String get title => 'Rectangular Array';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['ar', 'array'];
-  @override
-  String get description =>
-      'Creates a rectangular grid of copies of the selected objects.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    IntegerInputSpec(
+const _spec = CommandSpec(
+  id: 'edit.array',
+  title: 'Rectangular Array',
+  category: _category,
+  description: 'Creates a rectangular grid of copies of the selected objects.',
+  aliases: ['ar', 'array'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.integer,
       name: 'columns',
       description: 'Number of columns, including the original',
-      min: 1,
     ),
-    IntegerInputSpec(
+    InputDecl(
+      kind: InputKind.integer,
       name: 'rows',
       description: 'Number of rows, including the original',
-      min: 1,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'columnSpacing',
       description: 'Distance between columns along X',
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'rowSpacing',
       description: 'Distance between rows along Y',
     ),
-  ];
+  ],
+);
+
+class EditArrayCommand extends Command {
+  const EditArrayCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_array),
-    );
-    if (ids.isEmpty) return const CommandResult.cancelled();
+  CommandSpec get spec => _spec;
 
-    final columns =
-        context.args.integer('columns') ??
-        await context.input.integer(
-          context.commandPrompt(context.l10n.prompt_enter_columns),
-          defaultValue: 3,
-        );
-    final rows =
-        context.args.integer('rows') ??
-        await context.input.integer(
-          context.commandPrompt(context.l10n.prompt_enter_rows),
-          defaultValue: 3,
-        );
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
+    if (ids.isEmpty) return const CommandResult.cancelled();
+    final columns = run.value<int>('columns') ?? 3;
+    final rows = run.value<int>('rows') ?? 3;
     if (columns < 1 || rows < 1) {
       return const CommandResult.failed(
         'The array needs at least one row and one column.',
       );
     }
-    final columnSpacing =
-        context.args.number('columnSpacing') ??
-        await context.input.number(
-          context.commandPrompt(context.l10n.prompt_enter_column_spacing),
-        );
-    final rowSpacing =
-        context.args.number('rowSpacing') ??
-        await context.input.number(
-          context.commandPrompt(context.l10n.prompt_enter_row_spacing),
-        );
-
+    final columnSpacing = run.value<double>('columnSpacing') ?? 0;
+    final rowSpacing = run.value<double>('rowSpacing') ?? 0;
     final total = columns * rows - 1;
     if (total <= 0) {
       return const CommandResult.cancelled(

@@ -1,32 +1,35 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Inquiry';
 
-class QuerySessionCommand extends FanCadCommand {
-  const QuerySessionCommand();
-
-  @override
-  String get id => 'query.session';
-  @override
-  String get title => 'Session';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['session'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'query.session',
+  title: 'Session',
+  category: _category,
+  description:
       'Returns compact statistics for the live session: which drawing is '
       'targeted, how many objects are selected, the visible window, snap, '
       'and any command already running. Call query.summary for entity counts '
-      'and query.selection when you need the picked objects.';
+      'and query.selection when you need the picked objects.',
+  aliases: ['session'],
+  inputs: [],
+);
+
+class QuerySessionCommand extends Command {
+  const QuerySessionCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandSpec get spec => _spec;
+
+  @override
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final hosted = context.drawing.describeSession(context.session);
     final data = hosted.isNotEmpty
         ? hosted

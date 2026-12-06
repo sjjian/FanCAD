@@ -1,111 +1,100 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawTextCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.text',
+  title: 'Text',
+  category: _category,
+  description:
+      'Places a single line of text. Style defaults to the current '
+      'TEXTSTYLE. Justify is Left, Center, Right or a corner code such as TL.',
+  aliases: ['t', 'text', 'dtext'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'content',
+      description: 'The text to place',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'height',
+      required: false,
+      defaultValue: 2.5,
+      description: 'Cap height in drawing units',
+    ),
+    InputDecl(
+      kind: InputKind.angle,
+      name: 'rotation',
+      required: false,
+      defaultValue: 0.0,
+      description: 'Rotation in degrees',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'style',
+      required: false,
+      description: 'Text style. Defaults to the current TEXTSTYLE.',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'justify',
+      required: false,
+      description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'at',
+      description: 'Insertion point',
+    ),
+  ],
+);
+
+class DrawTextCommand extends Command {
   const DrawTextCommand();
 
   @override
-  String get id => 'draw.text';
-  @override
-  String get title => 'Text';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['t', 'text', 'dtext'];
-  @override
-  String? get icon => 'text';
-  @override
-  String get description =>
-      'Places a single line of text. Style defaults to the current '
-      'TEXTSTYLE. Justify is Left, Center, Right or a corner code such as TL.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'content', description: 'The text to place'),
-    PointInputSpec(name: 'at', description: 'Insertion point'),
-    DistanceInputSpec(
-      name: 'height',
-      description: 'Cap height in drawing units',
-      required: false,
-      defaultValue: 2.5,
-    ),
-    AngleInputSpec(
-      name: 'rotation',
-      description: 'Rotation in degrees',
-      required: false,
-      defaultValue: 0,
-    ),
-    textStyleParam,
-    TextInputSpec(
-      name: 'justify',
-      description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final content = await context.resolveText(
-      'content',
-      context.commandPrompt(context.l10n.prompt_enter_text),
-    );
+  String? get icon => 'text';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final content = run.value<String>('content') ?? '';
     if (content.isEmpty) {
       return const CommandResult.cancelled('No text was entered.');
     }
-    final styleName = textStyleName(context);
+    final styleName = textStyleNameOfRun(run, context);
     final style = context.document.namedTextStyle(styleName);
     if (style == null) {
       return CommandResult.failed('There is no text style named "$styleName".');
     }
-    final align = _textAlign(context.args.text('justify')?.trim() ?? '');
+    final align = _textAlign(run.value<String>('justify')?.trim() ?? '');
     if (align == null) {
       return const CommandResult.failed(
         'Justify must be Left, Center, Right or a corner code such as TL.',
       );
     }
-    final height =
-        context.args.number('height') ??
-        (style.height > 0
-            ? style.height
-            : await context.input.number(
-                context.commandPrompt(context.l10n.prompt_specify_height),
-                defaultValue: 2.5,
-              ));
+    final height = run.value<double>('height') ?? 2.5;
     if (height <= 0) {
       return const CommandResult.failed('Text height must be positive.');
     }
-    final rotationDegrees = context.args.number('rotation') ?? 0;
+    final rotationDegrees = run.value<double>('rotation') ?? 0;
     final rotation = rotationDegrees * math.pi / 180;
-
-    context.input.setPreview((cursor) {
-      final box = TextGeometry(
-        text: content,
-        origin: cursor,
-        height: height,
-        rotation: rotation,
-        styleName: style.name,
-        hAlign: align.h,
-        vAlign: align.v,
-      ).estimatedBounds();
-      return box.isEmpty ? const [] : [OverlayRect(box.min, box.max)];
-    });
-    final at = await context.resolvePoint(
-      'at',
-      context.commandPrompt(context.l10n.prompt_specify_insertion_point),
-    );
-    context.input.setPreview(null);
 
     return commitDraw(context, 'Text', [
       TextEntity(
         id: 0,
         props: EntityProps(layer: context.document.currentLayer),
-        position: at,
+        position: run.value<Vec2>('at')!,
         content: content,
         height: height,
         rotation: rotation,

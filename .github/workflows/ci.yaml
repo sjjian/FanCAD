@@ -37,7 +37,8 @@ jobs:
       - name: Test the pure-Dart packages
         run: |
           dart test pkg/fancad_core
-          dart test pkg/fancad_command
+          dart test pkg/fancad_command_runtime
+          dart test pkg/fancad_command_v2
           dart test pkg/fancad_ai
           dart test pkg/fancad_updater
 

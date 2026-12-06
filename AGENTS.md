@@ -30,7 +30,8 @@ lib/
   l10n/                ARB 与生成的本地化代码
 pkg/
   fancad_core/         CAD 引擎：几何、文档、编辑、DWG/DXF 读写
-  fancad_command/      命令协议：注册表、参数、输入与 host 端口
+  fancad_command_v2/   命令约定：InputKind / InputDecl / CommandSpec / CommandRun
+  fancad_command_runtime/ 命令运行时：注册表、参数、输入、上下文与 host 端口
   fancad_render/       视口渲染：批处理三角化、空间裁剪、画布控件
   fancad_extension/    插件运行时：每次 run 一个沙箱 JS 引擎，worker isolate
   fancad_ai/           AI 层：provider 抽象、agent loop、上下文构建与变更审批

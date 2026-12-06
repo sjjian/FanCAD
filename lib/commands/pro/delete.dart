@@ -1,47 +1,46 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'layout_helpers.dart';
 
 const _category = 'Output';
 
-class LayoutDeleteCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layout.delete',
+  title: 'Delete Layout',
+  category: _category,
+  description:
+      'Removes a paper-space layout tab and the entities on that sheet. '
+      'Model cannot be deleted. Omit the name to delete the current tab.',
+  aliases: ['layoutremove'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'name',
+      required: false,
+      description: 'Tab to delete. Defaults to the current paper layout.',
+    ),
+  ],
+);
+
+class LayoutDeleteCommand extends Command {
   const LayoutDeleteCommand();
 
   @override
-  String get id => 'layout.delete';
-  @override
-  String get title => 'Delete Layout';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['layoutremove'];
-  @override
-  CommandRisk get risk => CommandRisk.destructive;
-  @override
-  String get description =>
-      'Removes a paper-space layout tab and the entities on that sheet. '
-      'Model cannot be deleted. Omit the name to delete the current tab.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'name',
-      description: 'Tab to delete. Defaults to the current paper layout.',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    var requested = context.args.text('name')?.trim() ?? '';
+  CommandRisk get risk => CommandRisk.destructive;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) {
-      if (context.document.activeLayout.isModelSpace) {
-        requested = await context.resolveText(
-          'name',
-          context.l10n.prompt_layout_to_delete,
-        );
-      } else {
+      if (!context.document.activeLayout.isModelSpace) {
         requested = context.document.activeLayoutName;
+      } else {
+        return const CommandResult.failed('No layout was chosen.');
       }
     }
     final layout = layoutNamed(context.document, requested);

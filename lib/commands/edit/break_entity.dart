@@ -1,60 +1,53 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditBreakCommand extends FanCadCommand {
-  const EditBreakCommand();
-
-  @override
-  String get id => 'edit.break';
-  @override
-  String get title => 'Break';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['br', 'break'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.break',
+  title: 'Break',
+  category: _category,
+  description:
       'Splits a line, polyline or arc at a point, or removes the portion '
       'between two points. A bulge is split into two smaller arcs. A circle '
       'needs two points and keeps the counter-clockwise remnant from the '
       'second pick back to the first. Omit the second point to only split '
-      '(arcs and open chains).';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
+      '(arcs and open chains).',
+  aliases: ['br', 'break'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.entity,
       name: 'target',
+      required: false,
       description: 'The line, polyline, arc or circle to break',
-      required: false,
     ),
-    PointInputSpec(name: 'first', description: 'First break point'),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
+      name: 'first',
+      description: 'First break point',
+    ),
+    InputDecl(
+      kind: InputKind.point,
       name: 'second',
-      description: 'Second break point; omit to split at the first',
       required: false,
+      description: 'Second break point; omit to split at the first',
     ),
-  ];
+  ],
+);
+
+class EditBreakCommand extends Command {
+  const EditBreakCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final supplied = context.args.integer('target');
-    final int targetId;
-    if (supplied != null) {
-      targetId = supplied;
-    } else {
-      context.selection.clear();
-      final picked = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_object_to_break),
-        useExistingSelection: false,
-        single: true,
-      );
-      if (picked.isEmpty) return const CommandResult.cancelled();
-      targetId = picked.first;
-    }
+  CommandSpec get spec => _spec;
 
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final targetId = run.value<int>('target');
+    if (targetId == null) return const CommandResult.cancelled();
     final target = context.document.entity(targetId);
     if (target is! LineEntity &&
         target is! PolylineEntity &&
@@ -64,26 +57,8 @@ class EditBreakCommand extends FanCadCommand {
         'Break supports lines, polylines, arcs and circles.',
       );
     }
-
-    final first = await context.resolvePoint(
-      'first',
-      context.commandPrompt(context.l10n.prompt_specify_first_break),
-    );
-    context.input
-      ..setMarkers([first])
-      ..setPreview((cursor) => [OverlayLine(first, cursor)]);
-    final second =
-        context.args.point('second') ??
-        (context.input.isInteractive
-            ? await context.input.pointOrNull(
-                context.commandPrompt(
-                  context.l10n.prompt_specify_second_break_esc,
-                ),
-              )
-            : null);
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
+    final first = run.value<Vec2>('first')!;
+    final second = run.value<Vec2>('second');
     if (target is CircleEntity && second == null) {
       return const CommandResult.failed('A circle needs two break points.');
     }

@@ -1,54 +1,54 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Output';
 
-class XrefAttachCommand extends FanCadCommand {
-  const XrefAttachCommand();
-
-  @override
-  String get id => 'xref.attach';
-  @override
-  String get title => 'Attach Xref';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'xref.attach',
+  title: 'Attach Xref',
+  category: _category,
+  description:
       'Loads another drawing as an external reference and places it in '
       'model space. Reload by attaching the same path again; existing '
-      'inserts keep their position.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'path'),
-    TextInputSpec(
+      'inserts keep their position.',
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'path'),
+    InputDecl(
+      kind: InputKind.text,
       name: 'name',
       required: false,
       description: 'Block name. Defaults to the file stem.',
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'at',
       required: false,
       description: 'Insertion point. Defaults to the origin.',
     ),
-  ];
+  ],
+);
+
+class XrefAttachCommand extends Command {
+  const XrefAttachCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final path = await context.resolveText(
-      'path',
-      context.l10n.prompt_drawing_to_attach,
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final path = run.value<String>('path') ?? '';
     final imported = await context.drawing.drawingFiles.open(path);
-    final at = context.args.point('at') ?? const Vec2.zero();
+    final at = run.value<Vec2>('at') ?? const Vec2.zero();
     late String name;
     final committed = context.edit('Attach xref', (transaction) {
       name = const XrefResolver().attach(
         host: context.document,
         foreign: imported.document,
         path: path,
-        blockName: context.args.text('name'),
+        blockName: run.value<String>('name'),
         at: at,
         transaction: transaction,
       );

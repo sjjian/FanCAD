@@ -1,7 +1,6 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
-
-import '../../l10n/l10n.dart';
 
 LayerDef? layerNamed(CadDocument document, String name) {
   final needle = name.toLowerCase();
@@ -18,26 +17,20 @@ bool sameLayerNames(List<String> a, List<String> b) {
   return left.length == right.length && left.containsAll(right);
 }
 
-Future<int?> resolveViewportIndex(CommandContext context, Layout layout) async {
-  final requested = context.args.integer('index');
+/// The caller's viewport index, the live selection, or the only viewport.
+int? viewportIndexFrom(CommandRun run, CommandContext context, Layout layout) {
+  final requested = run.value<int>('index');
   if (requested != null) {
-    if (requested < 0 || requested >= layout.viewports.length) return null;
-    return requested;
+    return requested >= 0 && requested < layout.viewports.length
+        ? requested
+        : null;
   }
   final selected = context.selection.viewportIndices;
-  if (selected.length == 1) {
-    final index = selected.single;
-    if (index >= 0 && index < layout.viewports.length) return index;
+  if (selected.length == 1 &&
+      selected.single >= 0 &&
+      selected.single < layout.viewports.length) {
+    return selected.single;
   }
   if (layout.viewports.length == 1) return 0;
-  final point = await context.resolvePoint(
-    'point',
-    context.l10n.prompt_select_viewport,
-  );
-  for (var i = layout.viewports.length - 1; i >= 0; i--) {
-    if (layout.viewports[i].paperBounds.containsPoint(point.x, point.y)) {
-      return i;
-    }
-  }
   return null;
 }

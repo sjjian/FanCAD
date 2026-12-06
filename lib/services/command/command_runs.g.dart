@@ -10,9 +10,6 @@ String _$commandRunsHash() => r'32be10d14fff9998f951fc4bec3faeab821163f0';
 
 /// The shared command runtime for the current provider container.
 ///
-/// The workbench binds it to `CommandInteractionHost` so the runtime can build
-/// interactive input and tear down tools.
-///
 /// Copied from [commandRuns].
 @ProviderFor(commandRuns)
 final commandRunsProvider = Provider<CommandRuns>.internal(
@@ -60,36 +57,20 @@ abstract class _$CommandView
 
 /// The command state the UI renders for one drawing tab.
 ///
-/// This is a thin projection of the cached [CommandRun]. It exists so
-/// widgets can watch a state slice instead of reaching into the runtime and
-/// listening to internal prompt objects.
-///
 /// Copied from [CommandView].
 @ProviderFor(CommandView)
 const commandViewProvider = CommandViewFamily();
 
 /// The command state the UI renders for one drawing tab.
 ///
-/// This is a thin projection of the cached [CommandRun]. It exists so
-/// widgets can watch a state slice instead of reaching into the runtime and
-/// listening to internal prompt objects.
-///
 /// Copied from [CommandView].
 class CommandViewFamily extends Family<CommandState> {
   /// The command state the UI renders for one drawing tab.
-  ///
-  /// This is a thin projection of the cached [CommandRun]. It exists so
-  /// widgets can watch a state slice instead of reaching into the runtime and
-  /// listening to internal prompt objects.
   ///
   /// Copied from [CommandView].
   const CommandViewFamily();
 
   /// The command state the UI renders for one drawing tab.
-  ///
-  /// This is a thin projection of the cached [CommandRun]. It exists so
-  /// widgets can watch a state slice instead of reaching into the runtime and
-  /// listening to internal prompt objects.
   ///
   /// Copied from [CommandView].
   CommandViewProvider call(String tabId) {
@@ -120,18 +101,10 @@ class CommandViewFamily extends Family<CommandState> {
 
 /// The command state the UI renders for one drawing tab.
 ///
-/// This is a thin projection of the cached [CommandRun]. It exists so
-/// widgets can watch a state slice instead of reaching into the runtime and
-/// listening to internal prompt objects.
-///
 /// Copied from [CommandView].
 class CommandViewProvider
     extends AutoDisposeNotifierProviderImpl<CommandView, CommandState> {
   /// The command state the UI renders for one drawing tab.
-  ///
-  /// This is a thin projection of the cached [CommandRun]. It exists so
-  /// widgets can watch a state slice instead of reaching into the runtime and
-  /// listening to internal prompt objects.
   ///
   /// Copied from [CommandView].
   CommandViewProvider(String tabId)

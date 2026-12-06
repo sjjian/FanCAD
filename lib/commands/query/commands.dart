@@ -1,10 +1,11 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 
 import 'angle.dart';
 import 'area.dart';
 import 'distance.dart';
 import 'entities.dart';
 import 'fonts.dart';
+import 'form_selection.dart';
 import 'id.dart';
 import 'layers.dart';
 import 'list.dart';
@@ -35,5 +36,6 @@ class QueryCommands {
     QueryAreaCommand().toDescriptor(),
     QueryLayersCommand().toDescriptor(),
     QueryFontsCommand().toDescriptor(),
+    FormSelectionCommand().toDescriptor(),
   ];
 }

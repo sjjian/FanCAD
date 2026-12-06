@@ -1,46 +1,45 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditChangeLineweightCommand extends FanCadCommand {
-  const EditChangeLineweightCommand();
-
-  @override
-  String get id => 'edit.changeLineweight';
-  @override
-  String get title => 'Change Lineweight';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['lw', 'lweight', 'lineweight'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.changeLineweight',
+  title: 'Change Lineweight',
+  category: _category,
+  description:
       'Sets the lineweight of the selected objects. Accepts a millimetre '
       'value (0.25), hundredths (25), ByLayer, ByBlock, Default or '
-      'hairline.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(
+      'hairline.',
+  aliases: ['lw', 'lweight', 'lineweight'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.text,
       name: 'weight',
       description: 'Millimetres, hundredths, ByLayer, ByBlock or hairline',
     ),
-  ];
+  ],
+);
+
+class EditChangeLineweightCommand extends Command {
+  const EditChangeLineweightCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-    final raw = await context.resolveText(
-      'weight',
-      context.commandPrompt(context.l10n.prompt_enter_lineweight),
-    );
+    final raw = run.value<String>('weight') ?? '';
     final weight = LineWeight.tryParse(raw);
     if (weight == null) {
       return CommandResult.failed(

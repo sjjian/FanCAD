@@ -1,42 +1,44 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditPolylineWidthCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.polylineWidth',
+  title: 'Polyline Width',
+  category: _category,
+  description:
+      'Sets the constant width of selected polylines. Zero is a hairline; '
+      'a donut is the same field, so this is how a wide stroke is edited '
+      'after it is drawn.',
+  aliases: ['plwidth', 'peditw'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'width',
+      required: false,
+      description: 'Constant width of the stroke',
+    ),
+  ],
+);
+
+class EditPolylineWidthCommand extends Command {
   const EditPolylineWidthCommand();
 
   @override
-  String get id => 'edit.polylineWidth';
-  @override
-  String get title => 'Polyline Width';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['plwidth', 'peditw'];
-  @override
-  String get description =>
-      'Sets the constant width of selected polylines. Zero is a hairline; '
-      'a donut is the same field, so this is how a wide stroke is edited '
-      'after it is drawn.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    DistanceInputSpec(
-      name: 'width',
-      description: 'Constant width of the stroke',
-      min: 0,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_plines_width),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final targets = <PolylineEntity>[
@@ -50,12 +52,7 @@ class EditPolylineWidthCommand extends FanCadCommand {
       );
     }
 
-    final width =
-        context.args.number('width') ??
-        await context.input.number(
-          context.commandPrompt(context.l10n.prompt_specify_polyline_width),
-          defaultValue: targets.first.constantWidth,
-        );
+    final width = run.value<double>('width') ?? targets.first.constantWidth;
     if (width < 0) {
       return const CommandResult.failed('The width cannot be negative.');
     }

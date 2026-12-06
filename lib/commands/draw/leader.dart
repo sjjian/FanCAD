@@ -1,121 +1,73 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawLeaderCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.leader',
+  title: 'Leader',
+  category: _category,
+  description:
+      'Draws a leader from an arrow tip through one or more vertices. '
+      'Optional annotation text sits on a horizontal landing at the last '
+      'point, the same way AutoCAD LEADER places a callout.',
+  aliases: ['le', 'leader', 'qleader'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.points,
+      name: 'points',
+      required: false,
+      handOff: true,
+      description: 'Array of [x, y] vertices, first is the arrow tip',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'text',
+      required: false,
+      description: 'Annotation placed at the landing; empty is the leader only',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'height',
+      required: false,
+      defaultValue: 2.5,
+      description: 'Annotation height in drawing units',
+    ),
+    InputDecl(
+      kind: InputKind.confirm,
+      name: 'arrow',
+      required: false,
+      defaultValue: true,
+      description: 'Whether the first vertex draws an arrowhead',
+    ),
+  ],
+);
+
+class DrawLeaderCommand extends Command {
   const DrawLeaderCommand();
 
   @override
-  String get id => 'draw.leader';
-  @override
-  String get title => 'Leader';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['le', 'leader', 'qleader'];
+  CommandSpec get spec => _spec;
+
   @override
   String? get icon => 'leader';
-  @override
-  String get description =>
-      'Draws a leader from an arrow tip through one or more vertices. '
-      'Optional annotation text sits on a horizontal landing at the last '
-      'point, the same way AutoCAD LEADER places a callout.';
-  @override
-  List<CommandParam> get params => const [
-    PointRunInputSpec(
-      name: 'points',
-      description: 'Array of [x, y] vertices, first is the arrow tip',
-      required: false,
-    ),
-    TextInputSpec(
-      name: 'text',
-      description: 'Annotation placed at the landing; empty is the leader only',
-      required: false,
-    ),
-    DistanceInputSpec(
-      name: 'height',
-      description: 'Annotation height in drawing units',
-      required: false,
-      defaultValue: 2.5,
-    ),
-    ConfirmInputSpec(
-      name: 'arrow',
-      description: 'Whether the first vertex draws an arrowhead',
-      required: false,
-      defaultValue: true,
-    ),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final layer = context.document.currentLayer;
-    var points = context.args.points('points');
-    if (points.length < 2) {
-      points = [];
-      while (true) {
-        final keywords = [if (points.isNotEmpty) 'Undo'];
-        context.input
-          ..setMarkers(List.of(points))
-          ..setPreview(
-            points.isEmpty
-                ? null
-                : (cursor) => [
-                    OverlayPolyline(List.of(points)),
-                    OverlayLine(points.last, cursor),
-                  ],
-          );
-        final pick = await context.input.pointOrKeyword(
-          points.isEmpty
-              ? context.commandPrompt(
-                  context.l10n.prompt_specify_first_leader_point,
-                )
-              : context.commandPrompt(
-                  context.l10n.prompt_specify_next_point_esc,
-                ),
-          keywords: keywords,
-        );
-        if (pick == null) break;
-        if (pick.keyword == 'Undo') {
-          if (points.isNotEmpty) points.removeLast();
-          continue;
-        }
-        final next = pick.point;
-        if (next == null) break;
-        if (points.isEmpty || next.distanceTo(points.last) > 1e-12) {
-          points.add(next);
-        }
-        if (!context.input.isInteractive && points.length >= 2) break;
-      }
-      context.input
-        ..setPreview(null)
-        ..setMarkers(const []);
-    }
-
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final points = run.value<List<Vec2>>('points') ?? const <Vec2>[];
     if (points.length < 2) {
       return const CommandResult.failed('A leader needs at least two points.');
     }
-
-    final annotation =
-        context.args.text('text') ??
-        (context.input.isInteractive
-            ? await context.input.text(
-                context.commandPrompt(
-                  context.l10n.prompt_enter_annotation_none,
-                ),
-                defaultValue: '',
-              )
-            : '');
-    final height = context.args.number('height') ?? 2.5;
     final created = DimensionOperations.leader(
       points,
-      props: EntityProps(layer: layer),
-      annotation: annotation,
-      textHeight: height,
-      hasArrowHead: context.args.boolean('arrow') ?? true,
+      props: EntityProps(layer: context.document.currentLayer),
+      annotation: run.value<String>('text') ?? '',
+      textHeight: run.value<double>('height') ?? 2.5,
+      hasArrowHead: run.value<bool>('arrow') ?? true,
     );
     if (created == null) {
       return const CommandResult.failed(

@@ -34,6 +34,7 @@ export 'src/engine/session.dart'
     show CommandCancelled, DocumentSession, SelectionSet;
 export 'src/engine/spatial_index.dart' show SpatialIndex;
 export 'src/geometry/bounds.dart' show Bounds2;
+export 'src/geometry/coordinate_parser.dart' show CoordinateParser;
 export 'src/geometry/flatten.dart' show Flatten;
 export 'src/geometry/intersect.dart' show Intersect, PolylineHit;
 export 'src/geometry/matrix.dart' show Mat3;

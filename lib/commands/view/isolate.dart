@@ -1,38 +1,55 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 
 const _select = 'Select';
 
-class ViewIsolateObjectsCommand extends FanCadCommand
-    implements CommandKeybindings {
+const _isolateSpec = CommandSpec(
+  id: 'view.isolateObjects',
+  title: 'Isolate Objects',
+  category: _select,
+  description:
+      'Hides every object in the current space except the selection, so the '
+      'rest of the drawing is out of the way without being deleted.',
+  aliases: ['isolate', 'isolateobjects'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+const _hideSpec = CommandSpec(
+  id: 'view.hideObjects',
+  title: 'Hide Objects',
+  category: _select,
+  description: 'Hides the selected objects without deleting them.',
+  aliases: ['hide', 'hideobjects'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class ViewIsolateObjectsCommand extends Command implements CommandKeybindings {
   const ViewIsolateObjectsCommand();
 
   @override
-  String get id => 'view.isolateObjects';
-  @override
-  String get title => 'Isolate Objects';
-  @override
-  String get category => _select;
-  @override
-  List<String> get aliases => const ['isolate', 'isolateobjects'];
-  @override
-  List<String> get keybindings => const ['ctrl+shift+i'];
-  @override
-  String get description =>
-      'Hides every object in the current space except the selection, so the '
-      'rest of the drawing is out of the way without being deleted.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _isolateSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_keep_visible),
-    );
+  List<String> get keybindings => const ['ctrl+shift+i'];
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final keep = ids.toSet();
     final hidden = [
@@ -55,33 +72,18 @@ class ViewIsolateObjectsCommand extends FanCadCommand
   }
 }
 
-class ViewHideObjectsCommand extends FanCadCommand
-    implements CommandKeybindings {
+class ViewHideObjectsCommand extends Command implements CommandKeybindings {
   const ViewHideObjectsCommand();
 
   @override
-  String get id => 'view.hideObjects';
-  @override
-  String get title => 'Hide Objects';
-  @override
-  String get category => _select;
-  @override
-  List<String> get aliases => const ['hide', 'hideobjects'];
-  @override
-  List<String> get keybindings => const ['ctrl+shift+h'];
-  @override
-  String get description => 'Hides the selected objects without deleting them.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _hideSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_hide),
-    );
+  List<String> get keybindings => const ['ctrl+shift+h'];
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final committed = context.edit('Hide Objects', (transaction) {
       transaction.setVisibleOf(ids, false);

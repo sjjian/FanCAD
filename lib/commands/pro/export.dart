@@ -3,77 +3,110 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
 import '../../models/workspace.dart';
+import '../command.dart';
 import '../command_base.dart';
 import '../file/dialog.dart';
 import 'layout_helpers.dart';
 
 const _category = 'Output';
 
-class PrintExportCommand extends FanCadCommand {
-  const PrintExportCommand();
-
-  @override
-  String get id => 'print.export';
-  @override
-  String get title => 'Export';
-  @override
-  String get category => _category;
-
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'print.export',
+  title: 'Export',
+  category: _category,
+  description:
       'Opens the export pane. Pass path to write the file now. '
       'A headless png export with no path returns the picture instead of a file. '
       'Optional format (svg, pdf, png, jpg), scope (extents, view, window, or selection), '
       'and layers. The file extension picks the format when format is omitted. '
-      'corner1 and corner2 set a one-shot window and override scope.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'corner1 and corner2 set a one-shot window and override scope.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'path',
+      required: false,
       description:
           'Destination path. Omit it in the app to open the export pane.',
-      required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'layout',
+      required: false,
       description: 'Tab to plot. Defaults to the current layout.',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'corner1',
+      required: false,
       description: 'First corner of a one-shot plot window',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'corner2',
-      description: 'Opposite corner of a one-shot plot window',
       required: false,
+      description: 'Opposite corner of a one-shot plot window',
     ),
-    ...plotFilterParams,
-  ];
+    InputDecl(
+      kind: InputKind.keyword,
+      name: 'format',
+      required: false,
+      options: ['svg', 'pdf', 'png', 'jpg'],
+      description:
+          "svg, pdf, png, or jpg. When omitted, a path uses its extension, otherwise svg. Opening the pane keeps the drawing's last choice.",
+    ),
+    InputDecl(
+      kind: InputKind.keyword,
+      name: 'scope',
+      required: false,
+      options: ['extents', 'view', 'window', 'selection'],
+      description:
+          'extents, view, window, or selection. corner1 and corner2 override this.',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'layers',
+      required: false,
+      description:
+          'Layer names to include, comma-separated. Omit to plot every printable layer.',
+    ),
+  ],
+);
+
+class PrintExportCommand extends Command {
+  const PrintExportCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) => runExport(context);
+  CommandSpec get spec => _spec;
+
+  @override
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+      runExport(run, context);
 }
 
-Layout? plotLayout(CommandContext context) {
-  final requested = context.args.text('layout')?.trim() ?? '';
+Layout? plotLayout(CommandRun run, CommandContext context) {
+  final requested = run.value<String>('layout')?.trim() ?? '';
   if (requested.isEmpty) return context.document.activeLayout;
   return layoutNamed(context.document, requested);
 }
 
-(String?, Bounds2?) resolvePlotWindow(CommandContext context, Layout layout) {
-  final first = context.args.point('corner1');
-  final second = context.args.point('corner2');
+(String?, Bounds2?) resolvePlotWindow(
+  CommandRun run,
+  CommandContext context,
+  Layout layout,
+) {
+  final first = run.value<Vec2>('corner1');
+  final second = run.value<Vec2>('corner2');
   if (first == null && second == null) return (null, layout.plotWindow);
   if (first == null || second == null) {
     return ('Plot window needs both corners.', null);
@@ -103,14 +136,15 @@ String plotSuggestedName(String title, String extension) {
 /// A scripted [path] is used as-is. An interactive run with no path opens the
 /// save dialog. A headless run with no path stops the command.
 Future<({String? path, CommandResult? stop})> resolvePlotPath(
+  CommandRun run,
   CommandContext context, {
   required String extension,
   required String typeLabel,
   required List<String> uniformTypeIdentifiers,
 }) async {
-  final given = context.args.text('path')?.trim() ?? '';
+  final given = run.value<String>('path')?.trim() ?? '';
   if (given.isNotEmpty) return (path: given, stop: null);
-  if (!context.input.isInteractive) {
+  if (!context.isInteractive) {
     return (
       path: null,
       stop: const CommandResult.failed('A destination path is required.'),
@@ -141,40 +175,11 @@ Future<({String? path, CommandResult? stop})> resolvePlotPath(
 String exportedPlotMessage(CommandContext context, String path) =>
     context.l10n.exported_file(p.basename(path));
 
-/// Optional filters shared by every export command.
-const List<CommandParam> plotFilterParams = [
-  KeywordInputSpec(
-    name: 'format',
-    description:
-        'svg, pdf, png, or jpg. When omitted, a path uses its extension, '
-        'otherwise svg. Opening the pane keeps the drawing\'s last choice.',
-    required: false,
-    options: ['svg', 'pdf', 'png', 'jpg'],
-  ),
-  KeywordInputSpec(
-    name: 'scope',
-    description:
-        'extents, view, window, or selection. corner1 and corner2 override this. '
-        'view is the area visible between the side panes. '
-        'window uses corner1 and corner2, or the full drawing when they are omitted. '
-        'Selection does not change the layout plot window.',
-    required: false,
-    options: ['extents', 'view', 'window', 'selection'],
-  ),
-  TextInputSpec(
-    name: 'layers',
-    description:
-        'Layer names to include, comma-separated. '
-        'Omit to plot every printable layer.',
-    required: false,
-  ),
-];
-
 /// Names from a comma-separated string. Null when the argument was omitted,
 /// which means every printable layer.
-Set<String>? exportLayerFilter(CommandArgs args) {
-  if (!args.has('layers')) return null;
-  final text = args.text('layers')?.trim() ?? '';
+Set<String>? exportLayerFilter(CommandRun run) {
+  if (!run.has('layers')) return null;
+  final text = run.value<String>('layers')?.trim() ?? '';
   if (text.isEmpty) return {};
   return text
       .split(',')
@@ -196,18 +201,18 @@ Set<String> defaultPlotLayers(CadDocument document) {
 }
 
 /// Interactive runs with no path open the export pane. A path writes now.
-Future<CommandResult> runExport(CommandContext context) async {
-  final given = context.args.text('path')?.trim() ?? '';
+Future<CommandResult> runExport(CommandRun run, CommandContext context) async {
+  final given = run.value<String>('path')?.trim() ?? '';
   if (given.isEmpty) {
-    if (!context.input.isInteractive) {
-      final requested = context.args.text('format')?.trim() ?? '';
+    if (!context.isInteractive) {
+      final requested = run.value<String>('format')?.trim() ?? '';
       if (ExportFormat.tryParse(requested) == ExportFormat.png) {
-        return _readPngResult(context);
+        return _readPngResult(run, context);
       }
       return const CommandResult.failed('A destination path is required.');
     }
-    final requestedFormat = context.args.text('format')?.trim() ?? '';
-    final requestedScope = context.args.text('scope')?.trim() ?? '';
+    final requestedFormat = run.value<String>('format')?.trim() ?? '';
+    final requestedScope = run.value<String>('scope')?.trim() ?? '';
     context.ui.openExport(
       format: requestedFormat.isEmpty ? null : requestedFormat,
       scope: requestedScope.isEmpty ? null : requestedScope,
@@ -215,30 +220,30 @@ Future<CommandResult> runExport(CommandContext context) async {
     return const CommandResult.ok();
   }
 
-  final format = _exportFormat(context, given);
+  final format = _exportFormat(run, context, given);
   if (format == null) {
     return const CommandResult.failed('Unknown export format.');
   }
-  final layout = plotLayout(context);
+  final layout = plotLayout(run, context);
   if (layout == null) {
     return CommandResult.failed(
-      'No layout named ${context.args.text('layout')}',
+      'No layout named ${run.value<String>('layout')}',
     );
   }
-  final window = _exportWindow(context, layout);
+  final window = _exportWindow(run, context, layout);
   if (window.$1 != null) return CommandResult.failed(window.$1!);
   return writePlot(
     context,
     given,
     layout,
     window: window.$2,
-    layers: exportLayerFilter(context.args),
+    layers: exportLayerFilter(run),
     format: format,
   );
 }
 
-String? _exportFormat(CommandContext context, String path) {
-  final requested = context.args.text('format')?.trim() ?? '';
+String? _exportFormat(CommandRun run, CommandContext context, String path) {
+  final requested = run.value<String>('format')?.trim() ?? '';
   if (requested.isNotEmpty) {
     return ExportFormat.tryParse(requested)?.extension;
   }
@@ -247,12 +252,15 @@ String? _exportFormat(CommandContext context, String path) {
   return ExportFormat.tryParse(fromName)?.extension ?? 'svg';
 }
 
-(String?, Bounds2?) _exportWindow(CommandContext context, Layout layout) {
+(String?, Bounds2?) _exportWindow(
+  CommandRun run,
+  CommandContext context,
+  Layout layout,
+) {
   final hasCorners =
-      context.args.point('corner1') != null ||
-      context.args.point('corner2') != null;
-  if (hasCorners) return resolvePlotWindow(context, layout);
-  final requested = context.args.text('scope')?.trim() ?? '';
+      run.value<Vec2>('corner1') != null || run.value<Vec2>('corner2') != null;
+  if (hasCorners) return resolvePlotWindow(run, context, layout);
+  final requested = run.value<String>('scope')?.trim() ?? '';
   if (requested.isEmpty) return (null, null);
   final scope = ExportScope.tryParse(requested);
   if (scope == null) return ('Unknown export scope.', null);
@@ -311,14 +319,17 @@ Future<Uint8List> readPlotPng({
   );
 }
 
-Future<CommandResult> _readPngResult(CommandContext context) async {
-  final layout = plotLayout(context);
+Future<CommandResult> _readPngResult(
+  CommandRun run,
+  CommandContext context,
+) async {
+  final layout = plotLayout(run, context);
   if (layout == null) {
     return CommandResult.failed(
-      'No layout named ${context.args.text('layout')}',
+      'No layout named ${run.value<String>('layout')}',
     );
   }
-  final window = _exportWindow(context, layout);
+  final window = _exportWindow(run, context, layout);
   if (window.$1 != null) return CommandResult.failed(window.$1!);
   final argb = context.view.canvasColor;
   final png = await readPlotPng(
@@ -326,10 +337,10 @@ Future<CommandResult> _readPngResult(CommandContext context) async {
     layout: layout,
     shxFonts: await context.drawing.loadShxFontsFor(context.session),
     window: window.$2,
-    layers: exportLayerFilter(context.args),
+    layers: exportLayerFilter(run),
     canvas: argb == null ? null : Color(argb),
   );
-  final scope = context.args.text('scope')?.trim() ?? '';
+  final scope = run.value<String>('scope')?.trim() ?? '';
   return CommandResult.ok(
     data: {
       'bytes': png.length,

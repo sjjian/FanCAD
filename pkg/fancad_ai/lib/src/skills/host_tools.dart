@@ -1,4 +1,5 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 
 import '../provider.dart';
@@ -12,7 +13,7 @@ class HostTool {
   const HostTool({
     required this.definition,
     required this.execute,
-    this.params = const [],
+    this.inputs = const [],
     this.risk = CommandRisk.readOnly,
     this.groupTitle = '',
   });
@@ -20,7 +21,7 @@ class HostTool {
   final LlmTool definition;
   final Future<Map<String, Object?>> Function(Map<String, Object?> args)
   execute;
-  final List<CommandParam> params;
+  final List<InputDecl> inputs;
   final CommandRisk risk;
   final String groupTitle;
 }
@@ -28,23 +29,27 @@ class HostTool {
 /// Catalog id for [sessionSupplyTool].
 const sessionSupplyId = 'session.supply';
 
-const _supplyParams = <CommandParam>[
-  PointInputSpec(
+const _supplyParams = <InputDecl>[
+  InputDecl(
+    kind: InputKind.point,
     name: 'point',
     required: false,
     description: 'A point to feed the in-flight command.',
   ),
-  NumberInputSpec(
+  InputDecl(
+    kind: InputKind.number,
     name: 'number',
     required: false,
     description: 'A number, distance or radius.',
   ),
-  TextInputSpec(
+  InputDecl(
+    kind: InputKind.text,
     name: 'keyword',
     required: false,
     description: 'A keyword such as Close or Undo.',
   ),
-  SelectionInputSpec(
+  InputDecl(
+    kind: InputKind.selection,
     name: 'ids',
     required: false,
     description: 'Entity ids for a selection prompt.',
@@ -82,7 +87,7 @@ HostTool sessionSupplyTool(SessionSupplier supplier) {
         },
       },
     ),
-    params: _supplyParams,
+    inputs: _supplyParams,
     groupTitle: 'Session',
     execute: supplier,
   );
@@ -110,7 +115,7 @@ Operation operationFromHostTool(HostTool tool) {
     groupTitle: tool.groupTitle,
     title: id,
     description: tool.definition.description,
-    params: tool.params,
+    inputs: tool.inputs,
     risk: tool.risk,
     execute: (args, {tab}) => tool.execute(args),
   );

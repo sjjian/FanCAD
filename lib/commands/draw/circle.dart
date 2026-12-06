@@ -1,56 +1,46 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawCircleCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.circle',
+  title: 'Circle',
+  category: _category,
+  description: 'Draws a circle from a centre point and a radius.',
+  aliases: ['c', 'circle'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'center',
+      description: 'Centre of the circle',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'radius',
+      from: 'center',
+      description: 'Radius in drawing units',
+    ),
+  ],
+);
+
+class DrawCircleCommand extends Command {
   const DrawCircleCommand();
 
   @override
-  String get id => 'draw.circle';
-  @override
-  String get title => 'Circle';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['c', 'circle'];
+  CommandSpec get spec => _spec;
+
   @override
   String? get icon => 'circle';
-  @override
-  String get description => 'Draws a circle from a centre point and a radius.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'center', description: 'Centre of the circle'),
-    DistanceInputSpec(name: 'radius', description: 'Radius in drawing units'),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final center = await context.resolvePoint(
-      'center',
-      context.commandPrompt(context.l10n.prompt_specify_center_point),
-    );
-    context.input
-      ..setMarkers([center])
-      ..setPreview(
-        (cursor) => [
-          OverlayArc(center: center, radius: center.distanceTo(cursor)),
-          OverlayLine(center, cursor),
-        ],
-      );
-    final radius =
-        context.args.number('radius') ??
-        await context.input.distance(
-          context.commandPrompt(context.l10n.prompt_specify_radius),
-          basePoint: center,
-        );
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final center = run.value<Vec2>('center')!;
+    final radius = run.value<double>('radius')!;
     if (radius <= 0) {
       return const CommandResult.failed('The radius must be positive.');
     }

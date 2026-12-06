@@ -1,7 +1,7 @@
-import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';
+import '../../models/command_entry.dart';
 
 import '../../commands/command_base.dart';
 import '../../commands/file/dialog.dart';
@@ -24,7 +24,7 @@ import 'style_edit_dialog.dart';
 Future<void> runCommandFromGui(
   BuildContext context,
   Workspace workspace,
-  CommandDescriptor descriptor,
+  CommandEntry descriptor,
 ) async {
   final handled = await _launchHandledCommand(context, workspace, descriptor);
   if (handled || !context.mounted) return;
@@ -35,7 +35,7 @@ Future<void> runCommandFromGui(
 Future<bool> _launchHandledCommand(
   BuildContext context,
   Workspace workspace,
-  CommandDescriptor descriptor,
+  CommandEntry descriptor,
 ) async {
   final tab = workspace.activeDrawing;
   if (tab == null) return false;
@@ -413,21 +413,6 @@ Future<List<int>?> _pickSelectionForForm(
   Workspace workspace,
   String title,
 ) async {
-  final registration = workspace.commands.register(
-    CommandDescriptor(
-      id: 'query.formSelection',
-      title: title,
-      description: 'Internal selection step for a form command.',
-      handler: (context) async {
-        final ids = await context.resolveSelection(
-          'ids',
-          context.commandPrompt(context.l10n.prompt_select_objects),
-        );
-        if (ids.isEmpty) return const CommandResult.cancelled();
-        return CommandResult.ok(data: {'ids': ids});
-      },
-    ),
-  );
   final tabId = workspace.activeDrawing?.session.id;
   final previous = tabId == null
       ? null
@@ -445,7 +430,6 @@ Future<List<int>?> _pickSelectionForForm(
     if (tabId != null) {
       workspace.commandRuns.setLastCommand(tabId, previous);
     }
-    registration.dispose();
   }
 }
 

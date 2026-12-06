@@ -13,11 +13,13 @@ import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
+import '../../models/command_interaction.dart';
 import '../../services/command/command_runs.dart';
+import '../../services/command/interaction.dart';
 import '../../services/command_line.dart';
 import '../../services/shx_fonts.dart';
 import '../../services/workspace.dart';
-import '../command_input/prompt_view.dart';
+import '../widgets/interaction/prompt_view.dart';
 import '../command_line/command_guide_hud.dart';
 import '../command_line/command_key_router.dart';
 import '../command_line/command_line.dart';
@@ -684,12 +686,12 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     final runningTitle = running == null
         ? null
         : () {
-            final descriptor = widget.workspace.commands.find(running);
+            final descriptor = widget.workspace.visibleCommands.find(running);
             if (descriptor == null) return running;
             return l10n.commandTitle(descriptor.id, descriptor.title);
           }();
     String? chord(String id) =>
-        shortcutLabelForCommand(widget.workspace.commands, id);
+        shortcutLabelForCommand(widget.workspace.visibleCommands.all, id);
     showFanCadMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
@@ -1444,6 +1446,21 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    final interaction = activeId == null
+        ? null
+        : ref.watch(tabInteractionProvider(activeId));
+    if (interaction != null) {
+      final header = interactionHeaderOf(interaction)!;
+      return CommandGuideHud(
+        title: workspace.visibleCommands.find(header.commandId)?.title,
+        action: header.prompt,
+        guidance: null,
+        options: interactionOptions(interaction),
+        onOption: (keyword) => ref
+            .read(tabInteractionProvider(activeId!).notifier)
+            .option(keyword),
+      );
+    }
     // Every prompt — command or form — registers with the command line, so this
     // is the question the user is answering.
     final pendingPrompt = ref.watch(pendingPromptProvider);
@@ -1487,7 +1504,7 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
         if (basePrompt.isNotEmpty) {
           final title = running == null
               ? null
-              : workspace.commands.find(running)?.title;
+              : workspace.visibleCommands.find(running)?.title;
           return CommandGuideHud(
             title: title,
             action: basePrompt,

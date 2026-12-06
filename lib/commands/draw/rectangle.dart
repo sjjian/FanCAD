@@ -1,47 +1,46 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawRectangleCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.rectangle',
+  title: 'Rectangle',
+  category: _category,
+  description: 'Draws an axis-aligned rectangle as a closed polyline.',
+  aliases: ['rec', 'rectang', 'rectangle'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'corner1',
+      description: 'First corner',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'corner2',
+      from: 'corner1',
+      description: 'Opposite corner',
+    ),
+  ],
+);
+
+class DrawRectangleCommand extends Command {
   const DrawRectangleCommand();
 
   @override
-  String get id => 'draw.rectangle';
-  @override
-  String get title => 'Rectangle';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['rec', 'rectang', 'rectangle'];
+  CommandSpec get spec => _spec;
+
   @override
   String? get icon => 'rectangle';
-  @override
-  String get description =>
-      'Draws an axis-aligned rectangle as a closed polyline.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'corner1', description: 'First corner'),
-    PointInputSpec(name: 'corner2', description: 'Opposite corner'),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final first = await context.resolvePoint(
-      'corner1',
-      context.commandPrompt(context.l10n.prompt_specify_first_corner),
-    );
-    context.input.setPreview((cursor) => [OverlayRect(first, cursor)]);
-    final second = await context.resolvePoint(
-      'corner2',
-      context.commandPrompt(context.l10n.prompt_specify_opposite_corner),
-      basePoint: first,
-    );
-    context.input.setPreview(null);
-
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final first = run.value<Vec2>('corner1')!;
+    final second = run.value<Vec2>('corner2')!;
     final rectangle = EditOperations.rectangle(
       first,
       second,

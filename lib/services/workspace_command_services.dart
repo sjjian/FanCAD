@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/host.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
@@ -190,9 +190,8 @@ class WorkspaceCommandServices implements CommandServices, RenderStatsSource {
     final running = _workspace.commandRuns.runningFor(session.id)?.trim() ?? '';
     final prompt =
         _workspace.commandLine.pendingFor(session.id)?.message.trim() ?? '';
-    final input = _workspace.commandRuns.inputFor(session.id);
     final collected =
-        input?.collectedPointCount ??
+        _workspace.commandRuns.runIfAny(session.id)?.collectedPointCount ??
         (model.activeSessionId == session.id ? model.collectedPointCount : 0);
     final modes = [for (final mode in engines.modes) mode.name]..sort();
     return {

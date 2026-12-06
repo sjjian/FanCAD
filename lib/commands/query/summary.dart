@@ -1,31 +1,34 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Inquiry';
 
-class QuerySummaryCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.summary',
+  title: 'Drawing Summary',
+  category: _category,
+  description:
+      'Returns a compact statistical summary of the drawing: extents, entity '
+      'counts by type, and per-layer counts. Use this first to understand a '
+      'drawing before querying its contents.',
+  aliases: ['summary'],
+  inputs: [],
+);
+
+class QuerySummaryCommand extends Command {
   const QuerySummaryCommand();
 
   @override
-  String get id => 'query.summary';
-  @override
-  String get title => 'Drawing Summary';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['summary'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Returns a compact statistical summary of the drawing: extents, entity '
-      'counts by type, and per-layer counts. Use this first to understand a '
-      'drawing before querying its contents.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final document = context.document;
     final byKind = <String, int>{};
     final byLayer = <String, int>{};

@@ -3,7 +3,8 @@ import 'dart:convert';
 
 import 'package:fancad/fancad.dart';
 import 'package:fancad_ai/fancad_ai.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1078,7 +1079,12 @@ PendingChangeSet _execPending() => const PendingChangeSet(
       arguments: {'source': 'const a = 2505.1;\nconst b = 2349.6;\na * b;'},
     ),
   ],
-  commands: [CommandDescriptor(id: execToolId, title: 'Exec', handler: _noop)],
+  commands: [
+    CommandDescriptor(
+      spec: CommandSpec(id: execToolId, title: 'Exec', inputs: []),
+      handler: _noop,
+    ),
+  ],
 );
 
 PendingChangeSet _leftoverPending() => const PendingChangeSet(
@@ -1100,8 +1106,14 @@ PendingChangeSet _leftoverPending() => const PendingChangeSet(
     ),
   ],
   commands: [
-    CommandDescriptor(id: 'draw.ellipse', title: 'Ellipse', handler: _noop),
-    CommandDescriptor(id: 'draw.ellipse', title: 'Ellipse', handler: _noop),
+    CommandDescriptor(
+      spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
+      handler: _noop,
+    ),
+    CommandDescriptor(
+      spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
+      handler: _noop,
+    ),
   ],
 );
 

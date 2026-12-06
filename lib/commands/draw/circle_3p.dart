@@ -1,66 +1,51 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawCircle3pCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.circle3p',
+  title: 'Circle (3 Points)',
+  category: _category,
+  description:
+      'Draws the unique circle that passes through three specified points.',
+  aliases: ['c3p'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'first',
+      description: 'First point on the circle',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'second',
+      from: 'first',
+      description: 'Second point on the circle',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'third',
+      from: 'second',
+      description: 'Third point on the circle',
+    ),
+  ],
+);
+
+class DrawCircle3pCommand extends Command {
   const DrawCircle3pCommand();
 
   @override
-  String get id => 'draw.circle3p';
-  @override
-  String get title => 'Circle (3 Points)';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['c3p'];
-  @override
-  String get description =>
-      'Draws the unique circle that passes through three specified points.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'first', description: 'First point on the circle'),
-    PointInputSpec(name: 'second', description: 'Second point on the circle'),
-    PointInputSpec(name: 'third', description: 'Third point on the circle'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final first = await context.resolvePoint(
-      'first',
-      context.commandPrompt(context.l10n.prompt_specify_first_on_circle),
-    );
-    context.input
-      ..setMarkers([first])
-      ..setPreview((cursor) => [OverlayLine(first, cursor)]);
-    final second = await context.resolvePoint(
-      'second',
-      context.commandPrompt(context.l10n.prompt_specify_second_on_circle),
-      basePoint: first,
-    );
-
-    context.input
-      ..setMarkers([first, second])
-      ..setPreview((cursor) {
-        final circle = EditOperations.circleThrough(first, second, cursor);
-        if (circle == null) return [OverlayLine(first, second)];
-        return [
-          OverlayArc(center: circle.center, radius: circle.radius),
-          OverlayLine(first, second, dashed: true),
-        ];
-      });
-    final third = await context.resolvePoint(
-      'third',
-      context.commandPrompt(context.l10n.prompt_specify_third_on_circle),
-      basePoint: second,
-    );
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final first = run.value<Vec2>('first')!;
+    final second = run.value<Vec2>('second')!;
+    final third = run.value<Vec2>('third')!;
     final circle = EditOperations.circleThrough(
       first,
       second,

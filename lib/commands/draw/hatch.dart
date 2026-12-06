@@ -1,75 +1,79 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawHatchCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.hatch',
+  title: 'Hatch',
+  category: _category,
+  description:
+      'Fills the area around an internal point, or around selected '
+      'closed boundaries. Four lines that meet still count as a boundary.',
+  aliases: ['h', 'hatch'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'inside',
+      required: false,
+      description: 'A point inside the area to fill',
+    ),
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      required: false,
+      description: 'Closed boundaries to fill, or the curves to search',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'pattern',
+      required: false,
+      defaultValue: 'SOLID',
+      description: 'Pattern name, or SOLID for a solid fill',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'scale',
+      required: false,
+      defaultValue: 1.0,
+      description: 'Pattern scale',
+    ),
+    InputDecl(
+      kind: InputKind.angle,
+      name: 'angle',
+      required: false,
+      defaultValue: 0.0,
+      description: 'Pattern rotation in degrees',
+    ),
+  ],
+);
+
+class DrawHatchCommand extends Command {
   const DrawHatchCommand();
 
   @override
-  String get id => 'draw.hatch';
-  @override
-  String get title => 'Hatch';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['h', 'hatch'];
-  @override
-  String get description =>
-      'Fills the area around an internal point, or around selected '
-      'closed boundaries. Four lines that meet still count as a boundary.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(
-      name: 'inside',
-      description: 'A point inside the area to fill',
-      required: false,
-    ),
-    SelectionInputSpec(
-      name: 'ids',
-      description: 'Closed boundaries to fill, or the curves to search',
-      required: false,
-    ),
-    TextInputSpec(
-      name: 'pattern',
-      description: 'Pattern name, or SOLID for a solid fill',
-      required: false,
-      defaultValue: 'SOLID',
-    ),
-    DistanceInputSpec(
-      name: 'scale',
-      description: 'Pattern scale',
-      required: false,
-      defaultValue: 1,
-    ),
-    AngleInputSpec(
-      name: 'angle',
-      description: 'Pattern rotation in degrees',
-      required: false,
-      defaultValue: 0,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final pattern = context.args.text('pattern') ?? 'SOLID';
-    final scale = context.args.number('scale') ?? 1;
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final pattern = run.value<String>('pattern') ?? 'SOLID';
+    final scale = run.value<double>('scale') ?? 1;
     if (scale <= 0) {
       return const CommandResult.failed('Hatch scale must be positive.');
     }
-    final angle = (context.args.number('angle') ?? 0) * math.pi / 180;
-    final loops = await _hatchLoops(context);
-    if (loops == null) return const CommandResult.cancelled();
+    final angle = (run.value<double>('angle') ?? 0) * math.pi / 180;
+    final inside = run.value<Vec2>('inside');
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
+    final loops = _hatchLoops(context, inside: inside, ids: ids);
     if (loops.isEmpty) {
-      final usedPick = context.args.point('inside') != null;
-      final usedIds = (context.args.ids('ids') ?? []).isNotEmpty;
       return CommandResult.failed(
-        usedIds && !usedPick
+        inside == null && ids.isNotEmpty
             ? 'None of the selected objects form a closed boundary.'
             : 'No closed boundary encloses that point.',
       );
@@ -88,47 +92,23 @@ class DrawHatchCommand extends FanCadCommand {
   }
 }
 
-/// Resolves hatch loops from an internal pick, or from selected closed
-/// entities when the caller already knows the rings.
-Future<List<HatchLoop>?> _hatchLoops(CommandContext context) async {
-  final inside = context.args.point('inside');
-  final idsArg = context.args.ids('ids');
-
+List<HatchLoop> _hatchLoops(
+  CommandContext context, {
+  required Vec2? inside,
+  required List<int> ids,
+}) {
   if (inside != null) {
     return EditOperations.boundaryFromPick(
-      _hatchCandidates(context, idsArg),
+      _hatchCandidates(context, ids),
       inside,
     );
   }
-
-  if (idsArg != null && idsArg.isNotEmpty) {
-    return _loopsFromClosed(context, idsArg);
-  }
-
-  if (!context.input.isInteractive) {
-    return const [];
-  }
-
-  final answer = await context.input.pointOrKeyword(
-    context.commandPrompt(context.l10n.prompt_hatch_internal_or_select),
-    keywords: const ['Select'],
-  );
-  if (answer == null) return null;
-  if (answer.isPoint) {
-    return EditOperations.boundaryFromPick(
-      context.document.activeEntities,
-      answer.point!,
-    );
-  }
-  final ids = await context.input.selection(
-    context.commandPrompt(context.l10n.prompt_select_closed_boundaries),
-  );
-  if (ids.isEmpty) return null;
-  return _loopsFromClosed(context, ids);
+  if (ids.isNotEmpty) return hatchLoopsFromClosed(context, ids);
+  return const [];
 }
 
-Iterable<CadEntity> _hatchCandidates(CommandContext context, List<int>? ids) {
-  if (ids != null && ids.isNotEmpty) {
+Iterable<CadEntity> _hatchCandidates(CommandContext context, List<int> ids) {
+  if (ids.isNotEmpty) {
     return [
       for (final id in ids)
         if (context.document.entity(id) != null) context.document.entity(id)!,
@@ -137,13 +117,12 @@ Iterable<CadEntity> _hatchCandidates(CommandContext context, List<int>? ids) {
   return context.document.activeEntities;
 }
 
-List<HatchLoop> _loopsFromClosed(CommandContext context, List<int> ids) {
+/// Closed rings from explicit ids; shared with REGION.
+List<HatchLoop> hatchLoopsFromClosed(CommandContext context, List<int> ids) {
   final loops = <HatchLoop>[];
   for (final id in ids) {
     final entity = context.document.entity(id);
     if (entity == null) continue;
-    // Only genuinely closed geometry can bound a fill; hatching an open
-    // polyline silently produces nonsense, so it is refused per entity.
     final sink = PolylineSink();
     entity.emit(context.document.emitContext(tolerance: 0.05), sink);
     for (var i = 0; i < sink.polylines.length; i++) {

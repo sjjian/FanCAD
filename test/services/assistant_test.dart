@@ -1,6 +1,7 @@
 import 'package:fancad/fancad.dart';
 import 'package:fancad_ai/fancad_ai.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -276,7 +277,10 @@ void main() {
         ),
       ],
       commands: [
-        CommandDescriptor(id: 'draw.ellipse', title: 'Ellipse', handler: _noop),
+        CommandDescriptor(
+          spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
+          handler: _noop,
+        ),
       ],
       highlightIds: [7, 8],
     );
@@ -300,7 +304,10 @@ void main() {
       const pending = PendingChangeSet(
         calls: [LlmToolCall(id: '1', name: 'draw_circle', arguments: {})],
         commands: [
-          CommandDescriptor(id: 'draw.circle', title: 'Circle', handler: _noop),
+          CommandDescriptor(
+            spec: CommandSpec(id: 'draw.circle', title: 'Circle', inputs: []),
+            handler: _noop,
+          ),
         ],
       );
 

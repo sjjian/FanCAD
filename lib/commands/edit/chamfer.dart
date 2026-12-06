@@ -1,140 +1,112 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditChamferCommand extends FanCadCommand {
-  const EditChamferCommand();
-
-  @override
-  String get id => 'edit.chamfer';
-  @override
-  String get title => 'Chamfer';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['cha', 'chamfer'];
-  @override
-  String? get icon => 'chamfer';
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.chamfer',
+  title: 'Chamfer',
+  category: _category,
+  description:
       'Cuts a straight bevel between two lines, or at vertices of a '
       'polyline. Pass all=true to chamfer every straight corner. The two '
       'distances are measured from the corner back along each segment; omit '
-      'the second to use the same length on both.';
-  @override
-  List<CommandParam> get params => const [
-    DistanceInputSpec(
+      'the second to use the same length on both.',
+  aliases: ['cha', 'chamfer'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.distance,
       name: 'dist1',
+      required: false,
       description: 'Distance along the first line',
-      required: false,
-      min: 0,
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'all',
+      required: false,
       description: 'Bevel every straight vertex of a polyline',
-      required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'dist2',
+      required: false,
       description: 'Distance along the second line; defaults to dist1',
-      required: false,
-      min: 0,
     ),
-    EntityInputSpec(name: 'first', description: 'First line', required: false),
-    EntityInputSpec(
+    InputDecl(
+      kind: InputKind.entity,
+      name: 'first',
+      required: false,
+      description: 'First line',
+    ),
+    InputDecl(
+      kind: InputKind.entity,
       name: 'second',
+      required: false,
       description: 'Second line',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'pick1',
+      required: false,
       description: 'Point on the first line that marks the side to keep',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'pick2',
-      description: 'Point on the second line that marks the side to keep',
       required: false,
+      description: 'Point on the second line that marks the side to keep',
     ),
-  ];
+  ],
+);
+
+class EditChamferCommand extends Command {
+  const EditChamferCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final dist1 =
-        context.args.number('dist1') ??
-        await context.input.number(
-          context.commandPrompt(context.l10n.prompt_specify_first_chamfer),
-          defaultValue: 0,
-        );
+  CommandSpec get spec => _spec;
+
+  @override
+  String? get icon => 'chamfer';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final dist1 = run.value<double>('dist1') ?? 0;
     if (dist1 < 0) {
       return const CommandResult.failed('Distances cannot be negative.');
     }
-    final dist2 =
-        context.args.number('dist2') ??
-        (context.input.isInteractive
-            ? await context.input.number(
-                context.commandPrompt(
-                  context.l10n.prompt_specify_second_chamfer,
-                ),
-                defaultValue: dist1,
-              )
-            : dist1);
+    final dist2 = run.value<double>('dist2') ?? dist1;
     if (dist2 < 0) {
       return const CommandResult.failed('Distances cannot be negative.');
     }
+    final all = run.value<bool>('all') ?? run.extra<bool>('autoAll') ?? false;
+    final firstId = run.value<int>('first');
+    final secondId = run.value<int>('second');
+    if (firstId == null) return const CommandResult.cancelled();
+    final first = context.document.entity(firstId);
+    if (first == null) return const CommandResult.cancelled();
 
-    final firstId = context.args.integer('first');
-    final secondId = context.args.integer('second');
-    final int id1;
-    final int? id2;
-    if (firstId != null && secondId != null) {
-      id1 = firstId;
-      id2 = secondId;
-    } else if (firstId != null && secondId == null) {
-      id1 = firstId;
-      id2 = null;
-    } else {
-      context.selection.clear();
-      final firstPick = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_first_object),
-        useExistingSelection: false,
-        single: true,
-      );
-      if (firstPick.isEmpty) return const CommandResult.cancelled();
-      id1 = firstPick.first;
-      final firstEntity = context.document.entity(id1);
-      if (firstEntity is PolylineEntity) {
-        return _chamferPolyline(context, firstEntity, dist1, dist2);
-      }
-      final secondPick = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_second_line),
-        useExistingSelection: false,
-        single: true,
-      );
-      if (secondPick.isEmpty) return const CommandResult.cancelled();
-      id2 = secondPick.first;
+    if (first is PolylineEntity && (secondId == null || secondId == firstId)) {
+      return _chamferPolyline(run, context, first, dist1, dist2, all);
     }
 
-    final first = context.document.entity(id1);
-    if (first is PolylineEntity && (id2 == null || id2 == id1)) {
-      return _chamferPolyline(context, first, dist1, dist2);
-    }
-
-    final second = id2 == null ? null : context.document.entity(id2);
+    final second = secondId == null ? null : context.document.entity(secondId);
     if (first is! LineEntity || second is! LineEntity) {
       return const CommandResult.failed(
         'Chamfer a polyline vertex, or two lines.',
       );
     }
-    if (id1 == id2) {
+    if (firstId == secondId) {
       return const CommandResult.failed('Select two different lines.');
     }
 
-    final pick1 = context.args.point('pick1') ?? first.midpoint;
-    final pick2 = context.args.point('pick2') ?? second.midpoint;
+    final pick1 =
+        run.value<Vec2>('pick1') ??
+        run.extra<Vec2>('pickChoice') ??
+        first.midpoint;
+    final pick2 = run.value<Vec2>('pick2') ?? second.midpoint;
     final result = EditOperations.chamferLines(
       first,
       second,
@@ -181,51 +153,33 @@ class EditChamferCommand extends FanCadCommand {
 }
 
 Future<CommandResult> _chamferPolyline(
+  CommandRun run,
   CommandContext context,
   PolylineEntity polyline,
   double dist1,
   double dist2,
+  bool all,
 ) async {
   if (dist1 <= 0 || dist2 <= 0) {
     return const CommandResult.failed(
       'A polyline chamfer needs positive distances.',
     );
   }
-  final chamferAll =
-      context.args.boolean('all') ??
-      (context.args.point('pick1') == null &&
-          context.args.point('pick') == null &&
-          context.input.isInteractive &&
-          await context.input.keyword(
-                context.commandPrompt(context.l10n.prompt_chamfer_vertex_all),
-                const ['Vertex', 'All'],
-                defaultOption: 'Vertex',
-              ) ==
-              'All');
-  final PolylineEntity? result;
-  if (chamferAll) {
-    result = EditOperations.chamferPolyline(
-      polyline,
-      dist1: dist1,
-      dist2: dist2,
-    );
-  } else {
-    final pick =
-        context.args.point('pick1') ??
-        context.args.point('pick') ??
-        await context.input.point(
-          context.commandPrompt(context.l10n.prompt_specify_vertex_to_bevel),
-        );
-    result = EditOperations.chamferPolylineVertex(
-      polyline,
-      pick,
-      dist1: dist1,
-      dist2: dist2,
-    );
+  final pick = run.value<Vec2>('pick1') ?? run.extra<Vec2>('pickChoice');
+  if (!all && pick == null) {
+    return const CommandResult.failed('Pick the polyline vertex to bevel.');
   }
+  final result = all
+      ? EditOperations.chamferPolyline(polyline, dist1: dist1, dist2: dist2)
+      : EditOperations.chamferPolylineVertex(
+          polyline,
+          pick!,
+          dist1: dist1,
+          dist2: dist2,
+        );
   if (result == null) {
     return CommandResult.failed(
-      chamferAll
+      all
           ? 'No polyline vertex could be chamfered; the distances may be '
                 'longer than the adjoining segments.'
           : 'That vertex cannot be chamfered; the distances may be longer '
@@ -233,9 +187,8 @@ Future<CommandResult> _chamferPolyline(
                 'an arc.',
     );
   }
-  final chamfered = result;
   final committed = context.edit('Chamfer', (transaction) {
-    transaction.modify(chamfered);
+    transaction.modify(result);
   });
   if (committed == null) {
     return const CommandResult.failed(
@@ -245,7 +198,7 @@ Future<CommandResult> _chamferPolyline(
   context.selection.replace([polyline.id]);
   return CommandResult(
     status: CommandStatus.ok,
-    message: chamferAll
+    message: all
         ? 'Chamfer: polyline, ${dist1.toStringAsFixed(4)} x '
               '${dist2.toStringAsFixed(4)}.'
         : 'Chamfer: polyline vertex, ${dist1.toStringAsFixed(4)} x '

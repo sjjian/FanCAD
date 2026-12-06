@@ -1,127 +1,105 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditFilletCommand extends FanCadCommand {
-  const EditFilletCommand();
-
-  @override
-  String get id => 'edit.fillet';
-  @override
-  String get title => 'Fillet';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['f', 'fillet'];
-  @override
-  String? get icon => 'fillet';
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.fillet',
+  title: 'Fillet',
+  category: _category,
+  description:
       'Rounds the corner between two lines, vertices of a polyline, or a '
       'region corner with an arc of a given radius. Pass all=true to fillet '
       'every straight corner of a polyline or region. A radius of zero trims '
-      'or extends two lines to a sharp corner.';
-  @override
-  List<CommandParam> get params => const [
-    DistanceInputSpec(
+      'or extends two lines to a sharp corner.',
+  aliases: ['f', 'fillet'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.distance,
       name: 'radius',
+      required: false,
       description: 'Fillet radius; 0 for a sharp corner',
-      required: false,
-      min: 0,
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'all',
+      required: false,
       description: 'Round every straight vertex of a polyline',
-      required: false,
     ),
-    EntityInputSpec(name: 'first', description: 'First line', required: false),
-    EntityInputSpec(
+    InputDecl(
+      kind: InputKind.entity,
+      name: 'first',
+      required: false,
+      description: 'First line',
+    ),
+    InputDecl(
+      kind: InputKind.entity,
       name: 'second',
+      required: false,
       description: 'Second line',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'pick1',
+      required: false,
       description: 'Point on the first line that marks the side to keep',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'pick2',
-      description: 'Point on the second line that marks the side to keep',
       required: false,
+      description: 'Point on the second line that marks the side to keep',
     ),
-  ];
+  ],
+);
+
+class EditFilletCommand extends Command {
+  const EditFilletCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final radius =
-        context.args.number('radius') ??
-        await context.input.number(
-          context.commandPrompt(context.l10n.prompt_specify_fillet_radius),
-          defaultValue: 0,
-        );
+  CommandSpec get spec => _spec;
+
+  @override
+  String? get icon => 'fillet';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final radius = run.value<double>('radius') ?? 0;
     if (radius < 0) {
       return const CommandResult.failed('The radius cannot be negative.');
     }
+    final all = run.value<bool>('all') ?? run.extra<bool>('autoAll') ?? false;
+    final firstId = run.value<int>('first');
+    final secondId = run.value<int>('second');
+    if (firstId == null) return const CommandResult.cancelled();
+    final first = context.document.entity(firstId);
+    if (first == null) return const CommandResult.cancelled();
 
-    final firstId = context.args.integer('first');
-    final secondId = context.args.integer('second');
-    final int id1;
-    final int? id2;
-    if (firstId != null && secondId != null) {
-      id1 = firstId;
-      id2 = secondId;
-    } else if (firstId != null && secondId == null) {
-      id1 = firstId;
-      id2 = null;
-    } else {
-      context.selection.clear();
-      final firstPick = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_first_object),
-        useExistingSelection: false,
-        single: true,
-      );
-      if (firstPick.isEmpty) return const CommandResult.cancelled();
-      id1 = firstPick.first;
-      final firstEntity = context.document.entity(id1);
-      if (firstEntity is RegionEntity) {
-        return _filletRegion(context, firstEntity, radius);
-      }
-      if (firstEntity is PolylineEntity) {
-        return _filletPolyline(context, firstEntity, radius);
-      }
-      final secondPick = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_second_line),
-        useExistingSelection: false,
-        single: true,
-      );
-      if (secondPick.isEmpty) return const CommandResult.cancelled();
-      id2 = secondPick.first;
-    }
-
-    final first = context.document.entity(id1);
     if (first is RegionEntity) {
-      return _filletRegion(context, first, radius);
+      return _filletRegion(run, context, first, radius, all);
     }
-    if (first is PolylineEntity && (id2 == null || id2 == id1)) {
-      return _filletPolyline(context, first, radius);
+    if (first is PolylineEntity && (secondId == null || secondId == firstId)) {
+      return _filletPolyline(run, context, first, radius, all);
     }
 
-    final second = id2 == null ? null : context.document.entity(id2);
+    final second = secondId == null ? null : context.document.entity(secondId);
     if (first is! LineEntity || second is! LineEntity) {
       return const CommandResult.failed(
         'Fillet a polyline vertex, or two lines.',
       );
     }
-    if (id1 == id2) {
+    if (firstId == secondId) {
       return const CommandResult.failed('Select two different lines.');
     }
 
-    final pick1 = context.args.point('pick1') ?? first.midpoint;
-    final pick2 = context.args.point('pick2') ?? second.midpoint;
+    final pick1 =
+        run.value<Vec2>('pick1') ??
+        run.extra<Vec2>('pickChoice') ??
+        first.midpoint;
+    final pick2 = run.value<Vec2>('pick2') ?? second.midpoint;
     final result = EditOperations.filletLines(
       first,
       second,
@@ -166,33 +144,27 @@ class EditFilletCommand extends FanCadCommand {
 }
 
 Future<CommandResult> _filletRegion(
+  CommandRun run,
   CommandContext context,
   RegionEntity region,
   double radius,
+  bool all,
 ) async {
   if (radius <= 0) {
     return const CommandResult.failed(
       'A region fillet needs a positive radius.',
     );
   }
-  final filletAll = context.args.boolean('all') ?? false;
-  final Vec2? pick;
-  if (filletAll) {
-    pick = null;
-  } else {
-    pick =
-        context.args.point('pick1') ??
-        context.args.point('pick') ??
-        await context.input.point(
-          context.commandPrompt(context.l10n.prompt_specify_vertex_to_round),
-        );
+  final pick = run.value<Vec2>('pick1') ?? run.extra<Vec2>('pickChoice');
+  if (!all && pick == null) {
+    return const CommandResult.failed('Pick the region vertex to round.');
   }
-  final result = filletAll
+  final result = all
       ? const RegionFillet().all(region.geometry, radius)
       : const RegionFillet().vertex(region.geometry, pick!, radius);
   if (result == null || result.components.isEmpty) {
     return CommandResult.failed(
-      filletAll
+      all
           ? 'No region corner could be filleted; the radius may be larger '
                 'than the adjoining edges.'
           : 'That region corner cannot be filleted; the radius may be larger '
@@ -218,7 +190,7 @@ Future<CommandResult> _filletRegion(
   context.selection.replace([region.id]);
   return CommandResult(
     status: CommandStatus.ok,
-    message: filletAll
+    message: all
         ? 'Fillet: region, radius ${radius.toStringAsFixed(4)}.'
         : 'Fillet: region corner, radius ${radius.toStringAsFixed(4)}.',
     data: {
@@ -229,50 +201,35 @@ Future<CommandResult> _filletRegion(
 }
 
 Future<CommandResult> _filletPolyline(
+  CommandRun run,
   CommandContext context,
   PolylineEntity polyline,
   double radius,
+  bool all,
 ) async {
   if (radius <= 0) {
     return const CommandResult.failed(
       'A polyline fillet needs a positive radius.',
     );
   }
-  final filletAll =
-      context.args.boolean('all') ??
-      (context.args.point('pick1') == null &&
-          context.args.point('pick') == null &&
-          context.input.isInteractive &&
-          await context.input.keyword(
-                context.commandPrompt(context.l10n.prompt_fillet_vertex_all),
-                const ['Vertex', 'All'],
-                defaultOption: 'Vertex',
-              ) ==
-              'All');
-  final PolylineEntity? result;
-  if (filletAll) {
-    result = EditOperations.filletPolyline(polyline, radius);
-  } else {
-    final pick =
-        context.args.point('pick1') ??
-        context.args.point('pick') ??
-        await context.input.point(
-          context.commandPrompt(context.l10n.prompt_specify_vertex_to_round),
-        );
-    result = EditOperations.filletPolylineVertex(polyline, pick, radius);
+  final pick = run.value<Vec2>('pick1') ?? run.extra<Vec2>('pickChoice');
+  if (!all && pick == null) {
+    return const CommandResult.failed('Pick the polyline vertex to round.');
   }
+  final result = all
+      ? EditOperations.filletPolyline(polyline, radius)
+      : EditOperations.filletPolylineVertex(polyline, pick!, radius);
   if (result == null) {
     return CommandResult.failed(
-      filletAll
+      all
           ? 'No polyline vertex could be filleted; the radius may be '
                 'larger than the adjoining segments.'
           : 'That vertex cannot be filleted; the radius may be larger than '
                 'the adjoining segments, or the corner may already be an arc.',
     );
   }
-  final filleted = result;
   final committed = context.edit('Fillet', (transaction) {
-    transaction.modify(filleted);
+    transaction.modify(result);
   });
   if (committed == null) {
     return const CommandResult.failed(
@@ -282,7 +239,7 @@ Future<CommandResult> _filletPolyline(
   context.selection.replace([polyline.id]);
   return CommandResult(
     status: CommandStatus.ok,
-    message: filletAll
+    message: all
         ? 'Fillet: polyline, radius ${radius.toStringAsFixed(4)}.'
         : 'Fillet: polyline vertex, radius ${radius.toStringAsFixed(4)}.',
     data: {

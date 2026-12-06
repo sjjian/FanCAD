@@ -1,42 +1,41 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _view = 'View';
 
-class ViewZoomWindowCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'view.zoomWindow',
+  title: 'Zoom Window',
+  category: _view,
+  description: 'Zooms to a rectangle you specify.',
+  aliases: ['zw', 'zoomwindow'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'corner1',
+      description: 'First corner',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'corner2',
+      description: 'Opposite corner',
+    ),
+  ],
+);
+
+class ViewZoomWindowCommand extends Command {
   const ViewZoomWindowCommand();
 
   @override
-  String get id => 'view.zoomWindow';
-  @override
-  String get title => 'Zoom Window';
-  @override
-  String get category => _view;
-  @override
-  List<String> get aliases => const ['zw', 'zoomwindow'];
-  @override
-  String get description => 'Zooms to a rectangle you specify.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'corner1', description: 'First corner'),
-    PointInputSpec(name: 'corner2', description: 'Opposite corner'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final first = await context.resolvePoint(
-      'corner1',
-      context.commandPrompt(context.l10n.prompt_specify_first_corner),
-    );
-    context.input.setPreview((cursor) => [OverlayRect(first, cursor)]);
-    final second = await context.resolvePoint(
-      'corner2',
-      context.commandPrompt(context.l10n.prompt_specify_opposite_corner),
-      basePoint: first,
-    );
-    context.input.setPreview(null);
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final first = run.value<Vec2>('corner1')!;
+    final second = run.value<Vec2>('corner2')!;
     context.view.zoomTo(Bounds2.fromCorners(first, second));
     return const CommandResult.ok();
   }

@@ -1,43 +1,40 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _view = 'View';
 
-class ViewUnitsCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'view.units',
+  title: 'Units',
+  category: _view,
+  description:
+      'Sets the drawing insertion units written to \$INSUNITS. '
+      'Coordinates stay in these units; the value is what importers and '
+      'queries use to convert.',
+  aliases: ['units', 'insunits'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'units',
+      required: false,
+      description: 'Unit name or DXF code: mm, cm, m, in, ft, 4, …',
+    ),
+  ],
+);
+
+class ViewUnitsCommand extends Command {
   const ViewUnitsCommand();
 
   @override
-  String get id => 'view.units';
-  @override
-  String get title => 'Units';
-  @override
-  String get category => _view;
-  @override
-  List<String> get aliases => const ['units', 'insunits'];
-  @override
-  String get description =>
-      'Sets the drawing insertion units written to \$INSUNITS. '
-      'Coordinates stay in these units; the value is what importers and '
-      'queries use to convert.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'units',
-      description: 'Unit name or DXF code: mm, cm, m, in, ft, 4, …',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final current = context.document.insUnits;
-    final raw = await context.resolveText(
-      'units',
-      context.commandPrompt(context.l10n.prompt_enter_units(current.label)),
-      defaultValue: current.label,
-    );
+    final raw = run.value<String>('units')?.trim() ?? current.label;
     final parsed = InsUnits.parse(raw);
     if (parsed == null) {
       return CommandResult.failed(

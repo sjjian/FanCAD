@@ -1,30 +1,33 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 
 const _view = 'View';
 
-class ViewZoomExtentsCommand extends FanCadCommand
-    implements CommandKeybindings {
+const _spec = CommandSpec(
+  id: 'view.zoomExtents',
+  title: 'Zoom Extents',
+  category: _view,
+  description: 'Fits the whole drawing in the window.',
+  aliases: ['ze', 'zoomextents'],
+  inputs: [],
+);
+
+class ViewZoomExtentsCommand extends Command implements CommandKeybindings {
   const ViewZoomExtentsCommand();
 
   @override
-  String get id => 'view.zoomExtents';
-  @override
-  String get title => 'Zoom Extents';
-  @override
-  String get category => _view;
-  @override
-  List<String> get aliases => const ['ze', 'zoomextents'];
+  CommandSpec get spec => _spec;
+
   @override
   String? get icon => 'zoom-extents';
   @override
   List<String> get keybindings => const ['ctrl+shift+e', 'home'];
-  @override
-  String get description => 'Fits the whole drawing in the window.';
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     if (context.document.isEmpty) {
       return const CommandResult.failed('The drawing is empty.');
     }

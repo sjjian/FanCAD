@@ -1,36 +1,37 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditCloseCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.close',
+  title: 'Close Polyline',
+  category: _category,
+  description:
+      'Closes the selected open polylines by connecting the last vertex '
+      'back to the first. Already-closed polylines are left alone.',
+  aliases: ['pedit', 'plclose'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class EditCloseCommand extends Command {
   const EditCloseCommand();
 
   @override
-  String get id => 'edit.close';
-  @override
-  String get title => 'Close Polyline';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['pedit', 'plclose'];
-  @override
-  String get description =>
-      'Closes the selected open polylines by connecting the last vertex '
-      'back to the first. Already-closed polylines are left alone.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_plines_to_close),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final targets = <PolylineEntity>[];

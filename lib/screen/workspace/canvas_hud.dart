@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';
+
+import '../../models/command_entry.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +14,7 @@ import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../services/command/command_runs.dart';
 import '../../services/workspace.dart';
-import '../command_input/prompt_view.dart';
+import '../widgets/interaction/prompt_view.dart';
 import '../command_line/command_candidates.dart';
 import '../command_line/command_line.dart';
 import '../widgets/tokens.dart';
@@ -279,7 +280,7 @@ canvasQuickTools = [
 String _saveTooltip(
   AppLocalizations l10n,
   DocumentTab? tab,
-  CommandRegistry commands,
+  Iterable<CommandEntry> commands,
 ) {
   final chord = shortcutLabelForCommand(commands, 'file.save') ?? '';
   if (tab == null || tab.isStartPage) {
@@ -293,7 +294,7 @@ String _saveTooltip(
 String _undoTooltip(
   AppLocalizations l10n,
   DocumentTab? tab,
-  CommandRegistry commands,
+  Iterable<CommandEntry> commands,
 ) {
   final label = tab?.history.nextUndoLabel;
   final chord = shortcutLabelForCommand(commands, 'edit.undo') ?? '';
@@ -305,7 +306,7 @@ String _undoTooltip(
 String _redoTooltip(
   AppLocalizations l10n,
   DocumentTab? tab,
-  CommandRegistry commands,
+  Iterable<CommandEntry> commands,
 ) {
   final label = tab?.history.nextRedoLabel;
   final chord = shortcutLabelForCommand(commands, 'edit.redo') ?? '';
@@ -347,7 +348,7 @@ class _ActionBar extends ConsumerWidget {
           FanCadIconButton(
             key: const Key('canvas-tool-save'),
             icon: tab?.isDirty == true ? Icons.save : Icons.save_outlined,
-            tooltip: _saveTooltip(l10n, tab, workspace.commands),
+            tooltip: _saveTooltip(l10n, tab, workspace.visibleCommands.all),
             size: 24,
             enabled: tab != null && !tab.isStartPage,
             onPressed: () => workspace.run('file.save'),
@@ -356,7 +357,7 @@ class _ActionBar extends ConsumerWidget {
           FanCadIconButton(
             key: const Key('canvas-tool-undo'),
             icon: Icons.undo,
-            tooltip: _undoTooltip(l10n, tab, workspace.commands),
+            tooltip: _undoTooltip(l10n, tab, workspace.visibleCommands.all),
             size: 24,
             enabled: tab?.history.canUndo ?? false,
             onPressed: () => workspace.run('edit.undo'),
@@ -365,7 +366,7 @@ class _ActionBar extends ConsumerWidget {
           FanCadIconButton(
             key: const Key('canvas-tool-redo'),
             icon: Icons.redo,
-            tooltip: _redoTooltip(l10n, tab, workspace.commands),
+            tooltip: _redoTooltip(l10n, tab, workspace.visibleCommands.all),
             size: 24,
             enabled: tab?.history.canRedo ?? false,
             onPressed: () => workspace.run('edit.redo'),

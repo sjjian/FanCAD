@@ -1,53 +1,57 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
-import 'viewport_helpers.dart';
+import '../command.dart';
 
 const _category = 'Output';
 
-class LayoutVpscaleCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layout.vpscale',
+  title: 'Viewport Scale',
+  category: _category,
+  description:
+      'Sets the scale of a paper viewport (model units per paper unit). '
+      'Pass fit=true to frame the model again. A locked viewport is refused.',
+  aliases: ['vpscale', 'zoomvp'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.integer,
+      name: 'index',
+      required: false,
+      description: 'Viewport index on the current layout, from 0',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'point',
+      required: false,
+      description: 'A point on the viewport to scale',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'scale',
+      required: false,
+      description: 'Model units per paper unit',
+    ),
+    InputDecl(
+      kind: InputKind.confirm,
+      name: 'fit',
+      required: false,
+      description: 'Frame the model in the window',
+    ),
+  ],
+);
+
+class LayoutVpscaleCommand extends Command {
   const LayoutVpscaleCommand();
 
   @override
-  String get id => 'layout.vpscale';
-  @override
-  String get title => 'Viewport Scale';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['vpscale', 'zoomvp'];
-  @override
-  String get description =>
-      'Sets the scale of a paper viewport (model units per paper unit). '
-      'Pass fit=true to frame the model again. A locked viewport is refused.';
-  @override
-  List<CommandParam> get params => const [
-    DistanceInputSpec(
-      name: 'scale',
-      description: 'Model units per paper unit',
-      required: false,
-    ),
-    ConfirmInputSpec(
-      name: 'fit',
-      description: 'Frame the model in the window',
-      required: false,
-    ),
-    IntegerInputSpec(
-      name: 'index',
-      description: 'Viewport index on the current layout, from 0',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'point',
-      description: 'A point on the viewport to scale',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final layout = context.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed(
@@ -58,7 +62,7 @@ class LayoutVpscaleCommand extends FanCadCommand {
       return const CommandResult.failed('This layout has no viewports.');
     }
 
-    final index = await resolveViewportIndex(context, layout);
+    final index = _viewportIndex(run, context, layout);
     if (index == null) {
       return const CommandResult.failed('No viewport was selected.');
     }
@@ -67,7 +71,7 @@ class LayoutVpscaleCommand extends FanCadCommand {
       return const CommandResult.failed('The viewport is locked.');
     }
 
-    final fit = context.args.boolean('fit') ?? false;
+    final fit = run.value<bool>('fit') ?? false;
     late final double scale;
     var center = viewport.modelCenter;
     if (fit) {
@@ -86,13 +90,7 @@ class LayoutVpscaleCommand extends FanCadCommand {
       }
       scale = next;
     } else {
-      scale =
-          context.args.number('scale') ??
-          await context.resolveNumber(
-            'scale',
-            context.l10n.prompt_viewport_scale,
-            defaultValue: viewport.scale,
-          );
+      scale = run.value<double>('scale') ?? viewport.scale;
     }
     if (scale <= 0) {
       return const CommandResult.failed('Scale must be positive.');
@@ -120,4 +118,22 @@ class LayoutVpscaleCommand extends FanCadCommand {
       transaction: committed,
     );
   }
+}
+
+/// The caller's index, the live selection, or the only viewport on the sheet.
+int? _viewportIndex(CommandRun run, CommandContext context, Layout layout) {
+  final requested = run.value<int>('index');
+  if (requested != null) {
+    return requested >= 0 && requested < layout.viewports.length
+        ? requested
+        : null;
+  }
+  final selected = context.selection.viewportIndices;
+  if (selected.length == 1 &&
+      selected.single >= 0 &&
+      selected.single < layout.viewports.length) {
+    return selected.single;
+  }
+  if (layout.viewports.length == 1) return 0;
+  return null;
 }

@@ -1,46 +1,49 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'viewport_helpers.dart';
 
 const _category = 'Output';
 
-class LayoutVponCommand extends FanCadCommand {
-  const LayoutVponCommand();
-
-  @override
-  String get id => 'layout.vpon';
-  @override
-  String get title => 'Viewport On';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['vpon', 'vpoff', 'mviewon', 'mviewoff'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'layout.vpon',
+  title: 'Viewport On',
+  category: _category,
+  description:
       'Turns a paper viewport on or off. An off window keeps its frame '
-      'but hides the model and is skipped when plotting. Omit on to toggle.';
-  @override
-  List<CommandParam> get params => const [
-    ConfirmInputSpec(
+      'but hides the model and is skipped when plotting. Omit on to toggle.',
+  aliases: ['vpon', 'vpoff', 'mviewon', 'mviewoff'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'on',
       description: 'Omit to toggle',
       required: false,
     ),
-    IntegerInputSpec(
+    InputDecl(
+      kind: InputKind.integer,
       name: 'index',
       description: 'Viewport index on the current layout, from 0',
       required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'point',
       description: 'A point on the viewport to switch',
       required: false,
     ),
-  ];
+  ],
+);
+
+class LayoutVponCommand extends Command {
+  const LayoutVponCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final layout = context.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed('VPON only works on a paper layout.');
@@ -49,12 +52,12 @@ class LayoutVponCommand extends FanCadCommand {
       return const CommandResult.failed('This layout has no viewports.');
     }
 
-    final index = await resolveViewportIndex(context, layout);
+    final index = viewportIndexFrom(run, context, layout);
     if (index == null) {
       return const CommandResult.failed('No viewport was selected.');
     }
     final viewport = layout.viewports[index];
-    final on = context.args.boolean('on') ?? !viewport.isOn;
+    final on = run.value<bool>('on') ?? !viewport.isOn;
     if (on == viewport.isOn) {
       return CommandResult.ok(
         message: 'Viewport is already ${on ? 'on' : 'off'}.',

@@ -1,69 +1,59 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditLengthenCommand extends FanCadCommand {
-  const EditLengthenCommand();
-
-  @override
-  String get id => 'edit.lengthen';
-  @override
-  String get title => 'Lengthen';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['len', 'lengthen'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.lengthen',
+  title: 'Lengthen',
+  category: _category,
+  description:
       'Changes the length of a line, open polyline or arc by moving the '
       'end you pick. A bulge grows or shrinks along its arc. Supply a '
       'total length, or a signed delta to add to the current length. An '
-      'arc cannot be closed into a full circle.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
+      'arc cannot be closed into a full circle.',
+  aliases: ['len', 'lengthen'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.entity,
       name: 'target',
+      required: false,
       description: 'The line, polyline or arc to lengthen',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'pick',
+      required: false,
       description: 'A point nearer the end that should move',
-      required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'total',
+      required: false,
       description: 'Finished length',
-      required: false,
-      min: 1e-9,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'delta',
-      description: 'Length to add; negative shortens',
       required: false,
+      description: 'Length to add; negative shortens',
     ),
-  ];
+  ],
+);
+
+class EditLengthenCommand extends Command {
+  const EditLengthenCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final supplied = context.args.integer('target');
-    final int targetId;
-    if (supplied != null) {
-      targetId = supplied;
-    } else {
-      context.selection.clear();
-      final picked = await context.input.selection(
-        context.commandPrompt(context.l10n.prompt_select_line_pline_arc),
-        useExistingSelection: false,
-        single: true,
-      );
-      if (picked.isEmpty) return const CommandResult.cancelled();
-      targetId = picked.first;
-    }
+  CommandSpec get spec => _spec;
 
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final targetId = run.value<int>('target');
+    if (targetId == null) return const CommandResult.cancelled();
     final target = context.document.entity(targetId);
     if (target is! LineEntity &&
         target is! PolylineEntity &&
@@ -79,35 +69,10 @@ class EditLengthenCommand extends FanCadCommand {
       );
     }
 
-    final pick =
-        context.args.point('pick') ??
-        await context.input.point(
-          context.commandPrompt(context.l10n.prompt_specify_nearer_end),
-        );
-
+    final pick = run.value<Vec2>('pick') ?? entity.along(1);
     final currentLength = EditOperations.lengthOf(entity);
-    var total = context.args.number('total');
-    final delta = context.args.number('delta');
-    if (total == null && delta == null) {
-      context.input
-        ..setMarkers([_lengthenAnchor(entity, pick)])
-        ..setPreview((cursor) {
-          final preview = EditOperations.lengthen(
-            entity,
-            pick,
-            total: _lengthenPreviewTotal(entity, pick, cursor),
-          );
-          return _lengthenOverlay(preview);
-        });
-      total = await context.input.number(
-        context.commandPrompt(context.l10n.prompt_specify_total_length),
-        defaultValue: currentLength,
-      );
-      context.input
-        ..setPreview(null)
-        ..setMarkers(const []);
-    }
-
+    final total = run.value<double>('total');
+    final delta = run.value<double>('delta');
     final result = EditOperations.lengthen(
       entity,
       pick,
@@ -142,13 +107,13 @@ class EditLengthenCommand extends FanCadCommand {
 }
 
 /// The end LENGTHEN leaves in place.
-Vec2 _lengthenAnchor(Curve target, Vec2 pick) =>
+Vec2 lengthenAnchor(Curve target, Vec2 pick) =>
     target.along(EditOperations.nearerStart(target, pick) ? 1 : 0);
 
 /// Total length implied by dragging the moving end toward [cursor].
-double _lengthenPreviewTotal(CadEntity target, Vec2 pick, Vec2 cursor) {
+double lengthenPreviewTotal(CadEntity target, Vec2 pick, Vec2 cursor) {
   if (target is LineEntity) {
-    return _lengthenAnchor(target, pick).distanceTo(cursor);
+    return lengthenAnchor(target, pick).distanceTo(cursor);
   }
   if (target is ArcEntity) {
     final fromStart =
@@ -176,7 +141,7 @@ double _lengthenPreviewTotal(CadEntity target, Vec2 pick, Vec2 cursor) {
       inward.distanceTo(cursor);
 }
 
-List<OverlayShape> _lengthenOverlay(CadEntity? preview) {
+List<OverlayShape> lengthenOverlay(CadEntity? preview) {
   return switch (preview) {
     LineEntity(:final start, :final end) => [
       OverlayLine(start, end, dashed: false),

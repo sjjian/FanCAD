@@ -1,48 +1,38 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Inquiry';
 
-class QueryDistanceCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.distance',
+  title: 'Distance',
+  category: _category,
+  description: 'Measures the distance and angle between two points.',
+  aliases: ['di', 'dist'],
+  inputs: [
+    InputDecl(kind: InputKind.point, name: 'from'),
+    InputDecl(kind: InputKind.point, name: 'to'),
+  ],
+);
+
+class QueryDistanceCommand extends Command {
   const QueryDistanceCommand();
 
   @override
-  String get id => 'query.distance';
-  @override
-  String get title => 'Distance';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['di', 'dist'];
+  CommandSpec get spec => _spec;
+
   @override
   CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Measures the distance and angle between two points.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'from'),
-    PointInputSpec(name: 'to'),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final from = await context.resolvePoint(
-      'from',
-      context.commandPrompt(context.l10n.prompt_specify_first_point),
-    );
-    context.input.setPreview((cursor) => [OverlayLine(from, cursor)]);
-    final to = await context.resolvePoint(
-      'to',
-      context.commandPrompt(context.l10n.prompt_specify_second_point),
-      basePoint: from,
-    );
-    context.input.setPreview(null);
-
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final from = run.value<Vec2>('from')!;
+    final to = run.value<Vec2>('to')!;
     final delta = to - from;
     final degrees = delta.angle * 180 / math.pi;
     return CommandResult(

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'interaction_presenter.dart';
+
 /// Localized [Workbench] so widget tests can switch language from settings.
 class LocalizedWorkbench extends ConsumerWidget {
   const LocalizedWorkbench({super.key});
@@ -46,7 +48,7 @@ ProviderContainer workbenchContainer({SettingsStore? settings}) {
   );
   addTearDown(container.dispose);
   final workspace = container.read(workspaceNotifierProvider.notifier);
-  container.read(commandRunsProvider).bind(CommandInteractionHost(workspace));
+  bindHeadlessPresenter(workspace);
   return container;
 }
 

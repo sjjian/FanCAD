@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/gestures.dart';
@@ -1357,17 +1357,17 @@ void main() {
 
     final pending = workspace.run('draw.line');
     await tester.pump();
-    workspace.supplyInteractive({
-      'point': [0, 0],
-    });
     await tester.pump();
-    workspace.supplyInteractive({
-      'point': [10, 0],
-    });
-    await tester.pump();
-    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('command-prompt-accept')));
+    await tester.enterText(find.byKey(const Key('point-run-field')), '0,0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('point-run-field')), '10,0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byKey(const Key('point-run-finish')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('point-run-finish')));
     await tester.pump();
     final result = await pending;
     await tester.pump();

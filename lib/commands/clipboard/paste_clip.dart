@@ -1,71 +1,88 @@
-import 'package:fancad_command/fancad_command.dart';
-import '../../services/clipboard.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_core/fancad_core.dart';
 
+import '../../services/clipboard.dart';
+import '../command.dart';
 import '../command_base.dart';
 import 'capture.dart';
 
 const _category = 'Modify';
 
-class PasteClipCommand extends FanCadCommand implements CommandKeybindings {
+const _spec = CommandSpec(
+  id: 'edit.pasteClip',
+  title: 'Paste',
+  category: _category,
+  description:
+      'Pastes clipboard objects at an insertion point. The stored base '
+      'point lands on that click.',
+  aliases: ['pasteclip'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'to',
+      description: 'Insertion point for the clipboard base',
+    ),
+  ],
+);
+
+const _blockSpec = CommandSpec(
+  id: 'edit.pasteBlock',
+  title: 'Paste as Block',
+  category: _category,
+  description:
+      'Pastes clipboard objects as one anonymous block reference. The '
+      'stored base point lands on the insertion point you pick.',
+  aliases: ['pasteblock'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'to',
+      description: 'Insertion point for the new block',
+    ),
+  ],
+);
+
+class PasteClipCommand extends Command implements CommandKeybindings {
   const PasteClipCommand(this.store);
 
   final ClipboardStore store;
 
   @override
-  String get id => 'edit.pasteClip';
-  @override
-  String get title => 'Paste';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['pasteclip'];
+  CommandSpec get spec => _spec;
+
   @override
   List<String> get keybindings => const ['ctrl+v'];
-  @override
-  String get description =>
-      'Pastes clipboard objects at an insertion point. The stored base '
-      'point lands on that click.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(
-      name: 'to',
-      description: 'Insertion point for the clipboard base',
-    ),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) =>
-      pasteClipboard(context, store, asBlock: false, original: false);
+  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+      pasteClipboard(
+        context,
+        store,
+        asBlock: false,
+        original: false,
+        to: run.value<Vec2>('to'),
+      );
 }
 
-class PasteBlockCommand extends FanCadCommand implements CommandKeybindings {
+class PasteBlockCommand extends Command implements CommandKeybindings {
   const PasteBlockCommand(this.store);
 
   final ClipboardStore store;
 
   @override
-  String get id => 'edit.pasteBlock';
-  @override
-  String get title => 'Paste as Block';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['pasteblock'];
-  @override
-  List<String> get keybindings => const ['ctrl+shift+v'];
-  @override
-  String get description =>
-      'Pastes clipboard objects as one anonymous block reference. The '
-      'stored base point lands on the insertion point you pick.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(
-      name: 'to',
-      description: 'Insertion point for the new block',
-    ),
-  ];
+  CommandSpec get spec => _blockSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) =>
-      pasteClipboard(context, store, asBlock: true, original: false);
+  List<String> get keybindings => const ['ctrl+shift+v'];
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+      pasteClipboard(
+        context,
+        store,
+        asBlock: true,
+        original: false,
+        to: run.value<Vec2>('to'),
+      );
 }

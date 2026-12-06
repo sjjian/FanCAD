@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/host.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fancad/models/command_interaction.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CommandPromptState promptState() {

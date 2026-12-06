@@ -1,106 +1,124 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditAttdefCommand extends FanCadCommand {
-  const EditAttdefCommand();
-
-  @override
-  String get id => 'edit.attdef';
-  @override
-  String get title => 'Edit Attribute Definition';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['attdefedit'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.attdef',
+  title: 'Edit Attribute Definition',
+  category: _category,
+  description:
       'Changes the tag, prompt, default value, mode or text format of '
       'attribute definitions in one undo. Instance values stay on each block '
-      'reference.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(name: 'tag', description: 'Attribute tag', required: false),
-    TextInputSpec(
+      'reference.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'tag',
+      required: false,
+      description: 'Attribute tag',
+    ),
+    InputDecl(
+      kind: InputKind.text,
       name: 'prompt',
       description: 'Prompt shown on INSERT',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'default',
       description: 'Default value shown by the definition',
       required: false,
     ),
-    NumberInputSpec(
+    InputDecl(
+      kind: InputKind.number,
       name: 'height',
       description: 'Cap height in drawing units',
       required: false,
     ),
-    AngleInputSpec(
+    InputDecl(
+      kind: InputKind.angle,
       name: 'rotation',
       description: 'Rotation in degrees, counter-clockwise',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'style',
       description: 'Text style name',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'justify',
       description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
       required: false,
     ),
-    NumberInputSpec(
+    InputDecl(
+      kind: InputKind.number,
       name: 'widthFactor',
       description: 'TEXT width factor. Must be positive.',
       required: false,
     ),
-    AngleInputSpec(
+    InputDecl(
+      kind: InputKind.angle,
       name: 'oblique',
       description: 'TEXT oblique angle in degrees',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'color',
       description: 'ACI index, #rrggbb, ByLayer or ByBlock',
       required: false,
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'invisible',
       description: 'Hide the attribute value on the drawing',
       required: false,
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'constant',
       description: 'Do not prompt for this attribute on INSERT',
       required: false,
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'verify',
       description: 'Ask for confirmation on INSERT',
       required: false,
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'preset',
       description: 'Use the default without prompting on INSERT',
       required: false,
     ),
-  ];
+  ],
+);
+
+class EditAttdefCommand extends Command {
+  const EditAttdefCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.l10n.prompt_select_text_objects,
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     final targets = <AttdefEntity>[
       for (final id in ids)
         if (context.document.entity(id) case final AttdefEntity def) def,
@@ -111,8 +129,8 @@ class EditAttdefCommand extends FanCadCommand {
       );
     }
 
-    final hasTag = context.args.has('tag');
-    final tag = hasTag ? (context.args.text('tag') ?? '').trim() : null;
+    final hasTag = run.has('tag');
+    final tag = hasTag ? (run.value<String>('tag') ?? '').trim() : null;
     if (hasTag && tag!.isEmpty) {
       return const CommandResult.failed('An attribute needs a tag.');
     }
@@ -133,38 +151,37 @@ class EditAttdefCommand extends FanCadCommand {
       }
     }
 
-    final hasPrompt = context.args.has('prompt');
-    final prompt = hasPrompt ? (context.args.text('prompt') ?? '') : null;
-    final hasDefault = context.args.has('default');
+    final hasPrompt = run.has('prompt');
+    final prompt = hasPrompt ? (run.value<String>('prompt') ?? '') : null;
+    final hasDefault = run.has('default');
     final defaultValue = hasDefault
-        ? (context.args.text('default') ?? '')
+        ? (run.value<String>('default') ?? '')
         : null;
-    final color = context.args.has('color')
-        ? cadColorFromJson(context.args.text('color'))
+    final color = run.has('color')
+        ? cadColorFromJson(run.value<String>('color'))
         : null;
 
-    final height = context.args.number('height');
-    if (context.args.has('height') && (height == null || height <= 0)) {
+    final height = run.value<double>('height');
+    if (run.has('height') && (height == null || height <= 0)) {
       return const CommandResult.failed('Text height must be positive.');
     }
-    final rotationDegrees = context.args.number('rotation');
-    if (context.args.has('rotation') && rotationDegrees == null) {
+    final rotationDegrees = run.value<double>('rotation');
+    if (run.has('rotation') && rotationDegrees == null) {
       return const CommandResult.failed(
         'Rotation must be a number of degrees.',
       );
     }
-    final widthFactor = context.args.number('widthFactor');
-    if (context.args.has('widthFactor') &&
-        (widthFactor == null || widthFactor <= 0)) {
+    final widthFactor = run.value<double>('widthFactor');
+    if (run.has('widthFactor') && (widthFactor == null || widthFactor <= 0)) {
       return const CommandResult.failed('Width factor must be positive.');
     }
-    final obliqueDegrees = context.args.number('oblique');
-    if (context.args.has('oblique') && obliqueDegrees == null) {
+    final obliqueDegrees = run.value<double>('oblique');
+    if (run.has('oblique') && obliqueDegrees == null) {
       return const CommandResult.failed('Oblique must be a number of degrees.');
     }
 
-    final styleName = context.args.has('style')
-        ? (context.args.text('style') ?? '').trim()
+    final styleName = run.has('style')
+        ? (run.value<String>('style') ?? '').trim()
         : null;
     TextStyleDef? styleDef;
     if (styleName != null) {
@@ -179,8 +196,8 @@ class EditAttdefCommand extends FanCadCommand {
       }
     }
 
-    final justify = context.args.has('justify')
-        ? (context.args.text('justify') ?? '').trim()
+    final justify = run.has('justify')
+        ? (run.value<String>('justify') ?? '').trim()
         : null;
     if (justify != null) {
       if (justify.isEmpty ||
@@ -200,10 +217,10 @@ class EditAttdefCommand extends FanCadCommand {
       }
     }
 
-    final invisible = context.args.boolean('invisible');
-    final constant = context.args.boolean('constant');
-    final verify = context.args.boolean('verify');
-    final preset = context.args.boolean('preset');
+    final invisible = run.value<bool>('invisible');
+    final constant = run.value<bool>('constant');
+    final verify = run.value<bool>('verify');
+    final preset = run.value<bool>('preset');
     final hasModes =
         invisible != null ||
         constant != null ||

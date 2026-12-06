@@ -1,36 +1,37 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditToPolylineCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.toPolyline',
+  title: 'Convert to Polyline',
+  category: _category,
+  description:
+      'Turns selected lines into two-vertex polylines so they can be '
+      'closed, opened or reversed as a chain.',
+  aliases: ['convpline', 'topoly'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class EditToPolylineCommand extends Command {
   const EditToPolylineCommand();
 
   @override
-  String get id => 'edit.toPolyline';
-  @override
-  String get title => 'Convert to Polyline';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['convpline', 'topoly'];
-  @override
-  String get description =>
-      'Turns selected lines into two-vertex polylines so they can be '
-      'closed, opened or reversed as a chain.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_lines_to_convert),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final lines = <LineEntity>[

@@ -1,5 +1,6 @@
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_ai/fancad_ai.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:test/test.dart';
 
@@ -8,11 +9,14 @@ void main() {
     final registry = CommandRegistry()
       ..register(
         CommandDescriptor(
-          id: 'query.selection',
-          title: 'Query Selection',
-          risk: CommandRisk.readOnly,
-          handler: (_) async => const CommandResult.ok(),
-        ),
+      spec: CommandSpec(
+        id: 'query.selection',
+        title: 'Query Selection',
+        inputs: const [],
+      ),
+      risk: CommandRisk.readOnly,
+      handler: (_) async => const CommandResult.ok(),
+    ),
       );
     expect(registry.find('session.supply'), isNull);
 

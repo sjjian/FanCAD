@@ -1,6 +1,7 @@
-import 'package:fancad_command/host.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Diagnostics';
 
@@ -10,36 +11,36 @@ const _category = 'Diagnostics';
 /// With `regen` (the default) it also drops the retained display list, which
 /// makes the next snapshot a cold build instead of a replay. It touches only
 /// caches and the timing window; the drawing is unchanged.
-class PerfResetCommand extends FanCadCommand {
-  const PerfResetCommand();
-
-  @override
-  String get id => 'perf.reset';
-  @override
-  String get title => 'Reset Performance Window';
-  @override
-  String get category => _category;
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'perf.reset',
+  title: 'Reset Performance Window',
+  category: _category,
+  description:
       'Clears the rolling build/raster frame samples and, unless regen is '
       'false, drops the retained display list so the next perf.session '
-      'measures a cold build. Does not modify the drawing.';
-  @override
-  List<CommandParam> get params => const [
-    ConfirmInputSpec(
+      'measures a cold build. Does not modify the drawing.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'regen',
       description: 'Also rebuild the display list (default true)',
       required: false,
       defaultValue: true,
     ),
-  ];
+  ],
+);
+
+class PerfResetCommand extends Command {
+  const PerfResetCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandSpec get spec => _spec;
+
+  @override
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final stats = context.renderStats;
     if (stats == null) {
       return const CommandResult.ok(
@@ -47,7 +48,7 @@ class PerfResetCommand extends FanCadCommand {
         data: {'supported': false},
       );
     }
-    final regen = context.args.boolean('regen') ?? true;
+    final regen = run.value<bool>('regen') ?? true;
     stats.resetRenderStats(context.session, regen: regen);
     return CommandResult.ok(
       message: regen

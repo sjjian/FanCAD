@@ -1,51 +1,51 @@
 import 'dart:typed_data';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
+import 'hatch.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-/// Creates planar REGION objects from closed boundaries.
-///
-/// The first version reuses the HATCH boundary tracer. Its loops are already
-/// flattened, so the created REGION is marked approximated until the
-/// curve-aware boundary tracer lands.
-class DrawRegionCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.region',
+  title: 'Region',
+  category: _category,
+  description:
+      'Creates a 2D region from an internal point or selected closed '
+      'boundaries.',
+  aliases: ['reg', 'region'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'inside',
+      required: false,
+      description: 'A point inside the area',
+    ),
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      required: false,
+      description: 'Closed boundaries to convert, or the curves to search',
+    ),
+  ],
+);
+
+class DrawRegionCommand extends Command {
   const DrawRegionCommand();
 
   @override
-  String get id => 'draw.region';
-  @override
-  String get title => 'Region';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['reg', 'region'];
-  @override
-  String get description =>
-      'Creates a 2D region from an internal point or selected closed '
-      'boundaries.';
+  CommandSpec get spec => _spec;
 
   @override
-  List<CommandParam> get params => const [
-    PointInputSpec(
-      name: 'inside',
-      description: 'A point inside the area',
-      required: false,
-    ),
-    SelectionInputSpec(
-      name: 'ids',
-      description: 'Closed boundaries to convert, or the curves to search',
-      required: false,
-    ),
-  ];
-
-  @override
-  Future<CommandResult> run(CommandContext context) async {
-    final geometry = await _regionGeometry(context);
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final inside = run.value<Vec2>('inside');
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
+    if (inside == null && ids.isEmpty) return const CommandResult.cancelled();
+    final geometry = _regionGeometry(context, inside: inside, ids: ids);
     if (geometry == null) return const CommandResult.cancelled();
     if (geometry.components.isEmpty) {
       return const CommandResult.failed(
@@ -63,77 +63,38 @@ class DrawRegionCommand extends FanCadCommand {
   }
 }
 
-Future<RegionGeometry?> _regionGeometry(CommandContext context) async {
-  final inside = context.args.point('inside');
-  final idsArg = context.args.ids('ids');
-
+RegionGeometry? _regionGeometry(
+  CommandContext context, {
+  required Vec2? inside,
+  required List<int> ids,
+}) {
   if (inside != null) {
     final loops = EditOperations.boundaryFromPick(
-      _candidates(context, idsArg),
+      _candidates(context, ids),
       inside,
     );
     return RegionGeometry.fromLoops(_toRegionLoops(loops), approximated: true);
   }
-  if (idsArg != null && idsArg.isNotEmpty) {
-    final selected = _candidates(context, idsArg).toList();
+  if (ids.isNotEmpty) {
+    final selected = _candidates(context, ids).toList();
     final exact = const RegionBuilder().build(selected);
     if (exact != null && exact.components.isNotEmpty) return exact;
     return RegionGeometry.fromLoops(
-      _toRegionLoops(_loopsFromClosed(context, idsArg)),
+      _toRegionLoops(hatchLoopsFromClosed(context, ids)),
       approximated: true,
     );
   }
-  if (!context.input.isInteractive) return null;
-
-  final answer = await context.input.pointOrKeyword(
-    context.commandPrompt(context.l10n.prompt_hatch_internal_or_select),
-    keywords: const ['Select'],
-  );
-  if (answer == null) return null;
-  if (answer.isPoint) {
-    final loops = EditOperations.boundaryFromPick(
-      context.document.activeEntities,
-      answer.point!,
-    );
-    return RegionGeometry.fromLoops(_toRegionLoops(loops), approximated: true);
-  }
-  final ids = await context.input.selection(
-    context.commandPrompt(context.l10n.prompt_select_closed_boundaries),
-  );
-  if (ids.isEmpty) return null;
-  final selected = _candidates(context, ids).toList();
-  final exact = const RegionBuilder().build(selected);
-  if (exact != null && exact.components.isNotEmpty) return exact;
-  return RegionGeometry.fromLoops(
-    _toRegionLoops(_loopsFromClosed(context, ids)),
-    approximated: true,
-  );
+  return null;
 }
 
-Iterable<CadEntity> _candidates(CommandContext context, List<int>? ids) {
-  if (ids != null && ids.isNotEmpty) {
+Iterable<CadEntity> _candidates(CommandContext context, List<int> ids) {
+  if (ids.isNotEmpty) {
     return [
       for (final id in ids)
         if (context.document.entity(id) != null) context.document.entity(id)!,
     ];
   }
   return context.document.activeEntities;
-}
-
-List<HatchLoop> _loopsFromClosed(CommandContext context, List<int> ids) {
-  final loops = <HatchLoop>[];
-  for (final id in ids) {
-    final entity = context.document.entity(id);
-    if (entity == null) continue;
-    final sink = PolylineSink();
-    entity.emit(context.document.emitContext(tolerance: 0.05), sink);
-    for (var i = 0; i < sink.polylines.length; i++) {
-      if (!sink.closedFlags[i]) continue;
-      if (sink.polylines[i].length < 6) continue;
-      loops.add(HatchLoop(vertices: sink.polylines[i]));
-    }
-  }
-  return loops;
 }
 
 List<RegionLoop> _toRegionLoops(List<HatchLoop> loops) => [

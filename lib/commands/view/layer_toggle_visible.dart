@@ -1,42 +1,41 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
-import 'layer_helpers.dart';
+import '../command.dart';
 
 const _layers = 'Layers';
 
-class LayerToggleVisibleCommand extends FanCadCommand {
-  const LayerToggleVisibleCommand();
-
-  @override
-  String get id => 'layer.toggleVisible';
-  @override
-  String get title => 'Toggle Layer Visibility';
-  @override
-  String get category => _layers;
-  @override
-  String get description => 'Turns a layer on or off.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Layer name'),
-    ConfirmInputSpec(
+const _spec = CommandSpec(
+  id: 'layer.toggleVisible',
+  title: 'Toggle Layer Visibility',
+  category: _layers,
+  description: 'Turns a layer on or off.',
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Layer name'),
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'visible',
       description: 'Omit to toggle',
       required: false,
     ),
-  ];
+  ],
+);
+
+class LayerToggleVisibleCommand extends Command {
+  const LayerToggleVisibleCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = await resolveLayerName(
-      context,
-      context.l10n.prompt_enter_layer_name,
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final raw = (run.value<String>('name') ?? '').trim();
+    final name = context.document.layer(raw)?.name ?? raw;
     final layer = context.document.layer(name);
     if (layer == null) {
       return CommandResult.failed('There is no layer named "$name".');
     }
-    final visible = context.args.boolean('visible') ?? !layer.visible;
+    final visible = run.value<bool>('visible') ?? !layer.visible;
     final committed = context.edit('Layer Visibility', (transaction) {
       transaction.putLayer(layer.copyWith(visible: visible));
     });

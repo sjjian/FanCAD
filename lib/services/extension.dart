@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_extension/fancad_extension.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -108,7 +108,7 @@ String? scriptRefusal(
     return '$id cannot be called from inside a script. '
         'It changes files or the undo history, which the drawing cannot undo.';
   }
-  if (found != null && found.riskFor(args) == CommandRisk.destructive) {
+  if (found != null && found.riskFor(args).needsConfirmation) {
     return '$id cannot be called from inside a script because it is '
         'destructive. Ask the user to run it.';
   }

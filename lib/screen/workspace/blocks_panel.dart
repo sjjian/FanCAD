@@ -1,4 +1,3 @@
-import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -274,7 +273,7 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel>
   Future<void> _insert(String name) async {
     if (_workspace.active?.document.isEditingBlock ?? false) {
       final closed = await _workspace.run('block.close');
-      if (closed.status != CommandStatus.ok || !mounted) return;
+      if (!closed.isOk || !mounted) return;
     }
     await insertBlockFromGui(_workspace, name);
   }

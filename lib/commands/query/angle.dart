@@ -1,82 +1,54 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Inquiry';
 
-class QueryAngleCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.angle',
+  title: 'Angle',
+  category: _category,
+  description:
+      'Measures the angle at a vertex between two rays. The first point is '
+      'the vertex; the next two define the sides.',
+  aliases: ['ang', 'angle'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'vertex',
+      description: 'Vertex of the angle',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'first',
+      description: 'A point on the first ray',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'second',
+      description: 'A point on the second ray',
+    ),
+  ],
+);
+
+class QueryAngleCommand extends Command {
   const QueryAngleCommand();
 
   @override
-  String get id => 'query.angle';
-  @override
-  String get title => 'Angle';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['ang', 'angle'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Measures the angle at a vertex between two rays. The first point is '
-      'the vertex; the next two define the sides.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'vertex', description: 'Vertex of the angle'),
-    PointInputSpec(name: 'first', description: 'A point on the first ray'),
-    PointInputSpec(name: 'second', description: 'A point on the second ray'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final vertex = await context.resolvePoint(
-      'vertex',
-      context.commandPrompt(context.l10n.prompt_specify_vertex),
-    );
-    context.input
-      ..setMarkers([vertex])
-      ..setPreview((cursor) => [OverlayLine(vertex, cursor)]);
-    final first = await context.resolvePoint(
-      'first',
-      context.commandPrompt(context.l10n.prompt_specify_first_ray_point),
-      basePoint: vertex,
-    );
-    context.input
-      ..setMarkers([vertex, first])
-      ..setPreview((cursor) {
-        final radius = vertex.distanceTo(first);
-        if (radius <= 0) return [OverlayLine(vertex, cursor)];
-        final start = (first - vertex).angle;
-        var sweep = (cursor - vertex).angle - start;
-        while (sweep <= -math.pi) {
-          sweep += math.pi * 2;
-        }
-        while (sweep > math.pi) {
-          sweep -= math.pi * 2;
-        }
-        return [
-          OverlayLine(vertex, first),
-          OverlayLine(vertex, cursor),
-          OverlayArc(
-            center: vertex,
-            radius: radius * 0.35,
-            startAngle: sweep >= 0 ? start : start + sweep,
-            sweep: sweep.abs(),
-          ),
-        ];
-      });
-    final second = await context.resolvePoint(
-      'second',
-      context.commandPrompt(context.l10n.prompt_specify_second_ray_point),
-      basePoint: vertex,
-    );
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final vertex = run.value<Vec2>('vertex')!;
+    final first = run.value<Vec2>('first')!;
+    final second = run.value<Vec2>('second')!;
 
     final firstDir = first - vertex;
     final secondDir = second - vertex;
@@ -94,7 +66,7 @@ class QueryAngleCommand extends FanCadCommand {
     }
     final signed = sweep * 180 / math.pi;
     final interior = sweep.abs() * 180 / math.pi;
-    context.input.write(
+    context.write(
       '  Angle = ${interior.toStringAsFixed(4)}°  '
       '(signed ${signed.toStringAsFixed(4)}°)',
     );

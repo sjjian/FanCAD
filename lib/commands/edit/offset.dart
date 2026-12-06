@@ -1,80 +1,56 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
-import 'helpers.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditOffsetCommand extends FanCadCommand {
-  const EditOffsetCommand();
-
-  @override
-  String get id => 'edit.offset';
-  @override
-  String get title => 'Offset';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['o', 'offset'];
-  @override
-  String? get icon => 'offset';
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.offset',
+  title: 'Offset',
+  category: _category,
+  description:
       'Creates parallel copies of lines, arcs, circles, polylines and regions '
-      'at a fixed distance.';
-  @override
-  List<CommandParam> get params => const [
-    DistanceInputSpec(
+      'at a fixed distance.',
+  aliases: ['o', 'offset'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.distance,
       name: 'distance',
       description: 'Offset distance',
-      min: 1e-9,
     ),
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.point,
       name: 'side',
       description: 'A point on the side to offset towards',
     ),
-  ];
+  ],
+);
+
+class EditOffsetCommand extends Command {
+  const EditOffsetCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final distance =
-        context.args.number('distance') ??
-        await context.input.number(
-          context.commandPrompt(context.l10n.prompt_specify_offset_distance),
-        );
+  CommandSpec get spec => _spec;
+
+  @override
+  String? get icon => 'offset';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final distance = run.value<double>('distance') ?? 0;
     if (distance <= 0) {
       return const CommandResult.failed('The distance must be positive.');
     }
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_offset),
-    );
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-
-    context.input.setPreview((cursor) {
-      final shapes = <OverlayShape>[];
-      for (final id in ids) {
-        final entity = context.document.entity(id);
-        if (entity == null) continue;
-        final offset = EditOperations.offset(entity, distance, cursor);
-        if (offset == null) continue;
-        shapes.addAll(
-          editOutline(
-            context.document,
-            offset,
-            shxFonts: context.drawing.shxFontsFor(context.session),
-          ),
-        );
-      }
-      return shapes;
-    });
-    final side = await context.resolvePoint(
-      'side',
-      context.commandPrompt(context.l10n.prompt_specify_offset_side),
-    );
-    context.input.setPreview(null);
+    final side = run.value<Vec2>('side')!;
 
     final created = <CadEntity>[];
     final skipped = <String>[];

@@ -1,61 +1,57 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Output';
 
-class LayoutMviewCommand extends FanCadCommand {
-  const LayoutMviewCommand();
-
-  @override
-  String get id => 'layout.mview';
-  @override
-  String get title => 'Make Viewport';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['mview', 'mv'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'layout.mview',
+  title: 'Make Viewport',
+  category: _category,
+  description:
       'Cuts a window on the current paper layout that looks into model '
       'space. The model is framed in the rectangle unless a scale is '
-      'supplied.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'corner1', description: 'First corner on the sheet'),
-    PointInputSpec(
+      'supplied.',
+  aliases: ['mview', 'mv'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'corner1',
+      description: 'First corner on the sheet',
+    ),
+    InputDecl(
+      kind: InputKind.point,
       name: 'corner2',
       description: 'Opposite corner on the sheet',
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'scale',
-      description: 'Model units per paper unit. Omit to fit the model.',
       required: false,
+      description: 'Model units per paper unit. Omit to fit the model.',
     ),
-  ];
+  ],
+);
+
+class LayoutMviewCommand extends Command {
+  const LayoutMviewCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final layout = context.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed('MVIEW only works on a paper layout.');
     }
 
-    final first = await context.resolvePoint(
-      'corner1',
-      context.commandPrompt(context.l10n.prompt_specify_first_corner),
-    );
-    context.input.setPreview((cursor) => [OverlayRect(first, cursor)]);
-    final second = await context.resolvePoint(
-      'corner2',
-      context.commandPrompt(context.l10n.prompt_specify_opposite_corner),
-      basePoint: first,
-    );
-    context.input.setPreview(null);
-
+    final first = run.value<Vec2>('corner1')!;
+    final second = run.value<Vec2>('corner2')!;
     final paper = Bounds2.fromCorners(first, second);
     if (paper.width <= 0 || paper.height <= 0) {
       return const CommandResult.failed('The viewport has no area.');
@@ -64,7 +60,7 @@ class LayoutMviewCommand extends FanCadCommand {
     final model = context.document.boundsOf(
       context.document.modelSpaceBlockName,
     );
-    final supplied = context.args.number('scale');
+    final supplied = run.value<double>('scale');
     var scale = 1.0;
     if (supplied != null && supplied > 0) {
       scale = supplied;

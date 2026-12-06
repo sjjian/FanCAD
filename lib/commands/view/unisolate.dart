@@ -1,30 +1,34 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 
 const _select = 'Select';
 
-class ViewUnisolateObjectsCommand extends FanCadCommand
+const _spec = CommandSpec(
+  id: 'view.unisolateObjects',
+  title: 'Unisolate Objects',
+  category: _select,
+  description:
+      'Shows every object that Isolate or Hide had turned off in the '
+      'current space.',
+  aliases: ['unisolate', 'unisolateobjects'],
+  inputs: [],
+);
+
+class ViewUnisolateObjectsCommand extends Command
     implements CommandKeybindings {
   const ViewUnisolateObjectsCommand();
 
   @override
-  String get id => 'view.unisolateObjects';
-  @override
-  String get title => 'Unisolate Objects';
-  @override
-  String get category => _select;
-  @override
-  List<String> get aliases => const ['unisolate', 'unisolateobjects'];
-  @override
-  List<String> get keybindings => const ['ctrl+shift+u'];
-  @override
-  String get description =>
-      'Shows every object that Isolate or Hide had turned off in the '
-      'current space.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  List<String> get keybindings => const ['ctrl+shift+u'];
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final hidden = [
       for (final entity in context.document.activeEntities)
         if (!entity.props.visible) entity.id,

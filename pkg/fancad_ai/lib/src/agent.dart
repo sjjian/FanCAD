@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 
@@ -117,7 +117,6 @@ class AgentLoop {
   /// When set, every edit this turn produced is collapsed into one undo entry.
   final UndoStack? history;
 
-  final CommandToolCatalog catalog = const CommandToolCatalog();
   final DocumentContextBuilder contextBuilder = const DocumentContextBuilder();
 
   bool _cancelled = false;
@@ -406,19 +405,11 @@ class AgentLoop {
       if (request == null) return true;
       if (request.action != OpsAction.run) continue;
       if (!request.hasPath) return true;
-      final command = catalog.commandFor(registry, request.path);
-      if (command != null) {
-        for (final param in command.params) {
-          if (!param.required) continue;
-          final value = request.args[param.name];
-          if (value == null) return true;
-          if (value is String && value.trim().isEmpty) return true;
-        }
-        continue;
-      }
-      final host = _hostOperation(request.path);
-      if (host == null) continue;
-      for (final param in host.params) {
+      final params =
+          registry.find(request.path)?.inputs ??
+          _hostOperation(request.path)?.inputs;
+      if (params == null) continue;
+      for (final param in params) {
         if (!param.required) continue;
         final value = request.args[param.name];
         if (value == null) return true;

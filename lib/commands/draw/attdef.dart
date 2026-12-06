@@ -1,80 +1,72 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawAttdefCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.attdef',
+  title: 'Attribute Definition',
+  category: _category,
+  description:
+      'Places an attribute definition. Include it in a BLOCK so INSERT '
+      'and ATTEDIT can fill the tag — title blocks and schedules.',
+  aliases: ['att', 'attdef'],
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'tag', description: 'Attribute tag'),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'prompt',
+      required: false,
+      description: 'Prompt shown on INSERT',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'value',
+      required: false,
+      description: 'Default value',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'height',
+      required: false,
+      defaultValue: 2.5,
+      description: 'Cap height in drawing units',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'at',
+      description: 'Insertion point',
+    ),
+  ],
+);
+
+class DrawAttdefCommand extends Command {
   const DrawAttdefCommand();
 
   @override
-  String get id => 'draw.attdef';
-  @override
-  String get title => 'Attribute Definition';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['att', 'attdef'];
-  @override
-  String? get icon => 'text';
-  @override
-  String get description =>
-      'Places an attribute definition. Include it in a BLOCK so INSERT '
-      'and ATTEDIT can fill the tag — title blocks and schedules.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'tag', description: 'Attribute tag'),
-    TextInputSpec(
-      name: 'prompt',
-      description: 'Prompt shown on INSERT',
-      required: false,
-    ),
-    TextInputSpec(name: 'value', description: 'Default value', required: false),
-    PointInputSpec(name: 'at', description: 'Insertion point'),
-    DistanceInputSpec(
-      name: 'height',
-      description: 'Cap height in drawing units',
-      required: false,
-      defaultValue: 2.5,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final tag = (await context.resolveText(
-      'tag',
-      context.commandPrompt(context.l10n.prompt_enter_attribute_tag),
-    )).trim();
+  String? get icon => 'text';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final tag = (run.value<String>('tag') ?? '').trim();
     if (tag.isEmpty) {
       return const CommandResult.failed('An attribute needs a tag.');
     }
-    final prompt = (await context.resolveText(
-      'prompt',
-      context.commandPrompt(context.l10n.prompt_enter_attribute_prompt),
-      defaultValue: tag,
-    )).trim();
-    final value = await context.resolveText(
-      'value',
-      context.commandPrompt(context.l10n.prompt_enter_default_value),
-      defaultValue: '',
-    );
-    final height =
-        context.args.number('height') ??
-        await context.input.number(
-          context.commandPrompt(context.l10n.prompt_specify_height),
-          defaultValue: 2.5,
-        );
-    final at = await context.resolvePoint(
-      'at',
-      context.commandPrompt(context.l10n.prompt_specify_insertion_point),
-    );
+    final prompt = (run.value<String>('prompt') ?? tag).trim();
+    final value = run.value<String>('value') ?? '';
+    final height = run.value<double>('height') ?? 2.5;
     return commitDraw(context, 'Attdef', [
       AttdefEntity(
         id: 0,
         props: EntityProps(layer: context.document.currentLayer),
-        position: at,
+        position: run.value<Vec2>('at')!,
         tag: tag,
         prompt: prompt,
         defaultValue: value,

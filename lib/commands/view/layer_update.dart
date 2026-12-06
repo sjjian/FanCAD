@@ -1,7 +1,8 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _layers = 'Layers';
 
@@ -10,53 +11,55 @@ const _layers = 'Layers';
 /// This replaces the one-property-at-a-time menu edits: the layer editor sends
 /// every changed field here, and a rename migrates entity props in the same
 /// undo step.
-class LayerUpdateCommand extends FanCadCommand {
-  const LayerUpdateCommand();
-
-  @override
-  String get id => 'layer.update';
-  @override
-  String get title => 'Edit Layer';
-  @override
-  String get category => _layers;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'layer.update',
+  title: 'Edit Layer',
+  category: _layers,
+  description:
       'Changes a layer name, colour, linetype, lineweight, visibility, freeze, '
       'lock, transparency or plot flag. Renaming moves every object on the '
-      'layer, including block definitions.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Layer name'),
-    TextInputSpec(
+      'layer, including block definitions.',
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Layer name'),
+    InputDecl(
+      kind: InputKind.text,
       name: 'newName',
       description: 'New layer name',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'color',
       description: 'ACI index or #rrggbb',
       required: false,
     ),
-    TextInputSpec(name: 'lineType', required: false),
-    TextInputSpec(name: 'lineWeight', required: false),
-    ConfirmInputSpec(name: 'plottable', required: false),
-    IntegerInputSpec(name: 'transparency', required: false),
-    ConfirmInputSpec(name: 'visible', required: false),
-    ConfirmInputSpec(name: 'frozen', required: false),
-    ConfirmInputSpec(name: 'locked', required: false),
-    ConfirmInputSpec(name: 'makeCurrent', required: false),
-  ];
+    InputDecl(kind: InputKind.text, name: 'lineType', required: false),
+    InputDecl(kind: InputKind.text, name: 'lineWeight', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'plottable', required: false),
+    InputDecl(kind: InputKind.integer, name: 'transparency', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'visible', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'frozen', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'locked', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'makeCurrent', required: false),
+  ],
+);
+
+class LayerUpdateCommand extends Command {
+  const LayerUpdateCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final source = context.document.layer(context.args.text('name') ?? '');
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final source = context.document.layer(run.value<String>('name') ?? '');
     if (source == null) {
       return CommandResult.failed(
-        'There is no layer named "${context.args.text('name') ?? ''}".',
+        'There is no layer named "${run.value<String>('name') ?? ''}".',
       );
     }
     final reserved = _isReservedName(source.name);
-    final requestedName = context.args.text('newName')?.trim() ?? '';
+    final requestedName = run.value<String>('newName')?.trim() ?? '';
     final newName = requestedName.isEmpty ? source.name : requestedName;
     if (newName != source.name && _hasInvalidCharacters(newName)) {
       return const CommandResult.failed(
@@ -82,14 +85,14 @@ class LayerUpdateCommand extends FanCadCommand {
       }
     }
 
-    final color = context.args.text('color');
-    final lineType = context.args.text('lineType')?.trim();
+    final color = run.value<String>('color');
+    final lineType = run.value<String>('lineType')?.trim();
     if (lineType != null &&
         lineType.isNotEmpty &&
         !_lineTypeExists(context.document, lineType)) {
       return CommandResult.failed('Unknown linetype "$lineType".');
     }
-    final lineWeightRaw = context.args.text('lineWeight')?.trim();
+    final lineWeightRaw = run.value<String>('lineWeight')?.trim();
     final lineWeight = lineWeightRaw == null || lineWeightRaw.isEmpty
         ? null
         : LineWeight.tryParse(lineWeightRaw);
@@ -98,17 +101,17 @@ class LayerUpdateCommand extends FanCadCommand {
         lineWeight == null) {
       return CommandResult.failed('Unknown lineweight "$lineWeightRaw".');
     }
-    final transparency = context.args.integer('transparency');
+    final transparency = run.value<int>('transparency');
     if (transparency != null && (transparency < 0 || transparency > 90)) {
       return const CommandResult.failed(
         'Transparency must be between 0 and 90.',
       );
     }
-    final visible = context.args.boolean('visible') ?? source.visible;
-    final frozen = context.args.boolean('frozen') ?? source.frozen;
-    final locked = context.args.boolean('locked') ?? source.locked;
-    final plottable = context.args.boolean('plottable') ?? source.plottable;
-    final makeCurrent = context.args.boolean('makeCurrent') ?? false;
+    final visible = run.value<bool>('visible') ?? source.visible;
+    final frozen = run.value<bool>('frozen') ?? source.frozen;
+    final locked = run.value<bool>('locked') ?? source.locked;
+    final plottable = run.value<bool>('plottable') ?? source.plottable;
+    final makeCurrent = run.value<bool>('makeCurrent') ?? false;
     final wasCurrent = context.document.currentLayer == source.name;
     if (frozen && (wasCurrent || makeCurrent)) {
       return const CommandResult.failed('A frozen layer cannot be current.');

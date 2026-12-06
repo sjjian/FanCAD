@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fancad/fancad.dart';
 import 'package:fancad/screen/workspace/gui_command_launcher.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +20,7 @@ Future<void> _openGuiCommand(
   String commandId,
 ) async {
   final workspace = container.read(workspaceNotifierProvider.notifier);
-  final descriptor = workspace.commands.find(commandId);
+  final descriptor = workspace.visibleCommands.find(commandId);
   expect(descriptor, isNotNull, reason: 'missing command $commandId');
   // The form stays open until the test taps it, so do not await the dialog.
   unawaited(

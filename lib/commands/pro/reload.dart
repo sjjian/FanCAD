@@ -1,41 +1,42 @@
 import 'dart:io';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'xref_helpers.dart';
 
 const _category = 'Output';
 
-class XrefReloadCommand extends FanCadCommand {
-  const XrefReloadCommand();
-
-  @override
-  String get id => 'xref.reload';
-  @override
-  String get title => 'Reload Xref';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['xrefreload'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'xref.reload',
+  title: 'Reload Xref',
+  category: _category,
+  description:
       'Re-reads attached external references from their stored paths. '
       'Omit the name to reload the selected xref, or the only xref in '
-      'the drawing.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'the drawing.',
+  aliases: ['xrefreload'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'name',
       required: false,
       description: 'Xref block to reload. Defaults to the selection.',
     ),
-  ];
+  ],
+);
+
+class XrefReloadCommand extends Command {
+  const XrefReloadCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final targets = await xrefsForPrompt(context);
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final targets = xrefsFromRun(run, context);
     if (targets.isEmpty) {
       return const CommandResult.failed('No xref was selected.');
     }

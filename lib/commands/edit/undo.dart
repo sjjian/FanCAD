@@ -1,33 +1,46 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 
 const _category = 'Modify';
 
-class EditUndoCommand extends FanCadCommand implements CommandKeybindings {
+const _undoSpec = CommandSpec(
+  id: 'edit.undo',
+  title: 'Undo',
+  category: _category,
+  description: 'Reverses the most recent change.',
+  aliases: ['u', 'undo'],
+  inputs: [],
+);
+
+const _redoSpec = CommandSpec(
+  id: 'edit.redo',
+  title: 'Redo',
+  category: _category,
+  description: 'Re-applies the most recently undone change.',
+  aliases: ['redo'],
+  inputs: [],
+);
+
+class EditUndoCommand extends Command implements CommandKeybindings {
   const EditUndoCommand();
 
   @override
-  String get id => 'edit.undo';
-  @override
-  String get title => 'Undo';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['u', 'undo'];
-  @override
-  String? get icon => 'undo';
-  @override
-  List<String> get keybindings => const ['ctrl+z'];
-  @override
-  bool get repeatable => false;
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
-  String get description => 'Reverses the most recent change.';
+  CommandSpec get spec => _undoSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  String? get icon => 'undo';
+
+  @override
+  List<String> get keybindings => const ['ctrl+z'];
+
+  @override
+  bool get repeatable => false;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final label = context.session.history.nextUndoLabel;
     if (!context.session.undo()) {
       return const CommandResult.failed('There is nothing to undo.');
@@ -36,30 +49,23 @@ class EditUndoCommand extends FanCadCommand implements CommandKeybindings {
   }
 }
 
-class EditRedoCommand extends FanCadCommand implements CommandKeybindings {
+class EditRedoCommand extends Command implements CommandKeybindings {
   const EditRedoCommand();
 
   @override
-  String get id => 'edit.redo';
-  @override
-  String get title => 'Redo';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['redo'];
-  @override
-  String? get icon => 'redo';
-  @override
-  List<String> get keybindings => const ['ctrl+shift+z'];
-  @override
-  bool get repeatable => false;
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
-  String get description => 'Re-applies the most recently undone change.';
+  CommandSpec get spec => _redoSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  String? get icon => 'redo';
+
+  @override
+  List<String> get keybindings => const ['ctrl+shift+z'];
+
+  @override
+  bool get repeatable => false;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final label = context.session.history.nextRedoLabel;
     if (!context.session.redo()) {
       return const CommandResult.failed('There is nothing to redo.');

@@ -1,26 +1,29 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Output';
 
-class LayoutListCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layout.list',
+  title: 'List Layouts',
+  category: _category,
+  description: 'Lists model and paper-space layouts and their viewports.',
+  inputs: [],
+);
+
+class LayoutListCommand extends Command {
   const LayoutListCommand();
 
   @override
-  String get id => 'layout.list';
-  @override
-  String get title => 'List Layouts';
-  @override
-  String get category => _category;
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Lists model and paper-space layouts and their viewports.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final layouts = [
       for (final layout in context.document.layouts)
         {

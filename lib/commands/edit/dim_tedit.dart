@@ -1,41 +1,43 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditDimTeditCommand extends FanCadCommand {
-  const EditDimTeditCommand();
-
-  @override
-  String get id => 'edit.dimTedit';
-  @override
-  String get title => 'Move Dimension Text';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dimtedit', 'tedit'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.dimTedit',
+  title: 'Move Dimension Text',
+  category: _category,
+  description:
       'Moves the text of selected dimensions to a new point. On a linear '
       'dimension the dimension line follows without flipping width and '
-      'height; aligned, radial and angular dimensions keep their type.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    PointInputSpec(
+      'height; aligned, radial and angular dimensions keep their type.',
+  aliases: ['dimtedit', 'tedit'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.point,
       name: 'at',
       description: 'New location for the dimension text',
     ),
-  ];
+  ],
+);
+
+class EditDimTeditCommand extends Command {
+  const EditDimTeditCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_dimensions),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <DimensionEntity>[
       for (final id in ids)
@@ -44,15 +46,7 @@ class EditDimTeditCommand extends FanCadCommand {
     if (targets.isEmpty) {
       return const CommandResult.failed('Select at least one dimension.');
     }
-    context.input.setPreview(
-      (cursor) => [OverlayLine(targets.first.textPosition, cursor)],
-    );
-    final at = await context.resolvePoint(
-      'at',
-      context.commandPrompt(context.l10n.prompt_specify_dim_text_location),
-      basePoint: targets.first.textPosition,
-    );
-    context.input.setPreview(null);
+    final at = run.value<Vec2>('at')!;
     final committed = context.edit('Move Dimension Text', (transaction) {
       for (final dim in targets) {
         final moved = _dimensionTextAt(dim, at);

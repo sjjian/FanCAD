@@ -1,8 +1,9 @@
 import 'dart:io';
 
-import 'package:fancad_command/fancad_command.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+import '../models/command_entry.dart';
 
 /// Parses `ctrl+shift+p` / `home` / `ctrl+numpadadd` into Flutter activators.
 ///
@@ -59,19 +60,26 @@ String formatKeybinding(String spec) {
 }
 
 /// The first chord on [id], formatted for menus and tooltips.
-String? shortcutLabelForCommand(CommandRegistry commands, String id) {
-  final spec = commands.find(id)?.defaultKeybinding;
+String? shortcutLabelForCommand(Iterable<CommandEntry> commands, String id) {
+  CommandEntry? found;
+  for (final command in commands) {
+    if (command.id == id) {
+      found = command;
+      break;
+    }
+  }
+  final spec = found?.defaultKeybinding;
   return spec == null ? null : formatKeybinding(spec);
 }
 
 /// Built-in command chords, then [extra] so a plugin can shadow the same key.
 Map<ShortcutActivator, VoidCallback> commandShortcutBindings(
-  CommandRegistry commands,
+  Iterable<CommandEntry> commands,
   void Function(String id) run, {
   Iterable<(String key, String commandId)> extra = const [],
 }) {
   final bindings = <ShortcutActivator, VoidCallback>{};
-  for (final descriptor in commands.all) {
+  for (final descriptor in commands) {
     for (final spec in descriptor.keybindings) {
       for (final activator in parseKeybinding(spec)) {
         bindings[activator] = () => run(descriptor.id);

@@ -1,83 +1,59 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
-import 'helpers.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditCopyCommand extends FanCadCommand {
-  const EditCopyCommand();
-
-  @override
-  String get id => 'edit.copy';
-  @override
-  String get title => 'Copy';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['co', 'cp', 'copy'];
-  @override
-  String? get icon => 'copy';
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.copy',
+  title: 'Copy',
+  category: _category,
+  description:
       'Copies the selected objects to one or more locations. Each second '
-      'point is another copy from the same base; Escape finishes.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    PointInputSpec(name: 'from', description: 'Base point'),
-    PointInputSpec(
+      'point is another copy from the same base; Escape finishes.',
+  aliases: ['co', 'cp', 'copy'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(kind: InputKind.point, name: 'from', description: 'Base point'),
+    InputDecl(
+      kind: InputKind.point,
       name: 'to',
       description: 'First destination of the base point',
     ),
-    PointRunInputSpec(
+    InputDecl(
+      kind: InputKind.points,
       name: 'destinations',
-      description: 'Additional [x, y] destinations, one copy each',
       required: false,
+      description: 'Additional [x, y] destinations, one copy each',
     ),
-  ];
+  ],
+);
+
+class EditCopyCommand extends Command {
+  const EditCopyCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  String? get icon => 'copy';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-    final from = await context.resolvePoint(
-      'from',
-      context.commandPrompt(context.l10n.prompt_specify_base_point),
-    );
-    installTransformPreview(
-      context,
-      ids,
-      from,
-      (cursor) => Mat3.translation(cursor.x - from.x, cursor.y - from.y),
-    );
-    final first = await context.resolvePoint(
-      'to',
-      context.commandPrompt(context.l10n.prompt_specify_second_point),
-      basePoint: from,
-    );
-    final destinations = <Vec2>[first, ...context.args.points('destinations')];
-    if (context.input.isInteractive && !context.args.has('destinations')) {
-      while (true) {
-        installTransformPreview(
-          context,
-          ids,
-          from,
-          (cursor) => Mat3.translation(cursor.x - from.x, cursor.y - from.y),
-        );
-        final next = await context.input.pointOrNull(
-          context.commandPrompt(context.l10n.prompt_specify_second_point_esc),
-          basePoint: from,
-        );
-        if (next == null) break;
-        destinations.add(next);
-      }
-    }
-    context.input.setPreview(null);
+    final from = run.value<Vec2>('from')!;
+    final destinations = <Vec2>[
+      run.value<Vec2>('to')!,
+      ...?run.extra<List<Vec2>>('moreDestinations'),
+      ...?run.value<List<Vec2>>('destinations'),
+    ];
 
     final matrices = [
       for (final dest in destinations)

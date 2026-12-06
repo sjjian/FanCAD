@@ -1,45 +1,47 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _layers = 'Layers';
 
-class LayerNewCommand extends FanCadCommand {
-  const LayerNewCommand();
-
-  @override
-  String get id => 'layer.new';
-  @override
-  String get title => 'New Layer';
-  @override
-  String get category => _layers;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'layer.new',
+  title: 'New Layer',
+  category: _layers,
+  description:
       'Creates a layer with the given properties and, by default, makes it '
-      'current.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name'),
-    TextInputSpec(
+      'current.',
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name'),
+    InputDecl(
+      kind: InputKind.text,
       name: 'color',
       description: 'ACI index or #rrggbb',
       required: false,
       defaultValue: '7',
     ),
-    TextInputSpec(name: 'lineType', required: false),
-    TextInputSpec(name: 'lineWeight', required: false),
-    ConfirmInputSpec(name: 'plottable', required: false),
-    IntegerInputSpec(name: 'transparency', required: false),
-    ConfirmInputSpec(name: 'visible', required: false),
-    ConfirmInputSpec(name: 'frozen', required: false),
-    ConfirmInputSpec(name: 'locked', required: false),
-    ConfirmInputSpec(name: 'makeCurrent', required: false),
-  ];
+    InputDecl(kind: InputKind.text, name: 'lineType', required: false),
+    InputDecl(kind: InputKind.text, name: 'lineWeight', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'plottable', required: false),
+    InputDecl(kind: InputKind.integer, name: 'transparency', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'visible', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'frozen', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'locked', required: false),
+    InputDecl(kind: InputKind.confirm, name: 'makeCurrent', required: false),
+  ],
+);
+
+class LayerNewCommand extends Command {
+  const LayerNewCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = context.args.text('name')?.trim() ?? '';
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final name = run.value<String>('name')?.trim() ?? '';
     if (name.isEmpty) {
       return const CommandResult.failed('A layer needs a name.');
     }
@@ -54,37 +56,37 @@ class LayerNewCommand extends FanCadCommand {
     if (clash) {
       return CommandResult.failed('Layer "$name" already exists.');
     }
-    final lineWeightRaw = context.args.text('lineWeight')?.trim();
+    final lineWeightRaw = run.value<String>('lineWeight')?.trim();
     final lineWeight = lineWeightRaw == null || lineWeightRaw.isEmpty
         ? LineWeight.byDefault
         : LineWeight.tryParse(lineWeightRaw);
     if (lineWeight == null) {
       return CommandResult.failed('Unknown lineweight "$lineWeightRaw".');
     }
-    final transparency = context.args.integer('transparency') ?? 0;
+    final transparency = run.value<int>('transparency') ?? 0;
     if (transparency < 0 || transparency > 90) {
       return const CommandResult.failed(
         'Transparency must be between 0 and 90.',
       );
     }
-    final frozen = context.args.boolean('frozen') ?? false;
-    final makeCurrent = context.args.boolean('makeCurrent') ?? true;
+    final frozen = run.value<bool>('frozen') ?? false;
+    final makeCurrent = run.value<bool>('makeCurrent') ?? true;
     if (frozen && makeCurrent) {
       return const CommandResult.failed('A frozen layer cannot be current.');
     }
-    final lineType = context.args.text('lineType')?.trim() ?? '';
+    final lineType = run.value<String>('lineType')?.trim() ?? '';
     if (lineType.isNotEmpty && !_lineTypeExists(context.document, lineType)) {
       return CommandResult.failed('Unknown linetype "$lineType".');
     }
     final layer = LayerDef(
       name: name,
-      color: cadColorFromJson(context.args.text('color') ?? '7'),
+      color: cadColorFromJson(run.value<String>('color') ?? '7'),
       lineType: lineType.isEmpty ? 'Continuous' : lineType,
       lineWeight: lineWeight,
-      visible: context.args.boolean('visible') ?? true,
+      visible: run.value<bool>('visible') ?? true,
       frozen: frozen,
-      locked: context.args.boolean('locked') ?? false,
-      plottable: context.args.boolean('plottable') ?? true,
+      locked: run.value<bool>('locked') ?? false,
+      plottable: run.value<bool>('plottable') ?? true,
       transparency: transparency,
     );
     final committed = context.edit('New Layer', (transaction) {

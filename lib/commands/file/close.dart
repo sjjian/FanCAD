@@ -1,32 +1,34 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 import 'commands.dart';
 
 const _category = 'File';
 
-class FileCloseCommand extends FanCadCommand implements CommandKeybindings {
+const _spec = CommandSpec(
+  id: 'file.close',
+  title: 'Close Drawing',
+  category: _category,
+  description: 'Closes the drawing this command is targeting.',
+  aliases: ['close'],
+  inputs: [],
+);
+
+class FileCloseCommand extends Command implements CommandKeybindings {
   const FileCloseCommand(this.files);
+
+  @override
+  CommandSpec get spec => _spec;
 
   final FileCommands files;
 
   @override
-  String get id => 'file.close';
-  @override
-  String get title => 'Close Drawing';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['close'];
-  @override
   List<String> get keybindings => const ['ctrl+w'];
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
-  String get description => 'Closes the drawing this command is targeting.';
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     if (files.closeActive(context.session, force: false)) {
       return const CommandResult.ok();
     }

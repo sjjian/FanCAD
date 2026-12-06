@@ -1,7 +1,8 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
@@ -9,15 +10,43 @@ const _category = 'Modify';
 ///
 /// Scripts and `fancad.commands.execute` use this instead of a second drawing
 /// API. The operation list is the same shape `document.beginEdit()` builds.
-class EditApplyCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.apply',
+  title: 'Apply Edit',
+  category: _category,
+  description:
+      'Applies a list of add, erase, transform and property operations as '
+      'one undo entry. Each add is {op, kind, geometry, props}. Use this '
+      'when several objects must undo together.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.json,
+      name: 'operations',
+      description:
+          'Array of operations: add, erase, transform, or props. '
+          'An add names kind line, polyline, circle, arc, point or text.',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'label',
+      description: 'Undo label',
+      required: false,
+    ),
+    InputDecl(
+      kind: InputKind.confirm,
+      name: 'replace',
+      description: 'Erase every entity before applying the operations',
+      required: false,
+    ),
+  ],
+);
+
+class EditApplyCommand extends Command {
   const EditApplyCommand();
 
   @override
-  String get id => 'edit.apply';
-  @override
-  String get title => 'Apply Edit';
-  @override
-  String get category => _category;
+  CommandSpec get spec => _spec;
+
   @override
   CommandRisk get risk => CommandRisk.edit;
 
@@ -34,41 +63,20 @@ class EditApplyCommand extends FanCadCommand {
   }
 
   @override
-  String get description =>
-      'Applies a list of add, erase, transform and property operations as '
-      'one undo entry. Each add is {op, kind, geometry, props}. Use this '
-      'when several objects must undo together.';
-  @override
-  List<CommandParam> get params => const [
-    JsonInputSpec(
-      name: 'operations',
-      description:
-          'Array of operations: add, erase, transform, or props. '
-          'An add names kind line, polyline, circle, arc, point or text.',
-    ),
-    TextInputSpec(name: 'label', description: 'Undo label', required: false),
-    ConfirmInputSpec(
-      name: 'replace',
-      description: 'Erase every entity before applying the operations',
-      required: false,
-    ),
-  ];
-
-  @override
-  Future<CommandResult> run(CommandContext context) async {
-    final raw = context.args.json('operations');
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final raw = run.value<Object?>('operations');
     if (raw is! List) {
       return const CommandResult.failed(
         'edit.apply needs operations, an array of edits.',
       );
     }
-    final label = context.args.text('label');
+    final label = run.value<String>('label');
     final undoLabel = label == null || label.isEmpty ? 'Edit' : label;
     final created = <int>[];
     CommittedTransaction? committed;
     try {
       committed = context.edit(undoLabel, (transaction) {
-        if (context.args.boolean('replace') == true) {
+        if (run.value<bool>('replace') == true) {
           for (final entity in context.document.entities.toList()) {
             transaction.erase(entity.id);
           }
@@ -180,7 +188,7 @@ CadEntity _buildEntity(CadDocument document, Map<String, Object?> operation) {
         props: props,
         points: [
           for (final value in raw)
-            CommandArgs.parsePoint(value) ??
+            parsePointValue(value) ??
                 (throw _EditFailure('a polyline point must be [x, y]')),
         ],
         closed: operation['closed'] == true,
@@ -242,7 +250,7 @@ EntityProps _entityProps(CadDocument document, Object? raw) {
 }
 
 Vec2 _point(Map<String, Object?> operation, String key) {
-  final value = CommandArgs.parsePoint(operation[key]);
+  final value = parsePointValue(operation[key]);
   if (value == null) {
     throw _EditFailure('"$key" must be a point like [x, y]');
   }
@@ -264,7 +272,7 @@ double? _double(Map<String, Object?> operation, String key) {
 
 Mat3 _transformMatrix(Map<String, Object?> operation) {
   var matrix = const Mat3.identity();
-  final translate = CommandArgs.parsePoint(operation['translate']);
+  final translate = parsePointValue(operation['translate']);
   if (translate != null) {
     matrix = Mat3.translation(translate.x, translate.y).multiplied(matrix);
   }
@@ -277,7 +285,7 @@ Mat3 _transformMatrix(Map<String, Object?> operation) {
       throw _EditFailure('rotate.angle must be a number in radians');
     }
     final origin =
-        CommandArgs.parsePoint(rotate['origin']) ?? const Vec2.zero();
+        parsePointValue(rotate['origin']) ?? const Vec2.zero();
     matrix = Mat3.rotationAbout(angle, origin).multiplied(matrix);
   }
   final scale = operation['scale'];
@@ -293,7 +301,7 @@ Mat3 _transformMatrix(Map<String, Object?> operation) {
     if (sx == null || sy == null) {
       throw _EditFailure('scale needs factor or sx and sy');
     }
-    final origin = CommandArgs.parsePoint(scale['origin']);
+    final origin = parsePointValue(scale['origin']);
     final scaling = origin == null
         ? Mat3.scaling(sx, sy)
         : Mat3.scalingAbout(sx, sy, origin);
@@ -301,8 +309,8 @@ Mat3 _transformMatrix(Map<String, Object?> operation) {
   }
   final mirror = operation['mirror'];
   if (mirror is Map) {
-    final start = CommandArgs.parsePoint(mirror['start']);
-    final end = CommandArgs.parsePoint(mirror['end']);
+    final start = parsePointValue(mirror['start']);
+    final end = parsePointValue(mirror['end']);
     if (start == null || end == null) {
       throw _EditFailure('mirror needs start and end points');
     }

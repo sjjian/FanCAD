@@ -1,119 +1,84 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditAlignCommand extends FanCadCommand {
-  const EditAlignCommand();
-
-  @override
-  String get id => 'edit.align';
-  @override
-  String get title => 'Align';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['al', 'align'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.align',
+  title: 'Align',
+  category: _category,
+  description:
       'Moves the selection so a source point lands on a destination '
       'point. A second pair rotates to match the two directions; an '
-      'optional scale matches the two lengths.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    PointInputSpec(name: 'source1', description: 'First source point'),
-    PointInputSpec(name: 'dest1', description: 'First destination point'),
-    PointInputSpec(
+      'optional scale matches the two lengths.',
+  aliases: ['al', 'align'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'source1',
+      description: 'First source point',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'dest1',
+      description: 'First destination point',
+    ),
+    InputDecl(
+      kind: InputKind.point,
       name: 'source2',
       required: false,
       description: 'Second source point',
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'dest2',
       required: false,
       description: 'Second destination point',
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'scale',
       required: false,
       defaultValue: false,
       description: 'Scale so the two segments end up the same length',
     ),
-  ];
+  ],
+);
+
+class EditAlignCommand extends Command {
+  const EditAlignCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_align),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-
-    final source1 = await context.resolvePoint(
-      'source1',
-      context.commandPrompt(context.l10n.prompt_specify_first_source),
-    );
-    installTransformPreview(
-      context,
-      ids,
-      source1,
-      (cursor) => Mat3.align(source1, cursor),
-    );
-    final dest1 = await context.resolvePoint(
-      'dest1',
-      context.commandPrompt(context.l10n.prompt_specify_first_dest),
-      basePoint: source1,
-    );
-    context.input.setPreview(null);
-
-    var source2 = context.args.point('source2');
-    if (source2 == null && context.input.isInteractive) {
-      source2 = await context.input.pointOrNull(
-        context.commandPrompt(
-          context.l10n.prompt_specify_second_source_or_enter,
-        ),
-      );
-    }
-
-    Vec2? dest2 = context.args.point('dest2');
-    if (source2 != null && dest2 == null) {
-      installTransformPreview(
-        context,
-        ids,
-        dest1,
-        (cursor) => Mat3.align(source1, dest1, source2: source2, dest2: cursor),
-        extra: (cursor) => [
-          OverlayLine(source1, source2!),
-          OverlayLine(dest1, cursor),
-        ],
-      );
-      dest2 = await context.resolvePoint(
-        'dest2',
-        context.commandPrompt(context.l10n.prompt_specify_second_dest),
-        basePoint: dest1,
-      );
-      context.input.setPreview(null);
-    }
-
-    var scale = context.args.boolean('scale') ?? false;
-    if (source2 != null &&
-        dest2 != null &&
-        context.args.boolean('scale') == null &&
-        context.input.isInteractive) {
-      scale = await context.input.confirm(
-        context.l10n.prompt_scale_objects_align,
-      );
-    }
-
+    final source1 = run.value<Vec2>('source1')!;
+    final dest1 = run.value<Vec2>('dest1')!;
+    final source2 = run.value<Vec2>('source2');
+    final dest2 = run.value<Vec2>('dest2');
     return applyEditTransform(
       context,
       'Align',
       ids,
-      Mat3.align(source1, dest1, source2: source2, dest2: dest2, scale: scale),
+      Mat3.align(
+        source1,
+        dest1,
+        source2: source2,
+        dest2: dest2,
+        scale: run.value<bool>('scale') ?? false,
+      ),
       copy: false,
     );
   }

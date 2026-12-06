@@ -1,5 +1,6 @@
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,13 +28,16 @@ void main() {
       ChangeSource? seen;
       ws.commands.register(
         CommandDescriptor(
-          id: 'test.mark',
-          title: 'Mark',
-          handler: (context) async {
+      spec: CommandSpec(
+        id: 'test.mark',
+        title: 'Mark',
+        inputs: const [],
+      ),
+      handler: (context) async {
             seen = context.source;
             return const CommandResult.ok(data: {'ok': true});
           },
-        ),
+    ),
       );
       ws.newDocument();
       final delegate = ExtensionDelegate(workspace: () => ws);
@@ -54,13 +58,16 @@ void main() {
     if (ws.commands.find('exec') == null) {
       ws.commands.register(
         CommandDescriptor(
-          id: 'exec',
-          title: 'Exec',
-          handler: (context) async {
+      spec: CommandSpec(
+        id: 'exec',
+        title: 'Exec',
+        inputs: const [],
+      ),
+      handler: (context) async {
             ran = true;
             return const CommandResult.ok();
           },
-        ),
+    ),
       );
     }
     final delegate = ExtensionDelegate(workspace: () => ws);
@@ -80,13 +87,16 @@ void main() {
       var ran = false;
       ws.commands.register(
         CommandDescriptor(
-          id: 'extension.rings',
-          title: 'rings',
-          handler: (context) async {
+      spec: CommandSpec(
+        id: 'extension.rings',
+        title: 'rings',
+        inputs: const [],
+      ),
+      handler: (context) async {
             ran = true;
             return const CommandResult.ok();
           },
-        ),
+    ),
       );
       final delegate = ExtensionDelegate(workspace: () => ws);
 

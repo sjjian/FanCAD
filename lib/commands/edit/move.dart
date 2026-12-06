@@ -1,38 +1,54 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditMoveCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.move',
+  title: 'Move',
+  category: _category,
+  description: 'Moves the selected objects by a displacement.',
+  aliases: ['m', 'move'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(kind: InputKind.point, name: 'from', description: 'Base point'),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'to',
+      description: 'Destination of the base point',
+    ),
+  ],
+);
+
+class EditMoveCommand extends Command {
   const EditMoveCommand();
 
   @override
-  String get id => 'edit.move';
-  @override
-  String get title => 'Move';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['m', 'move'];
-  @override
-  String? get icon => 'move';
-  @override
-  String get description => 'Moves the selected objects by a displacement.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    PointInputSpec(name: 'from', description: 'Base point'),
-    PointInputSpec(name: 'to', description: 'Destination of the base point'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) => editTransform(
-    context,
-    label: 'Move',
-    copy: false,
-    matrix: (from, to) => Mat3.translation(to.x - from.x, to.y - from.y),
-  );
+  String? get icon => 'move';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
+    if (ids.isEmpty) return const CommandResult.cancelled();
+    final from = run.value<Vec2>('from')!;
+    final to = run.value<Vec2>('to')!;
+    return applyEditTransform(
+      context,
+      'Move',
+      ids,
+      Mat3.translation(to.x - from.x, to.y - from.y),
+      copy: false,
+    );
+  }
 }

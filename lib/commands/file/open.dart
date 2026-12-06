@@ -1,46 +1,49 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 import 'commands.dart';
 import 'dialog.dart';
 
 const _category = 'File';
 
-class FileOpenCommand extends FanCadCommand implements CommandKeybindings {
+const _spec = CommandSpec(
+  id: 'file.open',
+  title: 'Open...',
+  category: _category,
+  description: 'Opens a DWG or DXF file.',
+  aliases: ['open'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'path',
+      required: false,
+      description: 'Absolute path to the file',
+    ),
+  ],
+);
+
+class FileOpenCommand extends Command implements CommandKeybindings {
   const FileOpenCommand(this.files);
 
   final FileCommands files;
 
   @override
-  String get id => 'file.open';
-  @override
-  bool get requiresDrawing => false;
-  @override
-  String get title => 'Open...';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['open'];
-  @override
-  String? get icon => 'file-open';
-  @override
-  List<String> get keybindings => const ['ctrl+o'];
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
-  String get description => 'Opens a DWG or DXF file.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'path',
-      description: 'Absolute path to the file',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    var path = context.args.text('path');
+  bool get requiresDrawing => false;
+
+  @override
+  String? get icon => 'file-open';
+
+  @override
+  List<String> get keybindings => const ['ctrl+o'];
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    var path = run.value<String>('path');
     if (path == null || path.isEmpty) {
       late final String? file;
       try {
@@ -51,7 +54,7 @@ class FileOpenCommand extends FanCadCommand implements CommandKeybindings {
       if (file == null) return const CommandResult.cancelled();
       path = file;
     }
-    context.input.write('Opening $path …');
+    context.write('Opening $path …');
     final ok = await files.openFile(path);
     return ok
         ? CommandResult.ok(message: 'Opened $path')

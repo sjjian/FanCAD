@@ -1,44 +1,70 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
+const _newSpec = CommandSpec(
+  id: 'block.new',
+  title: 'New Block',
+  category: _category,
+  description:
+      'Creates an empty block definition. Interactive callers open it in the '
+      'block editor; headless callers create the definition only.',
+  aliases: ['bnew'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'name',
+      required: false,
+      description: 'Optional block name; BlockN when omitted',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'description',
+      required: false,
+      description: 'Optional description shown in the blocks panel',
+    ),
+  ],
+);
+
+const _editSpec = CommandSpec(
+  id: 'block.edit',
+  title: 'Edit Block',
+  category: _category,
+  description:
+      'Opens a block definition on the canvas. New and changed objects '
+      'belong to that block, and existing inserts show the update. Layout '
+      'blocks and anonymous blocks cannot be opened.',
+  aliases: ['bedit'],
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Block name'),
+  ],
+);
+
+const _closeSpec = CommandSpec(
+  id: 'block.close',
+  title: 'Close Block',
+  category: _category,
+  description:
+      'Leaves block editing and returns the canvas to the current layout.',
+  aliases: ['bclose'],
+  inputs: [],
+);
+
 /// Creates an empty block definition, optionally opening the block editor.
-class BlockNewCommand extends FanCadCommand {
+class BlockNewCommand extends Command {
   const BlockNewCommand();
 
   @override
-  String get id => 'block.new';
-  @override
-  String get title => 'New Block';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['bnew'];
-  @override
-  String get description =>
-      'Creates an empty block definition. Interactive callers open it in the '
-      'block editor; headless callers create the definition only.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'name',
-      description: 'Optional block name; BlockN when omitted',
-      required: false,
-    ),
-    TextInputSpec(
-      name: 'description',
-      description: 'Optional description shown in the blocks panel',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _newSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final requested = (context.args.text('name') ?? '').trim();
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final requested = (run.value<String>('name') ?? '').trim();
     final name = requested.isEmpty
         ? _uniqueBlockName(context.document)
         : requested;
@@ -53,7 +79,7 @@ class BlockNewCommand extends FanCadCommand {
     if (taken) {
       return CommandResult.failed('A block named "$name" already exists.');
     }
-    final description = context.args.text('description')?.trim() ?? '';
+    final description = run.value<String>('description')?.trim() ?? '';
     final committed = context.edit('Block', (transaction) {
       transaction.putBlock(
         BlockRecord(name: name, entityIds: const [], description: description),
@@ -62,7 +88,7 @@ class BlockNewCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The block was not created.');
     }
-    if (context.input.isInteractive && !openBlockEditor(context, name)) {
+    if (context.isInteractive && !openBlockEditor(context, name)) {
       return CommandResult.failed('Block "$name" cannot be edited.');
     }
     return CommandResult(
@@ -84,38 +110,15 @@ class BlockNewCommand extends FanCadCommand {
   }
 }
 
-class BlockEditCommand extends FanCadCommand {
+class BlockEditCommand extends Command {
   const BlockEditCommand();
 
   @override
-  String get id => 'block.edit';
-  @override
-  String get title => 'Edit Block';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['bedit'];
-  @override
-  String get description =>
-      'Opens a block definition on the canvas. New and changed objects '
-      'belong to that block, and existing inserts show the update. Layout '
-      'blocks and anonymous blocks cannot be opened.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Block name'),
-  ];
+  CommandSpec get spec => _editSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final requested = (await context.resolveText(
-      'name',
-      context.commandPrompt(context.l10n.prompt_enter_block_name),
-      nameMode: InputNameMode.existing,
-      candidates: blockCandidates(context, includeXref: false),
-      validator: (raw) => insertableBlock(context.document, raw) == null
-          ? InputValidation.reject(context.l10n.block_missing(raw))
-          : InputValidation.accept(raw),
-    )).trim();
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('BEDIT needs a block name.');
     }
@@ -141,23 +144,14 @@ class BlockEditCommand extends FanCadCommand {
   }
 }
 
-class BlockCloseCommand extends FanCadCommand {
+class BlockCloseCommand extends Command {
   const BlockCloseCommand();
 
   @override
-  String get id => 'block.close';
-  @override
-  String get title => 'Close Block';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['bclose'];
-  @override
-  String get description =>
-      'Leaves block editing and returns the canvas to the current layout.';
+  CommandSpec get spec => _closeSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final name = context.document.editedBlockName;
     if (name == null) {
       context.view.dropHeldView();

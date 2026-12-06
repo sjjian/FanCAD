@@ -1,94 +1,106 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
 const _alignFit = {'a', 'align', 'aligned', 'f', 'fit'};
 
-class EditTextObjectCommand extends FanCadCommand {
-  const EditTextObjectCommand();
-
-  @override
-  String get id => 'edit.textObject';
-  @override
-  String get title => 'Edit Text Object';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.textObject',
+  title: 'Edit Text Object',
+  category: _category,
+  description:
       'Updates content, height, colour, justification, rotation, style, '
       'column width, width factor or oblique of selected text, mtext, '
       'attributes or leaders in one undo. Dimension text height is a '
-      'dimstyle property and is ignored.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(
+      'dimstyle property and is ignored.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.text,
       name: 'text',
       description: 'New content, or dimension override',
       required: false,
     ),
-    NumberInputSpec(
+    InputDecl(
+      kind: InputKind.number,
       name: 'height',
       description: 'Cap height in drawing units',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'color',
       description: 'ACI index, #rrggbb, ByLayer or ByBlock',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'justify',
       description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
       required: false,
     ),
-    AngleInputSpec(
+    InputDecl(
+      kind: InputKind.angle,
       name: 'rotation',
       description:
           'Rotation in degrees, counter-clockwise, about the insertion',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'style',
       description: 'Text style name',
       required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'width',
       description: 'MTEXT wrapping width. 0 means no wrap.',
       required: false,
     ),
-    NumberInputSpec(
+    InputDecl(
+      kind: InputKind.number,
       name: 'widthFactor',
       description: 'TEXT width factor. Must be positive.',
       required: false,
     ),
-    AngleInputSpec(
+    InputDecl(
+      kind: InputKind.angle,
       name: 'oblique',
       description: 'TEXT oblique angle in degrees',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'prompt',
       description:
           'Property to ask for: height, rotation, style, width, '
           'widthFactor, oblique or justify',
       required: false,
     ),
-  ];
+  ],
+);
+
+class EditTextObjectCommand extends Command {
+  const EditTextObjectCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.l10n.prompt_select_text_objects,
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <CadEntity>[
       for (final id in ids)
@@ -101,17 +113,16 @@ class EditTextObjectCommand extends FanCadCommand {
       );
     }
 
-    final prompt = _fieldKey(context.args.text('prompt') ?? '');
-    final hasText = context.args.has('text');
-    final hasHeight = context.args.has('height') || prompt == 'height';
-    final hasColor = context.args.has('color');
-    final hasJustify = context.args.has('justify') || prompt == 'justify';
-    final hasRotation = context.args.has('rotation') || prompt == 'rotation';
-    final hasStyle = context.args.has('style') || prompt == 'style';
-    final hasWidth = context.args.has('width') || prompt == 'width';
-    final hasWidthFactor =
-        context.args.has('widthFactor') || prompt == 'widthfactor';
-    final hasOblique = context.args.has('oblique') || prompt == 'oblique';
+    final prompt = _fieldKey(run.value<String>('prompt') ?? '');
+    final hasText = run.has('text');
+    final hasHeight = run.has('height') || prompt == 'height';
+    final hasColor = run.has('color');
+    final hasJustify = run.has('justify') || prompt == 'justify';
+    final hasRotation = run.has('rotation') || prompt == 'rotation';
+    final hasStyle = run.has('style') || prompt == 'style';
+    final hasWidth = run.has('width') || prompt == 'width';
+    final hasWidthFactor = run.has('widthFactor') || prompt == 'widthfactor';
+    final hasOblique = run.has('oblique') || prompt == 'oblique';
     if (!hasText &&
         !hasHeight &&
         !hasColor &&
@@ -128,39 +139,27 @@ class EditTextObjectCommand extends FanCadCommand {
     }
 
     final first = targets.first;
-    final text = hasText ? (context.args.text('text') ?? '') : null;
+    final text = hasText ? (run.value<String>('text') ?? '') : null;
     final height = hasHeight
-        ? await context.resolveNumber(
-            'height',
-            context.l10n.prompt_specify_new_height,
-            defaultValue: textHeightOf(first) ?? 2.5,
-          )
+        ? run.value<double>('height') ?? textHeightOf(first) ?? 2.5
         : null;
     if (hasHeight && (height == null || height <= 0)) {
       return const CommandResult.failed('Text height must be positive.');
     }
     final color = hasColor
-        ? cadColorFromJson(context.args.text('color'))
+        ? cadColorFromJson(run.value<String>('color'))
         : null;
     var justify = hasJustify
-        ? (context.args.text('justify') ?? '').trim()
+        ? (run.value<String>('justify') ?? '').trim()
         : null;
     if (hasJustify && (justify == null || justify.isEmpty)) {
-      justify = (await context.resolveText(
-        'justify',
-        context.l10n.prompt_enter_justification,
-        defaultValue: textJustifyKeyOf(first) ?? 'left',
-      )).trim();
+      justify = textJustifyKeyOf(first) ?? 'left';
     }
     final rotationDegrees = hasRotation
-        ? await context.resolveNumber(
-            'rotation',
-            context.l10n.prompt_specify_rotation_angle,
-            defaultValue:
-                (textRotationOf(first, document: context.document) ?? 0) *
-                180 /
-                math.pi,
-          )
+        ? run.value<double>('rotation') ??
+              (textRotationOf(first, document: context.document) ?? 0) *
+                  180 /
+                  math.pi
         : null;
     if (hasRotation && rotationDegrees == null) {
       return const CommandResult.failed(
@@ -170,14 +169,9 @@ class EditTextObjectCommand extends FanCadCommand {
     final rotationRadians = rotationDegrees == null
         ? null
         : rotationDegrees * math.pi / 180;
-    var styleName = hasStyle ? (context.args.text('style') ?? '').trim() : null;
+    var styleName = hasStyle ? (run.value<String>('style') ?? '').trim() : null;
     if (hasStyle && (styleName == null || styleName.isEmpty)) {
-      styleName = (await context.resolveText(
-        'style',
-        context.l10n.prompt_enter_text_style_name,
-        defaultValue:
-            textStyleNameOf(first) ?? context.document.currentTextStyle,
-      )).trim();
+      styleName = textStyleNameOf(first) ?? context.document.currentTextStyle;
     }
     TextStyleDef? styleDef;
     if (hasStyle) {
@@ -192,31 +186,20 @@ class EditTextObjectCommand extends FanCadCommand {
       }
     }
     final width = hasWidth
-        ? await context.resolveNumber(
-            'width',
-            context.l10n.prompt_specify_column_width,
-            defaultValue: textColumnWidthOf(first) ?? 0,
-          )
+        ? run.value<double>('width') ?? textColumnWidthOf(first) ?? 0
         : null;
     if (hasWidth && (width == null || width < 0)) {
       return const CommandResult.failed('Text width cannot be negative.');
     }
     final widthFactor = hasWidthFactor
-        ? await context.resolveNumber(
-            'widthFactor',
-            context.l10n.prompt_specify_width_factor,
-            defaultValue: textWidthFactorOf(first) ?? 1,
-          )
+        ? run.value<double>('widthFactor') ?? textWidthFactorOf(first) ?? 1
         : null;
     if (hasWidthFactor && (widthFactor == null || widthFactor <= 0)) {
       return const CommandResult.failed('Width factor must be positive.');
     }
     final obliqueDegrees = hasOblique
-        ? await context.resolveNumber(
-            'oblique',
-            context.l10n.prompt_specify_oblique,
-            defaultValue: (textObliqueOf(first) ?? 0) * 180 / math.pi,
-          )
+        ? run.value<double>('oblique') ??
+              (textObliqueOf(first) ?? 0) * 180 / math.pi
         : null;
     if (hasOblique && obliqueDegrees == null) {
       return const CommandResult.failed('Oblique must be a number of degrees.');

@@ -307,8 +307,8 @@ class _TabState extends State<_Tab> {
                     size: 18,
                     iconSize: FanCadTokens.iconSmall,
                     tooltip: tab.isDirty
-                        ? '${context.l10n.close_unsaved}  ${shortcutLabelForCommand(widget.workspace.commands, 'file.close')}'
-                        : '${context.l10n.close}  ${shortcutLabelForCommand(widget.workspace.commands, 'file.close')}',
+                        ? '${context.l10n.close_unsaved}  ${shortcutLabelForCommand(widget.workspace.visibleCommands.all, 'file.close')}'
+                        : '${context.l10n.close}  ${shortcutLabelForCommand(widget.workspace.visibleCommands.all, 'file.close')}',
                     onPressed: widget.onClose,
                   )
                 : tab.isDirty

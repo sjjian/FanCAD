@@ -1,77 +1,84 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Draw';
 
-class AnnotTextstyleCommand extends FanCadCommand {
-  const AnnotTextstyleCommand();
-
-  @override
-  String get id => 'annot.textstyle';
-  @override
-  String get title => 'Text Style';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['style', '-style', 'textstyle', 'ddstyle'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'annot.textstyle',
+  title: 'Text Style',
+  category: _category,
+  description:
       'Creates or edits a text style. New TEXT and MTEXT read the font, '
       'fixed height, width factor and oblique from the named style. Omit '
-      'the name to list styles or to edit the current one.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'the name to list styles or to edit the current one.',
+  aliases: ['style', '-style', 'textstyle', 'ddstyle'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'name',
       description: 'Style to create or edit. Omit to list or edit current.',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'font',
       description: 'SHX or TTF font family recorded in the drawing',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'bigFont',
       description: 'Secondary font for CJK glyphs in SHX styles',
       required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'height',
       description: 'Fixed height, or 0 when each object supplies height',
       required: false,
     ),
-    NumberInputSpec(
+    InputDecl(
+      kind: InputKind.number,
       name: 'widthFactor',
       description: 'Character width factor. Must be positive.',
       required: false,
     ),
-    AngleInputSpec(
+    InputDecl(
+      kind: InputKind.angle,
       name: 'oblique',
       description: 'Oblique angle in degrees',
       required: false,
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'current',
       description: 'Make this the current text style',
       required: false,
     ),
-  ];
+  ],
+);
+
+class AnnotTextstyleCommand extends Command {
+  const AnnotTextstyleCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = context.args.text('name')?.trim() ?? '';
-    final makeCurrent = context.args.boolean('current') ?? false;
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final name = run.value<String>('name')?.trim() ?? '';
+    final makeCurrent = run.value<bool>('current') ?? false;
     final hasEdits =
-        (context.args.text('font')?.trim().isNotEmpty ?? false) ||
-        context.args.has('bigFont') ||
-        context.args.number('height') != null ||
-        context.args.number('widthFactor') != null ||
-        context.args.number('oblique') != null;
+        (run.value<String>('font')?.trim().isNotEmpty ?? false) ||
+        run.has('bigFont') ||
+        run.value<double>('height') != null ||
+        run.value<double>('widthFactor') != null ||
+        run.value<double>('oblique') != null;
     if (name.isEmpty && !hasEdits && !makeCurrent) {
       return _listTextStyles(context);
     }
@@ -108,7 +115,7 @@ class AnnotTextstyleCommand extends FanCadCommand {
     }
 
     final base = existing ?? TextStyleDef(name: target);
-    final next = _textStyleFromArgs(context, base);
+    final next = _textStyleFromArgs(run, context, base);
     if (next.$1 != null) return CommandResult.failed(next.$1!);
     final style = next.$2!;
     final committed = context.edit('Text Style', (transaction) {
@@ -162,16 +169,17 @@ Map<String, Object?> _textStyleData(
 };
 
 (String?, TextStyleDef?) _textStyleFromArgs(
+  CommandRun run,
   CommandContext context,
   TextStyleDef base,
 ) {
-  final font = context.args.text('font')?.trim();
-  final bigFont = context.args.has('bigFont')
-      ? (context.args.text('bigFont') ?? '').trim()
+  final font = run.value<String>('font')?.trim();
+  final bigFont = run.has('bigFont')
+      ? (run.value<String>('bigFont') ?? '').trim()
       : null;
-  final height = context.args.number('height') ?? base.height;
-  final widthFactor = context.args.number('widthFactor') ?? base.widthFactor;
-  final obliqueDegrees = context.args.number('oblique');
+  final height = run.value<double>('height') ?? base.height;
+  final widthFactor = run.value<double>('widthFactor') ?? base.widthFactor;
+  final obliqueDegrees = run.value<double>('oblique');
   if (height < 0) {
     return ('Text style height cannot be negative.', null);
   }

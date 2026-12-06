@@ -1,4 +1,5 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
 /// What an extension says about itself. Taken from the comment at the top of the
 /// file, so the sidebar and `extensions.list` can show it without a second file.
@@ -12,7 +13,7 @@ class ExtensionNote {
 
   final String? description;
   final String? usage;
-  final List<CommandParam> params;
+  final List<InputDecl> params;
 
   /// Why a `param` line could not be read. The extension does not run until it
   /// is fixed, since its parameters would not be the ones the author wrote.
@@ -39,7 +40,7 @@ ExtensionNote extensionNote(String source) {
   String? description;
   String? usage;
   String? current;
-  final params = <CommandParam>[];
+  final params = <InputDecl>[];
   final problems = <String>[];
   for (final raw in header.split('\n')) {
     final line = raw.trim();
@@ -85,7 +86,7 @@ final _paramLine = RegExp(r'^param\s+\S+\s*:', caseSensitive: false);
 ///
 /// The name is an identifier, the type selects the spec class, and a default
 /// makes the parameter optional. A text default with spaces is quoted.
-CommandParam _paramSpec(String line) {
+InputDecl _paramSpec(String line) {
   final match = RegExp(
     r'^param\s+(\S+?)\s*:\s*(\S*)\s*(.*)$',
     caseSensitive: false,
@@ -111,7 +112,7 @@ CommandParam _paramSpec(String line) {
       rest = gap < 0 ? '' : rest.substring(gap).trimLeft();
     }
   }
-  return _specForType(
+  return _declForType(
     rawType,
     name: name,
     prompt: rest.isEmpty ? null : rest,
@@ -121,11 +122,11 @@ CommandParam _paramSpec(String line) {
   );
 }
 
-/// Builds the spec for one DSL type token.
+/// Builds the declaration for one DSL type token.
 ///
-/// This is the only place that knows the extension vocabulary; every concrete
-/// spec stays free of parsing and of the other types.
-CommandParam _specForType(
+/// This is the only place that knows the extension vocabulary; the runtime
+/// only ever sees an [InputDecl].
+InputDecl _declForType(
   String rawType, {
   required String name,
   required String? prompt,
@@ -133,153 +134,62 @@ CommandParam _specForType(
   required bool required,
   required String? token,
 }) {
-  const knownTypes =
-      'text, number, integer, boolean, point, distance, angle, entity, '
-      'selection, layer, block, choice, json, points, window';
-  switch (rawType.toLowerCase()) {
-    case 'text':
-    case 'layer':
-    case 'block':
-      return TextInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(const TextInputSpec(), token),
-      );
-    case 'choice':
-      // An extension header has no syntax for listing options, so a choice is
-      // a free-text prompt rather than an unanswerable menu.
-      return TextInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(const TextInputSpec(), token),
-      );
-    case 'number':
-      final spec = const NumberInputSpec();
-      return NumberInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    case 'integer':
-      final spec = const IntegerInputSpec();
-      return IntegerInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    case 'boolean':
-      final spec = const ConfirmInputSpec();
-      return ConfirmInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token) ?? false,
-      );
-    case 'point':
-      final spec = const PointInputSpec();
-      return PointInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    case 'distance':
-      final spec = const DistanceInputSpec();
-      return DistanceInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    case 'angle':
-      final spec = const AngleInputSpec();
-      return AngleInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    case 'entity':
-      final spec = const EntityInputSpec();
-      return EntityInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    case 'selection':
-      final spec = const SelectionInputSpec();
-      return SelectionInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    case 'json':
-      final spec = const JsonInputSpec();
-      return JsonInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default<Object?>(spec, token),
-      );
-    case 'points':
-      final spec = const PointRunInputSpec();
-      return PointRunInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    case 'window':
-      final spec = const WindowInputSpec();
-      return WindowInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: _default(spec, token),
-      );
-    default:
-      throw FormatException(
-        rawType.isEmpty
-            ? 'the type is missing'
-            : '"$rawType" is not a type. Use one of $knownTypes',
-      );
-  }
+  final kind = _kindOf(rawType);
+  final fallback = _default(kind, token, name);
+  return InputDecl(
+    kind: kind,
+    name: name,
+    prompt: prompt,
+    description: description,
+    required: required,
+    defaultValue: fallback,
+  );
 }
 
-/// Parses one default token with the spec that will own it.
-T? _default<T>(InputSpec<T> spec, String? token) {
+InputKind _kindOf(String rawType) => switch (rawType.toLowerCase()) {
+  'text' || 'layer' || 'block' || 'choice' => InputKind.text,
+  'number' => InputKind.number,
+  'integer' => InputKind.integer,
+  'boolean' => InputKind.confirm,
+  'point' => InputKind.point,
+  'distance' => InputKind.distance,
+  'angle' => InputKind.angle,
+  'entity' => InputKind.entity,
+  'selection' => InputKind.selection,
+  'json' => InputKind.json,
+  'points' => InputKind.points,
+  'window' => InputKind.window,
+  _ => throw FormatException(
+    rawType.isEmpty
+        ? 'the type is missing'
+        : '"$rawType" is not a type. Use one of '
+              'text, number, integer, boolean, point, distance, angle, entity, '
+              'selection, layer, block, choice, json, points, window',
+  ),
+};
+
+/// Parses one default token with the kind that will own it.
+Object? _default(InputKind kind, String? token, String name) {
+  if (kind == InputKind.confirm && token == null) return false;
   if (token == null) return null;
-  final value = spec.parseText(token);
+  final value = decodeInputValue(
+    token,
+    InputDecl(kind: kind, name: name),
+  );
   if (value == null) {
-    throw FormatException('"$token" is not a ${spec.wireName} default');
+    throw FormatException('"$token" is not a ${_wireName(kind)} default');
   }
-  final decoded = spec.unwrap(value);
-  if (!decoded.canAccept) {
-    throw FormatException(
-      decoded.error ?? '"$token" is not a ${spec.wireName} default',
-    );
-  }
-  return decoded.value;
+  return value;
 }
+
+/// The external name of a kind, matching the extension DSL and script bridge.
+String wireNameOfKind(InputKind kind) => _wireName(kind);
+
+String _wireName(InputKind kind) => switch (kind) {
+  InputKind.keyword => 'choice',
+  InputKind.confirm => 'boolean',
+  _ => kind.name,
+};
 
 String? _leadingComment(String source) {
   final trimmed = source.trimLeft();

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/widgets.dart';
 
@@ -402,13 +402,6 @@ extension FanCadL10nLookups on AppLocalizations {
 extension FanCadCommandCopy on CommandContext {
   AppLocalizations get l10n =>
       lookupAppLocalizations(Locale(FanCadLanguage.parse(ui.locale)));
-
-  /// CAD command-line step.
-  ///
-  /// The command name comes from the descriptor and is shown by the guide HUD,
-  /// so repeating it inside the step would duplicate it; history still records
-  /// the accepted value.
-  String commandPrompt(String step) => step;
 }
 
 /// Registry search plus leftover Chinese titles the English index cannot see.

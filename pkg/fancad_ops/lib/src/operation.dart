@@ -1,4 +1,5 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:meta/meta.dart';
 
 /// A callable capability. Not a CAD verb — commands become these via a provider.
@@ -11,7 +12,7 @@ class Operation {
     required this.execute,
     this.groupTitle = '',
     this.description = '',
-    this.params = const [],
+    this.inputs = const [],
     this.aliases = const [],
     this.risk = CommandRisk.edit,
     this.riskOf,
@@ -28,7 +29,7 @@ class Operation {
 
   final String title;
   final String description;
-  final List<CommandParam> params;
+  final List<InputDecl> inputs;
   final List<String> aliases;
   final CommandRisk risk;
 
@@ -42,8 +43,8 @@ class Operation {
 
   CommandRisk riskFor(Map<String, Object?> args) => riskOf?.call(args) ?? risk;
 
-  /// JSON Schema for [params], the same shape a command already advertised.
-  Map<String, Object?> schema() => InputSpec.schemaFor(params);
+  /// JSON Schema for [inputs], the same shape a command already advertised.
+  Map<String, Object?> schema() => inputSchemaFor(inputs);
 
   Map<String, Object?> summaryJson() => {
     'id': id,
@@ -59,7 +60,7 @@ class Operation {
     if (description.isNotEmpty) 'description': description,
     if (aliases.isNotEmpty) 'aliases': aliases,
     'risk': risk.name,
-    'params': InputSpec.rowsFor(params),
+    'params': inputRowsFor(inputs),
   };
 }
 

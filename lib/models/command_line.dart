@@ -1,7 +1,7 @@
-import 'package:fancad_command/fancad_command.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'command_interaction.dart';
 
-export 'package:fancad_command/fancad_command.dart' show CommandPromptKind;
+export 'command_interaction.dart' show CommandPromptKind;
 
 part 'command_line.freezed.dart';
 

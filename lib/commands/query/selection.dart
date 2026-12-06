@@ -1,29 +1,33 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'describe.dart';
 
 const _category = 'Inquiry';
 
-class QuerySelectionCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.selection',
+  title: 'Query Selection',
+  category: _category,
+  description:
+      'Returns the current selection as structured records (id, kind, '
+      'layer, bounds, short geometry). Use this instead of guessing ids. '
+      'An empty selection is a successful empty list, not a prompt.',
+  inputs: [],
+);
+
+class QuerySelectionCommand extends Command {
   const QuerySelectionCommand();
 
   @override
-  String get id => 'query.selection';
-  @override
-  String get title => 'Query Selection';
-  @override
-  String get category => _category;
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Returns the current selection as structured records (id, kind, '
-      'layer, bounds, short geometry). Use this instead of guessing ids. '
-      'An empty selection is a successful empty list, not a prompt.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final ids = context.selection.ids.toList();
     final records = <Map<String, Object?>>[];
     for (final id in ids.take(200)) {

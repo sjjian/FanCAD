@@ -1,36 +1,37 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditExplodeCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.explode',
+  title: 'Explode',
+  category: _category,
+  description:
+      'Breaks polylines into their segments, block references into copies '
+      'of their contents, and dimensions into the lines, arrows and text '
+      'they draw.',
+  aliases: ['x', 'explode'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class EditExplodeCommand extends Command {
   const EditExplodeCommand();
 
   @override
-  String get id => 'edit.explode';
-  @override
-  String get title => 'Explode';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['x', 'explode'];
-  @override
-  String get description =>
-      'Breaks polylines into their segments, block references into copies '
-      'of their contents, and dimensions into the lines, arrows and text '
-      'they draw.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_explode),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final committed = context.edit('Explode', (transaction) {

@@ -1,38 +1,41 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Inquiry';
 
-class QueryIdCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.id',
+  title: 'ID Point',
+  category: _category,
+  description:
+      'Reports the X and Y coordinates of a point. Use this when you need '
+      'a location, not a distance between two locations.',
+  aliases: ['id'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'at',
+      description: 'The point to identify',
+    ),
+  ],
+);
+
+class QueryIdCommand extends Command {
   const QueryIdCommand();
 
   @override
-  String get id => 'query.id';
-  @override
-  String get title => 'ID Point';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['id'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Reports the X and Y coordinates of a point. Use this when you need '
-      'a location, not a distance between two locations.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'at', description: 'The point to identify'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final at = await context.resolvePoint(
-      'at',
-      context.commandPrompt(context.l10n.prompt_specify_point),
-    );
-    context.input.write(
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final at = run.value<Vec2>('at')!;
+    context.write(
       '  X = ${at.x.toStringAsFixed(4)}  Y = ${at.y.toStringAsFixed(4)}',
     );
     return CommandResult(

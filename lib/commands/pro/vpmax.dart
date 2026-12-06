@@ -1,41 +1,43 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'viewport_helpers.dart';
 
 const _category = 'Output';
 
-class LayoutVpmaxCommand extends FanCadCommand {
-  const LayoutVpmaxCommand();
-
-  @override
-  String get id => 'layout.vpmax';
-  @override
-  String get title => 'Maximize Viewport';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['vpmax'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'layout.vpmax',
+  title: 'Maximize Viewport',
+  category: _category,
+  description:
       'Opens model space framed to a paper viewport so the model can '
-      'be edited through that window. VPMIN returns to the sheet.';
-  @override
-  List<CommandParam> get params => const [
-    IntegerInputSpec(
+      'be edited through that window. VPMIN returns to the sheet.',
+  aliases: ['vpmax'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.integer,
       name: 'index',
       description: 'Viewport index on the current layout, from 0',
       required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'point',
       description: 'A point on the viewport to maximize',
       required: false,
     ),
-  ];
+  ],
+);
+
+class LayoutVpmaxCommand extends Command {
+  const LayoutVpmaxCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     if (context.drawing.maximizedLayout(context.session) != null &&
         context.document.activeLayout.isModelSpace) {
       return CommandResult.ok(
@@ -53,7 +55,7 @@ class LayoutVpmaxCommand extends FanCadCommand {
     if (layout.viewports.isEmpty) {
       return const CommandResult.failed('This layout has no viewports.');
     }
-    final index = await resolveViewportIndex(context, layout);
+    final index = viewportIndexFrom(run, context, layout);
     if (index == null) {
       return const CommandResult.failed('No viewport was selected.');
     }

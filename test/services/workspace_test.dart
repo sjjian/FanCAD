@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:fancad_test/fancad_test.dart';
@@ -93,8 +94,7 @@ void main() {
     final pending = ws.run('edit.erase');
     await pumpEventQueue();
     final step =
-        (ws.commandRuns.inputFor(tab.session.id) as InteractiveCommandInput?)
-            ?.selectionStep;
+        ws.commandRuns.runFor(tab.session.id).selectionStep;
     expect(step, isNotNull);
     expect(step!.count, 1);
     expect(step.canAccept, isTrue);
@@ -128,8 +128,7 @@ void main() {
     final pending = ws.run('edit.erase');
     await pumpEventQueue();
     final step =
-        (ws.commandRuns.inputFor(tab.session.id) as InteractiveCommandInput?)!
-            .selectionStep!;
+        ws.commandRuns.runFor(tab.session.id).selectionStep!;
     expect(step.count, 0);
     expect(step.canAccept, isFalse);
 
@@ -176,8 +175,7 @@ void main() {
     await pumpEventQueue();
     expect(tab.selection.isEmpty, isTrue, reason: 'BREAK starts unselected');
     expect(
-      (ws.commandRuns.inputFor(tab.session.id) as InteractiveCommandInput?)
-          ?.selectionStep,
+      ws.commandRuns.runFor(tab.session.id).selectionStep,
       isNotNull,
     );
 
@@ -185,8 +183,7 @@ void main() {
     await pumpEventQueue();
 
     expect(
-      (ws.commandRuns.inputFor(tab.session.id) as InteractiveCommandInput?)
-          ?.selectionStep,
+      ws.commandRuns.runFor(tab.session.id).selectionStep,
       isNull,
     );
     expect(ws.commandLine.pending?.prompt.kind, CommandPromptKind.point);
@@ -372,10 +369,13 @@ void main() {
     ws.newDocument(title: 'A');
     final registration = ws.commands.register(
       CommandDescriptor(
+      spec: CommandSpec(
         id: 'test.fail',
         title: 'Fail',
-        handler: (_) async => const CommandResult.failed('boom'),
+        inputs: const [],
       ),
+      handler: (_) async => const CommandResult.failed('boom'),
+    ),
     );
     addTearDown(registration.dispose);
 

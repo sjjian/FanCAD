@@ -1,67 +1,81 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditMinsertCommand extends FanCadCommand {
-  const EditMinsertCommand();
-
-  @override
-  String get id => 'edit.minsert';
-  @override
-  String get title => 'MInsert';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['minsert'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.minsert',
+  title: 'MInsert',
+  category: _category,
+  description:
       'Places a rectangular array of a named block as one insert. The '
-      'copies stay one object, so moving the insert moves the whole grid.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Block to array'),
-    PointInputSpec(
+      'copies stay one object, so moving the insert moves the whole grid.',
+  aliases: ['minsert'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'name',
+      description: 'Block to array',
+    ),
+    InputDecl(
+      kind: InputKind.point,
       name: 'at',
       description: 'Insertion point of the first cell',
     ),
-    IntegerInputSpec(name: 'columns', description: 'Number of columns'),
-    IntegerInputSpec(name: 'rows', description: 'Number of rows'),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.integer,
+      name: 'columns',
+      description: 'Number of columns',
+    ),
+    InputDecl(
+      kind: InputKind.integer,
+      name: 'rows',
+      description: 'Number of rows',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
       name: 'columnSpacing',
+      required: false,
       description: 'Distance between columns',
-      required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'rowSpacing',
+      required: false,
       description: 'Distance between rows',
-      required: false,
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'scale',
+      required: false,
+      defaultValue: 1.0,
       description: 'Uniform scale factor',
-      required: false,
-      defaultValue: 1,
     ),
-    AngleInputSpec(
+    InputDecl(
+      kind: InputKind.angle,
       name: 'rotation',
-      description: 'Rotation in degrees',
       required: false,
-      defaultValue: 0,
+      defaultValue: 0.0,
+      description: 'Rotation in degrees',
     ),
-  ];
+  ],
+);
+
+class EditMinsertCommand extends Command {
+  const EditMinsertCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final requested = (await context.resolveText(
-      'name',
-      context.commandPrompt(context.l10n.prompt_enter_block_name),
-    )).trim();
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('MINSERT needs a block name.');
     }
@@ -71,16 +85,8 @@ class EditMinsertCommand extends FanCadCommand {
         'There is no insertable block named "$requested".',
       );
     }
-    final columns = await _resolveCount(
-      context,
-      'columns',
-      context.commandPrompt(context.l10n.prompt_enter_columns),
-    );
-    final rows = await _resolveCount(
-      context,
-      'rows',
-      context.commandPrompt(context.l10n.prompt_enter_rows),
-    );
+    final columns = run.value<int>('columns') ?? 1;
+    final rows = run.value<int>('rows') ?? 1;
     if (columns < 1 || rows < 1) {
       return const CommandResult.failed(
         'MINSERT needs at least one column and one row.',
@@ -93,16 +99,8 @@ class EditMinsertCommand extends FanCadCommand {
     }
     final columnSpacing = columns == 1
         ? 0.0
-        : await context.resolveNumber(
-            'columnSpacing',
-            context.commandPrompt(context.l10n.prompt_specify_column_distance),
-          );
-    final rowSpacing = rows == 1
-        ? 0.0
-        : await context.resolveNumber(
-            'rowSpacing',
-            context.commandPrompt(context.l10n.prompt_specify_row_distance),
-          );
+        : run.value<double>('columnSpacing') ?? 0.0;
+    final rowSpacing = rows == 1 ? 0.0 : run.value<double>('rowSpacing') ?? 0.0;
     if (columns > 1 && columnSpacing.abs() < 1e-12) {
       return const CommandResult.failed(
         'Column spacing must be non-zero when there is more than one column.',
@@ -113,16 +111,16 @@ class EditMinsertCommand extends FanCadCommand {
         'Row spacing must be non-zero when there is more than one row.',
       );
     }
-    final scale = context.args.number('scale') ?? 1;
+    final scale = run.value<double>('scale') ?? 1;
     if (scale.abs() < 1e-12) {
       return const CommandResult.failed('Insert scale cannot be zero.');
     }
-    final rotation = (context.args.number('rotation') ?? 0) * math.pi / 180;
-    final at = await context.resolvePoint(
-      'at',
-      context.commandPrompt(context.l10n.prompt_specify_insertion_point),
-    );
-    final attributes = await attributeValues(context, block.name);
+    final rotation = (run.value<double>('rotation') ?? 0) * math.pi / 180;
+    final at = run.value<Vec2>('at')!;
+    final attributes = {
+      ...attributeDefaults(context.document, block.name),
+      ...?run.extra<Map<String, String>>('attributes'),
+    };
     final committed = context.edit('MInsert', (transaction) {
       transaction.add(
         InsertEntity(
@@ -151,15 +149,4 @@ class EditMinsertCommand extends FanCadCommand {
       transaction: committed,
     );
   }
-}
-
-Future<int> _resolveCount(
-  CommandContext context,
-  String name,
-  String prompt,
-) async {
-  final supplied = context.args.integer(name);
-  if (supplied != null) return supplied;
-  final value = await context.input.number(prompt, defaultValue: 1);
-  return value.round();
 }

@@ -1,38 +1,66 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-abstract class _RegionBooleanCommand extends FanCadCommand {
+const _inputs = [
+  InputDecl(
+    kind: InputKind.selection,
+    name: 'ids',
+    description: 'Entities to operate on',
+  ),
+  InputDecl(
+    kind: InputKind.confirm,
+    name: 'keepSources',
+    required: false,
+    defaultValue: false,
+    description: 'Keep the input regions instead of deleting them',
+  ),
+];
+
+const _spec = CommandSpec(
+  id: 'edit.union',
+  title: 'Union',
+  category: _category,
+  description: 'Combines REGION objects into one region.',
+  aliases: ['union', 'uni'],
+  inputs: _inputs,
+);
+
+const _subtractSpec = CommandSpec(
+  id: 'edit.subtract',
+  title: 'Subtract',
+  category: _category,
+  description:
+      'Removes the later REGION objects from the first one, leaving the '
+      'remaining area.',
+  aliases: ['subtract', 'sub'],
+  inputs: _inputs,
+);
+
+const _intersectSpec = CommandSpec(
+  id: 'edit.intersect',
+  title: 'Intersect',
+  category: _category,
+  description: 'Keeps only the area shared by every selected REGION object.',
+  aliases: ['intersect', 'inter'],
+  inputs: _inputs,
+);
+
+abstract class _RegionBooleanCommand extends Command {
   const _RegionBooleanCommand();
 
-  RegionOp get operation;
   String get label;
-  String get verb;
+  RegionOp get operation;
 
   @override
-  String get category => _category;
-
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    ConfirmInputSpec(
-      name: 'keepSources',
-      description: 'Keep the input regions instead of deleting them',
-      required: false,
-    ),
-  ];
-
-  @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.length < 2) {
-      return CommandResult.failed('$verb needs at least two REGION objects.');
+      return CommandResult.failed('$label needs at least two REGION objects.');
     }
     final regions = <RegionEntity>[];
     for (final id in ids) {
@@ -41,8 +69,8 @@ abstract class _RegionBooleanCommand extends FanCadCommand {
         regions.add(entity);
       } else {
         return CommandResult.failed(
-          '$verb only accepts REGION objects; ${entity?.kind.name ?? 'id $id'} '
-          'is not a REGION.',
+          '$label only accepts REGION objects; '
+          '${entity?.kind.name ?? 'id $id'} is not a REGION.',
         );
       }
     }
@@ -50,9 +78,9 @@ abstract class _RegionBooleanCommand extends FanCadCommand {
       for (final region in regions) region.geometry,
     ]);
     if (result.components.isEmpty) {
-      return CommandResult.failed('$verb produced an empty region.');
+      return CommandResult.failed('$label produced an empty region.');
     }
-    final keep = context.args.boolean('keepSources') ?? false;
+    final keep = run.value<bool>('keepSources') ?? false;
     final first = regions.first;
     final committed = context.edit(label, (transaction) {
       if (!keep) transaction.eraseAll(ids);
@@ -88,57 +116,31 @@ class RegionUnionCommand extends _RegionBooleanCommand {
   const RegionUnionCommand();
 
   @override
-  String get id => 'edit.union';
-  @override
-  String get title => 'Union';
-  @override
-  List<String> get aliases => const ['union', 'uni'];
+  CommandSpec get spec => _spec;
   @override
   RegionOp get operation => RegionOp.union;
   @override
   String get label => 'Union';
-  @override
-  String get verb => 'UNION';
-  @override
-  String get description => 'Combines REGION objects into one region.';
 }
 
 class RegionSubtractCommand extends _RegionBooleanCommand {
   const RegionSubtractCommand();
 
   @override
-  String get id => 'edit.subtract';
-  @override
-  String get title => 'Subtract';
-  @override
-  List<String> get aliases => const ['subtract', 'sub'];
+  CommandSpec get spec => _subtractSpec;
   @override
   RegionOp get operation => RegionOp.subtract;
   @override
   String get label => 'Subtract';
-  @override
-  String get verb => 'SUBTRACT';
-  @override
-  String get description =>
-      'Subtracts the other selected REGION objects from the first one.';
 }
 
 class RegionIntersectCommand extends _RegionBooleanCommand {
   const RegionIntersectCommand();
 
   @override
-  String get id => 'edit.intersect';
-  @override
-  String get title => 'Intersect';
-  @override
-  List<String> get aliases => const ['intersect', 'inter'];
+  CommandSpec get spec => _intersectSpec;
   @override
   RegionOp get operation => RegionOp.intersect;
   @override
   String get label => 'Intersect';
-  @override
-  String get verb => 'INTERSECT';
-  @override
-  String get description =>
-      'Keeps the area shared by the selected REGION objects.';
 }

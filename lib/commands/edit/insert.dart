@@ -1,63 +1,67 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditInsertCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.insert',
+  title: 'Insert',
+  category: _category,
+  description:
+      'Places a reference to a named block at the picked point. Scale is '
+      'uniform; rotation is in degrees. Choose Multiple to keep placing, or '
+      'pass a points array to stamp the same block at several locations.',
+  aliases: ['i', 'insert'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'name',
+      description: 'Block to insert',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'at',
+      required: false,
+      description: 'Insertion point',
+    ),
+    InputDecl(
+      kind: InputKind.points,
+      name: 'points',
+      required: false,
+      description: 'Array of additional [x, y] insertion points',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'scale',
+      required: false,
+      defaultValue: 1.0,
+      description: 'Uniform scale factor',
+    ),
+    InputDecl(
+      kind: InputKind.angle,
+      name: 'rotation',
+      required: false,
+      defaultValue: 0.0,
+      description: 'Rotation in degrees',
+    ),
+  ],
+);
+
+class EditInsertCommand extends Command {
   const EditInsertCommand();
 
   @override
-  String get id => 'edit.insert';
-  @override
-  String get title => 'Insert';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['i', 'insert'];
-  @override
-  String get description =>
-      'Places a reference to a named block at the picked point. Scale is '
-      'uniform; rotation is in degrees. Choose Multiple to keep placing, or '
-      'pass a points array to stamp the same block at several locations.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Block to insert'),
-    PointInputSpec(name: 'at', description: 'Insertion point'),
-    PointRunInputSpec(
-      name: 'points',
-      description: 'Array of additional [x, y] insertion points',
-      required: false,
-    ),
-    DistanceInputSpec(
-      name: 'scale',
-      description: 'Uniform scale factor',
-      required: false,
-      defaultValue: 1,
-    ),
-    AngleInputSpec(
-      name: 'rotation',
-      description: 'Rotation in degrees',
-      required: false,
-      defaultValue: 0,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final requested = (await context.resolveText(
-      'name',
-      context.commandPrompt(context.l10n.prompt_enter_block_name),
-      nameMode: InputNameMode.existing,
-      candidates: blockCandidates(context),
-      validator: (raw) => insertableBlock(context.document, raw) == null
-          ? InputValidation.reject(context.l10n.block_missing(raw))
-          : InputValidation.accept(raw),
-    )).trim();
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('INSERT needs a block name.');
     }
@@ -67,35 +71,25 @@ class EditInsertCommand extends FanCadCommand {
         'There is no insertable block named "$requested".',
       );
     }
-    final scale = context.args.number('scale') ?? 1;
+    final scale = run.value<double>('scale') ?? 1;
     if (scale.abs() < 1e-12) {
       return const CommandResult.failed('Insert scale cannot be zero.');
     }
-    final rotation = (context.args.number('rotation') ?? 0) * math.pi / 180;
-    var points = [?context.args.point('at'), ...context.args.points('points')];
-    if (points.isEmpty && context.input.isInteractive) {
-      context.input.setPreview(
-        _insertPreview(context, block.name, scale: scale, rotation: rotation),
-      );
-      try {
-        final picked = await _pickInsertionPoints(context);
-        if (picked == null) return const CommandResult.cancelled();
-        points = picked;
-      } finally {
-        context.input.setPreview(null);
-      }
-    }
-    if (points.isEmpty) {
-      return const CommandResult.cancelled();
-    }
+    final rotation = (run.value<double>('rotation') ?? 0) * math.pi / 180;
+    final points =
+        run.extra<List<Vec2>>('insertPoints') ??
+        [?run.value<Vec2>('at'), ...?run.value<List<Vec2>>('points')];
+    if (points.isEmpty) return const CommandResult.cancelled();
+
     final layer = EntityProps(layer: context.document.currentLayer);
     // Place with the definition defaults, then open the attribute editor for
     // a single reference. This is the same order the insert button uses.
-    final attributes = await attributeValues(
-      context,
-      block.name,
-      promptMissing: false,
-    );
+    final attributes = attributeDefaults(context.document, block.name);
+    for (final def in context.document.attdefsOf(block.name)) {
+      final provided = context.args[def.tag];
+      if (provided != null) attributes[def.tag] = '$provided';
+    }
+    attributes.addAll(run.extra<Map<String, String>>('attributes') ?? const {});
     final created = [
       for (final at in points)
         InsertEntity(
@@ -116,12 +110,16 @@ class EditInsertCommand extends FanCadCommand {
     }
     context.selection.replace(committed.change.added);
     final added = committed.change.added;
-    if (context.input.isInteractive &&
+    if (context.isInteractive &&
         added.length == 1 &&
         context.document
             .attdefsOf(block.name)
             .any((definition) => definition.asksOnInsert)) {
-      context.ui.requestAttributeEdit(added.single);
+      // The editor refuses to open while the command still counts as running,
+      // so the request lands after this run has reported its result.
+      Future<void>.delayed(Duration.zero, () {
+        context.ui.requestAttributeEdit(added.single);
+      });
     }
     return CommandResult(
       status: CommandStatus.ok,
@@ -131,68 +129,4 @@ class EditInsertCommand extends FanCadCommand {
       transaction: committed,
     );
   }
-
-  /// One insertion point, or a run of them when the user asks for Multiple.
-  ///
-  /// A single click ends the command, the way INSERT works after its dialog.
-  /// The repeat loop only starts when the first prompt takes the Multiple
-  /// keyword, so a stray second click cannot place another reference.
-  Future<List<Vec2>?> _pickInsertionPoints(CommandContext context) async {
-    var multiple = false;
-    final points = <Vec2>[];
-    while (points.isEmpty) {
-      final pick = await context.input.pointOrKeyword(
-        context.commandPrompt(
-          multiple
-              ? context.l10n.prompt_specify_insertion_point
-              : context.l10n.prompt_specify_insertion_point_or,
-        ),
-        keywords: multiple ? const [] : const ['Multiple'],
-      );
-      if (pick == null) return null;
-      if (pick.keyword == 'Multiple') {
-        multiple = true;
-        continue;
-      }
-      if (pick.point case final point?) points.add(point);
-    }
-    if (!multiple) return points;
-    while (true) {
-      final next = await context.input.pointOrNull(
-        context.commandPrompt(context.l10n.prompt_specify_next_insertion_esc),
-      );
-      if (next == null) break;
-      points.add(next);
-    }
-    return points;
-  }
-}
-
-/// A ghost of [block] at the origin under the cursor, flattened once.
-///
-/// The preview builder only translates these shapes on every move, the same
-/// way [installTransformPreview] and the paste ghost do. [InsertEntity.emit]
-/// resolves nested blocks and shows attribute defaults, so the outline looks
-/// like the reference that is about to land.
-PreviewBuilder _insertPreview(
-  CommandContext context,
-  String blockName, {
-  required double scale,
-  required double rotation,
-}) {
-  final ghost = editOutline(
-    context.document,
-    InsertEntity(
-      id: 0,
-      blockName: blockName,
-      position: Vec2.zero(),
-      scale: Vec2(scale, scale),
-      rotation: rotation,
-    ),
-    shxFonts: context.drawing.shxFontsFor(context.session),
-  );
-  return (cursor) => [
-    OverlayPoint(cursor),
-    for (final shape in ghost) shape.translated(cursor),
-  ];
 }

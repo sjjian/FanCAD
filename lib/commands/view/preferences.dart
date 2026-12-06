@@ -1,23 +1,37 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 
 const _view = 'View';
 
-class WorkbenchPreferencesCommand extends FanCadCommand
+const _spec = CommandSpec(
+  id: 'workbench.preferences',
+  title: 'Settings...',
+  category: _view,
+  description: 'Opens the application settings dialog.',
+  aliases: ['settings', 'options', 'prefs'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'tab',
+      description:
+          'Settings page: general, assistant, models, fonts, mcp or about',
+      required: false,
+    ),
+  ],
+);
+
+class WorkbenchPreferencesCommand extends Command
     implements CommandKeybindings {
   const WorkbenchPreferencesCommand();
 
   @override
-  String get id => 'workbench.preferences';
+  CommandSpec get spec => _spec;
+
   @override
   bool get requiresDrawing => false;
-  @override
-  String get title => 'Settings...';
-  @override
-  String get category => _view;
-  @override
-  List<String> get aliases => const ['settings', 'options', 'prefs'];
   @override
   String? get icon => 'settings';
   @override
@@ -25,24 +39,11 @@ class WorkbenchPreferencesCommand extends FanCadCommand
   @override
   CommandRisk get risk => CommandRisk.readOnly;
   @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
   bool get repeatable => false;
-  @override
-  String get description => 'Opens the application settings dialog.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'tab',
-      description:
-          'Settings page: general, assistant, models, fonts, mcp or about',
-      required: false,
-    ),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final tab = context.args.text('tab') ?? '';
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final tab = run.value<String>('tab') ?? '';
     context.ui.revealPanel(switch (tab) {
       'assistant' => 'preferences:assistant',
       'models' => 'preferences:models',

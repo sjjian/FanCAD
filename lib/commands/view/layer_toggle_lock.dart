@@ -1,44 +1,43 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
-import 'layer_helpers.dart';
+import '../command.dart';
 
 const _layers = 'Layers';
 
-class LayerToggleLockCommand extends FanCadCommand {
-  const LayerToggleLockCommand();
-
-  @override
-  String get id => 'layer.toggleLock';
-  @override
-  String get title => 'Toggle Layer Lock';
-  @override
-  String get category => _layers;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'layer.toggleLock',
+  title: 'Toggle Layer Lock',
+  category: _layers,
+  description:
       'Locks or unlocks a layer. Objects on a locked layer stay visible but '
-      'cannot be modified.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', description: 'Layer name'),
-    ConfirmInputSpec(
+      'cannot be modified.',
+  inputs: [
+    InputDecl(kind: InputKind.text, name: 'name', description: 'Layer name'),
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'locked',
       description: 'Omit to toggle',
       required: false,
     ),
-  ];
+  ],
+);
+
+class LayerToggleLockCommand extends Command {
+  const LayerToggleLockCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final name = await resolveLayerName(
-      context,
-      context.l10n.prompt_enter_layer_name,
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final raw = (run.value<String>('name') ?? '').trim();
+    final name = context.document.layer(raw)?.name ?? raw;
     final layer = context.document.layer(name);
     if (layer == null) {
       return CommandResult.failed('There is no layer named "$name".');
     }
-    final locked = context.args.boolean('locked') ?? !layer.locked;
+    final locked = run.value<bool>('locked') ?? !layer.locked;
     final committed = context.edit('Layer Lock', (transaction) {
       transaction.putLayer(layer.copyWith(locked: locked));
     });

@@ -26,7 +26,7 @@ final appearanceNotifierProvider =
 
 typedef _$AppearanceNotifier = Notifier<AppearanceModel>;
 String _$assistantAccountsNotifierHash() =>
-    r'2ce04318786254d5da9971cadc008cfc2ec98093';
+    r'72bd3a5ce4d98fc51e62055c2962a0f934b31e29';
 
 /// Saved assistant connections: model, endpoint, key, and auto-approve.
 ///
@@ -47,7 +47,7 @@ final assistantAccountsNotifierProvider =
     );
 
 typedef _$AssistantAccountsNotifier = Notifier<AssistantAccountsModel>;
-String _$mcpNotifierHash() => r'17a308d8a90dbf7021f1aaa1bc7d1c20817a6b65';
+String _$mcpNotifierHash() => r'8f434c680c52bae7fca513ddd06be9c7381a843e';
 
 /// MCP bind settings plus the localhost listener the stdio proxy connects to.
 ///

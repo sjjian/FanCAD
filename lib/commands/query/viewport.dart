@@ -1,28 +1,32 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Inquiry';
 
-class QueryViewportCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.viewport',
+  title: 'Query Viewport',
+  category: _category,
+  description:
+      'Returns the active camera: centre, scale and visible window as '
+      '[minX, minY, maxX, maxY]. Pass that window to query.entities to '
+      'list what the user is looking at.',
+  inputs: [],
+);
+
+class QueryViewportCommand extends Command {
   const QueryViewportCommand();
 
   @override
-  String get id => 'query.viewport';
-  @override
-  String get title => 'Query Viewport';
-  @override
-  String get category => _category;
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Returns the active camera: centre, scale and visible window as '
-      '[minX, minY, maxX, maxY]. Pass that window to query.entities to '
-      'list what the user is looking at.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final view = context.view.describeView();
     if (view.isEmpty) {
       return const CommandResult.failed('No view is open.');

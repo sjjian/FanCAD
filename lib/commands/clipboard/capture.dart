@@ -1,30 +1,19 @@
 import 'dart:async';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../../l10n/l10n.dart';
 import '../../services/assistant_images.dart';
 import '../../services/clipboard.dart';
 
 Future<CommandResult> captureClipboard(
   CommandContext context,
   ClipboardStore store, {
+  required List<int> ids,
   required String verb,
   required bool cut,
-  bool askBase = false,
+  Vec2? base,
 }) async {
-  Vec2? base;
-  if (askBase) {
-    base = await context.resolvePoint(
-      'from',
-      context.commandPrompt(context.l10n.prompt_specify_base_point),
-    );
-  }
-  final ids = await context.resolveSelection(
-    'ids',
-    context.commandPrompt(context.l10n.prompt_select_objects),
-  );
   if (ids.isEmpty) return const CommandResult.cancelled();
   base ??= ClipPayload.lowerLeftOf(context.document, ids);
   final clip = ClipPayload.extract(context.document, ids, basePoint: base);
@@ -70,6 +59,7 @@ Future<CommandResult> pasteClipboard(
   ClipboardStore store, {
   required bool asBlock,
   required bool original,
+  Vec2? to,
 }) async {
   final clip = store.clip;
   if (clip == null || clip.isEmpty) {
@@ -80,18 +70,10 @@ Future<CommandResult> pasteClipboard(
   if (original) {
     insertion = clip.basePoint;
   } else {
-    _installPastePreview(context, clip);
-    // clip.basePoint is a placement handle in the source drawing, not a
-    // rubber-band origin here. Passing it as basePoint turns polar/ortho
-    // tracking on from that far-away point, so the preview and the click
-    // jump away from the cursor.
-    insertion = await context.resolvePoint(
-      'to',
-      asBlock
-          ? context.commandPrompt(context.l10n.prompt_specify_insertion_point)
-          : context.commandPrompt(context.l10n.prompt_specify_insertion_point),
-    );
-    context.input.setPreview(null);
+    if (to == null) {
+      return const CommandResult.cancelled('No insertion point was chosen.');
+    }
+    insertion = to;
   }
 
   final label = asBlock
@@ -122,20 +104,6 @@ Future<CommandResult> pasteClipboard(
     data: {'ids': visible.isEmpty ? added : visible},
     transaction: committed,
   );
-}
-
-/// Ghost of the clip follows the cursor, offset from the stored base.
-///
-/// Outlines are flattened once. A large clip used to fall back to a crossing
-/// box because emit-on-every-move stuttered; translating cached polylines
-/// does not.
-void _installPastePreview(CommandContext context, ClipPayload clip) {
-  final base = clip.basePoint;
-  final ghost = pastePreviewShapes(clip, styles: context.document);
-  context.input.setPreview((cursor) {
-    final delta = cursor - base;
-    return [for (final shape in ghost) shape.translated(delta)];
-  });
 }
 
 /// Clip geometry in source coordinates, including INSERT contents from the

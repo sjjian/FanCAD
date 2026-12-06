@@ -1,301 +1,190 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawDimContinueCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.dimContinue',
+  title: 'Continue Dimension',
+  category: _category,
+  description:
+      'Places the next linear or aligned dimension from the previous '
+      'second origin, on the same dimension line. Chain several next '
+      'points to walk a row of features.',
+  aliases: ['dco', 'dimcontinue'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.entity,
+      name: 'base',
+      required: false,
+      description: 'Linear or aligned dimension to continue',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'next',
+      required: false,
+      description: 'Next extension-line origin',
+    ),
+    InputDecl(
+      kind: InputKind.points,
+      name: 'points',
+      required: false,
+      description: 'Array of next [x, y] origins to chain',
+    ),
+  ],
+);
+
+const _baselineSpec = CommandSpec(
+  id: 'draw.dimBaseline',
+  title: 'Baseline Dimension',
+  category: _category,
+  description:
+      'Places the next linear or aligned dimension from the same first '
+      'origin, on a dimension line stepped outward. Chain several next '
+      'points to stack overall lengths.',
+  aliases: ['dba', 'dimbaseline'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.entity,
+      name: 'base',
+      required: false,
+      description: 'Linear or aligned dimension to stack from',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'next',
+      required: false,
+      description: 'Next extension-line origin',
+    ),
+    InputDecl(
+      kind: InputKind.points,
+      name: 'points',
+      required: false,
+      description: 'Array of next [x, y] origins to chain',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'spacing',
+      required: false,
+      defaultValue: 8.0,
+      description: 'Offset between successive dimension lines',
+    ),
+  ],
+);
+
+class DrawDimContinueCommand extends Command {
   const DrawDimContinueCommand();
 
   @override
-  String get id => 'draw.dimContinue';
-  @override
-  String get title => 'Continue Dimension';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dco', 'dimcontinue'];
+  CommandSpec get spec => _spec;
+
   @override
   String? get icon => 'dimension';
-  @override
-  String get description =>
-      'Places the next linear or aligned dimension from the previous '
-      'second origin, on the same dimension line. Chain several next '
-      'points to walk a row of features.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
-      name: 'base',
-      description: 'Linear or aligned dimension to continue',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'next',
-      description: 'Next extension-line origin',
-      required: false,
-    ),
-    PointRunInputSpec(
-      name: 'points',
-      description: 'Array of next [x, y] origins to chain',
-      required: false,
-    ),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final base = await _resolveContinuedDimension(context);
-    if (base == null) {
-      return const CommandResult.failed(
-        'DIMCONTINUE needs a linear or aligned dimension.',
-      );
-    }
-
-    final supplied = [
-      ...context.args.points('points'),
-      ?context.args.point('next'),
-    ];
-    final layer = EntityProps(layer: context.document.currentLayer);
-    if (supplied.isNotEmpty) {
-      final created = <CadEntity>[];
-      var current = base;
-      for (final origin in supplied) {
-        final next = DimensionOperations.continueDimension(
-          current,
-          origin,
-          props: layer,
-        );
-        if (next == null) {
-          if (created.isEmpty) {
-            return const CommandResult.failed(
-              'The next origin does not continue that dimension.',
-            );
-          }
-          break;
-        }
-        created.add(next);
-        current = next;
-      }
-      return commitDraw(context, 'Continue Dimension', created);
-    }
-
-    final created = <CadEntity>[];
-    var current = base;
-    while (true) {
-      context.input
-        ..setMarkers([current.definitionPoints[1]])
-        ..setPreview((cursor) => _dimContinueOverlay(current, cursor));
-      final origin = await context.input.pointOrNull(
-        context.commandPrompt(context.l10n.prompt_specify_next_ext_origin),
-      );
-      if (origin == null) break;
-      final next = DimensionOperations.continueDimension(
-        current,
-        origin,
-        props: layer,
-      );
-      if (next == null) {
-        if (created.isEmpty) {
-          context.input
-            ..setPreview(null)
-            ..setMarkers(const []);
-          return const CommandResult.failed(
-            'The next origin does not continue that dimension.',
-          );
-        }
-        break;
-      }
-      created.add(next);
-      current = next;
-      if (!context.input.isInteractive) break;
-    }
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-    if (created.isEmpty) return const CommandResult.cancelled();
-    return commitDraw(context, 'Continue Dimension', created);
-  }
+  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+      _execute(run, context, spacing: 0, label: 'Continue Dimension');
 }
 
-class DrawDimBaselineCommand extends FanCadCommand {
+class DrawDimBaselineCommand extends Command {
   const DrawDimBaselineCommand();
 
   @override
-  String get id => 'draw.dimBaseline';
-  @override
-  String get title => 'Baseline Dimension';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dba', 'dimbaseline'];
+  CommandSpec get spec => _baselineSpec;
+
   @override
   String? get icon => 'dimension';
-  @override
-  String get description =>
-      'Places the next linear or aligned dimension from the same first '
-      'origin, on a dimension line stepped outward. Chain several next '
-      'points to stack overall lengths.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
-      name: 'base',
-      description: 'Linear or aligned dimension to stack from',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'next',
-      description: 'Next extension-line origin',
-      required: false,
-    ),
-    PointRunInputSpec(
-      name: 'points',
-      description: 'Array of next [x, y] origins to chain',
-      required: false,
-    ),
-    DistanceInputSpec(
-      name: 'spacing',
-      description: 'Offset between successive dimension lines',
-      required: false,
-      defaultValue: 8,
-    ),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final base = await _resolveContinuedDimension(context);
-    if (base == null) {
-      return const CommandResult.failed(
-        'DIMBASELINE needs a linear or aligned dimension.',
-      );
-    }
-
-    final spacing = context.args.number('spacing') ?? 8;
+  Future<CommandResult> execute(CommandRun run, CommandContext context) {
+    final spacing = run.value<double>('spacing') ?? 8;
     if (spacing <= 1e-9) {
-      return const CommandResult.failed(
-        'Baseline spacing must be greater than zero.',
-      );
-    }
-    final supplied = [
-      ...context.args.points('points'),
-      ?context.args.point('next'),
-    ];
-    final layer = EntityProps(layer: context.document.currentLayer);
-    if (supplied.isNotEmpty) {
-      final created = <CadEntity>[];
-      var current = base;
-      for (final origin in supplied) {
-        final next = DimensionOperations.baselineDimension(
-          current,
-          origin,
-          props: layer,
-          spacing: spacing,
-        );
-        if (next == null) {
-          if (created.isEmpty) {
-            return const CommandResult.failed(
-              'The next origin does not stack on that dimension.',
-            );
-          }
-          break;
-        }
-        created.add(next);
-        current = next;
-      }
-      return commitDraw(context, 'Baseline Dimension', created);
-    }
-
-    final created = <CadEntity>[];
-    var current = base;
-    while (true) {
-      context.input
-        ..setMarkers([current.definitionPoints[0]])
-        ..setPreview((cursor) => _dimBaselineOverlay(current, cursor, spacing));
-      final origin = await context.input.pointOrNull(
-        context.commandPrompt(
-          context.l10n.prompt_specify_second_ext_origin_alt,
+      return Future.value(
+        const CommandResult.failed(
+          'Baseline spacing must be greater than zero.',
         ),
       );
-      if (origin == null) break;
-      final next = DimensionOperations.baselineDimension(
-        current,
-        origin,
-        props: layer,
-        spacing: spacing,
-      );
-      if (next == null) {
-        if (created.isEmpty) {
-          context.input
-            ..setPreview(null)
-            ..setMarkers(const []);
-          return const CommandResult.failed(
-            'The next origin does not stack on that dimension.',
-          );
-        }
-        break;
-      }
-      created.add(next);
-      current = next;
-      if (!context.input.isInteractive) break;
     }
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-    if (created.isEmpty) return const CommandResult.cancelled();
-    return commitDraw(context, 'Baseline Dimension', created);
-  }
-}
-
-Future<DimensionEntity?> _resolveContinuedDimension(
-  CommandContext context,
-) async {
-  final supplied = context.args.integer('base');
-  if (supplied != null) {
-    return _continuableDimension(context.document.entity(supplied));
-  }
-  for (final id in context.selection.ids) {
-    final dim = _continuableDimension(context.document.entity(id));
-    if (dim != null) return dim;
-  }
-  if (context.input.isInteractive) {
-    context.selection.clear();
-    final picked = await context.input.selection(
-      context.commandPrompt(context.l10n.prompt_select_linear_aligned_dim),
-      useExistingSelection: false,
-      single: true,
+    return _execute(
+      run,
+      context,
+      spacing: spacing,
+      label: 'Baseline Dimension',
     );
-    if (picked.isEmpty) return null;
-    return _continuableDimension(context.document.entity(picked.first));
   }
-  DimensionEntity? last;
-  for (final entity in context.document.entities) {
-    final dim = _continuableDimension(entity);
-    if (dim != null) last = dim;
-  }
-  return last;
 }
 
-DimensionEntity? _continuableDimension(CadEntity? entity) {
+Future<CommandResult> _execute(
+  CommandRun run,
+  CommandContext context, {
+  required double spacing,
+  required String label,
+}) {
+  final baseId = run.value<int>('base');
+  final base = baseId == null
+      ? null
+      : continuableDimension(context.document.entity(baseId));
+  if (base == null) {
+    return Future.value(
+      const CommandResult.failed(
+        'DIMCONTINUE needs a linear or aligned dimension.',
+      ),
+    );
+  }
+  final origins = run.extra<List<Vec2>>('origins') ?? _suppliedOrigins(run);
+  if (origins.isEmpty) return Future.value(const CommandResult.cancelled());
+  final layer = EntityProps(layer: context.document.currentLayer);
+  final created = <CadEntity>[];
+  var current = base;
+  for (final origin in origins) {
+    final next = spacing > 0
+        ? DimensionOperations.baselineDimension(
+            current,
+            origin,
+            props: layer,
+            spacing: spacing,
+          )
+        : DimensionOperations.continueDimension(current, origin, props: layer);
+    if (next == null) {
+      if (created.isEmpty) {
+        return Future.value(
+          CommandResult.failed(
+            spacing > 0
+                ? 'The next origin does not stack on that dimension.'
+                : 'The next origin does not continue that dimension.',
+          ),
+        );
+      }
+      break;
+    }
+    created.add(next);
+    current = next;
+  }
+  return Future.value(commitDraw(context, label, created));
+}
+
+List<Vec2> _suppliedOrigins(CommandRun run) => [
+  ...?run.value<List<Vec2>>('points'),
+  ?run.value<Vec2>('next'),
+];
+
+DimensionEntity? continuableDimension(CadEntity? entity) {
   if (entity is! DimensionEntity) return null;
   final type = entity.dimensionType & 0x0F;
   if (type > 1 || entity.definitionPoints.length < 2) return null;
   return entity;
 }
 
-List<OverlayShape> _dimContinueOverlay(DimensionEntity base, Vec2 cursor) {
+List<OverlayShape> dimContinueOverlay(DimensionEntity base, Vec2 cursor) {
   final next = DimensionOperations.continueDimension(base, cursor);
-  if (next == null || next.definitionPoints.length < 2) return const [];
-  final first = next.definitionPoints[0];
-  final second = next.definitionPoints[1];
-  final dimLine = next.definitionPoints.length > 2
-      ? next.definitionPoints[2]
-      : next.textPosition;
-  return (base.dimensionType & 0x0F) == 1
-      ? dimAlignedOverlay(first, second, dimLine)
-      : dimLinearOverlay(first, second, dimLine);
+  return _dimensionOverlay(base, next);
 }
 
-List<OverlayShape> _dimBaselineOverlay(
+List<OverlayShape> dimBaselineOverlay(
   DimensionEntity base,
   Vec2 cursor,
   double spacing,
@@ -305,6 +194,13 @@ List<OverlayShape> _dimBaselineOverlay(
     cursor,
     spacing: spacing,
   );
+  return _dimensionOverlay(base, next);
+}
+
+List<OverlayShape> _dimensionOverlay(
+  DimensionEntity base,
+  DimensionEntity? next,
+) {
   if (next == null || next.definitionPoints.length < 2) return const [];
   final first = next.definitionPoints[0];
   final second = next.definitionPoints[1];

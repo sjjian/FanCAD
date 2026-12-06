@@ -1,58 +1,64 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'describe.dart';
 
 const _category = 'Inquiry';
 
-class QueryEntitiesCommand extends FanCadCommand {
-  const QueryEntitiesCommand();
-
-  @override
-  String get id => 'query.entities';
-  @override
-  String get title => 'Query Entities';
-  @override
-  String get category => _category;
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'query.entities',
+  title: 'Query Entities',
+  category: _category,
+  description:
       'Finds entities matching optional filters and returns their ids and '
       'properties. Use layer, kind and a bounding window to narrow a large '
-      'drawing to the part you care about.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'drawing to the part you care about.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'layer',
       description: 'Restrict to one layer',
       required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'kind',
       description: 'Restrict to one entity type, for example line or circle',
       required: false,
     ),
-    JsonInputSpec(
+    InputDecl(
+      kind: InputKind.json,
       name: 'window',
       description: 'Bounding box as [minX, minY, maxX, maxY]',
       required: false,
     ),
-    IntegerInputSpec(
+    InputDecl(
+      kind: InputKind.integer,
       name: 'limit',
       description: 'Maximum number of results',
       required: false,
       defaultValue: 200,
     ),
-  ];
+  ],
+);
+
+class QueryEntitiesCommand extends Command {
+  const QueryEntitiesCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final layer = context.args.text('layer');
-    final kind = context.args.text('kind')?.toLowerCase();
-    final limit = context.args.integer('limit') ?? 200;
-    final windowValues = context.args.json('window');
+  CommandSpec get spec => _spec;
+
+  @override
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final layer = run.value<String>('layer');
+    final kind = run.value<String>('kind')?.toLowerCase();
+    final limit = run.value<int>('limit') ?? 200;
+    final windowValues = run.value<Object?>('window');
     Bounds2? window;
     if (windowValues is List && windowValues.length >= 4) {
       final numbers = [

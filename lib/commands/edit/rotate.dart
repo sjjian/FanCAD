@@ -1,73 +1,56 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditRotateCommand extends FanCadCommand {
-  const EditRotateCommand();
-
-  @override
-  String get id => 'edit.rotate';
-  @override
-  String get title => 'Rotate';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['ro', 'rotate'];
-  @override
-  String? get icon => 'rotate';
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.rotate',
+  title: 'Rotate',
+  category: _category,
+  description:
       'Rotates the selected objects about a base point. The angle is in '
-      'degrees, counter-clockwise.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    PointInputSpec(name: 'base', description: 'Centre of rotation'),
-    AngleInputSpec(
+      'degrees, counter-clockwise.',
+  aliases: ['ro', 'rotate'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'base',
+      description: 'Centre of rotation',
+    ),
+    InputDecl(
+      kind: InputKind.angle,
       name: 'angle',
       description: 'Rotation in degrees, counter-clockwise',
     ),
-  ];
+  ],
+);
+
+class EditRotateCommand extends Command {
+  const EditRotateCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_rotate),
-    );
-    if (ids.isEmpty) return const CommandResult.cancelled();
-    final base = await context.resolvePoint(
-      'base',
-      context.commandPrompt(context.l10n.prompt_specify_base_point),
-    );
+  CommandSpec get spec => _spec;
 
-    final supplied = context.args.number('angle');
-    double angle;
-    if (supplied != null) {
-      angle = supplied * math.pi / 180;
-    } else {
-      installTransformPreview(
-        context,
-        ids,
-        base,
-        (cursor) => Mat3.rotationAbout((cursor - base).angle, base),
-        extra: (cursor) => [
-          OverlayArc(center: base, radius: base.distanceTo(cursor)),
-        ],
-      );
-      angle = await context.input.angle(
-        context.commandPrompt(context.l10n.prompt_specify_rotation_angle),
-        basePoint: base,
-      );
-      angle *= math.pi / 180;
-      context.input.setPreview(null);
-    }
+  @override
+  String? get icon => 'rotate';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
+    if (ids.isEmpty) return const CommandResult.cancelled();
+    final base = run.value<Vec2>('base')!;
+    final angle = (run.value<double>('angle') ?? 0) * math.pi / 180;
     return applyEditTransform(
       context,
       'Rotate',

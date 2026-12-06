@@ -1,5 +1,6 @@
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_ai/fancad_ai.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:test/test.dart';
 
@@ -7,14 +8,15 @@ CommandDescriptor _command({
   required String id,
   required String title,
   CommandRisk risk = CommandRisk.edit,
-  AiExposure aiExposure = AiExposure.tool,
 }) => CommandDescriptor(
-  id: id,
-  title: title,
-  risk: risk,
-  aiExposure: aiExposure,
-  handler: (_) async => const CommandResult.ok(),
-);
+      spec: CommandSpec(
+        id: id,
+        title: title,
+        inputs: const [],
+      ),
+      risk: risk,
+      handler: (_) async => const CommandResult.ok(),
+    );
 
 void main() {
   late CommandRegistry registry;
@@ -36,13 +38,7 @@ void main() {
           risk: CommandRisk.destructive,
         ),
       )
-      ..register(
-        _command(
-          id: 'file.save',
-          title: 'Save',
-          aiExposure: AiExposure.approvalRequired,
-        ),
-      );
+      ..register(_command(id: 'file.save', title: 'Save'));
   });
 
   test('only deletes ask; leftover draw and save calls run', () {
@@ -60,8 +56,11 @@ void main() {
   test('arguments can make a call destructive', () {
     const policy = ApprovalPolicy();
     final apply = CommandDescriptor(
-      id: 'edit.apply',
-      title: 'Apply',
+      spec: CommandSpec(
+        id: 'edit.apply',
+        title: 'Apply',
+        inputs: const [],
+      ),
       riskOf: (args) =>
           args['replace'] == true ? CommandRisk.destructive : CommandRisk.edit,
       handler: (_) async => const CommandResult.ok(),
@@ -123,8 +122,8 @@ void main() {
         LlmToolCall(id: '2', name: 'file_save', arguments: {'path': '/a.dxf'}),
       ],
       commands: [
-        CommandDescriptor(id: 'edit.erase', title: 'Erase', handler: _noop),
-        CommandDescriptor(id: 'file.save', title: 'Save', handler: _noop),
+        CommandDescriptor(spec: CommandSpec(id: 'edit.erase', title: 'Erase', inputs: []), handler: _noop),
+        CommandDescriptor(spec: CommandSpec(id: 'file.save', title: 'Save', inputs: []), handler: _noop),
       ],
       highlightIds: [1],
     );
@@ -157,8 +156,8 @@ void main() {
         ),
       ],
       commands: [
-        CommandDescriptor(id: 'draw.ellipse', title: 'Ellipse', handler: _noop),
-        CommandDescriptor(id: 'draw.ellipse', title: 'Ellipse', handler: _noop),
+        CommandDescriptor(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
+        CommandDescriptor(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
       ],
     );
 
@@ -172,15 +171,18 @@ void main() {
   test('a leftover draw batch does not wait for approval', () {
     final ellipseRegistry = CommandRegistry()
       ..register(
-        CommandDescriptor(id: 'draw.ellipse', title: 'Ellipse', handler: _noop),
+        CommandDescriptor(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
       )
       ..register(
         CommandDescriptor(
-          id: 'edit.erase',
-          title: 'Erase',
-          risk: CommandRisk.destructive,
-          handler: _noop,
-        ),
+      spec: CommandSpec(
+        id: 'edit.erase',
+        title: 'Erase',
+        inputs: const [],
+      ),
+      risk: CommandRisk.destructive,
+      handler: _noop,
+    ),
       );
 
     const policy = ApprovalPolicy();

@@ -1,27 +1,31 @@
 import 'dart:io';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
-class FileAuditCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'file.audit',
+  title: 'Fidelity Audit',
+  category: 'File',
+  description:
+      'Writes the drawing to a temp DXF and reports anything a round trip '
+      'would lose.',
+  inputs: [],
+);
+
+class FileAuditCommand extends Command {
   const FileAuditCommand();
 
   @override
-  String get id => 'file.audit';
-  @override
-  String get title => 'Fidelity Audit';
-  @override
-  String get category => 'File';
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Writes the drawing to a temp DXF and reports anything a round trip '
-      'would lose.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final dir = Directory.systemTemp.createTempSync('fancad_audit');
     final path = '${dir.path}/audit.dxf';
     try {

@@ -1,26 +1,28 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _view = 'View';
 
-class ViewZoomSelectedCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'view.zoomSelected',
+  title: 'Zoom to Selection',
+  category: _view,
+  description: 'Fits the selected objects in the window.',
+  aliases: ['zs'],
+  inputs: [],
+);
+
+class ViewZoomSelectedCommand extends Command {
   const ViewZoomSelectedCommand();
 
   @override
-  String get id => 'view.zoomSelected';
-  @override
-  String get title => 'Zoom to Selection';
-  @override
-  String get category => _view;
-  @override
-  List<String> get aliases => const ['zs'];
-  @override
-  String get description => 'Fits the selected objects in the window.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final ids = context.selection.ids;
     if (ids.isEmpty) {
       return const CommandResult.failed('Nothing is selected.');

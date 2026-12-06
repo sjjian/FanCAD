@@ -1,48 +1,23 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-const CommandParam dimStyleParam = TextInputSpec(
-  name: 'style',
-  description: 'Dimension style. Defaults to the current DIMSTYLE.',
-  required: false,
-);
-
-String dimStyleName(CommandContext context) {
-  final name = context.args.text('style')?.trim() ?? '';
-  return name.isEmpty ? context.document.currentDimStyle : name;
+/// Text style for a v2 run: the argument, else the document's current style.
+String textStyleNameOfRun(CommandRun run, CommandContext context) {
+  final name = run.value<String>('style')?.trim() ?? '';
+  return name.isEmpty ? context.document.currentTextStyle : name;
 }
 
-const CommandParam textStyleParam = TextInputSpec(
-  name: 'style',
-  description: 'Text style. Defaults to the current TEXTSTYLE.',
-  required: false,
-);
-
-String textStyleName(CommandContext context) {
-  final name = context.args.text('style')?.trim() ?? '';
-  return name.isEmpty ? context.document.currentTextStyle : name;
+/// Dimension style for a v2 run: the argument, else the current DIMSTYLE.
+String dimStyleNameOfRun(CommandRun run, CommandContext context) {
+  final name = run.value<String>('style')?.trim() ?? '';
+  return name.isEmpty ? context.document.currentDimStyle : name;
 }
 
 List<String> vertexKeywords(int count) => [
   if (count >= 1) 'Undo',
   if (count >= 3) 'Close',
 ];
-
-Future<bool> acceptPointPlacement(
-  CommandContext context,
-  String message,
-  List<Vec2> points,
-) async {
-  if (!context.input.isInteractive) return true;
-  context.input
-    ..setMarkers(List.of(points))
-    ..setPreview((_) => [for (final at in points) OverlayPoint(at)]);
-  final accepted = await context.input.confirm(message, defaultValue: true);
-  context.input
-    ..setPreview(null)
-    ..setMarkers(const []);
-  return accepted;
-}
 
 /// Adds [entities] in one transaction and reports what happened.
 ///
@@ -73,7 +48,7 @@ CommandResult commitDraw(
   );
 }
 
-List<Vec2> pointList(Object? value) => CommandArgs.parsePoints(value);
+List<Vec2> pointList(Object? value) => parsePointsValue(value);
 
 List<OverlayShape> dimLinearOverlay(Vec2 first, Vec2 second, Vec2 cursor) {
   final mid = first.lerp(second, 0.5);

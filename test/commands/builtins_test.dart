@@ -1,5 +1,5 @@
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/workspace.dart';
@@ -42,7 +42,7 @@ void main() {
     });
 
     test('the UI policy hides every redesign group', () {
-      final catalog = workspace.commandCatalog;
+      final catalog = workspace.visibleCommands;
       final hidden = <String>{};
       for (final descriptor in workspace.commands.all) {
         final shouldHide =
@@ -73,14 +73,11 @@ void main() {
       expect(byAlias.message, contains('Unknown command'));
     });
 
-    test('every command exposes a valid tool schema', () {
+    test('every command exposes a valid parameter schema', () {
       for (final descriptor in workspace.commands.all) {
-        final schema = descriptor.toolSchema();
+        final schema = inputSchemaFor(descriptor.inputs);
         expect(schema['type'], 'object');
         expect(schema['properties'], isA<Map<String, Object?>>());
-        // A tool name with a dot in it is rejected by some providers, so the
-        // normalisation has to actually happen.
-        expect(descriptor.toolName, isNot(contains('.')));
       }
     });
 

@@ -1,36 +1,55 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 import 'commands.dart';
 
 const _category = 'File';
 
-class FileSaveCommand extends FanCadCommand implements CommandKeybindings {
+const _spec = CommandSpec(
+  id: 'file.save',
+  title: 'Save',
+  category: _category,
+  description:
+      'Saves the drawing this command is targeting, asking for a path when it '
+      'has never been saved.',
+  aliases: ['save', 'qsave'],
+  inputs: [],
+);
+
+const _saveAsSpec = CommandSpec(
+  id: 'file.saveAs',
+  title: 'Save As...',
+  category: _category,
+  description: 'Saves the drawing this command is targeting to a new file.',
+  aliases: ['saveas'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
+      name: 'path',
+      required: false,
+      description: 'Destination path',
+    ),
+  ],
+);
+
+class FileSaveCommand extends Command implements CommandKeybindings {
   const FileSaveCommand(this.files);
 
   final FileCommands files;
 
   @override
-  String get id => 'file.save';
-  @override
-  String get title => 'Save';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['save', 'qsave'];
-  @override
-  String? get icon => 'save';
-  @override
-  List<String> get keybindings => const ['ctrl+s'];
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
-  String get description =>
-      'Saves the drawing this command is targeting, asking for a path when it '
-      'has never been saved.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  String? get icon => 'save';
+
+  @override
+  List<String> get keybindings => const ['ctrl+s'];
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     var path = context.drawing.drawingPath(context.session);
     if (path == null || path.isEmpty) {
       late final String? chosen;
@@ -51,42 +70,24 @@ class FileSaveCommand extends FanCadCommand implements CommandKeybindings {
   }
 }
 
-class FileSaveAsCommand extends FanCadCommand implements CommandKeybindings {
+class FileSaveAsCommand extends Command implements CommandKeybindings {
   const FileSaveAsCommand(this.files);
 
   final FileCommands files;
 
   @override
-  String get id => 'file.saveAs';
-  @override
-  String get title => 'Save As...';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['saveas'];
+  CommandSpec get spec => _saveAsSpec;
+
   @override
   List<String> get keybindings => const ['ctrl+shift+s'];
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
 
   /// Writes any path it is given, including over another file.
   @override
   CommandRisk get risk => CommandRisk.destructive;
-  @override
-  String get description =>
-      'Saves the drawing this command is targeting to a new file.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
-      name: 'path',
-      description: 'Destination path',
-      required: false,
-    ),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    var path = context.args.text('path');
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    var path = run.value<String>('path');
     if (path == null || path.isEmpty) {
       late final String? chosen;
       try {

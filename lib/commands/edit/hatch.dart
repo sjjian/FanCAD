@@ -1,53 +1,57 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditHatchCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.hatch',
+  title: 'Hatch Edit',
+  category: _category,
+  description:
+      'Changes the pattern, scale or angle of selected hatches. Omit a '
+      'field to leave it. Angle is in degrees.',
+  aliases: ['hatchedit', 'he'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.text,
+      name: 'pattern',
+      required: false,
+      description: 'Pattern name, or SOLID',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'scale',
+      required: false,
+      description: 'Pattern scale',
+    ),
+    InputDecl(
+      kind: InputKind.angle,
+      name: 'angle',
+      required: false,
+      description: 'Pattern rotation in degrees',
+    ),
+  ],
+);
+
+class EditHatchCommand extends Command {
   const EditHatchCommand();
 
   @override
-  String get id => 'edit.hatch';
-  @override
-  String get title => 'Hatch Edit';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['hatchedit', 'he'];
-  @override
-  String get description =>
-      'Changes the pattern, scale or angle of selected hatches. Omit a '
-      'field to leave it. Angle is in degrees.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(
-      name: 'pattern',
-      description: 'Pattern name, or SOLID',
-      required: false,
-    ),
-    DistanceInputSpec(
-      name: 'scale',
-      description: 'Pattern scale',
-      required: false,
-    ),
-    AngleInputSpec(
-      name: 'angle',
-      description: 'Pattern rotation in degrees',
-      required: false,
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_hatch_objects),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final targets = <HatchEntity>[
@@ -58,9 +62,9 @@ class EditHatchCommand extends FanCadCommand {
       return const CommandResult.failed('Select at least one hatch.');
     }
 
-    final pattern = context.args.text('pattern')?.trim();
-    final scale = context.args.number('scale');
-    final angleDeg = context.args.number('angle');
+    final pattern = run.value<String>('pattern')?.trim();
+    final scale = run.value<double>('scale');
+    final angleDeg = run.value<double>('angle');
     if (pattern == null && scale == null && angleDeg == null) {
       return const CommandResult.failed(
         'Supply a pattern, scale or angle to change.',

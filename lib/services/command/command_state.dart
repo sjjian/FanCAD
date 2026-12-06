@@ -1,5 +1,6 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import '../../models/command_interaction.dart';
 
 part 'command_state.freezed.dart';
 

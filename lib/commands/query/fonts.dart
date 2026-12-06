@@ -1,6 +1,7 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Inquiry';
 
@@ -9,26 +10,28 @@ const _category = 'Inquiry';
 /// A style can name a font that is not on disk, or a file that parsed empty.
 /// This is the read-only counterpart of the Fonts settings page, so an MCP
 /// client can answer "why is this note still a system font" without guessing.
-class QueryFontsCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.fonts',
+  title: 'Fonts',
+  category: _category,
+  description:
+      'Lists the loaded SHX faces and whether each text style resolves its '
+      'main and big font. Use it when text falls back to a system font.',
+  aliases: ['fonts'],
+  inputs: [],
+);
+
+class QueryFontsCommand extends Command {
   const QueryFontsCommand();
 
   @override
-  String get id => 'query.fonts';
-  @override
-  String get title => 'Fonts';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['fonts'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Lists the loaded SHX faces and whether each text style resolves its '
-      'main and big font. Use it when text falls back to a system font.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final table = await context.drawing.loadShxFontsFor(context.session);
     final families = table.families.toList()..sort();
     final styles = <Map<String, Object?>>[];

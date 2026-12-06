@@ -1,25 +1,27 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _layers = 'Layers';
 
-class LayerShowAllCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layer.showAll',
+  title: 'Show All Layers',
+  category: _layers,
+  description: 'Turns every layer back on.',
+  aliases: ['layuniso'],
+  inputs: [],
+);
+
+class LayerShowAllCommand extends Command {
   const LayerShowAllCommand();
 
   @override
-  String get id => 'layer.showAll';
-  @override
-  String get title => 'Show All Layers';
-  @override
-  String get category => _layers;
-  @override
-  List<String> get aliases => const ['layuniso'];
-  @override
-  String get description => 'Turns every layer back on.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final hidden = [
       for (final layer in context.document.layers.values)
         if (!layer.visible) layer,

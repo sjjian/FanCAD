@@ -1,26 +1,34 @@
 import 'dart:async';
 
-import 'package:fancad_command/fancad_command.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
+import '../../models/command_entry.dart';
 
 import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../models/assistant.dart';
+import '../../models/command_interaction.dart';
 import '../../models/fonts.dart';
 import '../../models/layout.dart';
 import '../../models/sidebar.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
 import '../../services/command/command_runs.dart';
+import '../../services/command/interaction.dart';
 import '../../services/fonts.dart';
 import '../../services/layout.dart';
 import '../../services/workspace.dart';
 import '../assistant/ai_panel.dart';
-import '../command_input/command_interaction_host.dart';
 import '../command_line/command_line.dart';
+import '../commands/interaction_policy.dart';
+import '../commands/interactions.dart';
+import '../widgets/interaction/command_interaction_widget.dart';
+import '../widgets/interaction/interaction_tools.dart';
+import '../widgets/interaction/interaction_widgets.dart';
 import '../extension/extensions_panel.dart';
 import '../settings/settings_dialog.dart';
 import '../widgets/activity_bar.dart';
@@ -29,6 +37,7 @@ import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import 'blocks_panel.dart';
 import 'canvas_hud.dart';
+import 'canvas_interaction.dart';
 import 'document_view.dart';
 import 'empty_workspace.dart';
 import 'export_panel.dart';
@@ -69,13 +78,46 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
   bool _closingWindow = false;
   bool _recentPaletteOpen = false;
 
+  /// The interaction a running command is waiting on, if any.
+  final ValueNotifier<CommandSession?> _commandSession =
+      ValueNotifier<CommandSession?>(null);
+
   @override
   void initState() {
     super.initState();
+    registerScreenInteractions();
+    registerInteractionPolicies();
+    final workspace = ref.read(workspaceNotifierProvider.notifier);
     ref
         .read(commandRunsProvider)
         .bind(
-          CommandInteractionHost(ref.read(workspaceNotifierProvider.notifier)),
+          registry: workspace.commands,
+          services: workspace.commandServices,
+          write: workspace.commandLine.write,
+          presenter: _presentCommandSession,
+          interactionStarter:
+              ({
+                required String tabId,
+                required String commandId,
+                required CommandSpec spec,
+                required CommandRun values,
+                required InputDecl step,
+                required DocumentSession session,
+              }) {
+                final model = interactionModelFor(
+                  tabId: tabId,
+                  commandId: commandId,
+                  spec: spec,
+                  values: values,
+                  step: step,
+                  session: session,
+                  l10n: workspace.commandLine.l10n,
+                );
+                if (model == null) return null;
+                return ref
+                    .read(tabInteractionProvider(tabId).notifier)
+                    .begin(model);
+              },
         );
     final layout = ref.read(layoutNotifierProvider);
     _sidebarSplit = FanCadSplitController(
@@ -98,7 +140,6 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     _escapeChannel.setMethodCallHandler(_onNativeEscape);
     // Subscribed in initState rather than in build so a rebuild does not
     // register a second listener and pop two dialogs for one request.
-    final workspace = ref.read(workspaceNotifierProvider.notifier);
     _panelReveals = workspace.panelReveals.listen((panelId) {
       if (panelId == 'ai') {
         ref.read(layoutNotifierProvider.notifier).setAssistantOpen(true);
@@ -127,8 +168,48 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     });
   }
 
+  void _presentCommandSession(CommandSession session) {
+    _commandSession.value = session;
+    session.result.whenComplete(() {
+      if (identical(_commandSession.value, session)) {
+        _commandSession.value = null;
+      }
+    });
+  }
+
+  Widget _interactionOverlay(Workspace workspace) {
+    return ValueListenableBuilder<CommandSession?>(
+      valueListenable: _commandSession,
+      builder: (context, session, _) {
+        if (session == null) return const SizedBox.shrink();
+        final tab = workspace.tabs
+            .where((tab) => tab.session.id == session.tabId)
+            .firstOrNull;
+        if (tab == null) return const SizedBox.shrink();
+        final run = workspace.commandRuns.runFor(session.tabId);
+        final tools = InteractionTools(
+          tabId: session.tabId,
+          session: tab.session,
+          tools: tab.tools,
+          commandLine: workspace.commandLine,
+          state: run.promptState,
+          reportMarkers: (markers) =>
+              run.reportInteraction(collectedPointCount: markers.length),
+          onSelectionChanged: run.updateSelection,
+          onPick: (point) => run.reportInteraction(lastPick: point),
+          onSelectionStep: (step) => run.reportInteraction(selectionStep: step),
+          onPointCount: (count) =>
+              run.reportInteraction(collectedPointCount: count),
+        );
+        final builder = screenInteractionFor(session.commandId);
+        return builder?.call(session, tools) ?? DeclStepWidget(session, tools);
+      },
+    );
+  }
+
   @override
   void dispose() {
+    _commandSession.dispose();
     HardwareKeyboard.instance.removeHandler(_onHardwareEnter);
     HardwareKeyboard.instance.removeHandler(_onHardwareEscape);
     HardwareKeyboard.instance.removeHandler(_onHardwareCopy);
@@ -204,6 +285,23 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     if (_focusInEditableText()) return false;
     if (ModalRoute.of(context)?.isCurrent == false) return false;
     final workspace = ref.read(workspaceNotifierProvider.notifier);
+    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
+    final interaction = activeId == null
+        ? null
+        : ref.read(tabInteractionProvider(activeId));
+    if (interaction != null) {
+      final notifier = ref.read(tabInteractionProvider(activeId!).notifier);
+      switch (interaction) {
+        case SelectionInteractionModel(:final canAccept, :final ids)
+            when canAccept:
+          notifier.accept(ids);
+        case PointRunInteractionModel(:final canFinish) when canFinish:
+          notifier.finish();
+        default:
+          break;
+      }
+      return true;
+    }
     if (workspace.commandLine.activePrompt == null) return false;
     return workspace.acceptActivePrompt();
   }
@@ -583,6 +681,13 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
                         onDismiss: () =>
                             setState(() => _recentPaletteOpen = false),
                       ),
+                    if (workspace.active != null &&
+                        !workspace.active!.isStartPage)
+                      CanvasInteractionSurface(
+                        tabId: workspace.active!.session.id,
+                        tools: workspace.active!.tools,
+                      ),
+                    _interactionOverlay(workspace),
                   ],
                 ),
               ),
@@ -820,7 +925,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
 
   Map<ShortcutActivator, VoidCallback> _shortcuts(Workspace workspace) {
     return {
-      ...commandShortcutBindings(workspace.commands, workspace.run),
+      ...commandShortcutBindings(workspace.visibleCommands.all, workspace.run),
       ..._windowShortcuts(workspace),
     };
   }
@@ -894,6 +999,12 @@ class _CommandListPanelState extends ConsumerState<_CommandListPanel>
               activeId,
             ).select((s) => s is CommandRunning ? s.commandId : null),
           );
+    // Repeat-last is per drawing, so the row is read off this tab's run rather
+    // than a registry-wide field. A finished command flips [running] back to
+    // null, which rebuilds this panel and picks up the new id.
+    final lastCommandId = activeId == null
+        ? null
+        : widget.workspace.commandRuns.lastCommandFor(activeId);
     final l10n = context.l10n;
 
     return Column(
@@ -909,6 +1020,7 @@ class _CommandListPanelState extends ConsumerState<_CommandListPanel>
             filter: filterController,
             workspace: widget.workspace,
             running: running,
+            lastCommandId: lastCommandId,
           ),
         ),
       ],
@@ -923,11 +1035,15 @@ class _CommandMatchList extends StatefulWidget {
     required this.filter,
     required this.workspace,
     required this.running,
+    required this.lastCommandId,
   });
 
   final TextEditingController filter;
   final Workspace workspace;
   final String? running;
+
+  /// The command this tab repeats on an empty Enter, or null.
+  final String? lastCommandId;
 
   @override
   State<_CommandMatchList> createState() => _CommandMatchListState();
@@ -936,13 +1052,13 @@ class _CommandMatchList extends StatefulWidget {
 class _CommandMatchListState extends State<_CommandMatchList> {
   late String _query = widget.filter.text;
   bool _scheduled = false;
-  StreamSubscription<CommandRegistry>? _registry;
+  StreamSubscription<void>? _registry;
 
   @override
   void initState() {
     super.initState();
     widget.filter.addListener(_schedule);
-    _registry = widget.workspace.commands.changes.listen((_) {
+    _registry = widget.workspace.visibleCommands.changes.listen((_) {
       if (mounted) setState(() {});
     });
   }
@@ -956,7 +1072,7 @@ class _CommandMatchListState extends State<_CommandMatchList> {
     }
     if (oldWidget.workspace != widget.workspace) {
       _registry?.cancel();
-      _registry = widget.workspace.commands.changes.listen((_) {
+      _registry = widget.workspace.visibleCommands.changes.listen((_) {
         if (mounted) setState(() {});
       });
     }
@@ -985,7 +1101,7 @@ class _CommandMatchListState extends State<_CommandMatchList> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final l10n = context.l10n;
-    final all = widget.workspace.commandCatalog.all.toList()
+    final all = widget.workspace.visibleCommands.all.toList()
       ..sort((a, b) {
         final category = a.category.compareTo(b.category);
         if (category != 0) return category;
@@ -1007,9 +1123,9 @@ class _CommandMatchListState extends State<_CommandMatchList> {
                 descriptor,
           ];
     final last = _query.trim().isEmpty
-        ? widget.workspace.commandCatalog.lastUsed
+        ? widget.workspace.visibleCommands.shown(widget.lastCommandId)
         : null;
-    final byCategory = <String, List<CommandDescriptor>>{};
+    final byCategory = <String, List<CommandEntry>>{};
     for (final descriptor in commands) {
       if (last != null && descriptor.id == last.id) continue;
       byCategory.putIfAbsent(descriptor.category, () => []).add(descriptor);
@@ -1072,7 +1188,7 @@ class _CommandMatchListState extends State<_CommandMatchList> {
     );
   }
 
-  Widget _commandRow(FanCadTokens tokens, CommandDescriptor descriptor) {
+  Widget _commandRow(FanCadTokens tokens, CommandEntry descriptor) {
     final running = widget.running;
     final l10n = context.l10n;
     final hint = [

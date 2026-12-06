@@ -1,69 +1,56 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditMirrorCommand extends FanCadCommand {
-  const EditMirrorCommand();
-
-  @override
-  String get id => 'edit.mirror';
-  @override
-  String get title => 'Mirror';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['mi', 'mirror'];
-  @override
-  String get description => 'Mirrors the selected objects across a line.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    PointInputSpec(
+const _spec = CommandSpec(
+  id: 'edit.mirror',
+  title: 'Mirror',
+  category: _category,
+  description: 'Mirrors the selected objects across a line.',
+  aliases: ['mi', 'mirror'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.point,
       name: 'first',
       description: 'First point of the mirror line',
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'second',
       description: 'Second point of the mirror line',
     ),
-    ConfirmInputSpec(
+    InputDecl(
+      kind: InputKind.confirm,
       name: 'keepOriginal',
-      description: 'Keep the source objects as well as the mirrored copies',
       required: false,
       defaultValue: true,
+      description: 'Keep the source objects as well as the mirrored copies',
     ),
-  ];
+  ],
+);
+
+class EditMirrorCommand extends Command {
+  const EditMirrorCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_mirror),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-    final first = await context.resolvePoint(
-      'first',
-      context.commandPrompt(context.l10n.prompt_specify_mirror_first),
-    );
-
-    final keep = context.args.boolean('keepOriginal') ?? true;
-    installTransformPreview(
-      context,
-      ids,
-      first,
-      (cursor) => Mat3.mirror(first, cursor - first),
-    );
-    final second = await context.resolvePoint(
-      'second',
-      context.commandPrompt(context.l10n.prompt_specify_mirror_second),
-      basePoint: first,
-    );
-    context.input.setPreview(null);
-
+    final first = run.value<Vec2>('first')!;
+    final second = run.value<Vec2>('second')!;
     if (first.distanceTo(second) < 1e-12) {
       return const CommandResult.failed(
         'The two points of the mirror line coincide.',
@@ -74,7 +61,7 @@ class EditMirrorCommand extends FanCadCommand {
       'Mirror',
       ids,
       Mat3.mirror(first, second - first),
-      copy: keep,
+      copy: run.value<bool>('keepOriginal') ?? true,
     );
   }
 }

@@ -1,84 +1,90 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawDimLinearCommand extends FanCadCommand {
+const _dimInputs = [
+  InputDecl(
+    kind: InputKind.entity,
+    name: 'target',
+    required: false,
+    description: 'Line whose endpoints become the two origins',
+  ),
+  InputDecl(
+    kind: InputKind.point,
+    name: 'first',
+    required: false,
+    description: 'First extension-line origin',
+  ),
+  InputDecl(
+    kind: InputKind.point,
+    name: 'second',
+    required: false,
+    description: 'Second extension-line origin',
+  ),
+  InputDecl(
+    kind: InputKind.point,
+    name: 'dimLine',
+    description: 'A point on the dimension line',
+  ),
+  InputDecl(
+    kind: InputKind.text,
+    name: 'style',
+    required: false,
+    description: 'Dimension style. Defaults to the current DIMSTYLE.',
+  ),
+];
+
+const _spec = CommandSpec(
+  id: 'draw.dimLinear',
+  title: 'Linear Dimension',
+  category: _category,
+  description:
+      'Places a horizontal or vertical dimension. The dimension-line pick '
+      'chooses the axis: above or below the origins measures width; left '
+      'or right measures height. A line can stand in for the two origins.',
+  aliases: ['dli', 'dimlinear', 'dim'],
+  inputs: _dimInputs,
+);
+
+const _alignedSpec = CommandSpec(
+  id: 'draw.dimAligned',
+  title: 'Aligned Dimension',
+  category: _category,
+  description:
+      'Places a dimension parallel to the two origins. The text is the '
+      'true distance, not the horizontal or vertical component. A line '
+      'can stand in for the two origins.',
+  aliases: ['dal', 'dimaligned'],
+  inputs: _dimInputs,
+);
+
+class DrawDimLinearCommand extends Command {
   const DrawDimLinearCommand();
 
   @override
-  String get id => 'draw.dimLinear';
-  @override
-  String get title => 'Linear Dimension';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dli', 'dimlinear', 'dim'];
-  @override
-  String? get icon => 'dimension';
-  @override
-  String get description =>
-      'Places a horizontal or vertical dimension. The dimension-line pick '
-      'chooses the axis: above or below the origins measures width; left '
-      'or right measures height. A line can stand in for the two origins.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
-      name: 'target',
-      description: 'Line whose endpoints become the two origins',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'first',
-      description: 'First extension-line origin',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'second',
-      description: 'Second extension-line origin',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'dimLine',
-      description: 'A point on the dimension line',
-    ),
-    dimStyleParam,
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final origins = await _resolveDimOrigins(
-      context,
-      command: 'DIMLINEAR',
-      needs: 'a line',
-    );
+  String? get icon => 'dimension';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final origins = _dimOrigins(run, context, command: 'DIMLINEAR');
     if (origins.error != null) {
       return CommandResult.failed(origins.error!);
     }
-    final first = origins.first;
-    final second = origins.second;
-    final sourceIds = origins.sourceId == null
-        ? const <int>[]
-        : [origins.sourceId!];
-    context.input.setPreview(
-      (cursor) => dimLinearOverlay(first, second, cursor),
-    );
-    final dimLine = await context.resolvePoint(
-      'dimLine',
-      context.commandPrompt(context.l10n.prompt_specify_dim_line),
-      basePoint: first.lerp(second, 0.5),
-    );
-    context.input.setPreview(null);
     final entity = DimensionOperations.linearDimension(
-      first,
-      second,
-      dimLine,
+      origins.first,
+      origins.second,
+      run.value<Vec2>('dimLine')!,
       props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleName(context),
-      sourceIds: sourceIds,
+      styleName: dimStyleNameOfRun(run, context),
+      sourceIds: origins.sourceIds,
     );
     if (entity == null) {
       return const CommandResult.failed(
@@ -90,79 +96,28 @@ class DrawDimLinearCommand extends FanCadCommand {
   }
 }
 
-class DrawDimAlignedCommand extends FanCadCommand {
+class DrawDimAlignedCommand extends Command {
   const DrawDimAlignedCommand();
 
   @override
-  String get id => 'draw.dimAligned';
-  @override
-  String get title => 'Aligned Dimension';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dal', 'dimaligned'];
-  @override
-  String? get icon => 'dimension';
-  @override
-  String get description =>
-      'Places a dimension parallel to the two origins. The text is the '
-      'true distance, not the horizontal or vertical component. A line '
-      'can stand in for the two origins.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
-      name: 'target',
-      description: 'Line whose endpoints become the two origins',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'first',
-      description: 'First extension-line origin',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'second',
-      description: 'Second extension-line origin',
-      required: false,
-    ),
-    PointInputSpec(
-      name: 'dimLine',
-      description: 'A point on the dimension line',
-    ),
-    dimStyleParam,
-  ];
+  CommandSpec get spec => _alignedSpec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final origins = await _resolveDimOrigins(
-      context,
-      command: 'DIMALIGNED',
-      needs: 'a line',
-    );
+  String? get icon => 'dimension';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final origins = _dimOrigins(run, context, command: 'DIMALIGNED');
     if (origins.error != null) {
       return CommandResult.failed(origins.error!);
     }
-    final first = origins.first;
-    final second = origins.second;
-    final sourceIds = origins.sourceId == null
-        ? const <int>[]
-        : [origins.sourceId!];
-    context.input.setPreview(
-      (cursor) => dimAlignedOverlay(first, second, cursor),
-    );
-    final dimLine = await context.resolvePoint(
-      'dimLine',
-      context.commandPrompt(context.l10n.prompt_specify_dim_line),
-      basePoint: first.lerp(second, 0.5),
-    );
-    context.input.setPreview(null);
     final entity = DimensionOperations.alignedDimension(
-      first,
-      second,
-      dimLine,
+      origins.first,
+      origins.second,
+      run.value<Vec2>('dimLine')!,
       props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleName(context),
-      sourceIds: sourceIds,
+      styleName: dimStyleNameOfRun(run, context),
+      sourceIds: origins.sourceIds,
     );
     if (entity == null) {
       return const CommandResult.failed('The two origins are the same point.');
@@ -172,38 +127,38 @@ class DrawDimAlignedCommand extends FanCadCommand {
 }
 
 /// Two extension-line origins: a line's endpoints, or two picked points.
-Future<({Vec2 first, Vec2 second, int? sourceId, String? error})>
-_resolveDimOrigins(
+({Vec2 first, Vec2 second, List<int> sourceIds, String? error}) _dimOrigins(
+  CommandRun run,
   CommandContext context, {
   required String command,
-  required String needs,
-}) async {
-  final targetId = context.args.integer('target');
+}) {
+  final targetId = run.value<int>('target');
   if (targetId != null) {
     final target = context.document.entity(targetId);
     if (target is! LineEntity) {
       return (
         first: const Vec2.zero(),
         second: const Vec2.zero(),
-        sourceId: null,
-        error: '$command from an object needs $needs.',
+        sourceIds: const <int>[],
+        error: '$command from an object needs a line.',
       );
     }
     return (
       first: target.start,
       second: target.end,
-      sourceId: target.id,
+      sourceIds: [target.id],
       error: null,
     );
   }
-  final first = await context.resolvePoint(
-    'first',
-    context.commandPrompt(context.l10n.prompt_specify_first_ext_origin),
-  );
-  final second = await context.resolvePoint(
-    'second',
-    context.commandPrompt(context.l10n.prompt_specify_second_ext_origin),
-    basePoint: first,
-  );
-  return (first: first, second: second, sourceId: null, error: null);
+  final first = run.value<Vec2>('first');
+  final second = run.value<Vec2>('second');
+  if (first == null || second == null) {
+    return (
+      first: const Vec2.zero(),
+      second: const Vec2.zero(),
+      sourceIds: const <int>[],
+      error: '$command needs two origins.',
+    );
+  }
+  return (first: first, second: second, sourceIds: const <int>[], error: null);
 }

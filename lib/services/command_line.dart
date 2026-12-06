@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:fancad_command/host.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../models/command_interaction.dart';
 
 import '../l10n/l10n.dart';
 import '../models/command_line.dart';

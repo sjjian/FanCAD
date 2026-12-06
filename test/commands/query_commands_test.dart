@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -204,7 +204,6 @@ void main() {
         'Query Viewport',
       );
       expect(workspace.commands.find('read_skill'), isNull);
-      expect(workspace.commands.findByToolName('read_skill'), isNull);
       expect(
         workspace.commands.search('query.selection').map((item) => item.id),
         contains('query.selection'),
@@ -212,10 +211,6 @@ void main() {
       expect(
         workspace.commands.search('read_skill').map((item) => item.id),
         isEmpty,
-      );
-      expect(
-        workspace.commands.aiTools().map((item) => item.id),
-        containsAll(['query.selection', 'query.viewport']),
       );
     });
   });

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fancad_ai/fancad_ai.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -240,23 +240,12 @@ class McpNotifier extends _$McpNotifier {
     String id,
     Map<String, Object?> args, {
     String? tab,
-  }) {
-    final found = _workspace.commands.find(id);
-    if (found != null && found.id.startsWith('extension.')) {
-      return _workspace.runExtension(
-        id,
-        args: args,
-        source: ChangeSource.mcp,
-        tab: tab,
-      );
-    }
-    return _workspace.runHeadless(
-      id,
-      args: args,
-      source: ChangeSource.mcp,
-      tab: tab,
-    );
-  }
+  }) => _workspace.runForCaller(
+    id,
+    args: args,
+    source: ChangeSource.mcp,
+    tab: tab,
+  );
 
   /// Starts the HTTP listener. Tests pass [lockPaths] and [port] so an
   /// in-memory store can still bind without writing `~/.fancad/mcp.lock`.
@@ -347,7 +336,7 @@ class McpNotifier extends _$McpNotifier {
     if (request.action != OpsAction.run || !request.hasPath) return null;
     final operation = catalog.find(request.path);
     if (operation == null) return null;
-    if (operation.riskFor(request.args) != CommandRisk.destructive) {
+    if (!operation.riskFor(request.args).needsConfirmation) {
       return null;
     }
     final drawing = _workspace.findDrawing(request.tab);

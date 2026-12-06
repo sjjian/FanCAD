@@ -1,66 +1,52 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
 
-class EditScaleCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.scale',
+  title: 'Scale',
+  category: _category,
+  description: 'Scales the selected objects uniformly about a base point.',
+  aliases: ['sc', 'scale'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'base',
+      description: 'Fixed point of the scaling',
+    ),
+    InputDecl(
+      kind: InputKind.number,
+      name: 'factor',
+      description: 'Scale factor; 2 doubles the size, 0.5 halves it',
+    ),
+  ],
+);
+
+class EditScaleCommand extends Command {
   const EditScaleCommand();
 
   @override
-  String get id => 'edit.scale';
-  @override
-  String get title => 'Scale';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['sc', 'scale'];
+  CommandSpec get spec => _spec;
+
   @override
   String? get icon => 'scale';
-  @override
-  String get description =>
-      'Scales the selected objects uniformly about a base point.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    PointInputSpec(name: 'base', description: 'Fixed point of the scaling'),
-    NumberInputSpec(
-      name: 'factor',
-      description: 'Scale factor; 2 doubles the size, 0.5 halves it',
-      min: 1e-9,
-    ),
-  ];
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_objects_to_scale),
-    );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-    final base = await context.resolvePoint(
-      'base',
-      context.commandPrompt(context.l10n.prompt_specify_base_point),
-    );
-
-    var factor = context.args.number('factor');
-    if (factor == null) {
-      // Picking a distance is measured against one drawing unit, so dragging
-      // two units from the base point doubles the selection.
-      installTransformPreview(context, ids, base, (cursor) {
-        final scale = base.distanceTo(cursor);
-        return scale <= 0
-            ? const Mat3.identity()
-            : Mat3.scalingAbout(scale, scale, base);
-      });
-      factor = await context.input.number(
-        context.commandPrompt(context.l10n.prompt_specify_scale_factor),
-        defaultValue: 1,
-      );
-      context.input.setPreview(null);
-    }
+    final base = run.value<Vec2>('base')!;
+    final factor = run.value<double>('factor')!;
     if (factor <= 0) {
       return const CommandResult.failed('The scale factor must be positive.');
     }

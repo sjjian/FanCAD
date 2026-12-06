@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 
 import 'operation.dart';
 
@@ -72,7 +72,7 @@ String operationErrorMessage(CommandResult result, Operation operation) {
       raw.startsWith('No value supplied for prompt');
   if (!leftoverCancel) return raw;
   final names = [
-    for (final param in operation.params)
+    for (final param in operation.inputs)
       param.required ? param.name : '${param.name}?',
   ];
   final shape = names.isEmpty

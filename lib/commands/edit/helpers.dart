@@ -1,36 +1,22 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../../l10n/l10n.dart';
+List<Vec2> editPointList(Object? value) => parsePointsValue(value);
 
-List<Vec2> editPointList(Object? value) => CommandArgs.parsePoints(value);
-
-Future<Map<String, String>> attributeValues(
-  CommandContext context,
-  String blockName, {
-  bool promptMissing = true,
-}) async {
+/// Attribute values a fresh INSERT starts with, without asking anything.
+///
+/// Constant tags and every definition with a default contribute their value;
+/// a definition without one stays empty until the attribute editor runs.
+Map<String, String> attributeDefaults(CadDocument document, String blockName) {
   final attributes = <String, String>{};
-  for (final def in context.document.attdefsOf(blockName)) {
+  for (final def in document.attdefsOf(blockName)) {
     if (!def.asksOnInsert) {
       if (def.defaultValue.isNotEmpty) attributes[def.tag] = def.defaultValue;
       continue;
     }
-    final provided = context.args.text(def.tag);
-    if (provided != null) {
-      attributes[def.tag] = provided;
-      continue;
-    }
-    if (!context.input.isInteractive || !promptMissing) {
-      if (def.defaultValue.isNotEmpty) attributes[def.tag] = def.defaultValue;
-      continue;
-    }
-    attributes[def.tag] = await context.input.text(
-      'INSERT  ${def.prompt.isEmpty ? def.tag : def.prompt}:',
-      defaultValue: def.defaultValue,
-    );
+    if (def.defaultValue.isNotEmpty) attributes[def.tag] = def.defaultValue;
   }
   return attributes;
 }
@@ -546,32 +532,6 @@ InsertEntity insertWithBlockName(InsertEntity entity, String newName) =>
 // Shared implementations
 // -------------------------------------------------------------------------
 
-/// The two-point transform commands: move and mirror-style operations.
-Future<CommandResult> editTransform(
-  CommandContext context, {
-  required String label,
-  required bool copy,
-  required Mat3 Function(Vec2 from, Vec2 to) matrix,
-}) async {
-  final ids = await context.resolveSelection(
-    'ids',
-    context.commandPrompt(context.l10n.prompt_select_objects),
-  );
-  if (ids.isEmpty) return const CommandResult.cancelled();
-  final from = await context.resolvePoint(
-    'from',
-    context.commandPrompt(context.l10n.prompt_specify_base_point),
-  );
-  installTransformPreview(context, ids, from, (cursor) => matrix(from, cursor));
-  final to = await context.resolvePoint(
-    'to',
-    context.commandPrompt(context.l10n.prompt_specify_second_point),
-    basePoint: from,
-  );
-  context.input.setPreview(null);
-  return applyEditTransform(context, label, ids, matrix(from, to), copy: copy);
-}
-
 CommandResult applyEditTransform(
   CommandContext context,
   String label,
@@ -601,36 +561,6 @@ CommandResult applyEditTransform(
     data: {if (copy) 'ids': committed.change.added},
     transaction: committed,
   );
-}
-
-/// Shows the selection as it will look once the transform is applied.
-///
-/// Outlines are flattened once so every selected object still ghosts;
-/// each cursor move only transforms the cached polylines.
-void installTransformPreview(
-  CommandContext context,
-  List<int> ids,
-  Vec2 base,
-  Mat3 Function(Vec2 cursor) matrix, {
-  List<OverlayShape> Function(Vec2 cursor)? extra,
-}) {
-  final ghost = [
-    for (final id in ids)
-      if (context.document.entity(id) case final CadEntity entity)
-        ...editOutline(
-          context.document,
-          entity,
-          shxFonts: context.drawing.shxFontsFor(context.session),
-        ),
-  ];
-  context.input.setPreview((cursor) {
-    final transform = matrix(cursor);
-    return [
-      OverlayLine(base, cursor),
-      ...?extra?.call(cursor),
-      for (final shape in ghost) shape.transformed(transform),
-    ];
-  });
 }
 
 /// Flattens an entity into overlay polylines, for previews.

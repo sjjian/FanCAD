@@ -1,41 +1,43 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditJustifyTextCommand extends FanCadCommand {
-  const EditJustifyTextCommand();
-
-  @override
-  String get id => 'edit.justifyText';
-  @override
-  String get title => 'Justify Text';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['justifytext', 'justify'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.justifyText',
+  title: 'Justify Text',
+  category: _category,
+  description:
       'Changes the justification of selected text or mtext and moves the '
       'insertion point so the letters stay where they are. Align and Fit '
-      'are not offered; they need a second point.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(
+      'are not offered; they need a second point.',
+  aliases: ['justifytext', 'justify'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+    InputDecl(
+      kind: InputKind.text,
       name: 'justify',
       description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
     ),
-  ];
+  ],
+);
+
+class EditJustifyTextCommand extends Command {
+  const EditJustifyTextCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_text_objects),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <CadEntity>[
       for (final id in ids)
@@ -45,10 +47,7 @@ class EditJustifyTextCommand extends FanCadCommand {
     if (targets.isEmpty) {
       return const CommandResult.failed('Select text or mtext to justify.');
     }
-    final justify = (await context.resolveText(
-      'justify',
-      context.commandPrompt(context.l10n.prompt_enter_justification),
-    )).trim();
+    final justify = (run.value<String>('justify') ?? '').trim();
     if (justify.isEmpty) {
       return const CommandResult.failed('JUSTIFYTEXT needs a justification.');
     }

@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,26 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
 import '../../support/workspace.dart';
+
+class _RequiredTextProbe extends Command {
+  const _RequiredTextProbe(this.applied);
+
+  final List<String> applied;
+
+  @override
+  CommandSpec get spec => const CommandSpec(
+    id: 'test.requiredProbe',
+    title: 'Required probe',
+    description: 'Test-only command that requires one text value.',
+    inputs: [InputDecl(kind: InputKind.text, name: 'name')],
+  );
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    applied.add(run.value<String>('name')!);
+    return const CommandResult.ok();
+  }
+}
 
 void main() {
   testWidgets('clickable leftovers sit on the canvas, not in window chrome', (
@@ -510,23 +531,24 @@ void main() {
     final workspace = container.read(workspaceNotifierProvider.notifier);
     final pending = workspace.run('draw.line');
     await tester.pump();
-    workspace.supplyInteractive({
-      'point': [0, 0],
-    });
     await tester.pump();
-    workspace.supplyInteractive({
-      'point': [10, 0],
-    });
+
+    await tester.enterText(find.byKey(const Key('point-run-field')), '0,0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('point-run-field')), '10,0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(workspace.collectedPointCount, 2);
 
-    await tester.tap(_commandField);
-    await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.pump();
 
     expect(workspace.collectedPointCount, 1);
-    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(
+      workspace.commandRuns.runningFor(workspace.active!.session.id),
+      'draw.line',
+    );
 
     workspace.cancelActive();
     await pending;
@@ -601,8 +623,11 @@ void main() {
 
     expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
     final workspace = container.read(workspaceNotifierProvider.notifier);
+    // Repeat-last belongs to the tab, so that is where the recorded verb lives.
+    final tabId = workspace.active?.session.id;
     expect(
-      runningCommandOf(workspace) ?? workspace.commands.lastCommandId,
+      runningCommandOf(workspace) ??
+          (tabId == null ? null : workspace.commandRuns.lastCommandFor(tabId)),
       secondId,
     );
   });
@@ -632,10 +657,13 @@ void main() {
     var runs = 0;
     final registration = workspace.commands.register(
       CommandDescriptor(
-        id: 'query.probe',
-        title: 'Probe',
-        description: 'Test-only read-only command.',
-        aliases: const ['qprobe'],
+        spec: CommandSpec(
+          id: 'query.probe',
+          title: 'Probe',
+          description: 'Test-only read-only command.',
+          aliases: const ['qprobe'],
+          inputs: const [],
+        ),
         handler: (_) async {
           runs++;
           return const CommandResult.ok();
@@ -662,50 +690,6 @@ void main() {
     expect(runs, 1);
   });
 
-  testWidgets('a rejected input keeps the prompt open', (tester) async {
-    final container = await pumpWorkbench(tester, document: true);
-    final workspace = container.read(workspaceNotifierProvider.notifier);
-    final applied = <String>[];
-    final registration = workspace.commands.register(
-      CommandDescriptor(
-        id: 'test.namedProbe',
-        title: 'Named probe',
-        description: 'Test-only command that reads one validated name.',
-        handler: (context) async {
-          final name = await context.input.text(
-            'Name',
-            validator: (raw) => raw == 'taken'
-                ? const InputValidation.reject('name is taken')
-                : InputValidation.accept(raw),
-          );
-          applied.add(name);
-          return const CommandResult.ok();
-        },
-      ),
-    );
-    addTearDown(registration.dispose);
-
-    await tester.enterText(_commandField, 'test.namedProbe');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump();
-    await tester.pump();
-    expect(workspace.commandLine.isAwaitingInput, isTrue);
-
-    await tester.enterText(_commandField, 'taken');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump();
-    await tester.pump();
-    expect(workspace.commandLine.isAwaitingInput, isTrue);
-    expect(applied, isEmpty);
-
-    await tester.enterText(_commandField, 'fresh');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump();
-    await tester.pump();
-    expect(workspace.commandLine.isAwaitingInput, isFalse);
-    expect(applied, ['fresh']);
-  });
-
   testWidgets('Enter on an empty required prompt keeps the command alive', (
     tester,
   ) async {
@@ -713,15 +697,7 @@ void main() {
     final workspace = container.read(workspaceNotifierProvider.notifier);
     final applied = <String>[];
     final registration = workspace.commands.register(
-      CommandDescriptor(
-        id: 'test.requiredProbe',
-        title: 'Required probe',
-        description: 'Test-only command that requires one text value.',
-        handler: (context) async {
-          applied.add(await context.input.text('Name'));
-          return const CommandResult.ok();
-        },
-      ),
+      _RequiredTextProbe(applied).toDescriptor(),
     );
     addTearDown(registration.dispose);
 
@@ -747,52 +723,6 @@ void main() {
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isFalse);
     expect(applied, ['FRAME']);
-  });
-
-  testWidgets('the Enter button follows whether the field can be accepted', (
-    tester,
-  ) async {
-    final container = await pumpWorkbench(tester, document: true);
-    final workspace = container.read(workspaceNotifierProvider.notifier);
-    final applied = <String>[];
-    final registration = workspace.commands.register(
-      CommandDescriptor(
-        id: 'test.liveProbe',
-        title: 'Live probe',
-        description: 'Test-only command that validates as the user types.',
-        handler: (context) async {
-          final name = await context.input.text(
-            'Name',
-            validator: (raw) => raw == 'taken'
-                ? const InputValidation.reject('name is taken')
-                : InputValidation.accept(raw),
-          );
-          applied.add(name);
-          return const CommandResult.ok();
-        },
-      ),
-    );
-    addTearDown(registration.dispose);
-
-    await tester.enterText(_commandField, 'test.liveProbe');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump();
-    await tester.pump();
-    expect(workspace.commandLine.isAwaitingInput, isTrue);
-
-    await tester.enterText(_commandField, 'taken');
-    await tester.pump();
-    expect(find.byKey(const Key('command-prompt-accept')), findsNothing);
-
-    await tester.enterText(_commandField, 'fresh');
-    await tester.pump();
-    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('command-prompt-accept')));
-    await tester.pump();
-    await tester.pump();
-    expect(workspace.commandLine.isAwaitingInput, isFalse);
-    expect(applied, ['fresh']);
   });
 
   testWidgets('Escape closes command candidates before it cancels', (

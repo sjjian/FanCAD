@@ -1,54 +1,58 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditAtteditCommand extends FanCadCommand {
-  const EditAtteditCommand();
-
-  @override
-  String get id => 'edit.attedit';
-  @override
-  String get title => 'Edit Attributes';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['attedit', 'eattedit'];
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.attedit',
+  title: 'Edit Attributes',
+  category: _category,
+  description:
       'Changes the values on a block reference. Constant tags stay as '
-      'the definition wrote them.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+      'the definition wrote them.',
+  aliases: ['attedit', 'eattedit'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
     // `value` stays the first text parameter. A prompt takes the next unused
     // text argument, so a supplied `tag` would otherwise become the new value
     // and the command line would never ask.
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'value',
+      required: false,
       description: 'New value for that tag',
-      required: false,
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'tag',
+      required: false,
       description: 'Attribute tag to change',
-      required: false,
     ),
-    JsonInputSpec(
+    InputDecl(
+      kind: InputKind.json,
       name: 'values',
-      description: 'Tag to new value, applied in one undo',
       required: false,
+      description: 'Tag to new value, applied in one undo',
     ),
-  ];
+  ],
+);
+
+class EditAtteditCommand extends Command {
+  const EditAtteditCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_block_reference),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     final inserts = [
       for (final id in ids)
         if (context.document.entity(id) is InsertEntity)
@@ -57,10 +61,12 @@ class EditAtteditCommand extends FanCadCommand {
     if (inserts.isEmpty) {
       return const CommandResult.failed('ATTEDIT needs a block reference.');
     }
-    final supplied = _stringMap(context.args.json('values'));
-    final tag = context.args.text('tag')?.trim();
-    final hasValue = context.args.has('value');
-    final value = context.args.text('value');
+    final supplied =
+        _stringMap(run.value<Object?>('values')) ??
+        run.extra<Map<String, String>>('attributeUpdates');
+    final tag = run.value<String>('tag')?.trim();
+    final hasValue = run.has('value');
+    final value = run.value<String>('value');
     final updates = <InsertEntity>[];
     var sawEditable = false;
     for (final insert in inserts) {
@@ -80,20 +86,8 @@ class EditAtteditCommand extends FanCadCommand {
       } else if (tag != null && tag.isNotEmpty) {
         final def = _definitionFor(editable, tag);
         if (def == null) continue;
-        next[def.tag] = hasValue
-            ? (value ?? '')
-            : await context.resolveText(
-                'value',
-                _prompt(def),
-                defaultValue: insert.attributeValue(def.tag, def.defaultValue),
-              );
-      } else {
-        for (final def in editable) {
-          next[def.tag] = await context.input.text(
-            _prompt(def),
-            defaultValue: insert.attributeValue(def.tag, def.defaultValue),
-          );
-        }
+        if (!hasValue) continue;
+        next[def.tag] = value ?? '';
       }
       if (_attributesChanged(insert.attributes, next)) {
         updates.add(insert.withAttributes(next));
@@ -123,9 +117,6 @@ class EditAtteditCommand extends FanCadCommand {
   }
 }
 
-String _prompt(AttdefEntity def) =>
-    'ATTEDIT  ${def.prompt.isEmpty ? def.tag : def.prompt}:';
-
 AttdefEntity? _definitionFor(List<AttdefEntity> defs, String tag) {
   final key = tag.toUpperCase();
   for (final def in defs) {
@@ -134,7 +125,7 @@ AttdefEntity? _definitionFor(List<AttdefEntity> defs, String tag) {
   return null;
 }
 
-/// `CommandArgs.object` rejects `Map<String, String>`, so read the raw map.
+/// A typed JSON map must survive as-is, so read the raw value.
 Map<String, String>? _stringMap(Object? raw) {
   if (raw is! Map) return null;
   return {

@@ -1,26 +1,28 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Output';
 
-class LayoutVpminCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'layout.vpmin',
+  title: 'Minimize Viewport',
+  category: _category,
+  description:
+      'Returns to the paper layout left by VPMAX and frames the sheet.',
+  aliases: ['vpmin'],
+  inputs: [],
+);
+
+class LayoutVpminCommand extends Command {
   const LayoutVpminCommand();
 
   @override
-  String get id => 'layout.vpmin';
-  @override
-  String get title => 'Minimize Viewport';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['vpmin'];
-  @override
-  String get description =>
-      'Returns to the paper layout left by VPMAX and frames the sheet.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     final name = context.drawing.maximizedLayout(context.session);
     if (name == null) {
       return const CommandResult.failed('No viewport is maximized.');

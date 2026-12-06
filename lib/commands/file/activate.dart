@@ -1,49 +1,54 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'commands.dart';
 
 const _category = 'File';
 
-class FileActivateCommand extends FanCadCommand {
-  const FileActivateCommand(this.files);
-
-  final FileCommands files;
-
-  @override
-  String get id => 'file.activate';
-  @override
-  bool get requiresDrawing => false;
-  @override
-  String get title => 'Activate Drawing';
-  @override
-  String get category => _category;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'file.activate',
+  title: 'Activate Drawing',
+  category: _category,
+  description:
       'Brings an open drawing to the front. Pass id from file.list, or a '
-      'unique path or title.';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'unique path or title.',
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'id',
       required: false,
       description: 'Session id from file.list',
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'path',
       required: false,
       description: 'File path of an open drawing',
     ),
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
       name: 'title',
       required: false,
       description: 'Tab title; must be unique',
     ),
-  ];
+  ],
+);
+
+class FileActivateCommand extends Command {
+  const FileActivateCommand(this.files);
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final selector = _activateSelector(context.args);
+  CommandSpec get spec => _spec;
+
+  final FileCommands files;
+
+  @override
+  bool get requiresDrawing => false;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final selector = _activateSelector(run);
     if (selector.isEmpty) {
       return const CommandResult.failed(
         'file.activate needs id, path, or title. Call file.list first.',
@@ -59,9 +64,9 @@ class FileActivateCommand extends FanCadCommand {
   }
 }
 
-String _activateSelector(CommandArgs args) {
+String _activateSelector(CommandRun run) {
   for (final name in const ['id', 'path', 'title']) {
-    final value = args.text(name)?.trim();
+    final value = run.value<String>(name)?.trim();
     if (value != null && value.isNotEmpty) return value;
   }
   return '';

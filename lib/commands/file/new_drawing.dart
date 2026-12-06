@@ -1,36 +1,38 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
+import '../command.dart';
 import '../command_base.dart';
 import 'commands.dart';
 
 const _category = 'File';
 
-class FileNewCommand extends FanCadCommand implements CommandKeybindings {
+const _spec = CommandSpec(
+  id: 'file.new',
+  title: 'New Drawing',
+  category: _category,
+  description: 'Creates an empty drawing in a new tab.',
+  aliases: ['new'],
+  inputs: [],
+);
+
+class FileNewCommand extends Command implements CommandKeybindings {
   const FileNewCommand(this.files);
+
+  @override
+  CommandSpec get spec => _spec;
 
   final FileCommands files;
 
   @override
-  String get id => 'file.new';
-  @override
   bool get requiresDrawing => false;
-  @override
-  String get title => 'New Drawing';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['new'];
   @override
   String? get icon => 'file-new';
   @override
   List<String> get keybindings => const ['ctrl+n'];
-  @override
-  AiExposure get aiExposure => AiExposure.hidden;
-  @override
-  String get description => 'Creates an empty drawing in a new tab.';
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
     files.newDocument();
     return const CommandResult.ok(message: 'New drawing created.');
   }

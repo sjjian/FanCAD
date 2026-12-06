@@ -1,37 +1,38 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Inquiry';
 
-class QueryAreaCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'query.area',
+  title: 'Area',
+  category: _category,
+  description: 'Reports the area and perimeter of the selected closed objects.',
+  aliases: ['aa', 'area'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
+      name: 'ids',
+      description: 'Entities to operate on',
+    ),
+  ],
+);
+
+class QueryAreaCommand extends Command {
   const QueryAreaCommand();
 
   @override
-  String get id => 'query.area';
-  @override
-  String get title => 'Area';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['aa', 'area'];
-  @override
-  CommandRisk get risk => CommandRisk.readOnly;
-  @override
-  String get description =>
-      'Reports the area and perimeter of the selected closed objects.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final ids = await context.resolveSelection(
-      'ids',
-      context.commandPrompt(context.l10n.prompt_select_closed_objects),
-    );
+  CommandRisk get risk => CommandRisk.readOnly;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     var area = 0.0;
     var perimeter = 0.0;

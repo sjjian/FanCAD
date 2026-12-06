@@ -1,81 +1,52 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawPolygonCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.polygon',
+  title: 'Polygon',
+  category: _category,
+  description: 'Draws a regular polygon inscribed in a circle.',
+  aliases: ['pol', 'polygon'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.integer,
+      name: 'sides',
+      description: 'Number of sides, at least 3',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'center',
+      description: 'Centre of the polygon',
+    ),
+    InputDecl(
+      kind: InputKind.distance,
+      name: 'radius',
+      from: 'center',
+      description: 'Distance from the centre to each vertex',
+    ),
+  ],
+);
+
+class DrawPolygonCommand extends Command {
   const DrawPolygonCommand();
 
   @override
-  String get id => 'draw.polygon';
-  @override
-  String get title => 'Polygon';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['pol', 'polygon'];
-  @override
-  String get description => 'Draws a regular polygon inscribed in a circle.';
-  @override
-  List<CommandParam> get params => const [
-    IntegerInputSpec(
-      name: 'sides',
-      description: 'Number of sides, at least 3',
-      min: 3,
-      max: 1024,
-    ),
-    PointInputSpec(name: 'center', description: 'Centre of the polygon'),
-    DistanceInputSpec(
-      name: 'radius',
-      description: 'Distance from the centre to each vertex',
-    ),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final sides =
-        context.args.integer('sides') ??
-        await context.input.integer(
-          context.commandPrompt(context.l10n.prompt_enter_sides),
-          defaultValue: 6,
-        );
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final sides = run.value<int>('sides')!;
+    final center = run.value<Vec2>('center')!;
+    final radius = run.value<double>('radius')!;
     if (sides < 3) {
       return const CommandResult.failed('A polygon needs at least 3 sides.');
     }
-    final center = await context.resolvePoint(
-      'center',
-      context.commandPrompt(context.l10n.prompt_specify_center),
-    );
-    context.input
-      ..setMarkers([center])
-      ..setPreview((cursor) {
-        final radius = center.distanceTo(cursor);
-        final polygon = EditOperations.polygon(
-          center: center,
-          radius: radius,
-          sides: sides,
-          startAngle: (cursor - center).angle,
-        );
-        return [
-          OverlayPolyline([
-            for (var i = 0; i < polygon.vertexCount; i++) polygon.vertexAt(i),
-          ], closed: true),
-          OverlayArc(center: center, radius: radius),
-        ];
-      });
-    final radius =
-        context.args.number('radius') ??
-        await context.input.distance(
-          context.commandPrompt(context.l10n.prompt_specify_radius),
-          basePoint: center,
-        );
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
-
     if (radius <= 0) {
       return const CommandResult.failed('The radius must be positive.');
     }

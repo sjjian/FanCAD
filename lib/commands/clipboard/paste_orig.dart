@@ -1,30 +1,32 @@
-import 'package:fancad_command/fancad_command.dart';
-import '../../services/clipboard.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 
-import '../command_base.dart';
+import '../../services/clipboard.dart';
+import '../command.dart';
 import 'capture.dart';
 
 const _category = 'Modify';
 
-class PasteOrigCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'edit.pasteOrig',
+  title: 'Paste to Original Coordinates',
+  category: _category,
+  description:
+      'Pastes clipboard objects at the coordinates they had in the source '
+      'drawing, without asking for an insertion point.',
+  aliases: ['pasteorig'],
+  inputs: [],
+);
+
+class PasteOrigCommand extends Command {
   const PasteOrigCommand(this.store);
 
   final ClipboardStore store;
 
   @override
-  String get id => 'edit.pasteOrig';
-  @override
-  String get title => 'Paste to Original Coordinates';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['pasteorig'];
-  @override
-  String get description =>
-      'Pastes clipboard objects at the coordinates they had in the source '
-      'drawing, without asking for an insertion point.';
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) =>
+  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
       pasteClipboard(context, store, asBlock: false, original: true);
 }

@@ -1,43 +1,43 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 
 const _category = 'Modify';
 
-class EditOverkillCommand extends FanCadCommand {
-  const EditOverkillCommand();
-
-  @override
-  String get id => 'edit.overkill';
-  @override
-  String get title => 'Overkill';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['overkill'];
-  @override
-  CommandRisk get risk => CommandRisk.destructive;
-  @override
-  AiExposure get aiExposure => AiExposure.approvalRequired;
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'edit.overkill',
+  title: 'Overkill',
+  category: _category,
+  description:
       'Deletes exact geometric duplicates and folds overlapping or abutting '
       'collinear lines into one stroke. The first copy is kept and '
       'stretched to the union. Omitted ids means the whole current space, '
-      'so a leftover selection cannot hide the rest of the duplicates.';
-  @override
-  List<CommandParam> get params => const [
-    SelectionInputSpec(
+      'so a leftover selection cannot hide the rest of the duplicates.',
+  aliases: ['overkill'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.selection,
       name: 'ids',
       required: false,
       description: 'Objects to inspect; omitted uses the current space',
     ),
-  ];
+  ],
+);
+
+class EditOverkillCommand extends Command {
+  const EditOverkillCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final provided = context.args.ids('ids');
+  CommandSpec get spec => _spec;
+
+  @override
+  CommandRisk get risk => CommandRisk.destructive;
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final provided = run.value<List<int>>('ids');
     final ids = <int>[
       if (provided != null && provided.isNotEmpty)
         ...provided

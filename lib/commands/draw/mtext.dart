@@ -1,74 +1,87 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawMtextCommand extends FanCadCommand {
-  const DrawMtextCommand();
-
-  @override
-  String get id => 'draw.mtext';
-  @override
-  String get title => 'MText';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['mt', 'mtext'];
-  @override
-  String? get icon => 'text';
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'draw.mtext',
+  title: 'MText',
+  category: _category,
+  description:
       'Places multiline text. Newlines become \\P. Width 0 does not wrap. '
-      'Justify is TL…BR or attachment 1–9 (1 is top-left).';
-  @override
-  List<CommandParam> get params => const [
-    TextInputSpec(
+      'Justify is TL…BR or attachment 1–9 (1 is top-left).',
+  aliases: ['mt', 'mtext'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.text,
       name: 'content',
       description: 'The text to place. Use \\P or a newline for a break.',
     ),
-    PointInputSpec(name: 'at', description: 'Attachment point'),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'height',
-      description: 'Cap height in drawing units',
       required: false,
       defaultValue: 2.5,
+      description: 'Cap height in drawing units',
     ),
-    DistanceInputSpec(
+    InputDecl(
+      kind: InputKind.distance,
       name: 'width',
+      required: false,
+      defaultValue: 0.0,
       description: 'Wrapping width. 0 means no wrap.',
-      required: false,
-      defaultValue: 0,
     ),
-    AngleInputSpec(
+    InputDecl(
+      kind: InputKind.angle,
       name: 'rotation',
+      required: false,
+      defaultValue: 0.0,
       description: 'Rotation in degrees',
-      required: false,
-      defaultValue: 0,
     ),
-    textStyleParam,
-    TextInputSpec(
+    InputDecl(
+      kind: InputKind.text,
+      name: 'style',
+      required: false,
+      description: 'Text style. Defaults to the current TEXTSTYLE.',
+    ),
+    InputDecl(
+      kind: InputKind.text,
       name: 'justify',
+      required: false,
       description: 'TL, TC, TR, ML, MC, MR, BL, BC, BR',
-      required: false,
     ),
-    IntegerInputSpec(
+    InputDecl(
+      kind: InputKind.integer,
       name: 'attachment',
-      description: 'Attachment point 1–9',
       required: false,
+      description: 'Attachment point 1–9',
     ),
-  ];
+    InputDecl(
+      kind: InputKind.point,
+      name: 'at',
+      description: 'Attachment point',
+    ),
+  ],
+);
+
+class DrawMtextCommand extends Command {
+  const DrawMtextCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    final raw = await context.resolveText(
-      'content',
-      context.commandPrompt(context.l10n.prompt_enter_text),
-    );
+  CommandSpec get spec => _spec;
+
+  @override
+  String? get icon => 'text';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final raw = run.value<String>('content') ?? '';
     if (raw.isEmpty) {
       return const CommandResult.cancelled('No text was entered.');
     }
@@ -76,58 +89,33 @@ class DrawMtextCommand extends FanCadCommand {
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n')
         .replaceAll('\n', r'\P');
-    final styleName = textStyleName(context);
+    final styleName = textStyleNameOfRun(run, context);
     final style = context.document.namedTextStyle(styleName);
     if (style == null) {
       return CommandResult.failed('There is no text style named "$styleName".');
     }
-    final height =
-        context.args.number('height') ??
-        (style.height > 0
-            ? style.height
-            : await context.input.number(
-                context.commandPrompt(context.l10n.prompt_specify_height),
-                defaultValue: 2.5,
-              ));
+    final height = run.value<double>('height') ?? 2.5;
     if (height <= 0) {
       return const CommandResult.failed('Text height must be positive.');
     }
-    final width = context.args.number('width') ?? 0;
+    final width = run.value<double>('width') ?? 0;
     if (width < 0) {
       return const CommandResult.failed('Text width cannot be negative.');
     }
-    final rotationDegrees = context.args.number('rotation') ?? 0;
+    final rotationDegrees = run.value<double>('rotation') ?? 0;
     final rotation = rotationDegrees * math.pi / 180;
-    final attachment = _mtextAttachment(context);
+    final attachment = _mtextAttachment(run);
     if (attachment == null) {
       return const CommandResult.failed(
         'Justify must be TL…BR or attachment 1–9.',
       );
     }
 
-    context.input.setPreview((cursor) {
-      final box = TextGeometry(
-        text: stripMTextFormatting(content),
-        origin: cursor,
-        height: height,
-        rotation: rotation,
-        styleName: style.name,
-        rectangleWidth: width,
-        isMultiline: true,
-      ).estimatedBounds();
-      return box.isEmpty ? const [] : [OverlayRect(box.min, box.max)];
-    });
-    final at = await context.resolvePoint(
-      'at',
-      context.commandPrompt(context.l10n.prompt_specify_attachment_point),
-    );
-    context.input.setPreview(null);
-
     return commitDraw(context, 'MText', [
       MTextEntity(
         id: 0,
         props: EntityProps(layer: context.document.currentLayer),
-        position: at,
+        position: run.value<Vec2>('at')!,
         content: content,
         height: height,
         rotation: rotation,
@@ -139,13 +127,13 @@ class DrawMtextCommand extends FanCadCommand {
   }
 }
 
-int? _mtextAttachment(CommandContext context) {
-  final code = context.args.integer('attachment');
+int? _mtextAttachment(CommandRun run) {
+  final code = run.value<int>('attachment');
   if (code != null) {
     if (code < 1 || code > 9) return null;
     return code;
   }
-  final justify = context.args.text('justify')?.trim() ?? '';
+  final justify = run.value<String>('justify')?.trim() ?? '';
   if (justify.isEmpty) return 1;
   final next = EditOperations.parseTextJustify(
     justify,

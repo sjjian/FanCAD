@@ -1,7 +1,8 @@
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'dart:io';
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_extension/fancad_extension.dart';
 import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -220,7 +221,7 @@ void main() {
  */
 ''');
     expect(noted.params.map((param) => param.name), ['center', 'count']);
-    expect(noted.params.first.wireName, 'point');
+    expect(noted.params.first.kind.name, 'point');
     expect(noted.params.first.required, isTrue);
     expect(noted.params.last.defaultValue, 3);
     expect(noted.params.last.required, isFalse);
@@ -378,10 +379,13 @@ void main() {
   test('a clashing id is reported and the rest still register', () {
     app.workspace.commands.register(
       CommandDescriptor(
+      spec: CommandSpec(
         id: 'extension.taken',
         title: 'Taken',
-        handler: (_) async => const CommandResult.ok(),
+        inputs: const [],
       ),
+      handler: (_) async => const CommandResult.ok(),
+    ),
     );
     File(p.join(root.path, 'taken.js')).writeAsStringSync('1\n');
     File(p.join(root.path, 'free.js')).writeAsStringSync('1\n');

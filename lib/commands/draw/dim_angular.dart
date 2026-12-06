@@ -1,119 +1,162 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawDimAngularCommand extends FanCadCommand {
-  const DrawDimAngularCommand();
-
-  @override
-  String get id => 'draw.dimAngular';
-  @override
-  String get title => 'Angular Dimension';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['dimangular', 'dimang'];
-  @override
-  String? get icon => 'dimension';
-  @override
-  String get description =>
+const _spec = CommandSpec(
+  id: 'draw.dimAngular',
+  title: 'Angular Dimension',
+  category: _category,
+  description:
       'Places an angular dimension. Pick an arc and its centre is the '
       'vertex; pick two lines and their intersection is the vertex; the '
       'last pick sits on the dimension arc and chooses which sector is '
-      'labelled. Three points still work when a vertex is supplied.';
-  @override
-  List<CommandParam> get params => const [
-    EntityInputSpec(
+      'labelled. Three points still work when a vertex is supplied.',
+  aliases: ['dimangular', 'dimang'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.entity,
       name: 'arc',
+      required: false,
       description: 'Arc whose sweep is dimensioned',
-      required: false,
     ),
-    EntityInputSpec(
+    InputDecl(
+      kind: InputKind.entity,
       name: 'firstLine',
+      required: false,
       description: 'First line of the angle',
-      required: false,
     ),
-    EntityInputSpec(
+    InputDecl(
+      kind: InputKind.entity,
       name: 'secondLine',
+      required: false,
       description: 'Second line of the angle',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'vertex',
+      required: false,
       description: 'Vertex of the angle',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'first',
+      required: false,
       description: 'A point on the first ray',
-      required: false,
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'second',
-      description: 'A point on the second ray',
       required: false,
+      description: 'A point on the second ray',
     ),
-    PointInputSpec(
+    InputDecl(
+      kind: InputKind.point,
       name: 'dimLine',
       description: 'A point on the dimension arc',
     ),
-    dimStyleParam,
-  ];
+    InputDecl(
+      kind: InputKind.text,
+      name: 'style',
+      required: false,
+      description: 'Dimension style. Defaults to the current DIMSTYLE.',
+    ),
+  ],
+);
+
+class DrawDimAngularCommand extends Command {
+  const DrawDimAngularCommand();
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    if (context.args.point('vertex') == null &&
-        context.args.point('first') == null) {
-      return _dimAngularFromObjects(context);
+  CommandSpec get spec => _spec;
+
+  @override
+  String? get icon => 'dimension';
+
+  @override
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final styleName = dimStyleNameOfRun(run, context);
+    final layer = EntityProps(layer: context.document.currentLayer);
+    final arcId = run.value<int>('arc');
+    if (arcId != null) {
+      final target = context.document.entity(arcId);
+      if (target is! ArcEntity) {
+        return const CommandResult.failed(
+          'Angular dimension from one object needs an arc.',
+        );
+      }
+      final entity = DimensionOperations.angularDimensionFromArc(
+        target,
+        run.value<Vec2>('dimLine')!,
+        props: layer,
+        styleName: styleName,
+      );
+      if (entity == null) {
+        return const CommandResult.failed(
+          'The arc does not form an angle that can be labelled.',
+        );
+      }
+      return commitDraw(context, 'Angular Dimension', [entity]);
     }
-    final vertex = await context.resolvePoint(
-      'vertex',
-      context.commandPrompt(context.l10n.prompt_specify_vertex),
-    );
-    context.input
-      ..setMarkers([vertex])
-      ..setPreview((cursor) => [OverlayLine(vertex, cursor)]);
-    final first = await context.resolvePoint(
-      'first',
-      context.commandPrompt(context.l10n.prompt_specify_first_ray_point),
-      basePoint: vertex,
-    );
-    context.input
-      ..setMarkers([vertex, first])
-      ..setPreview(
-        (cursor) => [OverlayLine(vertex, first), OverlayLine(vertex, cursor)],
+
+    final firstLineId = run.value<int>('firstLine');
+    final secondLineId = run.value<int>('secondLine');
+    if (firstLineId != null && secondLineId != null) {
+      final first = context.document.entity(firstLineId);
+      final second = context.document.entity(secondLineId);
+      if (first is! LineEntity || second is! LineEntity) {
+        return const CommandResult.failed(
+          'Angular dimension from two objects needs two lines.',
+        );
+      }
+      if (firstLineId == secondLineId) {
+        return const CommandResult.failed('Select two different lines.');
+      }
+      final vertex = Intersect.lineLine(
+        first.start,
+        first.end,
+        second.start,
+        second.end,
       );
-    final second = await context.resolvePoint(
-      'second',
-      context.commandPrompt(context.l10n.prompt_specify_second_ray_point),
-      basePoint: vertex,
-    );
-    context.input
-      ..setMarkers([vertex, first, second])
-      ..setPreview(
-        (cursor) => _dimAngularOverlay(vertex, first, second, cursor),
+      if (vertex == null) {
+        return const CommandResult.failed('The two lines are parallel.');
+      }
+      final entity = DimensionOperations.angularDimensionFromLines(
+        first,
+        second,
+        run.value<Vec2>('dimLine')!,
+        props: layer,
+        styleName: styleName,
       );
-    final dimLine = await context.resolvePoint(
-      'dimLine',
-      context.commandPrompt(context.l10n.prompt_specify_dim_arc),
-      basePoint: vertex,
-    );
-    context.input
-      ..setPreview(null)
-      ..setMarkers(const []);
+      if (entity == null) {
+        return const CommandResult.failed(
+          'The two lines do not form an angle at that location.',
+        );
+      }
+      return commitDraw(context, 'Angular Dimension', [entity]);
+    }
+
+    final vertex = run.value<Vec2>('vertex');
+    final first = run.value<Vec2>('first');
+    final second = run.value<Vec2>('second');
+    if (vertex == null || first == null || second == null) {
+      return const CommandResult.failed(
+        'Angular dimension needs an arc, two lines, or three points.',
+      );
+    }
     final entity = DimensionOperations.angularDimension(
       vertex,
       first,
       second,
-      dimLine,
-      props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleName(context),
+      run.value<Vec2>('dimLine')!,
+      props: layer,
+      styleName: styleName,
     );
     if (entity == null) {
       return const CommandResult.failed(
@@ -124,7 +167,7 @@ class DrawDimAngularCommand extends FanCadCommand {
   }
 }
 
-List<OverlayShape> _dimAngularOverlay(
+List<OverlayShape> dimAngularOverlay(
   Vec2 vertex,
   Vec2 first,
   Vec2 second,
@@ -155,129 +198,7 @@ List<OverlayShape> _dimAngularOverlay(
   ];
 }
 
-Future<CommandResult> _dimAngularFromObjects(CommandContext context) async {
-  final arcId = context.args.integer('arc');
-  if (arcId != null) {
-    return _dimAngularFromArc(context, arcId);
-  }
-  final firstId = context.args.integer('firstLine');
-  final secondId = context.args.integer('secondLine');
-  final int id1;
-  final int id2;
-  if (firstId != null && secondId != null) {
-    id1 = firstId;
-    id2 = secondId;
-  } else {
-    context.selection.clear();
-    final firstPick = await context.input.selection(
-      context.commandPrompt(context.l10n.prompt_select_arc_or_first_line),
-      useExistingSelection: false,
-      single: true,
-    );
-    if (firstPick.isEmpty) return const CommandResult.cancelled();
-    id1 = firstPick.first;
-    final firstEntity = context.document.entity(id1);
-    if (firstEntity is ArcEntity) {
-      return _dimAngularFromArc(context, id1);
-    }
-    final secondPick = await context.input.selection(
-      context.commandPrompt(context.l10n.prompt_select_second_line),
-      useExistingSelection: false,
-      single: true,
-    );
-    if (secondPick.isEmpty) return const CommandResult.cancelled();
-    id2 = secondPick.first;
-  }
-  final first = context.document.entity(id1);
-  final second = context.document.entity(id2);
-  if (first is! LineEntity || second is! LineEntity) {
-    return const CommandResult.failed(
-      'Angular dimension from two objects needs two lines.',
-    );
-  }
-  if (id1 == id2) {
-    return const CommandResult.failed('Select two different lines.');
-  }
-  final vertex = Intersect.lineLine(
-    first.start,
-    first.end,
-    second.start,
-    second.end,
-  );
-  if (vertex == null) {
-    return const CommandResult.failed('The two lines are parallel.');
-  }
-  context.input
-    ..setMarkers([vertex])
-    ..setPreview(
-      (cursor) => _dimAngularFromLinesOverlay(first, second, cursor),
-    );
-  final dimLine = await context.resolvePoint(
-    'dimLine',
-    context.commandPrompt(context.l10n.prompt_specify_dim_arc),
-    basePoint: vertex,
-  );
-  context.input
-    ..setPreview(null)
-    ..setMarkers(const []);
-  final entity = DimensionOperations.angularDimensionFromLines(
-    first,
-    second,
-    dimLine,
-    props: EntityProps(layer: context.document.currentLayer),
-    styleName: dimStyleName(context),
-  );
-  if (entity == null) {
-    return const CommandResult.failed(
-      'The two lines do not form an angle at that location.',
-    );
-  }
-  return commitDraw(context, 'Angular Dimension', [entity]);
-}
-
-Future<CommandResult> _dimAngularFromArc(
-  CommandContext context,
-  int arcId,
-) async {
-  final target = context.document.entity(arcId);
-  if (target is! ArcEntity) {
-    return const CommandResult.failed(
-      'Angular dimension from one object needs an arc.',
-    );
-  }
-  context.input
-    ..setMarkers([target.center, target.startPoint, target.endPoint])
-    ..setPreview(
-      (cursor) => _dimAngularOverlay(
-        target.center,
-        target.startPoint,
-        target.endPoint,
-        cursor,
-      ),
-    );
-  final dimLine = await context.resolvePoint(
-    'dimLine',
-    context.commandPrompt(context.l10n.prompt_specify_dim_arc),
-    basePoint: target.center,
-  );
-  context.input
-    ..setPreview(null)
-    ..setMarkers(const []);
-  final entity = DimensionOperations.angularDimensionFromArc(
-    target,
-    dimLine,
-    props: EntityProps(layer: context.document.currentLayer),
-    styleName: dimStyleName(context),
-  );
-  if (entity == null) {
-    return const CommandResult.failed(
-      'The arc does not form an angle that can be labelled.',
-    );
-  }
-  return commitDraw(context, 'Angular Dimension', [entity]);
-}
-
-List<OverlayShape> _dimAngularFromLinesOverlay(
+List<OverlayShape> dimAngularFromLinesOverlay(
   LineEntity first,
   LineEntity second,
   Vec2 cursor,

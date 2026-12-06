@@ -1,4 +1,4 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:meta/meta.dart';
 
@@ -70,7 +70,7 @@ class ApprovalPolicy {
     CommandDescriptor command, [
     Map<String, Object?> args = const {},
   ]) {
-    if (command.riskFor(args) != CommandRisk.destructive) return false;
+    if (!command.riskFor(args).needsConfirmation) return false;
     return !autoApproveEdits;
   }
 

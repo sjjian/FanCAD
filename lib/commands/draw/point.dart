@@ -1,37 +1,36 @@
-import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command_v2/fancad_command_v2.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../command_base.dart';
+import '../command.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
 
-class DrawPointCommand extends FanCadCommand {
+const _spec = CommandSpec(
+  id: 'draw.point',
+  title: 'Point',
+  category: _category,
+  description: 'Places a point marker.',
+  aliases: ['po', 'point'],
+  inputs: [
+    InputDecl(
+      kind: InputKind.point,
+      name: 'at',
+      description: 'Where to place it',
+    ),
+  ],
+);
+
+class DrawPointCommand extends Command {
   const DrawPointCommand();
 
   @override
-  String get id => 'draw.point';
-  @override
-  String get title => 'Point';
-  @override
-  String get category => _category;
-  @override
-  List<String> get aliases => const ['po', 'point'];
-  @override
-  String get description => 'Places a point marker.';
-  @override
-  List<CommandParam> get params => const [
-    PointInputSpec(name: 'at', description: 'Where to place it'),
-  ];
+  CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> run(CommandContext context) async {
-    context.input.setPreview((cursor) => [OverlayPoint(cursor)]);
-    final at = await context.resolvePoint(
-      'at',
-      context.commandPrompt(context.l10n.prompt_specify_a_location),
-    );
-    context.input.setPreview(null);
+  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+    final at = run.value<Vec2>('at')!;
     return commitDraw(context, 'Point', [
       PointEntity(
         id: 0,
