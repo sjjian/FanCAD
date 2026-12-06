@@ -56,6 +56,17 @@ void main() {
       expect((entities.first as Map)['kind'], 'line');
     });
 
+    test('tagged MCP arguments decode by their declared kind', () async {
+      await drawLine(0, 0, 10, 0);
+
+      final result = await run('query.entities', {
+        'limit': {'kind': 'number', 'value': 1},
+      });
+
+      expect(result.status, CommandStatus.ok, reason: result.message);
+      expect(result.data!['total'], 1);
+    });
+
     test('id reports the coordinates of a point', () async {
       final result = await run('query.id', {
         'at': [12.5, -3],
