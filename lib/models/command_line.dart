@@ -1,8 +1,4 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'command_interaction.dart';
-
-export 'command_interaction.dart' show CommandPromptKind;
-
 part 'command_line.freezed.dart';
 
 /// Heights of the command-line pane.
@@ -55,13 +51,6 @@ abstract class CommandLineModel with _$CommandLineModel {
     /// Previously entered command text, for up-arrow recall.
     @Default([]) List<String> entered,
     @Default(CommandPaneModel()) CommandPaneModel pane,
-
-    /// The prompt the active tab is answering, or null when it is idle.
-    ///
-    /// This is the single source of the prompt message, keywords and kind.
-    /// Command prompts and form prompts both register here, so the hub and the
-    /// canvas never have to merge two copies of the same question.
-    CommandPromptModel? prompt,
   }) = _CommandLineModel;
 }
 
@@ -75,19 +64,4 @@ abstract class HistoryLineModel with _$HistoryLineModel {
     String text, {
     @Default(HistoryLevel.normal) HistoryLevel level,
   }) = _HistoryLineModel;
-}
-
-/// What the command line shows while a verb waits for a typed value.
-@freezed
-abstract class CommandPromptModel with _$CommandPromptModel {
-  const factory CommandPromptModel({
-    required String message,
-    @Default([]) List<String> keywords,
-    @Default(false) bool allowEmpty,
-
-    /// The prompt can be ended with no value, as when a continuous point
-    /// command is finished without supplying another point.
-    @Default(false) bool allowFinish,
-    @Default(CommandPromptKind.point) CommandPromptKind kind,
-  }) = _CommandPromptModel;
 }

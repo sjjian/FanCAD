@@ -57,8 +57,16 @@ abstract class CommandDefinition {
     Map<String, Object?> args = const {},
   }) => CommandChain(this, context, args: args);
 
-  Future<CommandResult> run(CommandContext context) =>
-      chain(context).collect();
+  Future<CommandResult> run(CommandContext context) {
+    final filled = chain(context).readArguments();
+    final missing = filled.next;
+    if (missing != null) {
+      return Future.value(
+        CommandResult.failed('${spec.title} needs ${missing.name}.'),
+      );
+    }
+    return filled.run();
+  }
 }
 
 /// A definition backed by a closure.

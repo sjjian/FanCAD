@@ -131,15 +131,15 @@ class VisibleCommands {
   /// while `AA` or `Area` does not while the query group is hidden.
   ParsedCommandLine? parseForExecution(String input) {
     final parsed = registry.parseCommandLine(input);
-    final descriptor = parsed?.descriptor;
-    if (parsed == null || descriptor == null) return parsed;
-    if (policy.isVisible(descriptor)) return parsed;
-    if (descriptor.id.toLowerCase() == parsed.verb.trim().toLowerCase()) {
+    final definition = parsed?.definition;
+    if (parsed == null || definition == null) return parsed;
+    if (policy.isVisible(definition)) return parsed;
+    if (definition.id.toLowerCase() == parsed.verb.trim().toLowerCase()) {
       return parsed;
     }
     return ParsedCommandLine(
       raw: parsed.raw,
-      descriptor: null,
+      definition: null,
       args: const {},
       verb: parsed.verb,
     );

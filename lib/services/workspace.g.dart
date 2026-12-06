@@ -28,7 +28,7 @@ final workspaceFileCommandsOverrideProvider =
 // ignore: unused_element
 typedef WorkspaceFileCommandsOverrideRef =
     ProviderRef<WorkspaceFileCommandsFactory?>;
-String _$workspaceNotifierHash() => r'cb907f5e9b0f5a3dcb3e6007b8c52b32c6253489';
+String _$workspaceNotifierHash() => r'ca33b105197fcabf223999239775c04d84164ac6';
 
 /// The application state: open documents, the command registry, and the wiring
 /// that lets a command reach the UI.
@@ -53,7 +53,7 @@ final workspaceNotifierProvider =
 
 typedef _$WorkspaceNotifier = Notifier<WorkspaceModel>;
 String _$documentTabNotifierHash() =>
-    r'd44e457cb81f7d82c2c6323e0634e025ad888215';
+    r'be0d0e1e09cf7892c49d56bdbcb92c1b8986b7bd';
 
 /// Copied from Dart SDK
 class _SystemHash {

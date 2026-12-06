@@ -1,16 +1,6 @@
-import '../spec/command_run.dart';
-import '../spec/command_step.dart';
-import '../spec/input_decl.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import 'command_services.dart';
-
-/// Collects one interaction step.
-///
-/// The host supplies this when it can ask a person. A headless caller passes
-/// null, and the chain then only uses the values the caller supplied.
-typedef CommandStepCollector =
-    Future<CommandStep?> Function(CommandRun values, InputDecl decl);
 
 /// Everything a command handler receives.
 class CommandContext {
@@ -22,7 +12,6 @@ class CommandContext {
     CommandViewPort? view,
     CommandDrawingPort? drawing,
     RenderStatsSource? renderStats,
-    this.collectStep,
     this.isInteractive = false,
     this.canHandOff = false,
     this.log,
@@ -41,9 +30,6 @@ class CommandContext {
 
   /// Raw arguments the caller supplied, before the run decodes them.
   final Map<String, Object?> args;
-
-  /// Asks the screen for one missing value, or null when nothing can be asked.
-  final CommandStepCollector? collectStep;
 
   /// Whether an interaction widget can reach a person for this run.
   final bool isInteractive;

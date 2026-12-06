@@ -7,6 +7,7 @@ import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/command_entry.dart';
+import '../../models/command_session.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,8 +15,6 @@ import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../services/command/command_runs.dart';
 import '../../services/workspace.dart';
-import '../widgets/interaction/prompt_view.dart';
-import '../command_line/command_candidates.dart';
 import '../command_line/command_line.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
@@ -137,37 +136,10 @@ class _HudDockState extends State<_HudDock> {
   final TextEditingController _input = TextEditingController();
   final GlobalKey<CommandSuggestState> _suggestKey = GlobalKey();
 
-  /// Shared by the field and its candidate list: a tap on either keeps the
-  /// list, a tap anywhere else closes it.
-  final Object _inputRegion = Object();
-
-  /// Anchor for the candidate overlay, which sits above the field itself.
-  final LayerLink _fieldLink = LayerLink();
-
   @override
   void dispose() {
     _input.dispose();
     super.dispose();
-  }
-
-  void _closeCandidates() {
-    final id = widget.workspace.active?.session.id;
-    if (id == null) return;
-    widget.workspace.promptControlsFor(id)?.closeCandidates();
-  }
-
-  /// Accepts a candidate through the same pending line as a typed Enter.
-  void _pickCandidate(String value) {
-    final hadPending = widget.workspace.commandLine.isAwaitingInput;
-    final remaining = widget.workspace.commandLine.submit(value);
-    if (hadPending && widget.workspace.commandLine.isAwaitingInput) {
-      _input.text = value;
-      return;
-    }
-    _input.clear();
-    if (remaining != null) {
-      unawaited(widget.workspace.submitCommandLine(remaining));
-    }
   }
 
   @override
@@ -185,31 +157,17 @@ class _HudDockState extends State<_HudDock> {
             unawaited(runCommandFromGui(context, widget.workspace, descriptor));
           },
         ),
-        TapRegion(
-          groupId: _inputRegion,
-          onTapOutside: (_) => _closeCandidates(),
-          child: CommandCandidates(
-            workspace: widget.workspace,
-            onPick: _pickCandidate,
-            anchor: _fieldLink,
-            tapRegionGroupId: _inputRegion,
-          ),
-        ),
         _HudCard(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               _ActionBar(workspace: widget.workspace),
               const FanCadHairline(),
-              TapRegion(
-                groupId: _inputRegion,
-                child: _CommandBar(
-                  workspace: widget.workspace,
-                  commandFocus: widget.commandFocus,
-                  input: _input,
-                  suggestKey: _suggestKey,
-                  fieldLink: _fieldLink,
-                ),
+              _CommandBar(
+                workspace: widget.workspace,
+                commandFocus: widget.commandFocus,
+                input: _input,
+                suggestKey: _suggestKey,
               ),
             ],
           ),
@@ -329,9 +287,13 @@ class _ActionBar extends ConsumerWidget {
     final running = activeId == null
         ? null
         : ref.watch(
-            commandViewProvider(
-              activeId,
-            ).select((s) => s is CommandRunning ? s.commandId : null),
+            commandViewProvider(activeId).select(
+              (s) => switch (s.phase) {
+                CommandSessionPhase.collecting ||
+                CommandSessionPhase.executing => s.commandId,
+                _ => null,
+              },
+            ),
           );
     if (activeId != null) {
       ref.watch(
@@ -398,14 +360,12 @@ class _CommandBar extends StatelessWidget {
     required this.commandFocus,
     required this.input,
     required this.suggestKey,
-    required this.fieldLink,
   });
 
   final Workspace workspace;
   final FocusNode commandFocus;
   final TextEditingController input;
   final GlobalKey<CommandSuggestState> suggestKey;
-  final LayerLink fieldLink;
 
   @override
   Widget build(BuildContext context) {
@@ -417,7 +377,6 @@ class _CommandBar extends StatelessWidget {
         focusNode: commandFocus,
         input: input,
         suggestKey: suggestKey,
-        fieldLink: fieldLink,
       ),
     );
   }
@@ -562,7 +521,11 @@ class _CoordinateReadoutState extends ConsumerState<_CoordinateReadout> {
 
   @override
   Widget build(BuildContext context) {
-    final awaiting = ref.watch(pendingPromptProvider) != null;
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
+    );
+    final awaiting = activeId != null &&
+        ref.watch(commandViewProvider(activeId)).current != null;
     final tab = widget.workspace.active;
     if (tab == null) {
       return _chrome(context, cursor: null, awaiting: awaiting);
@@ -616,9 +579,12 @@ class _CoordinateReadoutState extends ConsumerState<_CoordinateReadout> {
 
   void _activate(String text) {
     final workspace = widget.workspace;
-    if (workspace.commandLine.isAwaitingInput) {
-      final remaining = workspace.commandLine.submit(text);
-      if (remaining != null) workspace.submitCommandLine(remaining);
+    final tab = workspace.active;
+    final session = tab == null
+        ? null
+        : workspace.commandRuns.sessionIfAny(tab.session.id);
+    if (session?.current != null) {
+      unawaited(session!.add(text));
       return;
     }
     Clipboard.setData(ClipboardData(text: text));

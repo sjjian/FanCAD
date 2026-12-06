@@ -27,13 +27,13 @@ final commandLineHistoryLimitOverrideProvider = Provider<int?>.internal(
 // ignore: unused_element
 typedef CommandLineHistoryLimitOverrideRef = ProviderRef<int?>;
 String _$commandLineNotifierHash() =>
-    r'53eea88697ca81d11ab6ecfbb8df96e32338b0d2';
+    r'203ab6668dfa9245541766b470acbe362b933fd5';
 
 /// The state behind the command line and command history.
 ///
-/// Modelled as a notifier rather than as widget state because commands,
-/// plugins and the AI agent all write to it, and none of them should need a
-/// [BuildContext] to do so.
+/// This notifier owns history, status and recall only. The current input is
+/// [CommandSessionModel] on `commandViewProvider`; the line never stores a
+/// pending question of its own.
 ///
 /// Copied from [CommandLineNotifier].
 @ProviderFor(CommandLineNotifier)

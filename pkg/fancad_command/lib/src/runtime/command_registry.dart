@@ -228,7 +228,7 @@ class CommandRegistry {
     if (descriptor == null) {
       return ParsedCommandLine(
         raw: trimmed,
-        descriptor: null,
+        definition: null,
         args: const {},
         verb: tokens.first,
       );
@@ -253,7 +253,7 @@ class CommandRegistry {
     }
     return ParsedCommandLine(
       raw: trimmed,
-      descriptor: descriptor,
+      definition: descriptor,
       args: args,
       verb: tokens.first,
       extra: positional.skip(index).toList(),
@@ -296,14 +296,14 @@ class CommandRegistry {
 class ParsedCommandLine {
   const ParsedCommandLine({
     required this.raw,
-    required this.descriptor,
+    required this.definition,
     required this.args,
     required this.verb,
     this.extra = const [],
   });
 
   final String raw;
-  final CommandDefinition? descriptor;
+  final CommandDefinition? definition;
   final Map<String, Object?> args;
 
   /// The verb the user actually typed, which may be an alias.
@@ -312,5 +312,5 @@ class ParsedCommandLine {
   /// Tokens left over after binding declared parameters.
   final List<String> extra;
 
-  bool get isResolved => descriptor != null;
+  bool get isResolved => definition != null;
 }

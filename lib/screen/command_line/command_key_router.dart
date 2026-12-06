@@ -19,13 +19,13 @@ class CommandKeyRouter {
     switch (event.logicalKey) {
       case LogicalKeyboardKey.enter:
       case LogicalKeyboardKey.numpadEnter:
-        return workspace.acceptActivePrompt()
+        return workspace.acceptActiveInput()
             ? KeyEventResult.handled
             : KeyEventResult.ignored;
       case LogicalKeyboardKey.backspace:
         // LINE, PLINE, SPLINE and LEADER offer Undo; dropping a point is the
         // canvas way to undo it. Steps without Undo leave the key alone.
-        return workspace.undoPoint()
+        return workspace.undoActivePoint()
             ? KeyEventResult.handled
             : KeyEventResult.ignored;
       case LogicalKeyboardKey.space:

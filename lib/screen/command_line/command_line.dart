@@ -6,17 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/command_entry.dart';
-import '../../models/command_interaction.dart';
+import '../../models/command_input.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
+import '../../models/command_session.dart';
 import '../../services/command/command_runs.dart';
-import '../../services/command/interaction.dart';
 import '../../services/command_line.dart';
 import '../../services/providers.dart';
 import '../../services/workspace.dart';
-import '../widgets/interaction/prompt_view.dart';
-import 'interaction_hub.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import '../workspace/gui_command_launcher.dart';
@@ -187,7 +185,9 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _searchText(tab);
       return;
     }
-    final awaiting = ref.read(pendingPromptProvider) != null;
+    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
+    final awaiting = activeId != null &&
+        ref.read(commandViewProvider(activeId)).current != null;
     final query = widget.input.text;
     if (awaiting || query.trim().isEmpty || textSearchCommand(query) != null) {
       _clear();
@@ -354,7 +354,10 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _search();
     });
     if (sessionId != null) {
-      ref.listen(pendingPromptProvider, (_, _) => _schedule());
+      ref.listen(
+        commandViewProvider(sessionId).select((s) => s.current?.name),
+        (_, _) => _schedule(),
+      );
     }
     if (sessionId != null) {
       ref.listen(
@@ -619,9 +622,11 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   TextSearchSignal? _signal;
   String? _seenSession;
 
-  /// Set while the pane itself writes the field, so the controller listener
-  /// mirrors the value instead of treating it as typing that opens candidates.
+  /// Set while the pane itself writes the field.
   bool _syncingInput = false;
+
+  /// Inline rejection for the current input; never part of the field text.
+  String? _error;
 
   TextEditingController get _input => widget.input ?? _ownedInput!;
 
@@ -629,10 +634,17 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
 
   CommandLineNotifier get _model => widget.workspace.commandLine;
 
-  CommandPromptState? get _promptInput {
-    final id = ref.read(workspaceNotifierProvider).activeSessionId;
-    return id == null ? null : widget.workspace.promptControlsFor(id);
+  String? get _activeTabId =>
+      ref.read(workspaceNotifierProvider).activeSessionId;
+
+  CommandSessionModel get _commandState {
+    final id = _activeTabId;
+    return id == null
+        ? const CommandSessionModel()
+        : ref.read(commandViewProvider(id));
   }
+
+  CommandTextSink? get _textSink => widget.workspace.active?.commandTextSink;
 
   bool get _searching => _signal?.open == true;
 
@@ -731,16 +743,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     setState(() {});
   }
 
-  void _onFocusChange() {
-    if (widget.focusNode.hasFocus) {
-      _promptInput?.forgetEscapeConsumed();
-      return;
-    }
-    final state = _promptInput;
-    if (state?.candidatesOpen != true) return;
-    state!.closeCandidates();
-    if (mounted) setState(() {});
-  }
+  void _onFocusChange() {}
 
   void _onInput() {
     final signal = _signal;
@@ -749,15 +752,9 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       signal.rememberQuery(_input.text);
       return;
     }
-    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
-    if (!mounted || activeId == null) return;
-    if (_syncingInput) {
-      widget.workspace.syncInputText(_input.text);
-      return;
-    }
-    widget.workspace.updateInputText(_input.text);
-    // The hub follows the prompt view, so Enter, errors and the candidate list
-    // rebuild themselves without rebuilding the whole pane per keystroke.
+    if (!mounted) return;
+    // The Enter button and the placeholder follow what is typed.
+    setState(() {});
   }
 
   void _leaveSearch() {
@@ -798,32 +795,52 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     }
   }
 
-  void _submit(String raw) {
-    final hadPending = _model.isAwaitingInput;
-    final remaining = _model.submit(raw);
-    if (hadPending && _model.isAwaitingInput) {
-      // The value was rejected; keep it in the field and show the error.
-      if (mounted) setState(() {});
-      return;
+  Future<void> _submit(String raw) async {
+    final id = _activeTabId;
+    final session = id == null
+        ? null
+        : widget.workspace.commandRuns.sessionIfAny(id);
+    final current = session?.current;
+    if (session != null && current != null) {
+      widget.workspace.recordEntered(raw);
+      final sink = _textSink;
+      if (sink != null) {
+        final error = await sink.submitText(raw);
+        if (!mounted) return;
+        setState(() => _error = error);
+        if (error == null) _input.clear();
+        return;
+      }
+      final result = await session.add(raw);
+      if (!mounted) return;
+      switch (result) {
+        case AddRejected(:final error):
+          setState(() => _error = _commandInputError(context.l10n, current, error));
+          return;
+        default:
+          setState(() => _error = null);
+          _input.clear();
+          return;
+      }
     }
     _input.clear();
-    if (remaining == null) return;
+    if (raw.trim().isEmpty) {
+      unawaited(widget.workspace.submitCommandLine(raw));
+      return;
+    }
     // A command typed in the hub takes the same GUI path as a suggestion
     // click, so commands with a form open it instead of silently prompting.
-    final parsed = widget.workspace.visibleCommands.parseForExecution(
-      remaining,
-    );
+    final parsed = widget.workspace.visibleCommands.parseForExecution(raw);
     if (parsed != null && parsed.isResolved && parsed.args.isEmpty) {
-      final entry = widget.workspace.visibleCommands.find(parsed.descriptor!.id);
+      final entry = widget.workspace.visibleCommands.find(
+        parsed.definition!.id,
+      );
       if (entry != null) {
         unawaited(runCommandFromGui(context, widget.workspace, entry));
         return;
       }
     }
-    // Not consumed by a prompt, so it is a command to run. An empty line
-    // repeats the previous command, which the workspace handles. Arguments
-    // and unknown commands keep the scriptable path.
-    unawaited(widget.workspace.submitCommandLine(remaining));
+    unawaited(widget.workspace.submitCommandLine(raw));
   }
 
   void _acceptSuggest() {
@@ -869,7 +886,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   /// that empty line is how a drawing paste still starts.
   bool _fieldWantsTextPaste() {
     if (FocusManager.instance.primaryFocus != widget.focusNode) return false;
-    if (_searching || _model.isAwaitingInput) return true;
+    if (_searching || _commandState.current != null) return true;
     return _input.text.isNotEmpty;
   }
 
@@ -907,13 +924,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (event.logicalKey != LogicalKeyboardKey.escape) {
-      _promptInput?.forgetEscapeConsumed();
-    }
-    if (event.logicalKey == LogicalKeyboardKey.escape &&
-        _promptInput?.takeEscapeConsumed() == true) {
-      return KeyEventResult.handled;
-    }
     // The window binds this chord to the drawing paste. Handling it on the
     // focused field inserts the clipboard before that shortcut runs.
     if (_isPlainPaste(event) && _fieldWantsTextPaste()) {
@@ -921,45 +931,12 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       return KeyEventResult.handled;
     }
     if (_searching) return _onSearchKey(event);
-    final candidates = _promptInput;
-    if (candidates?.candidatesOpen == true) {
-      switch (event.logicalKey) {
-        case LogicalKeyboardKey.arrowUp:
-          candidates!.moveCandidate(-1);
-          setState(() {});
-          return KeyEventResult.handled;
-        case LogicalKeyboardKey.arrowDown:
-          candidates!.moveCandidate(1);
-          setState(() {});
-          return KeyEventResult.handled;
-        case LogicalKeyboardKey.enter:
-        case LogicalKeyboardKey.numpadEnter:
-          if (event is KeyDownEvent) {
-            _submit(candidates!.highlightedCandidate?.value ?? _input.text);
-          }
-          return KeyEventResult.handled;
-        case LogicalKeyboardKey.tab:
-          final picked = candidates!.highlightedCandidate;
-          if (event is KeyDownEvent && picked != null) {
-            _setText(picked.value);
-          }
-          return KeyEventResult.handled;
-        case LogicalKeyboardKey.escape:
-          if (event is KeyDownEvent) {
-            candidates!.closeCandidates();
-            setState(() {});
-          }
-          return KeyEventResult.handled;
-      }
-    }
     // A continuous point step offers Undo. An empty field is not being typed
-    // into, so Backspace drops the last point; any text keeps it an edit, and
-    // an open candidate list keeps the key to itself.
-    if (candidates?.candidatesOpen != true &&
-        event.logicalKey == LogicalKeyboardKey.backspace &&
+    // into, so Backspace drops the last point; any text keeps it an edit.
+    if (event.logicalKey == LogicalKeyboardKey.backspace &&
         _input.text.isEmpty &&
         !_input.value.composing.isValid &&
-        widget.workspace.undoPoint()) {
+        widget.workspace.undoActivePoint()) {
       return KeyEventResult.handled;
     }
     final suggestOpen = _suggest?.isOpen == true;
@@ -991,11 +968,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         _setText(recalled);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowDown:
-        if (candidates?.view.hasCandidateSource == true) {
-          candidates!.openCandidates();
-          setState(() {});
-          return KeyEventResult.handled;
-        }
         final recalled = _model.recallNext();
         if (recalled == null) return KeyEventResult.ignored;
         _setText(recalled);
@@ -1020,7 +992,10 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   Widget build(BuildContext context) {
     ref.listen(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
-      (_, next) => _retarget(next),
+      (_, next) {
+        _retarget(next);
+        _error = null;
+      },
     );
     ref.listen(commandLineNotifierProvider.select((s) => s.offeredInput), (
       previous,
@@ -1032,88 +1007,58 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
-    if (activeId != null) {
-      final interaction = ref.watch(tabInteractionProvider(activeId));
-      if (interaction != null) return InteractionHub(tabId: activeId);
-    }
-    // Every prompt — command or form — registers with the command line, so this
-    // is the question the user is answering.
-    final pendingPrompt = ref.watch(pendingPromptProvider);
     final commandState = activeId == null
-        ? const CommandState.idle()
+        ? const CommandSessionModel()
         : ref.watch(commandViewProvider(activeId));
-    final running = commandState is CommandRunning
-        ? commandState.commandId
-        : null;
+    final current = commandState.current;
+    final running = switch (commandState.phase) {
+      CommandSessionPhase.collecting ||
+      CommandSessionPhase.executing => commandState.commandId,
+      _ => null,
+    };
     if (activeId != null) {
-      // The live selection is the answer; rebuild when it changes so the count
-      // and the Enter button follow it.
+      // The live selection is the answer to a selection step; rebuild when it
+      // changes so the count and the Enter button follow it.
       ref.watch(
         documentTabNotifierProvider(activeId).select((s) => s.selectionEpoch),
       );
     }
-    final controls = activeId == null
-        ? null
-        : widget.workspace.promptControlsFor(activeId);
-    // The answer side: text, candidates and Enter come from the prompt state,
-    // which both command and form prompts own.
-    final inputView = controls == null
-        ? null
-        : ref.watch(commandPromptInputProvider(controls));
-    final selection = commandState is CommandRunning
-        ? commandState.selection
-        : null;
-    final promptMessage = pendingPrompt?.message;
-    final promptKeywords = pendingPrompt?.keywords ?? const <String>[];
-    final promptKind = pendingPrompt?.kind;
-    final promptAllowFinish = pendingPrompt?.allowFinish ?? false;
-    final promptAllowEmpty = pendingPrompt?.allowEmpty ?? false;
+    final tab = widget.workspace.active;
+    final sink = tab?.commandTextSink;
     final searching = _searching;
-    final hint = promptKind == null
+    final selectionCount = current?.kind == InputKind.selection
+        ? tab?.selection.length ?? 0
+        : 0;
+    final hint = current == null
         ? ''
-        : commandLineHint(context.l10n, promptKind);
-    // A selection step reports its count inside the field, so the hint reads
-    // as one sentence from the left instead of a status pinned to the right.
-    final selectionCount = selection == null
-        ? null
-        : selection.count >= selection.minCount
-        ? context.l10n.selected_count(selection.count)
-        : context.l10n.selected_count_min(selection.count, selection.minCount);
-    final placeholder = promptMessage == null
+        : commandLineHint(context.l10n, current.kind);
+    final message = current == null ? '' : commandPromptFor(current);
+    final placeholder = current == null
         ? ''
-        : selectionCount != null
-        ? '$promptMessage · $selectionCount'
-        : promptKeywords.isEmpty
-        ? '$promptMessage · $hint'
-        : hint;
-    // The Enter button and the inline error follow the prompt state. A
-    // selection step answers through the live selection instead of the field.
+        : current.kind == InputKind.selection
+        ? '$message · ${context.l10n.selected_count(selectionCount)}'
+        : '$message · $hint';
+    // The Enter button and inline error follow the session. A selection step
+    // answers through the live selection instead of the field.
     final canAccept =
         !searching &&
-        promptMessage != null &&
-        (selection != null
-            ? selection.canAccept
-            : inputView != null
-            ? inputView.canAccept
-            : promptKind != CommandPromptKind.selection &&
-                  (promptAllowFinish || promptAllowEmpty));
+        current != null &&
+        (current.kind == InputKind.selection
+            ? selectionCount > 0
+            : sink != null
+            ? sink.canFinish || _input.text.trim().isNotEmpty
+            : _input.text.trim().isNotEmpty || !current.required);
     return CommandHub(
       input: _input,
       focusNode: widget.focusNode,
       searching: searching,
-      awaiting: !searching && promptMessage != null,
+      awaiting: !searching && current != null,
       running: !searching && running != null,
       placeholder: searching ? '' : placeholder,
-      error: searching || selection != null ? null : inputView?.error,
+      error: searching ? null : _error,
       canAccept: canAccept,
       onSubmitted: _onSubmitted,
-      onAccept: () {
-        final state = _promptInput;
-        final value = state?.candidatesOpen == true
-            ? state!.highlightedCandidate?.value ?? _input.text
-            : _input.text;
-        _submit(value);
-      },
+      onAccept: () => _submit(_input.text),
       onCancel: _cancelPrompt,
       onToggleMode: _toggleMode,
       fieldLink: widget.fieldLink,
@@ -1126,11 +1071,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       _suggest?.confirm();
       return;
     }
-    final state = _promptInput;
-    if (state?.candidatesOpen == true) {
-      _submit(state!.highlightedCandidate?.value ?? raw);
-      return;
-    }
     if (_suggest?.isOpen == true) {
       _acceptSuggest();
       return;
@@ -1139,7 +1079,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     // text-input action still delivers the old string and must not parse it as
     // a second command.
     if (raw.isNotEmpty && _input.text.isEmpty) return;
-    _submit(raw);
+    unawaited(_submit(raw));
   }
 
   void _cancelPrompt() {
@@ -1537,15 +1477,40 @@ class _CommandLogPanelState extends ConsumerState<CommandLogPanel> {
 }
 
 /// Placeholder for a prompt, matched to the kind of answer it accepts.
-String commandLineHint(AppLocalizations l10n, CommandPromptKind kind) =>
-    switch (kind) {
-      CommandPromptKind.point => l10n.hint_click_or_type,
-      CommandPromptKind.measure => l10n.hint_click_or_number,
-      CommandPromptKind.text => l10n.hint_type_text,
-      CommandPromptKind.number => l10n.hint_type_number,
-      CommandPromptKind.selection => l10n.hint_select_objects,
-      CommandPromptKind.choice => l10n.hint_choose_option,
-    };
+String commandLineHint(AppLocalizations l10n, InputKind kind) => switch (kind) {
+  InputKind.point => l10n.hint_click_or_type,
+  InputKind.points => l10n.hint_click_or_type,
+  InputKind.distance => l10n.hint_click_or_number,
+  InputKind.angle => l10n.hint_click_or_number,
+  InputKind.number => l10n.hint_type_number,
+  InputKind.integer => l10n.hint_type_number,
+  InputKind.text => l10n.hint_type_text,
+  InputKind.keyword => l10n.hint_choose_option,
+  InputKind.confirm => l10n.hint_choose_option,
+  InputKind.selection => l10n.hint_select_objects,
+  InputKind.entity => l10n.hint_select_objects,
+  InputKind.window => l10n.hint_click_or_type,
+  InputKind.json => l10n.hint_type_text,
+};
+
+/// Wording for one declared input, falling back to its description.
+String commandPromptFor(InputDecl decl) {
+  final prompt = decl.prompt;
+  if (prompt != null && prompt.isNotEmpty) return prompt;
+  if (decl.description.isNotEmpty) return decl.description;
+  return decl.name;
+}
+
+/// Inline copy for a rejected answer.
+String _commandInputError(
+  AppLocalizations l10n,
+  InputDecl decl,
+  InputError error,
+) => switch (error) {
+  InputError.noCurrentInput => l10n.value_required,
+  InputError.invalidSelection => l10n.nothing_selected,
+  _ => l10n.invalid_value('${decl.name}'),
+};
 
 /// Window footer. Drawing telemetry lives on the canvas so this row can
 /// stay a thin chrome strip.

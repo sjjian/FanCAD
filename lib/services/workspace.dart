@@ -8,11 +8,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import '../models/command_interaction.dart';
 
 import '../commands/builtins.dart';
 import '../commands/file/commands.dart';
 import '../l10n/l10n.dart';
+import '../models/command_input.dart';
 import '../models/command_line.dart';
 import '../models/fonts.dart';
 import '../models/settings.dart';
@@ -20,7 +20,6 @@ import '../models/workspace.dart';
 import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
-import '../models/command_interaction.dart';
 import 'command/command_runs.dart';
 import 'command/interaction.dart';
 import 'command_line.dart';
@@ -133,6 +132,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       commands,
       fileCommands: fileCommands,
       clipboard: clipboard,
+    );
+    commandRuns.bind(
+      registry: commands,
+      services: _commandServices,
+      write: (message) => commandLine.write(message),
     );
     ref.onDispose(() {
       registration.dispose();
@@ -262,20 +266,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
 
   /// Command sessions of every open drawing tab.
   ///
-  /// The runtime itself lives in `fancad_command_runtime`; the workbench binds it to
-  /// the interaction host. Resolved lazily so a rebuild of this notifier does
-  /// not read a second runtime.
+  /// Resolved lazily so a rebuild of this notifier does not read a second
+  /// runtime. The workspace binds it in [build].
   late final CommandRuns commandRuns = ref.read(commandRunsProvider);
-
-  /// A prompt a form opened outside a command session, such as the block or
-  /// layer picker before an edit dialog.
-  CommandPromptState? _transientPromptState;
-  String? _transientPromptTab;
-
-  /// Prompt operations for [tabId], from the command or a transient form.
-  CommandPromptState? promptControlsFor(String tabId) =>
-      commandRuns.promptControlsFor(tabId) ??
-      (_transientPromptTab == tabId ? _transientPromptState : null);
 
   Timer? _flashTimer;
 
@@ -1123,6 +1116,35 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   // Command execution
   // -------------------------------------------------------------------------
 
+  /// The one entry point every caller uses.
+  ///
+  /// The planner decides admission and which document the command runs on;
+  /// [CommandRuns] owns the tab's session and executes the definition once its
+  /// values are complete. The wrappers below only choose an origin.
+  Future<CommandResult> invoke(CommandCall call) async {
+    final plan = _planCommandRun(call);
+    if (plan.result != null) return plan.result!;
+    if (plan.failure != null) {
+      commandLine.writeError(plan.failure!);
+      return CommandResult.failed(plan.failure!);
+    }
+    final definition = plan.definition!;
+    final target = plan.session!;
+    final interactive = call.origin == CommandOrigin.user;
+    final result = await commandRuns.run(
+      definition: definition,
+      session: target,
+      args: plan.args ?? call.args,
+      source: call.source,
+      log: call.log,
+      interactive: interactive,
+    );
+    _notifySkippedLocks(result);
+    _rememberResult(result);
+    if (interactive) _report(definition, result, target.id);
+    return result;
+  }
+
   /// Runs a command interactively on [tab], or on the active drawing.
   ///
   /// Each drawing tab has its own command session. A new command cancels the
@@ -1133,69 +1155,125 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     Map<String, Object?> args = const {},
     ChangeSource source = ChangeSource.user,
     DocumentTab? tab,
-  }) async {
-    final plan = _planCommandRun(
-      idOrAlias,
-      entry: _CommandEntry.interactive,
+  }) => invoke(
+    CommandCall(
+      id: idOrAlias,
       args: args,
       source: source,
-      requestedTab: tab,
-    );
-    if (plan.result != null) return plan.result!;
-    if (plan.failure != null) {
-      commandLine.writeError(plan.failure!);
-      return CommandResult.failed(plan.failure!);
-    }
-    final result = await commandRuns.run(
-      descriptor: plan.descriptor!,
-      session: plan.session!,
-      args: plan.args!,
+      tab: tab,
+    ),
+  );
+
+  /// Runs a command non-interactively from a supplied argument map.
+  ///
+  /// This is the path extensions and AI tool calls take: identical command
+  /// implementations, but every prompt is answered from [args] and an
+  /// unanswerable prompt is an error instead of a hang. Headless runs never
+  /// fall back to the current selection. An AI write while a person is in a
+  /// command is refused; a saved extension is refused; chat and MCP use
+  /// [runForCaller], and the command line uses [run].
+  Future<CommandResult> runHeadless(
+    String idOrAlias, {
+    Map<String, Object?> args = const {},
+    ChangeSource source = ChangeSource.extension,
+    DocumentSession? session,
+    String? tab,
+    void Function(String message)? log,
+  }) => invoke(
+    CommandCall(
+      id: idOrAlias,
+      args: args,
+      origin: CommandOrigin.headless,
       source: source,
+      session: session,
+      tabName: tab,
+      log: log,
+    ),
+  );
+
+  /// Runs one saved script, `extension.<name>`, from supplied arguments.
+  ///
+  /// Chat and MCP reach this through [runForCaller]. The command line uses
+  /// [run]. [runHeadless] refuses the same id, and a snippet cannot
+  /// `commands.execute` it.
+  Future<CommandResult> runExtension(
+    String idOrAlias, {
+    Map<String, Object?> args = const {},
+    ChangeSource source = ChangeSource.extension,
+    DocumentSession? session,
+    String? tab,
+    void Function(String message)? log,
+  }) => invoke(
+    CommandCall(
+      id: idOrAlias,
+      args: args,
+      origin: CommandOrigin.extension,
+      source: source,
+      session: session,
+      tabName: tab,
+      log: log,
+    ),
+  );
+
+  /// Runs [idOrAlias] for a caller that is not the user.
+  ///
+  /// A saved script goes through the extension runner, which applies its own
+  /// gate; everything else runs headless. Chat and MCP share this routing and
+  /// differ only in [source], so it is written once instead of in both.
+  Future<CommandResult> runForCaller(
+    String idOrAlias, {
+    required ChangeSource source,
+    Map<String, Object?> args = const {},
+    DocumentSession? session,
+    String? tab,
+    void Function(String message)? log,
+  }) {
+    final found = commands.find(idOrAlias);
+    final isExtension = found != null && found.id.startsWith('extension.');
+    return invoke(
+      CommandCall(
+        id: idOrAlias,
+        args: args,
+        origin: isExtension ? CommandOrigin.extension : CommandOrigin.headless,
+        source: source,
+        session: session,
+        tabName: tab,
+        log: log,
+      ),
     );
-    _report(plan.descriptor!, result, plan.session!.id);
-    _rememberResult(result);
-    return result;
   }
 
-  /// Resolves one command run for either entry point.
+  /// Resolves one command run for every entry point.
   ///
-  /// Both the interactive command line and headless callers take the same path
-  /// through descriptor lookup, extension admission, the opening-shell and
-  /// start-page rules, target selection and AI concurrency. The callers keep
-  /// only what is genuinely different: how the input is built and how the
-  /// result is reported.
-  _CommandRunPlan _planCommandRun(
-    String idOrAlias, {
-    required _CommandEntry entry,
-    Map<String, Object?> args = const {},
-    ChangeSource source = ChangeSource.user,
-    DocumentTab? requestedTab,
-    DocumentSession? requestedSession,
-    String? requestedTabName,
-  }) {
-    final descriptor = visibleCommands.findForExecution(idOrAlias);
-    if (descriptor == null) {
-      return _CommandRunPlan.failure('Unknown command: $idOrAlias');
+  /// Admission, target selection and AI concurrency live here exactly once.
+  /// The caller keeps only what is genuinely different: its origin and source.
+  _CommandRunPlan _planCommandRun(CommandCall call) {
+    final definition = visibleCommands.findForExecution(call.id);
+    if (definition == null) {
+      return _CommandRunPlan.failure('Unknown command: ${call.id}');
     }
-    final host = !descriptor.requiresDrawing;
-    if (entry == _CommandEntry.interactive && _store.assistantBusy && !host) {
+    final host = !definition.requiresDrawing;
+    final interactive = call.origin == CommandOrigin.user;
+    if (interactive && _store.assistantBusy && !host) {
       return _CommandRunPlan.failure(
         'The assistant is working. Stop it before starting a command.',
       );
     }
-    if (entry != _CommandEntry.interactive) {
-      final isExtensionCommand = descriptor.id.startsWith('extension.');
-      final wantsExtension = entry == _CommandEntry.extension;
+    if (!interactive) {
+      final isExtensionCommand = definition.id.startsWith('extension.');
+      final wantsExtension = call.origin == CommandOrigin.extension;
       if (isExtensionCommand != wantsExtension) {
         return _CommandRunPlan.failure(
           isExtensionCommand
-              ? '${descriptor.id} cannot be called through runHeadless.'
-              : 'Not a saved extension: $idOrAlias',
+              ? '${definition.id} cannot be called through runHeadless.'
+              : 'Not a saved extension: ${call.id}',
         );
       }
     }
-    final rawArgs = args;
 
+    var requestedSession = call.session;
+    var requestedTab = call.tab;
+    final requestedTabName = call.tabName;
     if (requestedTabName != null && requestedTabName.trim().isNotEmpty) {
       final found = findDrawing(requestedTabName);
       if (found == null) {
@@ -1204,6 +1282,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
         );
       }
       requestedSession = found.session;
+      requestedTab = found;
     }
 
     final current = active;
@@ -1213,8 +1292,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     final shellBlocks =
         openingShell &&
         !host &&
-        (entry == _CommandEntry.interactive || requestedSession == null);
-    final wantsShell = shellBlocks && descriptor.id == 'file.close';
+        (interactive || requestedSession == null);
+    final wantsShell = shellBlocks && definition.id == 'file.close';
     if (shellBlocks && !wantsShell) {
       final message = current.loading
           ? 'Still opening ${current.title}.'
@@ -1222,11 +1301,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       return _CommandRunPlan.failure(message);
     }
 
-    if (entry == _CommandEntry.interactive) {
+    if (interactive) {
       if (requestedTab == null && activeDrawing == null) {
-        final message = _missingDocumentMessage(descriptor.id);
+        final message = _missingDocumentMessage(definition.id);
         if (message != null &&
-            !(descriptor.id == 'file.close' && current != null)) {
+            !(definition.id == 'file.close' && current != null)) {
           return _CommandRunPlan.failure(message);
         }
       }
@@ -1242,8 +1321,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
                     ? (current ?? _transient())
                     : newDocument(title: 'Drawing1')));
       return _CommandRunPlan.target(
-        descriptor: descriptor,
-        args: rawArgs,
+        definition: definition,
+        args: call.args,
         session: tab.session,
         tab: tab,
       );
@@ -1266,29 +1345,34 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       // New opens the first tab. List and activate only read the tab strip.
       // Extensions only touch files in their folder. All of them have to run
       // when the window is empty.
-      if (_runsWithoutDocument(descriptor.id)) {
+      if (_runsWithoutDocument(definition.id)) {
         return _CommandRunPlan.target(
-          descriptor: descriptor,
-          args: rawArgs,
+          definition: definition,
+          args: call.args,
           session: _transient().session,
         );
       }
       return _CommandRunPlan.failure('No drawing is open');
     }
-    if (source == ChangeSource.ai) {
+    if (call.source == ChangeSource.ai) {
       final running = commandRuns.runningFor(target.id);
-      if (running != null && descriptor.risk != CommandRisk.readOnly) {
+      if (running != null && definition.risk != CommandRisk.readOnly) {
         return _CommandRunPlan.failure(
           '$running is running. Stop it or wait before changing the drawing.',
         );
       }
     }
     return _CommandRunPlan.target(
-      descriptor: descriptor,
-      args: rawArgs,
+      definition: definition,
+      args: call.args,
       session: target,
-      tab: _hostForSession(target),
+      tab: requestTabForSession(target),
     );
+  }
+
+  DocumentTab? requestTabForSession(DocumentSession session) {
+    if (identical(activeDrawing?.session, session)) return active;
+    return _hostForSession(session);
   }
 
   /// Whether [id] can run when no drawing is open.
@@ -1321,304 +1405,57 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   }
 
   /// Cancels whatever is running, as Escape does.
-  ///
-  /// Escape has to mean the same thing everywhere — abandon the current
-  /// command, an in-flight grip or window drag, or the selection — so it is
-  /// one method rather than a behaviour each widget reimplements. The window
-  /// itself is never part of that: Escape must not restore a maximised frame.
-  /// An open export stays up. Leave the pane from the status cancel or by
-  /// switching panels. Switching panels hides this drawing's pane and keeps
-  /// its format, scope, and region.
   void cancelActive() {
     final tab = active;
     if (tab != null && tab.viewport.revertInteraction()) return;
     if (tab != null && tab.tools.cancelGesture()) return;
     final id = tab?.session.id;
-    if (id != null && ref.read(tabInteractionProvider(id)) != null) {
-      ref.read(tabInteractionProvider(id).notifier).cancel();
-      return;
-    }
-    if (commandLine.isAwaitingInput) {
-      commandLine.cancelPending();
+    if (id != null && commandRuns.runningFor(id) != null) {
+      tab!.commandTextSink?.cancel();
+      commandRuns.sessionIfAny(id)?.cancel();
       return;
     }
     tab?.tools.cancel();
   }
 
-  /// Re-validates the command hub's text for the active tab.
-  void updateInputText(String text) {
-    final id = _store.activeSessionId;
-    if (id == null) return;
-    promptControlsFor(id)?.updateQuery(text);
-  }
-
-  /// Mirrors text the field already shows, such as a prefill, into the prompt.
-  ///
-  /// Unlike [updateInputText] this does not open the candidate list: a
-  /// prefilled value should still look like an untouched step.
-  void syncInputText(String text) {
-    final id = _store.activeSessionId;
-    if (id == null) return;
-    promptControlsFor(id)?.syncText(text);
-  }
-
-  /// Asks for an existing name from the hub outside a running command.
-  ///
-  /// Form commands use this for their first step: the block or layer picker
-  /// is the same candidate input a command would use, and the form opens only
-  /// after the name is accepted. Returns null on cancel or when another prompt
-  /// already owns the tab.
-  Future<String?> promptExistingName({
-    required String message,
-    required InputCandidates candidates,
-    String? Function(String raw)? rejectMessage,
-  }) async {
-    final tab = active;
-    if (tab == null || tab.isStartPage || tab.isOpeningShell) return null;
-    final id = tab.session.id;
-    if (promptControlsFor(id) != null) return null;
-
-    final state = CommandPromptState();
-    final entry = PendingEntry(
-      message: message,
-      kind: CommandPromptKind.text,
-      completer: Completer<Object?>(),
-      candidates: candidates,
-      rejectMessage: (raw) =>
-          candidates.match(raw) == null && !candidates.allowFreeText
-          ? (rejectMessage?.call(raw) ??
-                l10nForLanguage(locale).candidate_no_match_for(raw))
-          : null,
-      accept: (raw) {
-        final matched = candidates.match(raw);
-        if (matched != null) return matched.value;
-        final text = raw.trim();
-        if (candidates.allowFreeText && text.isNotEmpty) return text;
-        return null;
-      },
-    )..state = state;
-    final prefill = candidates.initialValue ?? '';
-    state
-      ..bindAcceptance((text) => entry.accept(text) != null)
-      ..begin(
-        candidates: candidates,
-        text: prefill,
-        canAccept: entry.accept(prefill) != null,
-      );
-    if (prefill.isNotEmpty) commandLine.offerInput(prefill);
-    _transientPromptState = state;
-    _transientPromptTab = id;
-    // The form was opened from a menu or panel, so the field does not have
-    // focus and typing would go nowhere until a click.
-    requestCommandFocus();
-    try {
-      final value = await commandLine.request(entry, tabId: id);
-      return value is String ? value : null;
-    } on CommandCancelled {
-      return null;
-    } finally {
-      if (identical(_transientPromptState, state)) {
-        _transientPromptState = null;
-        _transientPromptTab = null;
-      }
-      state.dispose();
-    }
-  }
-
-  /// Accepts the current prompt without touching the keyboard.
+  /// Accepts the current input without touching the keyboard.
   ///
   /// A selection prompt completes with the live selection, exactly as Enter
   /// does. A prompt that explicitly allows an empty answer is submitted as
-  /// such.
-  bool acceptActivePrompt() {
-    if (commandLine.finishPending()) return true;
-    if (commandLine.pending?.allowEmpty == true) {
-      commandLine.submit('');
+  /// such; an adapter with a local run finishes it.
+  bool acceptActiveInput() {
+    final tab = active;
+    if (tab == null) return false;
+    final sink = tab.commandTextSink;
+    if (sink != null && sink.canFinish) {
+      sink.finish();
+      return true;
+    }
+    final session = commandRuns.sessionIfAny(tab.session.id);
+    final current = session?.current;
+    if (session == null || current == null) return false;
+    if (current.kind == InputKind.selection) {
+      unawaited(session.add(''));
+      return true;
+    }
+    if (!current.required) {
+      unawaited(session.skip());
       return true;
     }
     return false;
   }
 
-  /// Drops the last point of a continuous point step.
+  /// Drops the last point of a local point run.
   ///
-  /// LINE, PLINE, SPLINE and LEADER list Undo while they collect points;
-  /// Backspace is the quick way to reach it once the key no longer edits text.
-  /// Returns whether an Undo keyword was waiting, so the key router can leave
-  /// keys alone on steps that have nothing to drop.
-  bool undoPoint() {
-    final entry = commandLine.pending;
-    if (entry == null) return false;
-    String? undo;
-    for (final keyword in entry.keywords) {
-      if (keyword.toLowerCase() == 'undo') {
-        undo = keyword;
-        break;
-      }
-    }
-    if (undo == null) return false;
-    final remaining = commandLine.submit(undo);
-    if (remaining != null) submitCommandLine(remaining);
-    return true;
+  /// Returns whether an adapter owned the key, so the key router can leave
+  /// Backspace alone on steps that have nothing to drop.
+  bool undoActivePoint() {
+    final sink = active?.commandTextSink;
+    return sink?.undo() ?? false;
   }
 
-  /// Runs a command non-interactively from a supplied argument map.
-  ///
-  /// This is the path extensions and AI tool calls take: identical command
-  /// implementations, but every prompt is answered from [args] and an
-  /// unanswerable prompt is an error instead of a hang. Headless runs never
-  /// fall back to the current selection. An AI write while a person is in a
-  /// command is refused; a missing point on an AI run hands off to the
-  /// crosshair instead of cancelling. A saved extension is refused; chat and MCP
-  /// use [runForCaller], and the command line uses [run].
-  Future<CommandResult> runHeadless(
-    String idOrAlias, {
-    Map<String, Object?> args = const {},
-    ChangeSource source = ChangeSource.extension,
-    DocumentSession? session,
-    String? tab,
-    void Function(String message)? log,
-  }) => _runWithArguments(
-    idOrAlias,
-    args: args,
-    source: source,
-    session: session,
-    tab: tab,
-    log: log,
-    isExtension: false,
-  );
-
-  /// Runs one saved script, `extension.<name>`, from supplied arguments.
-  ///
-  /// Chat and MCP reach this through [runForCaller]. The command line uses
-  /// [run]. [runHeadless] refuses the same id, and a snippet cannot
-  /// `commands.execute` it.
-  Future<CommandResult> runExtension(
-    String idOrAlias, {
-    Map<String, Object?> args = const {},
-    ChangeSource source = ChangeSource.extension,
-    DocumentSession? session,
-    String? tab,
-    void Function(String message)? log,
-  }) => _runWithArguments(
-    idOrAlias,
-    args: args,
-    source: source,
-    session: session,
-    tab: tab,
-    log: log,
-    isExtension: true,
-  );
-
-  /// Runs [idOrAlias] for a caller that is not the user.
-  ///
-  /// A saved script goes through the extension runner, which applies its own
-  /// gate; everything else runs headless. Chat and MCP share this routing and
-  /// differ only in [source], so it is written once instead of in both.
-  Future<CommandResult> runForCaller(
-    String idOrAlias, {
-    required ChangeSource source,
-    Map<String, Object?> args = const {},
-    DocumentSession? session,
-    String? tab,
-    void Function(String message)? log,
-  }) {
-    final found = commands.find(idOrAlias);
-    return _runWithArguments(
-      idOrAlias,
-      args: args,
-      source: source,
-      session: session,
-      tab: tab,
-      log: log,
-      isExtension: found != null && found.id.startsWith('extension.'),
-    );
-  }
-
-  Future<CommandResult> _runWithArguments(
-    String idOrAlias, {
-    Map<String, Object?> args = const {},
-    ChangeSource source = ChangeSource.extension,
-    DocumentSession? session,
-    String? tab,
-    void Function(String message)? log,
-    required bool isExtension,
-  }) async {
-    final plan = _planCommandRun(
-      idOrAlias,
-      entry: isExtension ? _CommandEntry.extension : _CommandEntry.headless,
-      args: args,
-      source: source,
-      requestedSession: session,
-      requestedTabName: tab,
-    );
-    if (plan.result != null) return plan.result!;
-    if (plan.failure != null) return CommandResult.failed(plan.failure!);
-    final descriptor = plan.descriptor!;
-    final target = plan.session!;
-    final result = await commandRuns
-        .runFor(target.id)
-        .run(
-          descriptor: descriptor,
-          session: target,
-          args: plan.args ?? args,
-          source: source,
-          log: log,
-        );
-    _notifySkippedLocks(result);
-    _rememberResult(result);
-    return result;
-  }
-
-  /// Surfaces a locked-layer refusal from a headless run.
-  ///
-  /// AI, MCP and scripts see the command result themselves, but the person
-  /// watching the drawing still needs one notice saying why nothing moved.
-  void _notifySkippedLocks(CommandResult result) {
-    final data = result.data;
-    final skipped = data?['skipped'];
-    if (skipped is! List || skipped.isEmpty) return;
-    final rawLayers = data?['lockedLayers'];
-    final layers = [
-      if (rawLayers is List)
-        for (final layer in rawLayers)
-          if (layer is String && layer.isNotEmpty) layer,
-    ];
-    notify(
-      l10nForLanguage(
-        locale,
-      ).skipped_locked_objects(skipped.length, layers.join(', ')),
-      isError: result.isFailed,
-    );
-  }
-
-  void _rememberResult(CommandResult result) {
-    final change = result.transaction?.change;
-    var created = change?.added ?? const <int>[];
-    final modified = change?.modified ?? const <int>[];
-    if (created.isEmpty) {
-      created = _idsFromData(result.data);
-    }
-    if (created.isEmpty && modified.isEmpty) return;
-    _setStore(
-      _store.copyWith(
-        lastCreatedIds: created.isNotEmpty
-            ? List<int>.unmodifiable(created)
-            : _store.lastCreatedIds,
-        lastModifiedIds: modified.isNotEmpty
-            ? List<int>.unmodifiable(modified)
-            : _store.lastModifiedIds,
-      ),
-    );
-  }
-
-  static List<int> _idsFromData(Map<String, Object?>? data) {
-    final raw = data?['ids'];
-    if (raw is! List) return const [];
-    return [
-      for (final item in raw)
-        if (item is int) item else if (item is num) item.toInt(),
-    ];
-  }
+  /// Records that the user submitted [text] at the command line.
+  void recordEntered(String text) => commandLine.recordEntered(text);
 
   /// Executes a line typed at the command line.
   Future<CommandResult?> submitCommandLine(String raw) async {
@@ -1647,11 +1484,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       commandLine.writeError('Unknown command: ${parsed.verb}');
       return CommandResult.failed('Unknown command: ${parsed.verb}');
     }
-    return run(parsed.descriptor!.id, args: parsed.args);
+    return run(parsed.definition!.id, args: parsed.args);
   }
 
   void _report(
-    CommandDefinition descriptor,
+    CommandDefinition definition,
     CommandResult result,
     String sessionId,
   ) {
@@ -1665,7 +1502,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       case CommandStatus.cancelled:
         commandLine.write('*Cancel*', level: HistoryLevel.warning);
       case CommandStatus.failed:
-        final message = '${descriptor.title}: ${result.message}';
+        final message = '${definition.title}: ${result.message}';
         // The result line is the top guide's copy; history keeps its own.
         commandLine.writeError(message);
         _showOutcome(sessionId, message, isError: true);
@@ -2182,22 +2019,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   }
 }
 
-/// The entry point a command run came through.
-enum _CommandEntry {
-  /// A person typed or clicked it on a drawing tab.
-  interactive,
-
-  /// A script, AI tool call, MCP request or test supplied arguments.
-  headless,
-
-  /// One saved `extension.<name>` script.
-  extension,
-}
-
 /// Where one command run should execute, or why it cannot.
 class _CommandRunPlan {
   _CommandRunPlan.target({
-    required this.descriptor,
+    required this.definition,
     required this.args,
     required this.session,
     this.tab,
@@ -2205,20 +2030,20 @@ class _CommandRunPlan {
        result = null;
 
   _CommandRunPlan.failure(this.failure)
-    : descriptor = null,
+    : definition = null,
       args = null,
       session = null,
       tab = null,
       result = null;
 
   _CommandRunPlan.handled(this.result)
-    : descriptor = null,
+    : definition = null,
       args = null,
       session = null,
       tab = null,
       failure = null;
 
-  final CommandDefinition? descriptor;
+  final CommandDefinition? definition;
   final Map<String, Object?>? args;
   final DocumentSession? session;
 
@@ -2268,6 +2093,12 @@ class DocumentTabNotifier extends _$DocumentTabNotifier implements Listenable {
 
   /// Canvas text search for this tab. Not written to settings.
   final TextSearchSignal textSearch = TextSearchSignal();
+
+  /// The screen adapter that owns the hub's text field, when one does.
+  ///
+  /// UI state, not command state: it lets a multi-step adapter collect a run
+  /// before handing one `CommandStep` to the command session.
+  CommandTextSink? commandTextSink;
 
   WorkspaceSessionModel _unbound = const WorkspaceSessionModel(id: '');
   WorkspaceSessionModel Function()? _readRecord;

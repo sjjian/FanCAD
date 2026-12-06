@@ -11,24 +11,19 @@ import '../../models/command_entry.dart';
 import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../models/assistant.dart';
-import '../../models/command_interaction.dart';
+import '../../models/command_input.dart';
+import '../../models/command_session.dart';
 import '../../models/fonts.dart';
 import '../../models/layout.dart';
 import '../../models/sidebar.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
 import '../../services/command/command_runs.dart';
-import '../../services/command/interaction.dart';
 import '../../services/fonts.dart';
 import '../../services/layout.dart';
 import '../../services/workspace.dart';
 import '../assistant/ai_panel.dart';
 import '../command_line/command_line.dart';
-import '../commands/interaction_policy.dart';
-import '../commands/interactions.dart';
-import '../widgets/interaction/command_interaction_widget.dart';
-import '../widgets/interaction/interaction_tools.dart';
-import '../widgets/interaction/interaction_widgets.dart';
 import '../extension/extensions_panel.dart';
 import '../settings/settings_dialog.dart';
 import '../widgets/activity_bar.dart';
@@ -37,7 +32,7 @@ import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import 'blocks_panel.dart';
 import 'canvas_hud.dart';
-import 'canvas_interaction.dart';
+import '../commands/presenters/canvas_presenter.dart';
 import 'document_view.dart';
 import 'empty_workspace.dart';
 import 'export_panel.dart';
@@ -78,47 +73,9 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
   bool _closingWindow = false;
   bool _recentPaletteOpen = false;
 
-  /// The interaction a running command is waiting on, if any.
-  final ValueNotifier<CommandSession?> _commandSession =
-      ValueNotifier<CommandSession?>(null);
-
   @override
   void initState() {
     super.initState();
-    registerScreenInteractions();
-    registerInteractionPolicies();
-    final workspace = ref.read(workspaceNotifierProvider.notifier);
-    ref
-        .read(commandRunsProvider)
-        .bind(
-          registry: workspace.commands,
-          services: workspace.commandServices,
-          write: workspace.commandLine.write,
-          presenter: _presentCommandSession,
-          interactionStarter:
-              ({
-                required String tabId,
-                required String commandId,
-                required CommandSpec spec,
-                required CommandRun values,
-                required InputDecl step,
-                required DocumentSession session,
-              }) {
-                final model = interactionModelFor(
-                  tabId: tabId,
-                  commandId: commandId,
-                  spec: spec,
-                  values: values,
-                  step: step,
-                  session: session,
-                  l10n: workspace.commandLine.l10n,
-                );
-                if (model == null) return null;
-                return ref
-                    .read(tabInteractionProvider(tabId).notifier)
-                    .begin(model);
-              },
-        );
     final layout = ref.read(layoutNotifierProvider);
     _sidebarSplit = FanCadSplitController(
       extent: layout.sidebarWidth,
@@ -168,48 +125,8 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     });
   }
 
-  void _presentCommandSession(CommandSession session) {
-    _commandSession.value = session;
-    session.result.whenComplete(() {
-      if (identical(_commandSession.value, session)) {
-        _commandSession.value = null;
-      }
-    });
-  }
-
-  Widget _interactionOverlay(Workspace workspace) {
-    return ValueListenableBuilder<CommandSession?>(
-      valueListenable: _commandSession,
-      builder: (context, session, _) {
-        if (session == null) return const SizedBox.shrink();
-        final tab = workspace.tabs
-            .where((tab) => tab.session.id == session.tabId)
-            .firstOrNull;
-        if (tab == null) return const SizedBox.shrink();
-        final run = workspace.commandRuns.runFor(session.tabId);
-        final tools = InteractionTools(
-          tabId: session.tabId,
-          session: tab.session,
-          tools: tab.tools,
-          commandLine: workspace.commandLine,
-          state: run.promptState,
-          reportMarkers: (markers) =>
-              run.reportInteraction(collectedPointCount: markers.length),
-          onSelectionChanged: run.updateSelection,
-          onPick: (point) => run.reportInteraction(lastPick: point),
-          onSelectionStep: (step) => run.reportInteraction(selectionStep: step),
-          onPointCount: (count) =>
-              run.reportInteraction(collectedPointCount: count),
-        );
-        final builder = screenInteractionFor(session.commandId);
-        return builder?.call(session, tools) ?? DeclStepWidget(session, tools);
-      },
-    );
-  }
-
   @override
   void dispose() {
-    _commandSession.dispose();
     HardwareKeyboard.instance.removeHandler(_onHardwareEnter);
     HardwareKeyboard.instance.removeHandler(_onHardwareEscape);
     HardwareKeyboard.instance.removeHandler(_onHardwareCopy);
@@ -285,25 +202,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     if (_focusInEditableText()) return false;
     if (ModalRoute.of(context)?.isCurrent == false) return false;
     final workspace = ref.read(workspaceNotifierProvider.notifier);
-    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
-    final interaction = activeId == null
-        ? null
-        : ref.read(tabInteractionProvider(activeId));
-    if (interaction != null) {
-      final notifier = ref.read(tabInteractionProvider(activeId!).notifier);
-      switch (interaction) {
-        case SelectionInteractionModel(:final canAccept, :final ids)
-            when canAccept:
-          notifier.accept(ids);
-        case PointRunInteractionModel(:final canFinish) when canFinish:
-          notifier.finish();
-        default:
-          break;
-      }
-      return true;
-    }
-    if (workspace.commandLine.activePrompt == null) return false;
-    return workspace.acceptActivePrompt();
+    return workspace.acceptActiveInput();
   }
 
   /// Text fields on macOS swallow Escape before Focus.onKeyEvent. This runs
@@ -313,16 +212,6 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
     if (_focusInPanelFilter()) return true;
     final workspace = ref.read(workspaceNotifierProvider.notifier);
-    // Candidate lists close first. The field gets the same press later and
-    // must not cancel the command behind a list it has never seen open.
-    final activeId = workspace.active?.session.id;
-    final input = activeId == null
-        ? null
-        : workspace.promptControlsFor(activeId);
-    if (input?.candidatesOpen == true) {
-      input!.closeCandidates(forEscape: true);
-      return true;
-    }
     final tab = workspace.active;
     if (tab != null &&
         !tab.isStartPage &&
@@ -683,11 +572,11 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
                       ),
                     if (workspace.active != null &&
                         !workspace.active!.isStartPage)
-                      CanvasInteractionSurface(
+                      CommandCanvasPresenter(
                         tabId: workspace.active!.session.id,
                         tools: workspace.active!.tools,
+                        session: workspace.active!.session,
                       ),
-                    _interactionOverlay(workspace),
                   ],
                 ),
               ),
@@ -995,9 +884,13 @@ class _CommandListPanelState extends ConsumerState<_CommandListPanel>
     final running = activeId == null
         ? null
         : ref.watch(
-            commandViewProvider(
-              activeId,
-            ).select((s) => s is CommandRunning ? s.commandId : null),
+            commandViewProvider(activeId).select(
+              (s) => switch (s.phase) {
+                CommandSessionPhase.collecting ||
+                CommandSessionPhase.executing => s.commandId,
+                _ => null,
+              },
+            ),
           );
     // Repeat-last is per drawing, so the row is read off this tab's run rather
     // than a registry-wide field. A finished command flips [running] back to

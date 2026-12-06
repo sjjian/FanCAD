@@ -64,6 +64,7 @@ class InputDecl {
     this.description = '',
     this.options = const [],
     this.handOff = false,
+    this.interactive = false,
   });
 
   /// What the value is.
@@ -100,6 +101,13 @@ class InputDecl {
   /// Geometry is the usual case: an AI POLYLINE with no vertices should open
   /// the point tool, while an omitted text style must not stop the command.
   final bool handOff;
+
+  /// Whether a person is asked for this value even when it is optional.
+  ///
+  /// Not part of the tool schema. A caller that is not the user still uses the
+  /// declaration's default, so an omitted optional value never blocks a tool
+  /// call.
+  final bool interactive;
 
   @override
   String toString() =>

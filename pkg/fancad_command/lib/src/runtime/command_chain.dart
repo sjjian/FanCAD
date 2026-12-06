@@ -1,12 +1,8 @@
-import 'dart:async';
-
 import '../spec/command_run.dart';
-import '../spec/command_step.dart';
 import '../spec/input_decl.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import 'command_context.dart';
-import 'command_result.dart';
 import 'input_codec.dart';
 
 /// A value the chain refused.
@@ -54,25 +50,16 @@ final class CommandChain {
   /// Raw caller arguments, decoded the first time the chain is read.
   final Map<String, Object?> _args;
 
-  /// The next input that still needs a value, or null when complete.
+  /// The next required input that still needs a value, or null when complete.
   ///
   /// Missing values are found by name, not by position, so a caller may supply
-  /// `radius` alone and the chain still asks for `center` first. A run with no
-  /// interaction leaves optional values to the declaration's default; an
-  /// assistant run asks for required values and for geometry marked
-  /// [InputDecl.handOff].
+  /// `radius` alone and the chain still asks for `center` first. Optional
+  /// values are never blocked on; the screen decides whether to ask for one by
+  /// looking at the declaration itself.
   InputDecl? get next {
     for (final input in spec.inputs) {
       if (data.has(input.name) || skipped.contains(input.name)) continue;
-      if (context.collectStep == null) {
-        if (!input.required) continue;
-        return input;
-      }
-      if (!context.isInteractive &&
-          !input.required &&
-          !(context.canHandOff && input.handOff)) {
-        continue;
-      }
+      if (!input.required) continue;
       return input;
     }
     return null;
@@ -95,17 +82,20 @@ final class CommandChain {
     if (decl == null) {
       throw StateError('${spec.id} already has all its values');
     }
-    return CommandChain(
-      spec,
-      context,
-      execute,
-      run: CommandRun(spec, data.values, {
-        ...data.extras,
-        '__skipped': {...skipped, decl.name},
-      }),
-      args: _args,
-    );
+    return skipInput(decl);
   }
+
+  /// Leaves [decl] to the command's default without recording a value.
+  CommandChain skipInput(InputDecl decl) => CommandChain(
+    spec,
+    context,
+    execute,
+    run: CommandRun(spec, data.values, {
+      ...data.extras,
+      '__skipped': {...skipped, decl.name},
+    }),
+    args: _args,
+  );
 
   /// The point the next value is measured from, when it declares one.
   Vec2? get anchor {
@@ -153,31 +143,6 @@ final class CommandChain {
     return execute(data, context);
   }
 
-  /// Fills the chain from the caller's arguments, then asks for the rest.
-  Future<CommandResult> collect() async {
-    var chain = readArguments();
-    while (true) {
-      final decl = chain.next;
-      if (decl == null) return execute(chain.data, context);
-      final collector = context.collectStep;
-      if (collector == null) {
-        return const CommandResult.cancelled();
-      }
-      final step = await collector(chain.data, decl);
-      switch (step) {
-        case null:
-        case CommandStepCancel():
-          return const CommandResult.cancelled();
-        case CommandStepSkip():
-          chain = chain.skip();
-        case CommandStepValues(:final values, :final extras):
-          final advanced = chain._applyStep(decl, values, extras);
-          if (advanced == null) return const CommandResult.cancelled();
-          chain = advanced;
-      }
-    }
-  }
-
   /// Takes every value the caller already supplied, in declaration order.
   CommandChain readArguments() {
     var chain = this;
@@ -188,6 +153,20 @@ final class CommandChain {
       chain = chain._with(decl, value);
     }
     return chain;
+  }
+
+  /// Applies one [CommandStep] to the run.
+  ///
+  /// Returns null when the step made no progress.
+  CommandChain? applyStep(InputDecl current, CommandStep step) {
+    switch (step) {
+      case CommandStepSkip():
+        return skipInput(current);
+      case CommandStepCancel():
+        return null;
+      case CommandStepValues(:final values, :final extras):
+        return _applyStep(current, values, extras);
+    }
   }
 
   /// Applies one interaction step to the run.

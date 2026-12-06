@@ -273,12 +273,7 @@ mixin _$CommandLineModel {
 
  List<HistoryLineModel> get lines; String get status;/// Text a log click wants the command line to show, without submitting it.
  String? get offeredInput;/// Previously entered command text, for up-arrow recall.
- List<String> get entered; CommandPaneModel get pane;/// The prompt the active tab is answering, or null when it is idle.
-///
-/// This is the single source of the prompt message, keywords and kind.
-/// Command prompts and form prompts both register here, so the hub and the
-/// canvas never have to merge two copies of the same question.
- CommandPromptModel? get prompt;
+ List<String> get entered; CommandPaneModel get pane;
 /// Create a copy of CommandLineModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -289,16 +284,16 @@ $CommandLineModelCopyWith<CommandLineModel> get copyWith => _$CommandLineModelCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandLineModel&&const DeepCollectionEquality().equals(other.lines, lines)&&(identical(other.status, status) || other.status == status)&&(identical(other.offeredInput, offeredInput) || other.offeredInput == offeredInput)&&const DeepCollectionEquality().equals(other.entered, entered)&&(identical(other.pane, pane) || other.pane == pane)&&(identical(other.prompt, prompt) || other.prompt == prompt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandLineModel&&const DeepCollectionEquality().equals(other.lines, lines)&&(identical(other.status, status) || other.status == status)&&(identical(other.offeredInput, offeredInput) || other.offeredInput == offeredInput)&&const DeepCollectionEquality().equals(other.entered, entered)&&(identical(other.pane, pane) || other.pane == pane));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(lines),status,offeredInput,const DeepCollectionEquality().hash(entered),pane,prompt);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(lines),status,offeredInput,const DeepCollectionEquality().hash(entered),pane);
 
 @override
 String toString() {
-  return 'CommandLineModel(lines: $lines, status: $status, offeredInput: $offeredInput, entered: $entered, pane: $pane, prompt: $prompt)';
+  return 'CommandLineModel(lines: $lines, status: $status, offeredInput: $offeredInput, entered: $entered, pane: $pane)';
 }
 
 
@@ -309,11 +304,11 @@ abstract mixin class $CommandLineModelCopyWith<$Res>  {
   factory $CommandLineModelCopyWith(CommandLineModel value, $Res Function(CommandLineModel) _then) = _$CommandLineModelCopyWithImpl;
 @useResult
 $Res call({
- List<HistoryLineModel> lines, String status, String? offeredInput, List<String> entered, CommandPaneModel pane, CommandPromptModel? prompt
+ List<HistoryLineModel> lines, String status, String? offeredInput, List<String> entered, CommandPaneModel pane
 });
 
 
-$CommandPaneModelCopyWith<$Res> get pane;$CommandPromptModelCopyWith<$Res>? get prompt;
+$CommandPaneModelCopyWith<$Res> get pane;
 
 }
 /// @nodoc
@@ -326,15 +321,14 @@ class _$CommandLineModelCopyWithImpl<$Res>
 
 /// Create a copy of CommandLineModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? lines = null,Object? status = null,Object? offeredInput = freezed,Object? entered = null,Object? pane = null,Object? prompt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? lines = null,Object? status = null,Object? offeredInput = freezed,Object? entered = null,Object? pane = null,}) {
   return _then(_self.copyWith(
 lines: null == lines ? _self.lines : lines // ignore: cast_nullable_to_non_nullable
 as List<HistoryLineModel>,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,offeredInput: freezed == offeredInput ? _self.offeredInput : offeredInput // ignore: cast_nullable_to_non_nullable
 as String?,entered: null == entered ? _self.entered : entered // ignore: cast_nullable_to_non_nullable
 as List<String>,pane: null == pane ? _self.pane : pane // ignore: cast_nullable_to_non_nullable
-as CommandPaneModel,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
-as CommandPromptModel?,
+as CommandPaneModel,
   ));
 }
 /// Create a copy of CommandLineModel
@@ -345,18 +339,6 @@ $CommandPaneModelCopyWith<$Res> get pane {
   
   return $CommandPaneModelCopyWith<$Res>(_self.pane, (value) {
     return _then(_self.copyWith(pane: value));
-  });
-}/// Create a copy of CommandLineModel
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$CommandPromptModelCopyWith<$Res>? get prompt {
-    if (_self.prompt == null) {
-    return null;
-  }
-
-  return $CommandPromptModelCopyWith<$Res>(_self.prompt!, (value) {
-    return _then(_self.copyWith(prompt: value));
   });
 }
 }
@@ -440,10 +422,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<HistoryLineModel> lines,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane,  CommandPromptModel? prompt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<HistoryLineModel> lines,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CommandLineModel() when $default != null:
-return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.pane,_that.prompt);case _:
+return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.pane);case _:
   return orElse();
 
 }
@@ -461,10 +443,10 @@ return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<HistoryLineModel> lines,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane,  CommandPromptModel? prompt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<HistoryLineModel> lines,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane)  $default,) {final _that = this;
 switch (_that) {
 case _CommandLineModel():
-return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.pane,_that.prompt);case _:
+return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.pane);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -481,10 +463,10 @@ return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<HistoryLineModel> lines,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane,  CommandPromptModel? prompt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<HistoryLineModel> lines,  String status,  String? offeredInput,  List<String> entered,  CommandPaneModel pane)?  $default,) {final _that = this;
 switch (_that) {
 case _CommandLineModel() when $default != null:
-return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.pane,_that.prompt);case _:
+return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.pane);case _:
   return null;
 
 }
@@ -496,7 +478,7 @@ return $default(_that.lines,_that.status,_that.offeredInput,_that.entered,_that.
 
 
 class _CommandLineModel implements CommandLineModel {
-  const _CommandLineModel({final  List<HistoryLineModel> lines = const [], this.status = '', this.offeredInput, final  List<String> entered = const [], this.pane = const CommandPaneModel(), this.prompt}): _lines = lines,_entered = entered;
+  const _CommandLineModel({final  List<HistoryLineModel> lines = const [], this.status = '', this.offeredInput, final  List<String> entered = const [], this.pane = const CommandPaneModel()}): _lines = lines,_entered = entered;
   
 
  final  List<HistoryLineModel> _lines;
@@ -519,12 +501,6 @@ class _CommandLineModel implements CommandLineModel {
 }
 
 @override@JsonKey() final  CommandPaneModel pane;
-/// The prompt the active tab is answering, or null when it is idle.
-///
-/// This is the single source of the prompt message, keywords and kind.
-/// Command prompts and form prompts both register here, so the hub and the
-/// canvas never have to merge two copies of the same question.
-@override final  CommandPromptModel? prompt;
 
 /// Create a copy of CommandLineModel
 /// with the given fields replaced by the non-null parameter values.
@@ -536,16 +512,16 @@ _$CommandLineModelCopyWith<_CommandLineModel> get copyWith => __$CommandLineMode
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommandLineModel&&const DeepCollectionEquality().equals(other._lines, _lines)&&(identical(other.status, status) || other.status == status)&&(identical(other.offeredInput, offeredInput) || other.offeredInput == offeredInput)&&const DeepCollectionEquality().equals(other._entered, _entered)&&(identical(other.pane, pane) || other.pane == pane)&&(identical(other.prompt, prompt) || other.prompt == prompt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommandLineModel&&const DeepCollectionEquality().equals(other._lines, _lines)&&(identical(other.status, status) || other.status == status)&&(identical(other.offeredInput, offeredInput) || other.offeredInput == offeredInput)&&const DeepCollectionEquality().equals(other._entered, _entered)&&(identical(other.pane, pane) || other.pane == pane));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_lines),status,offeredInput,const DeepCollectionEquality().hash(_entered),pane,prompt);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_lines),status,offeredInput,const DeepCollectionEquality().hash(_entered),pane);
 
 @override
 String toString() {
-  return 'CommandLineModel(lines: $lines, status: $status, offeredInput: $offeredInput, entered: $entered, pane: $pane, prompt: $prompt)';
+  return 'CommandLineModel(lines: $lines, status: $status, offeredInput: $offeredInput, entered: $entered, pane: $pane)';
 }
 
 
@@ -556,11 +532,11 @@ abstract mixin class _$CommandLineModelCopyWith<$Res> implements $CommandLineMod
   factory _$CommandLineModelCopyWith(_CommandLineModel value, $Res Function(_CommandLineModel) _then) = __$CommandLineModelCopyWithImpl;
 @override @useResult
 $Res call({
- List<HistoryLineModel> lines, String status, String? offeredInput, List<String> entered, CommandPaneModel pane, CommandPromptModel? prompt
+ List<HistoryLineModel> lines, String status, String? offeredInput, List<String> entered, CommandPaneModel pane
 });
 
 
-@override $CommandPaneModelCopyWith<$Res> get pane;@override $CommandPromptModelCopyWith<$Res>? get prompt;
+@override $CommandPaneModelCopyWith<$Res> get pane;
 
 }
 /// @nodoc
@@ -573,15 +549,14 @@ class __$CommandLineModelCopyWithImpl<$Res>
 
 /// Create a copy of CommandLineModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? lines = null,Object? status = null,Object? offeredInput = freezed,Object? entered = null,Object? pane = null,Object? prompt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? lines = null,Object? status = null,Object? offeredInput = freezed,Object? entered = null,Object? pane = null,}) {
   return _then(_CommandLineModel(
 lines: null == lines ? _self._lines : lines // ignore: cast_nullable_to_non_nullable
 as List<HistoryLineModel>,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,offeredInput: freezed == offeredInput ? _self.offeredInput : offeredInput // ignore: cast_nullable_to_non_nullable
 as String?,entered: null == entered ? _self._entered : entered // ignore: cast_nullable_to_non_nullable
 as List<String>,pane: null == pane ? _self.pane : pane // ignore: cast_nullable_to_non_nullable
-as CommandPaneModel,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
-as CommandPromptModel?,
+as CommandPaneModel,
   ));
 }
 
@@ -593,18 +568,6 @@ $CommandPaneModelCopyWith<$Res> get pane {
   
   return $CommandPaneModelCopyWith<$Res>(_self.pane, (value) {
     return _then(_self.copyWith(pane: value));
-  });
-}/// Create a copy of CommandLineModel
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$CommandPromptModelCopyWith<$Res>? get prompt {
-    if (_self.prompt == null) {
-    return null;
-  }
-
-  return $CommandPromptModelCopyWith<$Res>(_self.prompt!, (value) {
-    return _then(_self.copyWith(prompt: value));
   });
 }
 }
@@ -863,285 +826,6 @@ class __$HistoryLineModelCopyWithImpl<$Res>
 null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,level: null == level ? _self.level : level // ignore: cast_nullable_to_non_nullable
 as HistoryLevel,
-  ));
-}
-
-
-}
-
-/// @nodoc
-mixin _$CommandPromptModel {
-
- String get message; List<String> get keywords; bool get allowEmpty;/// The prompt can be ended with no value, as when a continuous point
-/// command is finished without supplying another point.
- bool get allowFinish; CommandPromptKind get kind;
-/// Create a copy of CommandPromptModel
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$CommandPromptModelCopyWith<CommandPromptModel> get copyWith => _$CommandPromptModelCopyWithImpl<CommandPromptModel>(this as CommandPromptModel, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandPromptModel&&(identical(other.message, message) || other.message == message)&&const DeepCollectionEquality().equals(other.keywords, keywords)&&(identical(other.allowEmpty, allowEmpty) || other.allowEmpty == allowEmpty)&&(identical(other.allowFinish, allowFinish) || other.allowFinish == allowFinish)&&(identical(other.kind, kind) || other.kind == kind));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,message,const DeepCollectionEquality().hash(keywords),allowEmpty,allowFinish,kind);
-
-@override
-String toString() {
-  return 'CommandPromptModel(message: $message, keywords: $keywords, allowEmpty: $allowEmpty, allowFinish: $allowFinish, kind: $kind)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $CommandPromptModelCopyWith<$Res>  {
-  factory $CommandPromptModelCopyWith(CommandPromptModel value, $Res Function(CommandPromptModel) _then) = _$CommandPromptModelCopyWithImpl;
-@useResult
-$Res call({
- String message, List<String> keywords, bool allowEmpty, bool allowFinish, CommandPromptKind kind
-});
-
-
-
-
-}
-/// @nodoc
-class _$CommandPromptModelCopyWithImpl<$Res>
-    implements $CommandPromptModelCopyWith<$Res> {
-  _$CommandPromptModelCopyWithImpl(this._self, this._then);
-
-  final CommandPromptModel _self;
-  final $Res Function(CommandPromptModel) _then;
-
-/// Create a copy of CommandPromptModel
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? message = null,Object? keywords = null,Object? allowEmpty = null,Object? allowFinish = null,Object? kind = null,}) {
-  return _then(_self.copyWith(
-message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String,keywords: null == keywords ? _self.keywords : keywords // ignore: cast_nullable_to_non_nullable
-as List<String>,allowEmpty: null == allowEmpty ? _self.allowEmpty : allowEmpty // ignore: cast_nullable_to_non_nullable
-as bool,allowFinish: null == allowFinish ? _self.allowFinish : allowFinish // ignore: cast_nullable_to_non_nullable
-as bool,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
-as CommandPromptKind,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [CommandPromptModel].
-extension CommandPromptModelPatterns on CommandPromptModel {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _CommandPromptModel value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _CommandPromptModel() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _CommandPromptModel value)  $default,){
-final _that = this;
-switch (_that) {
-case _CommandPromptModel():
-return $default(_that);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _CommandPromptModel value)?  $default,){
-final _that = this;
-switch (_that) {
-case _CommandPromptModel() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String message,  List<String> keywords,  bool allowEmpty,  bool allowFinish,  CommandPromptKind kind)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _CommandPromptModel() when $default != null:
-return $default(_that.message,_that.keywords,_that.allowEmpty,_that.allowFinish,_that.kind);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String message,  List<String> keywords,  bool allowEmpty,  bool allowFinish,  CommandPromptKind kind)  $default,) {final _that = this;
-switch (_that) {
-case _CommandPromptModel():
-return $default(_that.message,_that.keywords,_that.allowEmpty,_that.allowFinish,_that.kind);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String message,  List<String> keywords,  bool allowEmpty,  bool allowFinish,  CommandPromptKind kind)?  $default,) {final _that = this;
-switch (_that) {
-case _CommandPromptModel() when $default != null:
-return $default(_that.message,_that.keywords,_that.allowEmpty,_that.allowFinish,_that.kind);case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class _CommandPromptModel implements CommandPromptModel {
-  const _CommandPromptModel({required this.message, final  List<String> keywords = const [], this.allowEmpty = false, this.allowFinish = false, this.kind = CommandPromptKind.point}): _keywords = keywords;
-  
-
-@override final  String message;
- final  List<String> _keywords;
-@override@JsonKey() List<String> get keywords {
-  if (_keywords is EqualUnmodifiableListView) return _keywords;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_keywords);
-}
-
-@override@JsonKey() final  bool allowEmpty;
-/// The prompt can be ended with no value, as when a continuous point
-/// command is finished without supplying another point.
-@override@JsonKey() final  bool allowFinish;
-@override@JsonKey() final  CommandPromptKind kind;
-
-/// Create a copy of CommandPromptModel
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$CommandPromptModelCopyWith<_CommandPromptModel> get copyWith => __$CommandPromptModelCopyWithImpl<_CommandPromptModel>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommandPromptModel&&(identical(other.message, message) || other.message == message)&&const DeepCollectionEquality().equals(other._keywords, _keywords)&&(identical(other.allowEmpty, allowEmpty) || other.allowEmpty == allowEmpty)&&(identical(other.allowFinish, allowFinish) || other.allowFinish == allowFinish)&&(identical(other.kind, kind) || other.kind == kind));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,message,const DeepCollectionEquality().hash(_keywords),allowEmpty,allowFinish,kind);
-
-@override
-String toString() {
-  return 'CommandPromptModel(message: $message, keywords: $keywords, allowEmpty: $allowEmpty, allowFinish: $allowFinish, kind: $kind)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$CommandPromptModelCopyWith<$Res> implements $CommandPromptModelCopyWith<$Res> {
-  factory _$CommandPromptModelCopyWith(_CommandPromptModel value, $Res Function(_CommandPromptModel) _then) = __$CommandPromptModelCopyWithImpl;
-@override @useResult
-$Res call({
- String message, List<String> keywords, bool allowEmpty, bool allowFinish, CommandPromptKind kind
-});
-
-
-
-
-}
-/// @nodoc
-class __$CommandPromptModelCopyWithImpl<$Res>
-    implements _$CommandPromptModelCopyWith<$Res> {
-  __$CommandPromptModelCopyWithImpl(this._self, this._then);
-
-  final _CommandPromptModel _self;
-  final $Res Function(_CommandPromptModel) _then;
-
-/// Create a copy of CommandPromptModel
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? message = null,Object? keywords = null,Object? allowEmpty = null,Object? allowFinish = null,Object? kind = null,}) {
-  return _then(_CommandPromptModel(
-message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String,keywords: null == keywords ? _self._keywords : keywords // ignore: cast_nullable_to_non_nullable
-as List<String>,allowEmpty: null == allowEmpty ? _self.allowEmpty : allowEmpty // ignore: cast_nullable_to_non_nullable
-as bool,allowFinish: null == allowFinish ? _self.allowFinish : allowFinish // ignore: cast_nullable_to_non_nullable
-as bool,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
-as CommandPromptKind,
   ));
 }
 

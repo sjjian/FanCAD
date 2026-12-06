@@ -8,9 +8,7 @@ part of 'command_runs.dart';
 
 String _$commandRunsHash() => r'32be10d14fff9998f951fc4bec3faeab821163f0';
 
-/// The shared command runtime for the current provider container.
-///
-/// Copied from [commandRuns].
+/// See also [commandRuns].
 @ProviderFor(commandRuns)
 final commandRunsProvider = Provider<CommandRuns>.internal(
   commandRuns,
@@ -25,7 +23,7 @@ final commandRunsProvider = Provider<CommandRuns>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef CommandRunsRef = ProviderRef<CommandRuns>;
-String _$commandViewHash() => r'1d89f38121f84dd95b341a88fb0448cc8a435f38';
+String _$commandViewHash() => r'a98eef0d214c8f59ce59238b434b2dde517e95de';
 
 /// Copied from Dart SDK
 class _SystemHash {
@@ -49,10 +47,10 @@ class _SystemHash {
 }
 
 abstract class _$CommandView
-    extends BuildlessAutoDisposeNotifier<CommandState> {
+    extends BuildlessAutoDisposeNotifier<CommandSessionModel> {
   late final String tabId;
 
-  CommandState build(String tabId);
+  CommandSessionModel build(String tabId);
 }
 
 /// The command state the UI renders for one drawing tab.
@@ -64,7 +62,7 @@ const commandViewProvider = CommandViewFamily();
 /// The command state the UI renders for one drawing tab.
 ///
 /// Copied from [CommandView].
-class CommandViewFamily extends Family<CommandState> {
+class CommandViewFamily extends Family<CommandSessionModel> {
   /// The command state the UI renders for one drawing tab.
   ///
   /// Copied from [CommandView].
@@ -103,7 +101,7 @@ class CommandViewFamily extends Family<CommandState> {
 ///
 /// Copied from [CommandView].
 class CommandViewProvider
-    extends AutoDisposeNotifierProviderImpl<CommandView, CommandState> {
+    extends AutoDisposeNotifierProviderImpl<CommandView, CommandSessionModel> {
   /// The command state the UI renders for one drawing tab.
   ///
   /// Copied from [CommandView].
@@ -133,7 +131,7 @@ class CommandViewProvider
   final String tabId;
 
   @override
-  CommandState runNotifierBuild(covariant CommandView notifier) {
+  CommandSessionModel runNotifierBuild(covariant CommandView notifier) {
     return notifier.build(tabId);
   }
 
@@ -154,7 +152,7 @@ class CommandViewProvider
   }
 
   @override
-  AutoDisposeNotifierProviderElement<CommandView, CommandState>
+  AutoDisposeNotifierProviderElement<CommandView, CommandSessionModel>
   createElement() {
     return _CommandViewProviderElement(this);
   }
@@ -175,13 +173,13 @@ class CommandViewProvider
 
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
-mixin CommandViewRef on AutoDisposeNotifierProviderRef<CommandState> {
+mixin CommandViewRef on AutoDisposeNotifierProviderRef<CommandSessionModel> {
   /// The parameter `tabId` of this provider.
   String get tabId;
 }
 
 class _CommandViewProviderElement
-    extends AutoDisposeNotifierProviderElement<CommandView, CommandState>
+    extends AutoDisposeNotifierProviderElement<CommandView, CommandSessionModel>
     with CommandViewRef {
   _CommandViewProviderElement(super.provider);
 

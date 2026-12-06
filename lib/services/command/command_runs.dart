@@ -1,121 +1,172 @@
+import 'dart:async';
+
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'command_prompt_state.dart';
-import 'command_run.dart';
+import '../../models/command_session.dart';
 import 'command_session.dart';
-import 'command_state.dart';
-
-export 'command_prompt_state.dart' show CommandPromptState;
-export 'command_run.dart'
-    show CommandRunHost, InteractionStarter, TabCommandRun;
-export 'command_session.dart' show CommandInteractionPresenter, CommandSession;
-export 'command_state.dart';
 
 part 'command_runs.g.dart';
 
-/// Caches one [TabCommandRun] per drawing tab and runs commands through it.
+/// What the runtime needs from the application shell.
+class CommandRunHost {
+  const CommandRunHost({
+    required this.registry,
+    required this.services,
+    this.write,
+  });
+
+  final CommandRegistry registry;
+  final CommandServices services;
+  final void Function(String message)? write;
+}
+
+/// Caches one [CommandSession] per drawing tab and runs commands through it.
 ///
-/// The workbench binds the registry, services and interaction presenter once;
-/// screen widgets only ever see [CommandSession].
+/// The session owns values and the current input. The workbench only renders
+/// that state; it never waits on a prompt or supplies a presenter.
 class CommandRuns {
   CommandRunHost? _host;
+  final Map<String, CommandSession> _sessions = {};
+  final Map<String, String?> _lastCommand = {};
+  final Map<String, StreamController<CommandSessionModel>> _views = {};
+  final Map<String, StreamSubscription<CommandSessionModel>> _subscriptions = {};
 
-  final Map<String, TabCommandRun> _runs = {};
-
-  /// Connects the runtime to the application host that supplies interaction
-  /// presentation and command-line output.
+  /// Connects the runtime to the application host.
   void bind({
     required CommandRegistry registry,
     required CommandServices services,
-    CommandInteractionPresenter? presenter,
-    InteractionStarter? interactionStarter,
     void Function(String message)? write,
   }) {
     _host = CommandRunHost(
       registry: registry,
       services: services,
-      presenter: presenter,
-      interactionStarter: interactionStarter,
       write: write,
     );
   }
 
-  /// Replaces the interaction presenter without rebinding the runtime.
-  void setPresenter(CommandInteractionPresenter presenter) {
-    final host = _host;
-    if (host == null) return;
-    _host = host.copyWith(presenter: presenter);
-  }
-
   CommandRunHost get _boundHost {
     final host = _host;
-    if (host == null) {
-      throw StateError('CommandRuns is not bound to a host.');
-    }
+    if (host == null) throw StateError('CommandRuns is not bound to a host.');
     return host;
   }
 
-  /// The run cached for [tabId], created on first use.
-  TabCommandRun runFor(String tabId) {
-    final existing = _runs[tabId];
-    if (existing != null) return existing;
-    final run = TabCommandRun(tabId: tabId, hostOf: () => _boundHost);
-    _runs[tabId] = run;
-    return run;
+  CommandSession? sessionIfAny(String tabId) => _sessions[tabId];
+
+  CommandSessionModel stateFor(String tabId) =>
+      _sessions[tabId]?.state ?? const CommandSessionModel();
+
+  /// A replayed stream of the tab's session state.
+  Stream<CommandSessionModel> statesFor(String tabId) {
+    final controller = _views.putIfAbsent(
+      tabId,
+      () => StreamController<CommandSessionModel>.broadcast(sync: true),
+    );
+    final current = stateFor(tabId);
+    return Stream<CommandSessionModel>.multi((emit) {
+      emit.add(current);
+      final subscription = controller.stream.listen(
+        emit.add,
+        onDone: emit.close,
+        onError: emit.addError,
+      );
+      emit.onCancel(subscription.cancel);
+    });
   }
 
-  TabCommandRun? runIfAny(String tabId) => _runs[tabId];
-
-  CommandPromptState? promptControlsFor(String tabId) =>
-      runIfAny(tabId)?.promptControls;
-
-  String? runningFor(String tabId) {
-    final state = runIfAny(tabId)?.state;
-    return state is CommandRunning ? state.commandId : null;
-  }
-
-  String? lastCommandFor(String tabId) => runIfAny(tabId)?.lastCommandId;
+  String? lastCommandFor(String tabId) => _lastCommand[tabId];
 
   void setLastCommand(String tabId, String? commandId) {
-    runFor(tabId).setLastCommand(commandId);
+    _lastCommand[tabId] = commandId;
   }
 
-  int collectedPointCountFor(String tabId) =>
-      runIfAny(tabId)?.collectedPointCount ?? 0;
+  String? runningFor(String tabId) {
+    final state = _sessions[tabId]?.state;
+    if (state == null) return null;
+    return switch (state.phase) {
+      CommandSessionPhase.collecting ||
+      CommandSessionPhase.executing => state.commandId,
+      _ => null,
+    };
+  }
 
+  /// Starts [definition] on [session] and returns its result when executed.
   Future<CommandResult> run({
-    required CommandDefinition descriptor,
+    required CommandDefinition definition,
     required DocumentSession session,
     Map<String, Object?> args = const {},
     ChangeSource source = ChangeSource.user,
     void Function(String message)? log,
-  }) => runFor(session.id).run(
-    descriptor: descriptor,
-    session: session,
-    args: args,
-    source: source,
-    log: log,
-  );
-
-  /// Drops everything belonging to a closed tab, including its repeat history.
-  void removeTab(String tabId) {
-    _runs.remove(tabId)?.dispose();
+    bool interactive = true,
+  }) {
+    final host = _boundHost;
+    final previous = _sessions[session.id];
+    previous?.cancel('Superseded');
+    final context = CommandContext(
+      session: session,
+      args: args,
+      services: host.services,
+      source: source,
+      commandId: definition.id,
+      isInteractive: interactive,
+      canHandOff: interactive,
+      log: log ?? host.write,
+    );
+    final commandSession = CommandSession(
+      tabId: session.id,
+      definition: definition,
+      context: context,
+      interactive: interactive,
+      decorate: host.registry.decorateResult == null
+          ? null
+          : (result) => host.registry.decorateResult!(result, context),
+    );
+    _sessions[session.id] = commandSession;
+    final view = _views.putIfAbsent(
+      session.id,
+      () => StreamController<CommandSessionModel>.broadcast(sync: true),
+    );
+    unawaited(_subscriptions.remove(session.id)?.cancel());
+    _subscriptions[session.id] = commandSession.changes.listen((state) {
+      if (!view.isClosed) view.add(state);
+    });
+    final result = commandSession.start(args: args).then((result) {
+      if (result.isOk && definition.repeatable) {
+        _lastCommand[session.id] = definition.id;
+      }
+      return result;
+    });
+    return result;
   }
 
-  /// Releases every cached run.
+  /// Drops everything belonging to a closed tab.
+  void removeTab(String tabId) {
+    _subscriptions.remove(tabId)?.cancel();
+    _sessions.remove(tabId)?.dispose();
+    _views.remove(tabId)?.close();
+    _lastCommand.remove(tabId);
+  }
+
   void dispose() {
-    for (final run in _runs.values) {
-      run.dispose();
+    for (final subscription in _subscriptions.values) {
+      subscription.cancel();
     }
-    _runs.clear();
+    _subscriptions.clear();
+    for (final session in _sessions.values) {
+      session.dispose();
+    }
+    _sessions.clear();
+    for (final view in _views.values) {
+      view.close();
+    }
+    _views.clear();
+    _lastCommand.clear();
     _host = null;
   }
 }
 
-/// The shared command runtime for the current provider container.
 @Riverpod(keepAlive: true)
 CommandRuns commandRuns(Ref ref) {
   final runs = CommandRuns();
@@ -127,11 +178,10 @@ CommandRuns commandRuns(Ref ref) {
 @Riverpod()
 class CommandView extends _$CommandView {
   @override
-  CommandState build(String tabId) {
+  CommandSessionModel build(String tabId) {
     final runs = ref.watch(commandRunsProvider);
-    final run = runs.runFor(tabId);
-    final subscription = run.changes.listen((next) => state = next);
+    final subscription = runs.statesFor(tabId).listen((next) => state = next);
     ref.onDispose(subscription.cancel);
-    return run.state;
+    return runs.stateFor(tabId);
   }
 }

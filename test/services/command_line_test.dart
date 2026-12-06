@@ -6,7 +6,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fancad/models/command_interaction.dart';
+import 'package:fancad/models/command_input.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CommandPromptState promptState() {
