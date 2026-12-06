@@ -1372,6 +1372,32 @@ void main() {
     expect(_hasActiveInput(container), isFalse);
   });
 
+  testWidgets('CIRCLE 2P collects its two points through the hub', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+
+    final pending = workspace.run('draw.circle2p');
+    await tester.pump();
+    await tester.pump();
+
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    for (final text in ['0,0', '10,0']) {
+      await tester.enterText(field, text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+    final result = await pending;
+    await tester.pump();
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entities.single, isA<CircleEntity>());
+    expect(_hasActiveInput(container), isFalse);
+  });
+
   testWidgets('POLYLINE collects an optional point run through the hub', (
     tester,
   ) async {

@@ -299,9 +299,10 @@ void main() {
       expect(text.props.color, const CadColor.byLayer());
     });
 
-    test('cancels when nothing is selected', () async {
+    test('fails when no selection was supplied', () async {
       final result = await run('edit.textObject', {'height': 8});
-      expect(result.status, CommandStatus.cancelled);
+      expect(result.status, CommandStatus.failed);
+      expect(result.message, contains('ids'));
     });
 
     test('skips a line in a mixed selection', () async {

@@ -166,16 +166,25 @@ class ViewZoomInCommand extends Command {
 - AI / MCP：参数齐了就执行；缺参数返回 `cancelled` / `failed`，由调用方决定重试或问人。
 - 不再有“AI 缺几何参数 → services 挂着等十字光标”的隐式流程；需要的话由 UI 显式接管。
 
-## 7. app 侧删除/重写清单
+### 6.1 画布 operation 目录
 
-删除：
+`lib/screen/commands/` 镜像 `lib/commands/` 的分组，但不强制每条命令一个文件：
+
+- 有自定义交互的命令才建同名文件，例如 `lib/commands/draw/circle_3p.dart` ↔ `lib/screen/commands/draw/circle_3p.dart`。
+- 没有自定义交互的命令不建 screen 文件，`registry.dart` 回退到 `DeclaredInputsOperation`，仍由 `CommandSpec.inputs` 驱动。
+- 同族共享代码放 `shared/`，例如 `draw/shared/point_run.dart`、`edit/shared/transform.dart`。
+- 每组一个 `operations.dart` 聚合表，只登记真正有自定义交互的命令；`registry.dart` 合并这些表。
+- 新增命令不需要先写 UI；只有声明表达不了该操作的预览、结束或提交规则时，才加一个薄 profile。
+- 复杂的、重写事件循环的 adapter 仍控制在每命令最多 1 个；复用通用采集器的 profile 不按 adapter 计数。
+
+## 7. app 侧删除/重写清单
 
 删除：
 
 - `lib/services/command/command_runs.dart`
 - `lib/services/command/command_runs.g.dart`
 - `lib/models/command_session.freezed.dart`（如不再需要）
-- `lib/screen/commands/presenters/canvas_presenter.dart`（先删，再按新 UI 流程重写）
+- 旧 `lib/screen/commands/presenters/` 目录（已按新 UI 流程重写为 `lib/screen/commands/`）
 
 保留/重写：
 
@@ -209,7 +218,8 @@ class ViewZoomInCommand extends Command {
 - 任意入口都用同一套 `Command.execute`。
 - UI 关闭/取消不会留下 services 里的悬挂会话。
 - 命令缺参数时，行为由调用方决定，而不是由命令层隐式等待。
-- 普通命令 1 个业务文件 + 测试；复杂命令最多 1 个 UI adapter。
+- 普通命令 1 个业务文件 + 测试；复杂命令最多 1 个 UI adapter；薄 operation profile 复用 `shared/` 采集器。
+- `lib/screen/commands` 只登记有自定义交互的命令，其余走 `DeclaredInputsOperation`。
 
 ## 10. 已确认的决定
 

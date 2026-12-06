@@ -32,7 +32,7 @@ import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import 'blocks_panel.dart';
 import 'canvas_hud.dart';
-import '../commands/presenters/canvas_presenter.dart';
+import '../commands/canvas_presenter.dart';
 import 'document_view.dart';
 import 'empty_workspace.dart';
 import 'export_panel.dart';
