@@ -135,10 +135,20 @@ class _HudDockState extends State<_HudDock> {
   final TextEditingController _input = TextEditingController();
   final GlobalKey<CommandSuggestState> _suggestKey = GlobalKey();
 
+  /// Shared by the field and its candidate list: a tap on either keeps the
+  /// list, a tap anywhere else closes it.
+  final Object _inputRegion = Object();
+
   @override
   void dispose() {
     _input.dispose();
     super.dispose();
+  }
+
+  void _closeCandidates() {
+    final id = widget.workspace.active?.session.id;
+    if (id == null) return;
+    widget.workspace.inputStateFor(id)?.closeCandidates();
   }
 
   /// Accepts a candidate through the same pending line as a typed Enter.
@@ -170,18 +180,28 @@ class _HudDockState extends State<_HudDock> {
             unawaited(runCommandFromGui(context, widget.workspace, descriptor));
           },
         ),
-        CommandCandidates(workspace: widget.workspace, onPick: _pickCandidate),
+        TapRegion(
+          groupId: _inputRegion,
+          onTapOutside: (_) => _closeCandidates(),
+          child: CommandCandidates(
+            workspace: widget.workspace,
+            onPick: _pickCandidate,
+          ),
+        ),
         _HudCard(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               _ActionBar(workspace: widget.workspace),
               const FanCadHairline(),
-              _CommandBar(
-                workspace: widget.workspace,
-                commandFocus: widget.commandFocus,
-                input: _input,
-                suggestKey: _suggestKey,
+              TapRegion(
+                groupId: _inputRegion,
+                child: _CommandBar(
+                  workspace: widget.workspace,
+                  commandFocus: widget.commandFocus,
+                  input: _input,
+                  suggestKey: _suggestKey,
+                ),
               ),
             ],
           ),

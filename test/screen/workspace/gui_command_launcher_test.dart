@@ -161,6 +161,34 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a tap outside the field closes the candidate list', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putBlock(const BlockRecord(name: 'PART'));
+
+    await _runCommandLine(tester, 'INSERT');
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(field);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidates')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('canvas-prompt-hud')));
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidates')), findsNothing);
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
   testWidgets('text search cannot stack on a waiting candidate prompt', (
     tester,
   ) async {
