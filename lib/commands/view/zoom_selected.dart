@@ -35,7 +35,7 @@ class ViewZoomSelectedCommand extends FanCadCommand {
     if (box.isEmpty) {
       return const CommandResult.failed('The selection has no extent.');
     }
-    context.services.zoomTo(box);
+    context.view.zoomTo(box);
     return const CommandResult.ok();
   }
 }

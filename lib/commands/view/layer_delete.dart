@@ -44,7 +44,7 @@ class LayerDeleteCommand extends FanCadCommand {
         if (entity.props.layer == name) entity.id,
     ];
     if (victims.isNotEmpty) {
-      final proceed = await context.services.requestApproval(
+      final proceed = await context.ui.requestApproval(
         'Delete layer "$name"?',
         'This also deletes ${victims.length} object(s) on that layer.',
       );

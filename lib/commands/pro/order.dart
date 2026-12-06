@@ -187,7 +187,7 @@ class LayoutOrderCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The tab order was not changed.');
     }
-    context.services.invalidate();
+    context.view.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Moved "${source.name}" to paper tab $insertAt.',

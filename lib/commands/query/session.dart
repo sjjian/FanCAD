@@ -27,10 +27,10 @@ class QuerySessionCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final hosted = context.services.describeSession(context.session);
+    final hosted = context.drawing.describeSession(context.session);
     final data = hosted.isNotEmpty
         ? hosted
-        : _fromSession(context.services, context.session);
+        : _fromSession(context.drawing, context.session);
     final count = data['selectionCount'];
     final n = count is int ? count : 0;
     final running = data['runningCommand'];
@@ -45,13 +45,13 @@ class QuerySessionCommand extends FanCadCommand {
 }
 
 Map<String, Object?> _fromSession(
-  CommandServices services,
+  CommandDrawingPort drawing,
   DocumentSession session,
 ) {
-  final path = services.drawingPath(session)?.trim() ?? '';
+  final path = drawing.drawingPath(session)?.trim() ?? '';
   return {
     'drawingId': session.id,
-    'title': services.drawingTitle(session),
+    'title': drawing.drawingTitle(session),
     if (path.isNotEmpty) 'path': path,
     'selectionCount': session.selection.ids.length,
     'viewport': null,

@@ -58,6 +58,10 @@ String _sourceName(ChangeSource source) => source.name;
 Map<String, Object?>? _omitEmptyArgs(Map<String, Object?> args) =>
     args.isEmpty ? null : args;
 
+/// Decorates a finished command result with host policy.
+typedef CommandResultDecorator =
+    CommandResult Function(CommandResult result, CommandContext context);
+
 /// Raised when a command id is registered twice.
 class DuplicateCommandException implements Exception {
   const DuplicateCommandException(this.id, this.owner, {this.alias});
@@ -85,7 +89,13 @@ class DuplicateCommandException implements Exception {
 /// no second path: if something is not in this registry, it cannot be invoked
 /// from the palette, the command line, a keybinding, a plugin or the model.
 class CommandRegistry {
-  CommandRegistry();
+  CommandRegistry({this.decorateResult});
+
+  /// Optional host policy applied after a command finishes.
+  ///
+  /// The registry itself stays domain-neutral; a host can annotate a result
+  /// with its own policy, for example how a partial edit is reported.
+  final CommandResultDecorator? decorateResult;
 
   final Map<String, CommandDescriptor> _commands = {};
 
@@ -324,7 +334,10 @@ class CommandRegistry {
         return true;
       }());
     }
-    if (context != null) result = _noteLockedSkips(result, context);
+    if (context != null) {
+      final decorate = decorateResult;
+      if (decorate != null) result = decorate(result, context);
+    }
     stopwatch.stop();
     invocation
       ..result = result
@@ -332,51 +345,6 @@ class CommandRegistry {
     if (result.isOk && descriptor.repeatable) lastCommandId = descriptor.id;
     if (!_invocations.isClosed) _invocations.add(invocation);
     return result;
-  }
-
-  /// Adds one note when the transaction layer refused locked objects.
-  ///
-  /// A partial edit stays `ok` because part of the request did happen, but its
-  /// message says how many objects were skipped. When nothing was committed
-  /// an `ok` would be a silent no-op, so that becomes `failed` for every
-  /// caller: the command line, the assistant and MCP all read the same result.
-  CommandResult _noteLockedSkips(CommandResult result, CommandContext context) {
-    final ids = context.skippedByLock;
-    if (ids.isEmpty) return result;
-    final layers = <String>{};
-    for (final id in ids) {
-      final entity = context.document.entity(id);
-      if (entity != null) layers.add(entity.props.layer);
-    }
-    final sortedLayers = layers.toList()..sort();
-    final sortedIds = ids.toList()..sort();
-    final where = sortedLayers.isEmpty
-        ? ''
-        : ' on locked ${sortedLayers.length == 1 ? 'layer' : 'layers'} '
-              '${sortedLayers.map((layer) => '"$layer"').join(', ')}';
-    final note =
-        'Skipped ${sortedIds.length} '
-        'object${sortedIds.length == 1 ? '' : 's'}$where.';
-    final mentionsLocks = result.message.toLowerCase().contains('locked');
-    final message = result.message.isEmpty
-        ? note
-        : mentionsLocks
-        ? result.message
-        : '${result.message} $note';
-    final data = <String, Object?>{
-      ...?result.data,
-      'skipped': sortedIds,
-      'lockedLayers': sortedLayers,
-    };
-    final status = result.isOk && result.transaction == null
-        ? CommandStatus.failed
-        : result.status;
-    return CommandResult(
-      status: status,
-      message: message,
-      data: data,
-      transaction: result.transaction,
-    );
   }
 
   void _record(CommandInvocation invocation) {

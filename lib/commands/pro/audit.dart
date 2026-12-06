@@ -25,7 +25,7 @@ class FileAuditCommand extends FanCadCommand {
     final dir = Directory.systemTemp.createTempSync('fancad_audit');
     final path = '${dir.path}/audit.dxf';
     try {
-      final report = await context.services.drawingFiles.audit(
+      final report = await context.drawing.drawingFiles.audit(
         path,
         context.document,
       );

@@ -98,8 +98,8 @@ class LayoutCopyCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The layout was not copied.');
     }
-    context.services.invalidate();
-    context.services.zoomTo(null);
+    context.view.invalidate();
+    context.view.zoomTo(null);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Layout "$destName" copied from "${source.name}".',

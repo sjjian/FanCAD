@@ -70,7 +70,7 @@ class LayoutVponCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The viewport was not changed.');
     }
-    context.services.invalidate();
+    context.view.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Viewport is now ${on ? 'on' : 'off'}.',

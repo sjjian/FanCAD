@@ -23,7 +23,7 @@ class QueryViewportCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final view = context.services.describeView();
+    final view = context.view.describeView();
     if (view.isEmpty) {
       return const CommandResult.failed('No view is open.');
     }

@@ -119,7 +119,7 @@ Future<({String? path, CommandResult? stop})> resolvePlotPath(
   try {
     final chosen = await saveFileDialog(
       suggestedName: plotSuggestedName(
-        context.services.drawingTitle(context.session),
+        context.drawing.drawingTitle(context.session),
         extension,
       ),
       extensions: [extension],
@@ -215,7 +215,7 @@ Future<CommandResult> runExport(CommandContext context) async {
     }
     final requestedFormat = context.args.text('format')?.trim() ?? '';
     final requestedScope = context.args.text('scope')?.trim() ?? '';
-    context.services.openExport(
+    context.ui.openExport(
       format: requestedFormat.isEmpty ? null : requestedFormat,
       scope: requestedScope.isEmpty ? null : requestedScope,
     );
@@ -271,10 +271,10 @@ String? _exportFormat(CommandContext context, String path) {
 }
 
 (String?, Bounds2?) _visiblePlotWindow(CommandContext context) {
-  final sessionView = context.services.describeSession(
+  final sessionView = context.drawing.describeSession(
     context.session,
   )['viewport'];
-  final described = context.services.describeView();
+  final described = context.view.describeView();
   final box =
       _boundsOf(sessionView is Map ? sessionView['visible'] : null) ??
       _boundsOf(sessionView is Map ? sessionView['frame'] : null) ??
@@ -327,11 +327,11 @@ Future<CommandResult> _readPngResult(CommandContext context) async {
   }
   final window = _exportWindow(context, layout);
   if (window.$1 != null) return CommandResult.failed(window.$1!);
-  final argb = context.services.canvasColor;
+  final argb = context.view.canvasColor;
   final png = await readPlotPng(
     document: context.document,
     layout: layout,
-    shxFonts: await context.services.loadShxFontsFor(context.session),
+    shxFonts: await context.drawing.loadShxFontsFor(context.session),
     window: window.$2,
     layers: exportLayerFilter(context.args),
     canvas: argb == null ? null : Color(argb),
@@ -370,7 +370,7 @@ Future<CommandResult> writePlot(
   required String format,
 }) async {
   final document = context.document;
-  final shxFonts = await context.services.loadShxFontsFor(context.session);
+  final shxFonts = await context.drawing.loadShxFontsFor(context.session);
   switch (format) {
     case 'svg':
       final svg = const Plotter().toSvg(

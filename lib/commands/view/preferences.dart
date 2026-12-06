@@ -41,7 +41,7 @@ class WorkbenchPreferencesCommand extends FanCadCommand
   @override
   Future<CommandResult> run(CommandContext context) async {
     final tab = context.args.text('tab') ?? '';
-    context.services.revealPanel(switch (tab) {
+    context.ui.revealPanel(switch (tab) {
       'assistant' => 'preferences:assistant',
       'models' => 'preferences:models',
       'fonts' => 'preferences:fonts',

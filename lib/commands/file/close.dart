@@ -32,9 +32,9 @@ class FileCloseCommand extends FanCadCommand implements CommandKeybindings {
     }
     // Unsaved work is the one case where a command refuses and hands the
     // decision back, rather than choosing on the user's behalf.
-    final discard = await context.services.requestApproval(
+    final discard = await context.ui.requestApproval(
       'Unsaved changes',
-      '"${context.services.drawingTitle(context.session)}" has unsaved changes.',
+      '"${context.drawing.drawingTitle(context.session)}" has unsaved changes.',
     );
     if (!discard) return const CommandResult.cancelled();
     files.closeActive(context.session, force: true);

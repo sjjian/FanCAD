@@ -85,8 +85,8 @@ class LayoutNewCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The layout was not created.');
     }
-    context.services.invalidate();
-    if (makeActive) context.services.zoomTo(null);
+    context.view.invalidate();
+    if (makeActive) context.view.zoomTo(null);
     return CommandResult(
       status: CommandStatus.ok,
       message: makeActive

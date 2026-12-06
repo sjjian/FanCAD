@@ -21,7 +21,7 @@ class ViewRegenCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    context.services.invalidate();
+    context.view.invalidate();
     return const CommandResult.ok(message: 'Display regenerated.');
   }
 }

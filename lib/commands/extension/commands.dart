@@ -423,7 +423,7 @@ class ExtensionsDeleteCommand extends FanCadCommand {
     }
     final stem = extensionStem(name)!;
     if (file.existsSync()) {
-      final proceed = await context.services.requestApproval(
+      final proceed = await context.ui.requestApproval(
         'Delete extension "$stem"?',
         'The saved script is removed permanently.',
       );

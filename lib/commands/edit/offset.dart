@@ -64,7 +64,7 @@ class EditOffsetCommand extends FanCadCommand {
           editOutline(
             context.document,
             offset,
-            shxFonts: context.services.shxFontsFor(context.session),
+            shxFonts: context.drawing.shxFontsFor(context.session),
           ),
         );
       }

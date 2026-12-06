@@ -21,17 +21,17 @@ class LayoutVpminCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final name = context.services.maximizedLayout(context.session);
+    final name = context.drawing.maximizedLayout(context.session);
     if (name == null) {
       return const CommandResult.failed('No viewport is maximized.');
     }
     if (!context.document.setActiveLayout(name)) {
-      context.services.setMaximizedViewport(context.session);
+      context.drawing.setMaximizedViewport(context.session);
       return CommandResult.failed('Layout "$name" is gone.');
     }
-    context.services.setMaximizedViewport(context.session);
-    context.services.invalidate();
-    context.services.zoomTo(null);
+    context.drawing.setMaximizedViewport(context.session);
+    context.view.invalidate();
+    context.view.zoomTo(null);
     return CommandResult.ok(
       message: 'Returned to $name.',
       data: {'layout': name},

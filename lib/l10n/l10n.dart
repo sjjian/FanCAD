@@ -401,7 +401,7 @@ extension FanCadL10nLookups on AppLocalizations {
 /// headless tests with [CommandServices.none] stay English.
 extension FanCadCommandCopy on CommandContext {
   AppLocalizations get l10n =>
-      lookupAppLocalizations(Locale(FanCadLanguage.parse(services.locale)));
+      lookupAppLocalizations(Locale(FanCadLanguage.parse(ui.locale)));
 
   /// CAD command-line step.
   ///

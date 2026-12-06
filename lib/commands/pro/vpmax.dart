@@ -36,13 +36,13 @@ class LayoutVpmaxCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    if (context.services.maximizedLayout(context.session) != null &&
+    if (context.drawing.maximizedLayout(context.session) != null &&
         context.document.activeLayout.isModelSpace) {
       return CommandResult.ok(
         message: 'Viewport is already maximized.',
         data: {
-          'layout': context.services.maximizedLayout(context.session),
-          'index': context.services.maximizedViewport(context.session),
+          'layout': context.drawing.maximizedLayout(context.session),
+          'index': context.drawing.maximizedViewport(context.session),
         },
       );
     }
@@ -69,13 +69,13 @@ class LayoutVpmaxCommand extends FanCadCommand {
     if (!context.document.setActiveLayout(model.name)) {
       return const CommandResult.failed('Model space is missing.');
     }
-    context.services.setMaximizedViewport(
+    context.drawing.setMaximizedViewport(
       context.session,
       layout: layout.name,
       index: index,
     );
-    context.services.invalidate();
-    context.services.zoomTo(viewport.modelWindow);
+    context.view.invalidate();
+    context.view.zoomTo(viewport.modelWindow);
     return CommandResult.ok(
       message: 'Maximized viewport $index from ${layout.name}.',
       data: {

@@ -31,12 +31,12 @@ class FileSaveCommand extends FanCadCommand implements CommandKeybindings {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    var path = context.services.drawingPath(context.session);
+    var path = context.drawing.drawingPath(context.session);
     if (path == null || path.isEmpty) {
       late final String? chosen;
       try {
         chosen = await files.pickSavePath(
-          context.services.drawingTitle(context.session),
+          context.drawing.drawingTitle(context.session),
         );
       } catch (error) {
         return CommandResult.failed('The file dialog failed: $error');
@@ -91,7 +91,7 @@ class FileSaveAsCommand extends FanCadCommand implements CommandKeybindings {
       late final String? chosen;
       try {
         chosen = await files.pickSavePath(
-          context.services.drawingTitle(context.session),
+          context.drawing.drawingTitle(context.session),
         );
       } catch (error) {
         return CommandResult.failed('The file dialog failed: $error');

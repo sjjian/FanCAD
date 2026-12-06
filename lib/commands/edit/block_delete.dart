@@ -67,7 +67,7 @@ class BlockDeleteCommand extends FanCadCommand {
     }
 
     if (inserts.isNotEmpty || block.entityIds.isNotEmpty) {
-      final proceed = await context.services.requestApproval(
+      final proceed = await context.ui.requestApproval(
         context.l10n.block_delete_approval_title(block.name),
         context.l10n.block_delete_approval_details(
           inserts.length,

@@ -52,7 +52,7 @@ class XrefBindCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The xref was not bound.');
     }
-    context.services.invalidate();
+    context.view.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: names.length == 1

@@ -70,7 +70,7 @@ class LayoutVplockCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The lock was not changed.');
     }
-    context.services.invalidate();
+    context.view.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Viewport is now ${locked ? 'locked' : 'unlocked'}.',

@@ -94,7 +94,7 @@ class LayerNewCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The layer was not created.');
     }
-    context.services.revealPanel('layers');
+    context.ui.revealPanel('layers');
     return CommandResult(
       status: CommandStatus.ok,
       message: makeCurrent

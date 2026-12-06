@@ -334,11 +334,104 @@ extension CommandInputPrompts on CommandInput {
   }
 }
 
-/// Host services a command may call: notifications, view control, file dialogs.
+/// UI-facing host services.
 ///
-/// The core declares the interface; the Flutter layer implements it. This is
-/// what keeps command implementations testable without a widget tree.
-abstract class CommandServices {
+/// A command that only notifies or asks for approval depends on this narrow
+/// interface, not the whole host.
+abstract interface class CommandUiPort {
+  void notify(String message, {bool isError = false});
+
+  /// Reveals a panel by id, for example `layers` or `properties`.
+  void revealPanel(String panelId);
+
+  /// Opens the export pane on the active drawing.
+  void openExport({String? format, String? scope});
+
+  /// Opens the attribute editor for one insert after it was placed.
+  void requestAttributeEdit(int entityId);
+
+  /// Asks the user to approve a set of pending changes.
+  Future<bool> requestApproval(String title, String details);
+
+  /// UI language (`en` / `zh`).
+  String get locale;
+}
+
+/// View and camera host services.
+abstract interface class CommandViewPort {
+  /// Fits the view to [bounds], or to the drawing extents when null.
+  void zoomTo(Bounds2? bounds);
+
+  /// Multiplies the zoom about the centre of the view.
+  void zoomBy(double factor);
+
+  /// Centres the view on a point without changing the zoom.
+  void panTo(Vec2 center);
+
+  /// Remembers the current camera the first time it is called.
+  void holdView();
+
+  /// Restores the camera saved by [holdView] and forgets it.
+  bool restoreHeldView();
+
+  /// Forgets a held camera without moving the view.
+  void dropHeldView();
+
+  /// Requests a repaint, for commands that change render state only.
+  void invalidate();
+
+  /// Camera of the active view, or an empty map when the host has none.
+  Map<String, Object?> describeView();
+
+  /// ARGB of the canvas the user is looking at.
+  int? get canvasColor;
+}
+
+/// Drawing metadata and file host services.
+abstract interface class CommandDrawingPort {
+  /// Opens and saves drawings.
+  DrawingFileService get drawingFiles;
+
+  /// Live session statistics for `query.session`.
+  Map<String, Object?> describeSession(DocumentSession session);
+
+  /// Display title of the drawing behind [session].
+  String drawingTitle(DocumentSession session);
+
+  /// File the drawing behind [session] was opened from or saved to.
+  String? drawingPath(DocumentSession session);
+
+  /// Whether the drawing behind [session] has unsaved changes.
+  bool drawingIsDirty(DocumentSession session);
+
+  /// Paper layout left by VPMAX, or null when the sheet is not maximized.
+  String? maximizedLayout(DocumentSession session);
+
+  /// Viewport index left by VPMAX, or null when the sheet is not maximized.
+  int? maximizedViewport(DocumentSession session);
+
+  /// Records or clears the maximized viewport for [session].
+  void setMaximizedViewport(
+    DocumentSession session, {
+    String? layout,
+    int? index,
+  });
+
+  /// Parsed SHX faces for emit, plot and transform ghosts.
+  ShxFontTable shxFontsFor(DocumentSession session);
+
+  Future<ShxFontTable> loadShxFontsFor(DocumentSession session);
+}
+
+/// Composite host services: the convenience implementation a desktop host
+/// usually provides.
+///
+/// Commands do not depend on this whole interface. [CommandContext] projects
+/// it into [CommandUiPort], [CommandViewPort] and [CommandDrawingPort], so a
+/// command only sees what it calls and a headless host can pass narrower
+/// port objects instead.
+abstract class CommandServices
+    implements CommandUiPort, CommandViewPort, CommandDrawingPort {
   void notify(String message, {bool isError = false});
 
   /// Fits the view to [bounds], or to the drawing extents when null.
@@ -555,17 +648,39 @@ class CommandContext {
     required this.session,
     required this.args,
     required this.input,
-    this.services = CommandServices.none,
+    CommandServices? services,
+    CommandUiPort? ui,
+    CommandViewPort? view,
+    CommandDrawingPort? drawing,
+    RenderStatsSource? renderStats,
     this.source = ChangeSource.user,
     this.commandId = '',
-  });
+  }) : ui = ui ?? services ?? CommandServices.none,
+       view = view ?? services ?? CommandServices.none,
+       drawing = drawing ?? services ?? CommandServices.none,
+       renderStats =
+           renderStats ??
+           (services is RenderStatsSource
+               ? services as RenderStatsSource
+               : null);
 
   final DocumentSession session;
   final CommandArgs args;
   final CommandInput input;
-  final CommandServices services;
   final ChangeSource source;
   final String commandId;
+
+  /// UI-facing host services for this run.
+  final CommandUiPort ui;
+
+  /// View and camera host services for this run.
+  final CommandViewPort view;
+
+  /// Drawing metadata and file host services for this run.
+  final CommandDrawingPort drawing;
+
+  /// Renderer diagnostics, when the host implements them.
+  final RenderStatsSource? renderStats;
 
   /// Ids the transaction layer refused because their layer is locked.
   ///

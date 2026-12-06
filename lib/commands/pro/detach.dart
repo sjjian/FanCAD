@@ -46,7 +46,7 @@ class XrefDetachCommand extends FanCadCommand {
         .whereType<InsertEntity>()
         .where((entity) => upper.contains(entity.blockName.toUpperCase()))
         .length;
-    final proceed = await context.services.requestApproval(
+    final proceed = await context.ui.requestApproval(
       names.length == 1
           ? 'Detach ${names.single}?'
           : 'Detach ${names.length} xrefs?',
@@ -68,7 +68,7 @@ class XrefDetachCommand extends FanCadCommand {
       return const CommandResult.failed('The xref was not detached.');
     }
     context.selection.clear();
-    context.services.invalidate();
+    context.view.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: names.length == 1

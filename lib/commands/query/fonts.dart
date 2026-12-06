@@ -29,7 +29,7 @@ class QueryFontsCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final table = await context.services.loadShxFontsFor(context.session);
+    final table = await context.drawing.loadShxFontsFor(context.session);
     final families = table.families.toList()..sort();
     final styles = <Map<String, Object?>>[];
     for (final style in context.document.textStyles.values) {

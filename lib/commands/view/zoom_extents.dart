@@ -28,7 +28,7 @@ class ViewZoomExtentsCommand extends FanCadCommand
     if (context.document.isEmpty) {
       return const CommandResult.failed('The drawing is empty.');
     }
-    context.services.zoomTo(null);
+    context.view.zoomTo(null);
     return const CommandResult.ok();
   }
 }

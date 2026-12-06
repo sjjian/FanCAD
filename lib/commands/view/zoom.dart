@@ -22,7 +22,7 @@ class ViewZoomInCommand extends FanCadCommand implements CommandKeybindings {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    context.services.zoomBy(2);
+    context.view.zoomBy(2);
     return const CommandResult.ok();
   }
 }
@@ -45,7 +45,7 @@ class ViewZoomOutCommand extends FanCadCommand implements CommandKeybindings {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    context.services.zoomBy(0.5);
+    context.view.zoomBy(0.5);
     return const CommandResult.ok();
   }
 }

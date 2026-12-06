@@ -124,7 +124,7 @@ class EditInsertCommand extends FanCadCommand {
         context.document
             .attdefsOf(block.name)
             .any((definition) => definition.asksOnInsert)) {
-      context.services.requestAttributeEdit(added.single);
+      context.ui.requestAttributeEdit(added.single);
     }
     return CommandResult(
       status: CommandStatus.ok,
@@ -192,7 +192,7 @@ PreviewBuilder _insertPreview(
       scale: Vec2(scale, scale),
       rotation: rotation,
     ),
-    shxFonts: context.services.shxFontsFor(context.session),
+    shxFonts: context.drawing.shxFontsFor(context.session),
   );
   return (cursor) => [
     OverlayPoint(cursor),

@@ -49,7 +49,7 @@ class XrefReloadCommand extends FanCadCommand {
         );
       }
       try {
-        final imported = await context.services.drawingFiles.open(path);
+        final imported = await context.drawing.drawingFiles.open(path);
         loaded.add((block: block, foreign: imported.document));
       } on Object catch (error) {
         return CommandResult.failed('Could not reload "${block.name}": $error');
@@ -70,7 +70,7 @@ class XrefReloadCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The xref was not reloaded.');
     }
-    context.services.invalidate();
+    context.view.invalidate();
     final names = [for (final item in loaded) item.block.name];
     return CommandResult(
       status: CommandStatus.ok,

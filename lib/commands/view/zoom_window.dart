@@ -37,7 +37,7 @@ class ViewZoomWindowCommand extends FanCadCommand {
       basePoint: first,
     );
     context.input.setPreview(null);
-    context.services.zoomTo(Bounds2.fromCorners(first, second));
+    context.view.zoomTo(Bounds2.fromCorners(first, second));
     return const CommandResult.ok();
   }
 }

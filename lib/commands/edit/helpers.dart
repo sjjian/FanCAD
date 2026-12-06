@@ -568,7 +568,7 @@ void installTransformPreview(
         ...editOutline(
           context.document,
           entity,
-          shxFonts: context.services.shxFontsFor(context.session),
+          shxFonts: context.drawing.shxFontsFor(context.session),
         ),
   ];
   context.input.setPreview((cursor) {

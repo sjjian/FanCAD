@@ -66,7 +66,7 @@ class LayoutDeleteCommand extends FanCadCommand {
         .firstWhere((item) => item.isModelSpace)
         .name;
 
-    final proceed = await context.services.requestApproval(
+    final proceed = await context.ui.requestApproval(
       'Delete layout "${layout.name}"?',
       sharedBlock
           ? 'This removes the layout tab. Its paper block is shared with '
@@ -87,8 +87,8 @@ class LayoutDeleteCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The layout was not deleted.');
     }
-    context.services.invalidate();
-    context.services.zoomTo(null);
+    context.view.invalidate();
+    context.view.zoomTo(null);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Layout "${layout.name}" deleted.',

@@ -121,19 +121,19 @@ class LayoutUpdateCommand extends FanCadCommand {
       return const CommandResult.failed('The layout was not changed.');
     }
 
-    final maximized = context.services.maximizedLayout(context.session);
+    final maximized = context.drawing.maximizedLayout(context.session);
     if (rename && maximized == source.name) {
-      context.services.setMaximizedViewport(
+      context.drawing.setMaximizedViewport(
         context.session,
         layout: newName,
-        index: context.services.maximizedViewport(context.session),
+        index: context.drawing.maximizedViewport(context.session),
       );
     }
     if (switchAfterCommit) {
       _activate(context, newName);
     } else {
-      context.services.invalidate();
-      if (wasActive && changed.paperChanged) context.services.zoomTo(null);
+      context.view.invalidate();
+      if (wasActive && changed.paperChanged) context.view.zoomTo(null);
     }
     return CommandResult(
       status: CommandStatus.ok,
@@ -154,9 +154,9 @@ class LayoutUpdateCommand extends FanCadCommand {
   void _activate(CommandContext context, String name) {
     if (context.document.activeLayoutName == name) return;
     context.document.setActiveLayout(name);
-    context.services.setMaximizedViewport(context.session);
-    context.services.invalidate();
-    context.services.zoomTo(null);
+    context.drawing.setMaximizedViewport(context.session);
+    context.view.invalidate();
+    context.view.zoomTo(null);
   }
 
   _LayoutChange _changedLayout(CommandContext context, Layout layout) {

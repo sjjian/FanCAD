@@ -87,7 +87,7 @@ class EditArrayCommand extends FanCadCommand {
     // A large array is easy to ask for by accident and expensive to undo by
     // hand, so a confirmation stands between the request and the drawing.
     if (total * ids.length > 5000) {
-      final proceed = await context.services.requestApproval(
+      final proceed = await context.ui.requestApproval(
         'Create a large array?',
         'This would add ${total * ids.length} objects to the drawing.',
       );

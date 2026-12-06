@@ -36,9 +36,9 @@ class FileListCommand extends FanCadCommand {
           for (final session in sessions)
             {
               'id': session.id,
-              'title': context.services.drawingTitle(session),
-              'path': context.services.drawingPath(session),
-              'dirty': context.services.drawingIsDirty(session),
+              'title': context.drawing.drawingTitle(session),
+              'path': context.drawing.drawingPath(session),
+              'dirty': context.drawing.drawingIsDirty(session),
               'active': session.id == activeId,
               'entityCount': session.document.entityCount,
               'activeLayout': session.document.activeLayoutName,

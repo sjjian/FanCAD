@@ -118,15 +118,15 @@ bool _openBlockEditor(CommandContext context, String name) {
   context.selection.clear();
   final normalized = _normalizeBlockBasePoint(context.document, name);
   final edited = context.document.setEditedBlock(name);
-  if (normalized || edited) context.services.invalidate();
+  if (normalized || edited) context.view.invalidate();
   if (!edited) return false;
   if (entering) {
     // A layout switch can leave a camera from an earlier edit. Replace it
     // with the view on screen now, which is the one close should restore.
-    context.services.dropHeldView();
-    context.services.holdView();
+    context.view.dropHeldView();
+    context.view.holdView();
   }
-  context.services.zoomTo(null);
+  context.view.zoomTo(null);
   return true;
 }
 
@@ -206,14 +206,14 @@ class BlockCloseCommand extends FanCadCommand {
   Future<CommandResult> run(CommandContext context) async {
     final name = context.document.editedBlockName;
     if (name == null) {
-      context.services.dropHeldView();
+      context.view.dropHeldView();
       return const CommandResult.ok(message: 'Not editing a block.');
     }
     context.selection.clear();
     context.document.setEditedBlock(null);
-    context.services.invalidate();
-    if (!context.services.restoreHeldView()) {
-      context.services.zoomTo(null);
+    context.view.invalidate();
+    if (!context.view.restoreHeldView()) {
+      context.view.zoomTo(null);
     }
     return CommandResult.ok(message: 'Closed block "$name".');
   }

@@ -49,7 +49,7 @@ class QueryListCommand extends FanCadCommand {
     if (records.length > 20) {
       context.input.write('... and ${records.length - 20} more.');
     }
-    context.services.revealPanel('properties');
+    context.ui.revealPanel('properties');
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Listed ${records.length} object(s).',

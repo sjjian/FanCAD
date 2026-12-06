@@ -33,16 +33,14 @@ class PerfSessionCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final services = context.services;
-    if (services is! RenderStatsSource) {
+    final stats = context.renderStats;
+    if (stats == null) {
       return const CommandResult.ok(
         message: 'Performance statistics are not available in this host.',
         data: {'supported': false},
       );
     }
-    final data = (services as RenderStatsSource).describeRender(
-      context.session,
-    );
+    final data = stats.describeRender(context.session);
     if (data.isEmpty) {
       return const CommandResult.ok(
         message: 'This session has no canvas to measure.',

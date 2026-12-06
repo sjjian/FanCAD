@@ -117,7 +117,7 @@ class LayoutVplayerCommand extends FanCadCommand {
         'The viewport layers were not changed.',
       );
     }
-    context.services.invalidate();
+    context.view.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: freeze

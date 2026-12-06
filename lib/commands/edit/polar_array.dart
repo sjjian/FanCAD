@@ -111,7 +111,7 @@ class EditPolarArrayCommand extends FanCadCommand {
               ...editOutline(
                 context.document,
                 entity.transformed(matrixFor(step, cursor)),
-                shxFonts: context.services.shxFontsFor(context.session),
+                shxFonts: context.drawing.shxFontsFor(context.session),
               ),
       ];
     });
@@ -123,7 +123,7 @@ class EditPolarArrayCommand extends FanCadCommand {
 
     final copies = count - 1;
     if (copies * ids.length > 5000) {
-      final proceed = await context.services.requestApproval(
+      final proceed = await context.ui.requestApproval(
         'Create a large array?',
         'This would add ${copies * ids.length} objects to the drawing.',
       );

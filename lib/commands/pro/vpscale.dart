@@ -112,7 +112,7 @@ class LayoutVpscaleCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The scale was not changed.');
     }
-    context.services.invalidate();
+    context.view.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Viewport scale is $scale.',

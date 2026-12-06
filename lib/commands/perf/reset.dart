@@ -40,18 +40,15 @@ class PerfResetCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final services = context.services;
-    if (services is! RenderStatsSource) {
+    final stats = context.renderStats;
+    if (stats == null) {
       return const CommandResult.ok(
         message: 'Performance statistics are not available in this host.',
         data: {'supported': false},
       );
     }
     final regen = context.args.boolean('regen') ?? true;
-    (services as RenderStatsSource).resetRenderStats(
-      context.session,
-      regen: regen,
-    );
+    stats.resetRenderStats(context.session, regen: regen);
     return CommandResult.ok(
       message: regen
           ? 'Frame samples cleared; display regenerated.'
