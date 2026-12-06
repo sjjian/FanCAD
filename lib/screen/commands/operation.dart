@@ -3,11 +3,7 @@ import 'package:fancad_render/fancad_render.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/command_session.dart';
-import '../../services/clipboard.dart';
 import '../../services/command/command_session.dart';
-
-/// Builds a fresh operation for one command run.
-typedef CanvasOperationFactory = CanvasOperation Function();
 
 /// The canvas-side interaction one command owns while a person drives it.
 ///
@@ -31,14 +27,12 @@ class CanvasContext {
     required this.document,
     required this.session,
     required this.l10n,
-    required this.clipboard,
   });
 
   final ToolController tools;
   final DocumentSession document;
   final CommandSession session;
   final AppLocalizations l10n;
-  final ClipboardStore clipboard;
 
   /// The drawing the operation reads for previews.
   CadDocument get drawing => document.document;

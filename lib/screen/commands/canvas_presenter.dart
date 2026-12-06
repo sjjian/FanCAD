@@ -91,7 +91,6 @@ class _CommandCanvasPresenterState
       document: widget.session,
       session: session,
       l10n: context.l10n,
-      clipboard: ref.read(workspaceNotifierProvider.notifier).clipboard,
     );
 
     final mode = usesPointRun(state) ? 'points:${state.current!.name}' : 'step';
