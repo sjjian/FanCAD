@@ -142,7 +142,7 @@ class CommandHub extends StatelessWidget {
                           ),
                           child: FanCadIconButton(
                             key: const Key('command-prompt-accept'),
-                            icon: Icons.keyboard_return,
+                            icon: Icons.check,
                             tooltip: l10n.accept,
                             isActive: true,
                             size: 24,
