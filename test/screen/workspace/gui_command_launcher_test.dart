@@ -160,9 +160,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
-    final state = workspace.commandRuntime.inputStateFor(
-      workspace.state.activeSessionId!,
-    );
+    final state = workspace.promptControlsFor(workspace.state.activeSessionId!);
     expect(state?.candidatesOpen, isTrue);
     expect(find.byKey(const Key('command-candidates')), findsOneWidget);
     // The highlighted row is an acceptable answer, so Enter appears.

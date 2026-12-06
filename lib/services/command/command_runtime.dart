@@ -9,7 +9,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'command_session.dart';
 import 'input_state.dart';
 import 'interactive_input.dart';
-import 'selection_step.dart';
 
 part 'command_runtime.g.dart';
 
@@ -78,13 +77,6 @@ class CommandRuntime implements CommandControllerHost {
   /// The prompt a tab is waiting on, or null when it is idle.
   InteractiveCommandInput? inputFor(String tabId) =>
       controllerIfAny(tabId)?.input as InteractiveCommandInput?;
-
-  /// The object-selection step a tab is waiting on, or null.
-  SelectionStep? selectionStepFor(String tabId) =>
-      inputFor(tabId)?.selectionStep;
-
-  /// The command hub's live input state for a tab, or null when it is idle.
-  InputState? inputStateFor(String tabId) => inputFor(tabId)?.inputState;
 
   /// The command a tab is running, or null when it is idle.
   String? runningFor(String tabId) {

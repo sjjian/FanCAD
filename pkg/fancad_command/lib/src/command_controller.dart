@@ -56,6 +56,9 @@ abstract interface class CommandStepSink {
 /// The interactive input implements this; the controller delegates to it so
 /// callers never need to reach for the prompt state object itself.
 abstract interface class CommandPromptControls {
+  /// Identity of the underlying prompt state, used by hosts to subscribe.
+  String get inputId;
+
   bool get candidatesOpen;
   bool get hasCandidateSource;
   InputCandidate? get highlightedCandidate;

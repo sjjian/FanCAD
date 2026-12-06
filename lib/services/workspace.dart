@@ -277,11 +277,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   InputState? _transientPromptState;
   String? _transientPromptTab;
 
-  /// Live input state for [tabId], from a command or a transient form prompt.
-  InputState? inputStateFor(String tabId) =>
-      commandRuntime.inputStateFor(tabId) ??
-      (_transientPromptTab == tabId ? _transientPromptState : null);
-
   /// Prompt operations for [tabId], from the command or a transient form.
   CommandPromptControls? promptControlsFor(String tabId) =>
       commandRuntime.promptControlsFor(tabId) ??
@@ -1216,7 +1211,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     final tab = active;
     if (tab == null || tab.isStartPage || tab.isOpeningShell) return null;
     final id = tab.session.id;
-    if (inputStateFor(id) != null) return null;
+    if (promptControlsFor(id) != null) return null;
 
     final state = commandRuntime.newInputState(id);
     final entry = PendingEntry(

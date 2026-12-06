@@ -1046,12 +1046,9 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         documentTabNotifierProvider(activeId).select((s) => s.selectionEpoch),
       );
     }
-    final selectionStep = activeId == null
+    final controls = activeId == null
         ? null
-        : widget.workspace.commandRuntime.selectionStepFor(activeId);
-    final inputState = activeId == null
-        ? null
-        : widget.workspace.inputStateFor(activeId);
+        : widget.workspace.promptControlsFor(activeId);
     final controllerPrompt = commandState is CommandRunning
         ? commandState.prompt
         : null;
@@ -1076,7 +1073,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         : commandLineHint(context.l10n, promptKind);
     final placeholder = promptMessage == null
         ? ''
-        : controllerSelection != null || selectionStep != null
+        : controllerSelection != null
         ? promptMessage
         : promptKeywords.isEmpty
         ? '$promptMessage · $hint'
@@ -1092,13 +1089,10 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
               ? controllerSelection.canAccept
               : controllerInput != null
               ? controllerInput.canAccept
-              : selectionStep != null
-              ? selectionStep.canAccept
-              : inputState != null
-              ? inputState.canAccept
+              : controls != null
+              ? controls.view.canAccept
               : promptKind != CommandPromptKind.selection &&
                     (promptAllowFinish || promptAllowEmpty));
-      final selectionCount = controllerSelection?.count ?? selectionStep?.count;
       return CommandHub(
         input: _input,
         focusNode: widget.focusNode,
@@ -1106,12 +1100,11 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         awaiting: !searching && promptMessage != null,
         running: !searching && running != null,
         placeholder: searching ? '' : placeholder,
-        error: searching || controllerSelection != null || selectionStep != null
+        error: searching || controllerSelection != null
             ? null
-            : controllerInput?.error ?? inputState?.error,
-        selectionCount: searching ? null : selectionCount,
-        minSelection:
-            controllerSelection?.minCount ?? selectionStep?.minCount ?? 1,
+            : controllerInput?.error ?? controls?.view.error,
+        selectionCount: searching ? null : controllerSelection?.count,
+        minSelection: controllerSelection?.minCount ?? 1,
         canAccept: canAccept,
         onSubmitted: _onSubmitted,
         onAccept: () {
@@ -1128,7 +1121,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       );
     }
 
-    final fallback = controllerInput == null ? inputState : null;
+    final fallback = controllerInput == null ? controls : null;
     if (fallback != null) {
       return Consumer(
         builder: (context, ref, child) {

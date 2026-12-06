@@ -79,13 +79,13 @@ class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
     final controllerInput = commandState is CommandRunning
         ? commandState.input
         : null;
-    final inputState = activeId == null
+    final controls = activeId == null
         ? null
-        : widget.workspace.inputStateFor(activeId);
-    if (controllerInput == null && inputState != null) {
-      ref.watch(inputStateProvider(inputState.inputId));
+        : widget.workspace.promptControlsFor(activeId);
+    if (controllerInput == null && controls != null) {
+      ref.watch(inputStateProvider(controls.inputId));
     }
-    final view = controllerInput ?? inputState?.view;
+    final view = controllerInput ?? controls?.view;
     final tab = widget.workspace.active;
     final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
         ? tab.textSearch
