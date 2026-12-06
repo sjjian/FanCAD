@@ -75,6 +75,7 @@ class InteractiveCommandInput extends CommandInput {
   void setMarkers(List<Vec2> points) => _markers = points;
 
   /// Vertices collected so far by the interactive command.
+  @override
   int get collectedPointCount => _markers.length;
 
   @override
@@ -86,6 +87,7 @@ class InteractiveCommandInput extends CommandInput {
   @override
   bool get isCancelled => _cancelled;
 
+  @override
   void cancel() {
     _cancelled = true;
     _session.cancel();
@@ -106,6 +108,7 @@ class InteractiveCommandInput extends CommandInput {
   ///
   /// Drops any leftover prompt and returns to the default tool without calling
   /// the select tool's cancel, so a selection the command just made survives.
+  @override
   void finish() {
     _cancelled = true;
     _session.cancel();
@@ -152,19 +155,19 @@ class InteractiveCommandInput extends CommandInput {
 
   @override
   Future<T?> ask<T>(InputSpec<T> spec) async => switch (spec) {
-    PointInputSpec each => await _point(each) as T?,
-    PointOrKeywordInputSpec each => await _pointOrKeyword(each) as T?,
-    PointRunInputSpec each => await _pointRun(each) as T?,
-    DistanceInputSpec each => await _distance(each) as T?,
-    AngleInputSpec each => await _angle(each) as T?,
-    NumberInputSpec each => await _number(each) as T?,
-    IntegerInputSpec each => await _integer(each) as T?,
-    TextInputSpec each => await _text(each) as T?,
-    KeywordInputSpec each => await _keyword(each) as T?,
-    ConfirmInputSpec each => await _confirm(each) as T?,
-    SelectionInputSpec each => await _selection(each) as T?,
-    EntityInputSpec each => await _entity(each) as T?,
-    WindowInputSpec each => await _window(each) as T?,
+    final PointInputSpec each => await _point(each) as T?,
+    final PointOrKeywordInputSpec each => await _pointOrKeyword(each) as T?,
+    final PointRunInputSpec each => await _pointRun(each) as T?,
+    final DistanceInputSpec each => await _distance(each) as T?,
+    final AngleInputSpec each => await _angle(each) as T?,
+    final NumberInputSpec each => await _number(each) as T?,
+    final IntegerInputSpec each => await _integer(each) as T?,
+    final TextInputSpec each => await _text(each) as T?,
+    final KeywordInputSpec each => await _keyword(each) as T?,
+    final ConfirmInputSpec each => await _confirm(each) as T?,
+    final SelectionInputSpec each => await _selection(each) as T?,
+    final EntityInputSpec each => await _entity(each) as T?,
+    final WindowInputSpec each => await _window(each) as T?,
     // JSON values are supplied by scripts and plugins; there is no prompt that
     // could collect one without inventing an encoding.
     JsonInputSpec() => throw UnsupportedError('JSON input is not interactive'),
