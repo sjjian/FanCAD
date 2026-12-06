@@ -1,7 +1,7 @@
 import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
 
-import '../command.dart';
+import 'command.dart';
 import 'input.dart';
 
 /// Convenience prompt methods built on [CommandInput.ask].

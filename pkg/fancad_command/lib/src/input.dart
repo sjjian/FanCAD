@@ -1,7 +1,7 @@
 import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
 
-import '../param.dart';
+import 'param.dart';
 
 /// The declarations behind command input: what a step wants, how it is shown,
 /// which names it offers and how a value is validated.

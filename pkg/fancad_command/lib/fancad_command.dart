@@ -9,8 +9,8 @@ export 'package:fancad_core/fancad_core.dart' show CommandCancelled;
 
 export 'src/args_input.dart';
 export 'src/command.dart';
+export 'src/command_input_base.dart';
 export 'src/disposable.dart';
-export 'src/input/command_input_base.dart';
-export 'src/input/input.dart';
+export 'src/input.dart';
 export 'src/param.dart';
 export 'src/registry.dart';
