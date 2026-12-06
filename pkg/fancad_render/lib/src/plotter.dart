@@ -411,8 +411,9 @@ class _SvgSink implements _PlotSink {
     final family = _vectorFamily(geometry);
     if (geometry.height <= 0 ||
         !geometry.height.isFinite ||
-        geometry.widthFactor <= 0)
+        geometry.widthFactor <= 0) {
       return;
+    }
     final baseline = _textPainter.modelBaseline(geometry);
     final shear = geometry.obliqueAngle * 180 / math.pi;
     final rotation = -geometry.rotation * 180 / math.pi;

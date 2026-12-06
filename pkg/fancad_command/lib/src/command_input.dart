@@ -277,8 +277,7 @@ sealed class InputSpec<T> {
   static Map<String, Object?> schemaFor(Iterable<CommandParam> params) => {
     'type': 'object',
     'properties': {
-      for (final param in params)
-        if (param.name case final name?) name: param.toJsonSchema(),
+      for (final param in params) ?param.name: param.toJsonSchema(),
     },
     'required': [
       for (final param in params)

@@ -3,23 +3,15 @@ part of 'command_input.dart';
 /// Waits for one of [options].
 class KeywordInputSpec extends InputSpec<String> {
   const KeywordInputSpec({
-    String? name,
-    String? prompt,
-    String description = '',
-    bool required = true,
-    InputEmptyPolicy emptyPolicy = InputEmptyPolicy.invalid,
-    InputValidator<String>? validator,
+    super.name,
+    super.prompt,
+    super.description,
+    super.required,
+    super.emptyPolicy,
+    super.validator,
     required this.options,
     String? defaultOption,
-  }) : super(
-         name: name,
-         prompt: prompt,
-         description: description,
-         required: required,
-         emptyPolicy: emptyPolicy,
-         validator: validator,
-         defaultValue: defaultOption,
-       );
+  }) : super(defaultValue: defaultOption);
 
   /// One keyword prompt for [message] offering [options].
   KeywordInputSpec.prompt(

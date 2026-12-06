@@ -3,12 +3,12 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'command_run.dart';
 import 'command_prompt_state.dart';
+import 'command_run.dart';
 import 'command_state.dart';
 
-export 'command_run.dart' show CommandRun, CommandRunHost;
 export 'command_prompt_state.dart' show CommandPromptState;
+export 'command_run.dart' show CommandRun, CommandRunHost;
 export 'command_state.dart';
 
 part 'command_runs.g.dart';

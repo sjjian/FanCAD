@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../../commands/command_base.dart';
 import '../../commands/file/dialog.dart';
-import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import 'block_editor_dialog.dart';

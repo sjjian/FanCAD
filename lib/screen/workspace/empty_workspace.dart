@@ -8,10 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
-import '../widgets/file_name.dart';
-import '../widgets/icon_button.dart';
-import '../widgets/row.dart';
-import '../widgets/tokens.dart';
 import 'reveal_path.dart';
 
 /// The empty state shown when no drawing is open.

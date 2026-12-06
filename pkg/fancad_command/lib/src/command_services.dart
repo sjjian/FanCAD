@@ -98,41 +98,51 @@ abstract interface class CommandDrawingPort {
 /// port objects instead.
 abstract class CommandServices
     implements CommandUiPort, CommandViewPort, CommandDrawingPort {
+  @override
   void notify(String message, {bool isError = false});
 
   /// Fits the view to [bounds], or to the drawing extents when null.
+  @override
   void zoomTo(Bounds2? bounds);
 
   /// Multiplies the zoom about the centre of the view.
+  @override
   void zoomBy(double factor);
 
   /// Centres the view on a point without changing the zoom.
+  @override
   void panTo(Vec2 center);
 
   /// Remembers the current camera the first time it is called.
   ///
   /// Block editing saves the layout view here and restores it on close.
   /// A later call keeps that first camera.
+  @override
   void holdView() {}
 
   /// Restores the camera saved by [holdView] and forgets it.
   ///
   /// Returns false when nothing was saved, so the caller can fit the drawing.
+  @override
   bool restoreHeldView() => false;
 
   /// Forgets a held camera without moving the view.
+  @override
   void dropHeldView() {}
 
   /// Requests a repaint, for commands that change render state only.
+  @override
   void invalidate();
 
   /// Reveals a panel by id, for example `layers` or `properties`.
+  @override
   void revealPanel(String panelId);
 
   /// Camera of the active view, or an empty map when the host has none.
   ///
   /// Used by `query.viewport` so the assistant can reuse the visible window
   /// as a `query.entities` filter. Headless tests leave this empty.
+  @override
   Map<String, Object?> describeView() => const {};
 
   /// Live session statistics for `query.session`.
@@ -140,26 +150,33 @@ abstract class CommandServices
   /// Selection count, camera, snap and any command already running. Empty
   /// when the host has no session to describe; the command then reports only
   /// what [DocumentSession] itself knows.
+  @override
   Map<String, Object?> describeSession(DocumentSession session) => const {};
 
   /// Display title of the drawing behind [session].
+  @override
   String drawingTitle(DocumentSession session) => session.id;
 
   /// File the drawing behind [session] was opened from or saved to.
+  @override
   String? drawingPath(DocumentSession session) => null;
 
   /// Whether the drawing behind [session] has unsaved changes.
+  @override
   bool drawingIsDirty(DocumentSession session) => false;
 
   /// Paper layout left by VPMAX, or null when the sheet is not maximized.
+  @override
   String? maximizedLayout(DocumentSession session) => null;
 
   /// Viewport index left by VPMAX, or null when the sheet is not maximized.
+  @override
   int? maximizedViewport(DocumentSession session) => null;
 
   /// Records or clears the maximized viewport for [session].
   ///
   /// This is view state, so the host owns it rather than the drawing session.
+  @override
   void setMaximizedViewport(
     DocumentSession session, {
     String? layout,
@@ -168,21 +185,26 @@ abstract class CommandServices
 
   /// Parsed SHX faces for emit, plot and transform ghosts. Empty until the
   /// host loads fonts from disk; headless tests keep the TTF fallback.
+  @override
   ShxFontTable shxFontsFor(DocumentSession session) => const ShxFontTable();
 
+  @override
   Future<ShxFontTable> loadShxFontsFor(DocumentSession session) async =>
       shxFontsFor(session);
 
   /// Opens and saves drawings. The host supplies the instance it injected,
   /// so commands do not construct a second file service.
+  @override
   DrawingFileService get drawingFiles => DrawingFileService();
 
   /// Asks the user to approve a set of pending changes. Returns true when the
   /// caller may proceed. Non-interactive hosts return their default policy.
+  @override
   Future<bool> requestApproval(String title, String details);
 
   /// UI language (`en` / `zh`). Interactive prompts look up copy from this.
   /// Headless tests keep English.
+  @override
   String get locale => 'en';
 
   /// ARGB of the canvas the user is looking at.
@@ -190,12 +212,14 @@ abstract class CommandServices
   /// Screenshots for the assistant use this so a line keeps the colour on
   /// screen. Null means the host has no theme, and the picture stays on
   /// white paper. File plots ignore it.
+  @override
   int? get canvasColor => null;
 
   /// Opens the export pane on the active drawing.
   ///
   /// Omitted [format] and [scope] keep that drawing's last choice.
   /// A headless host ignores the call.
+  @override
   void openExport({String? format, String? scope}) {}
 
   /// Opens the attribute editor for one insert after it was placed.
@@ -203,6 +227,7 @@ abstract class CommandServices
   /// INSERT uses this to put the reference on the drawing with its defaults
   /// first, then ask for values, matching the insert button on the blocks
   /// panel. Headless hosts ignore the call.
+  @override
   void requestAttributeEdit(int entityId) {}
 
   static const CommandServices none = _NullServices();

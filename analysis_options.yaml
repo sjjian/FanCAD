@@ -5,6 +5,8 @@ analyzer:
     - '**/*.g.dart'
     - '**/*.freezed.dart'
     - 'debug/**'
+    # Local one-off DWG probe scripts; gitignored and not part of the package.
+    - 'fancad_core_test/**'
   language:
     # A CAD kernel does arithmetic on values that came from a binary file and
     # from JavaScript. Implicit casts and raw types are exactly how a bad
