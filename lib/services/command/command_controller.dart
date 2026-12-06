@@ -27,12 +27,6 @@ abstract interface class CommandControllerHost {
     required CommandArgs args,
     required List<CommandParam> params,
   });
-
-  /// Drops the pending prompt for [tabId] without touching another tab.
-  void cancelPrompt(String tabId, String reason);
-
-  /// Cancels any tool the superseded command installed on [tabId].
-  void cancelTools(String tabId);
 }
 
 /// Drives one drawing tab's command session and publishes its state.
@@ -114,10 +108,8 @@ class CommandController {
     _clearPrompt();
     final previous = _input;
     if (previous != null) {
-      host.cancelPrompt(tabId, 'Superseded by ${descriptor.id}');
       previous.cancel();
       _input = null;
-      host.cancelTools(tabId);
     }
     _emit(
       CommandState.running(
@@ -205,10 +197,9 @@ class CommandController {
   }
 
   /// Cancels the command waiting on this tab.
-  void cancel([String reason = 'Cancelled']) {
+  void cancel() {
     if (_disposed) return;
     _generation++;
-    host.cancelPrompt(tabId, reason);
     _input?.cancel();
     _input = null;
     _clearPrompt();

@@ -269,13 +269,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       commandRuntime.promptControlsFor(tabId) ??
       (_transientPromptTab == tabId ? _transientPromptState : null);
 
-  /// The tab with [id], including the transient host.
-  DocumentTab? tabForSessionId(String id) {
-    final tab = _hosts[id];
-    if (tab != null) return tab;
-    return _transientTab?.session.id == id ? _transientTab : null;
-  }
-
   Timer? _flashTimer;
 
   List<DocumentTab> get tabs => List.unmodifiable([

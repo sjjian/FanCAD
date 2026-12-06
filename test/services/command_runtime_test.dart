@@ -18,7 +18,6 @@ class _Host implements CommandControllerHost {
 
   final CommandRegistry registry = CommandRegistry();
   final Completer<CommandResult> _result = Completer<CommandResult>();
-  final List<String> cancelledTools = [];
 
   void finish() {
     if (!_result.isCompleted) _result.complete(const CommandResult.ok());
@@ -38,12 +37,6 @@ class _Host implements CommandControllerHost {
     required CommandArgs args,
     required List<CommandParam> params,
   }) => HeadlessCommandInput(args: args, params: params, log: (_) {});
-
-  @override
-  void cancelPrompt(String tabId, String reason) {}
-
-  @override
-  void cancelTools(String tabId) => cancelledTools.add(tabId);
 }
 
 void main() {
@@ -92,10 +85,5 @@ void main() {
     runtime.removeTab('a');
     expect(runtime.controllerIfAny('a'), isNull);
     expect(controller.state, isA<CommandIdle>());
-  });
-
-  test('cancelTools goes through the bound host', () {
-    runtime.cancelTools('a');
-    expect(host.cancelledTools, ['a']);
   });
 }

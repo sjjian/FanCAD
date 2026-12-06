@@ -97,8 +97,8 @@ class CommandRuntime implements CommandControllerHost {
   void end(CommandController controller) => controller.end();
 
   /// Cancels the command waiting on [tabId] without touching its neighbours.
-  void cancel(String tabId, [String reason = 'Cancelled']) {
-    controllerIfAny(tabId)?.cancel(reason);
+  void cancel(String tabId) {
+    controllerIfAny(tabId)?.cancel();
   }
 
   /// Drops everything belonging to a closed tab, including its repeat history.
@@ -135,13 +135,6 @@ class CommandRuntime implements CommandControllerHost {
     args: args,
     params: params,
   );
-
-  @override
-  void cancelPrompt(String tabId, String reason) =>
-      _boundHost.cancelPrompt(tabId, reason);
-
-  @override
-  void cancelTools(String tabId) => _boundHost.cancelTools(tabId);
 }
 
 /// The shared command runtime for the current provider container.

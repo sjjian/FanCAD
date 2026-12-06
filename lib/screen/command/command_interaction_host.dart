@@ -42,16 +42,6 @@ class CommandInteractionHost implements CommandControllerHost {
     );
   }
 
-  @override
-  void cancelPrompt(String tabId, String reason) {
-    workspace.commandLine.cancelPendingFor(tabId, reason);
-  }
-
-  @override
-  void cancelTools(String tabId) {
-    workspace.tabForSessionId(tabId)?.tools.cancel();
-  }
-
   DocumentTab _tabFor(DocumentSession session) {
     final tab = workspace.tabForSession(session);
     if (tab != null) return tab;
