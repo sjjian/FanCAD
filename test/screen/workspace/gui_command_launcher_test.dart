@@ -487,6 +487,31 @@ void main() {
     expect(find.byKey(const Key('canvas-command-result')), findsNothing);
   });
 
+  testWidgets('selection changes and undo raise no result line', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.session.edit('LINE', (transaction) {
+      transaction.add(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+      );
+    });
+
+    // Both effects are already on the canvas, so the card would only repeat
+    // what the user just saw.
+    final selected = await workspace.run('select.all');
+    expect(selected.isOk, isTrue, reason: selected.message);
+    await tester.pump();
+    expect(find.byKey(const Key('canvas-command-result')), findsNothing);
+
+    final undone = await workspace.run('edit.undo');
+    expect(undone.isOk, isTrue, reason: undone.message);
+    await tester.pump();
+    expect(find.byKey(const Key('canvas-command-result')), findsNothing);
+  });
+
   testWidgets('a canvas warning waits its turn behind the command result', (
     tester,
   ) async {

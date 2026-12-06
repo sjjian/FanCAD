@@ -1618,7 +1618,12 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       case CommandStatus.ok:
         if (result.message.isEmpty) return;
         commandLine.writeSuccess(result.message);
-        _showOutcome(sessionId, result.message, isError: false);
+        // A selection change and undo/redo already show on the canvas: the
+        // dashed selection, the grips, the drawing itself. Repeating them in
+        // the result card would pop a notice for every click and keypress.
+        if (_announcesOutcome(descriptor)) {
+          _showOutcome(sessionId, result.message, isError: false);
+        }
       case CommandStatus.cancelled:
         commandLine.write('*Cancel*', level: HistoryLevel.warning);
       case CommandStatus.failed:
@@ -1628,6 +1633,16 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
         _showOutcome(sessionId, message, isError: true);
     }
   }
+
+  /// Whether a successful result earns the transient card above the canvas.
+  ///
+  /// Selection commands and undo/redo are left out because their effect is
+  /// already on screen. Their message still goes to history, so nothing is
+  /// lost; only the card is skipped.
+  static bool _announcesOutcome(CommandDescriptor descriptor) =>
+      !descriptor.id.startsWith('select.') &&
+      descriptor.id != 'edit.undo' &&
+      descriptor.id != 'edit.redo';
 
   void _showOutcome(String sessionId, String message, {required bool isError}) {
     if (_commandOutcomes.isClosed) return;
