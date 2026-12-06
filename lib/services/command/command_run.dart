@@ -151,7 +151,7 @@ class CommandRun {
         }
         if (identical(_input, active)) _input = null;
         _clearPrompt();
-        _emit(CommandState.idle(lastCommandId: _lastCommandId));
+        _emit(const CommandState.idle());
       }
     }
   }
@@ -178,21 +178,16 @@ class CommandRun {
     _generation++;
     _input = null;
     _clearPrompt();
-    _emit(CommandState.idle(lastCommandId: _lastCommandId));
+    _emit(const CommandState.idle());
   }
 
   /// Restores the command an empty Enter repeats.
   ///
   /// Internal steps such as the form selection helper run through the normal
   /// command path, so they would otherwise become the repeated command even
-  /// though the user never typed them.
-  void setLastCommand(String? commandId) {
-    if (_lastCommandId == commandId) return;
-    _lastCommandId = commandId;
-    if (_state is CommandIdle) {
-      _emit(CommandState.idle(lastCommandId: commandId));
-    }
-  }
+  /// though the user never typed them. Nothing renders this, so it does not
+  /// republish the idle state.
+  void setLastCommand(String? commandId) => _lastCommandId = commandId;
 
   void updateSelection(CommandSelectionView? selection) {
     _updateRunning((current) => current.copyWith(selection: selection));

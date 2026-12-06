@@ -49,7 +49,7 @@ abstract class CommandSelectionView with _$CommandSelectionView {
 /// registry. This state only carries what the run alone knows.
 @freezed
 sealed class CommandState with _$CommandState {
-  const factory CommandState.idle({String? lastCommandId}) = CommandIdle;
+  const factory CommandState.idle() = CommandIdle;
 
   const factory CommandState.running({
     required String commandId,

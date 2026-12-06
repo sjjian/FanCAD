@@ -669,10 +669,10 @@ return running(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String? lastCommandId)?  idle,TResult Function( String commandId,  CommandSelectionView? selection)?  running,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function( String commandId,  CommandSelectionView? selection)?  running,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CommandIdle() when idle != null:
-return idle(_that.lastCommandId);case CommandRunning() when running != null:
+return idle();case CommandRunning() when running != null:
 return running(_that.commandId,_that.selection);case _:
   return orElse();
 
@@ -691,10 +691,10 @@ return running(_that.commandId,_that.selection);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String? lastCommandId)  idle,required TResult Function( String commandId,  CommandSelectionView? selection)  running,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function( String commandId,  CommandSelectionView? selection)  running,}) {final _that = this;
 switch (_that) {
 case CommandIdle():
-return idle(_that.lastCommandId);case CommandRunning():
+return idle();case CommandRunning():
 return running(_that.commandId,_that.selection);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -709,10 +709,10 @@ return running(_that.commandId,_that.selection);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String? lastCommandId)?  idle,TResult? Function( String commandId,  CommandSelectionView? selection)?  running,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function( String commandId,  CommandSelectionView? selection)?  running,}) {final _that = this;
 switch (_that) {
 case CommandIdle() when idle != null:
-return idle(_that.lastCommandId);case CommandRunning() when running != null:
+return idle();case CommandRunning() when running != null:
 return running(_that.commandId,_that.selection);case _:
   return null;
 
@@ -725,67 +725,33 @@ return running(_that.commandId,_that.selection);case _:
 
 
 class CommandIdle implements CommandState {
-  const CommandIdle({this.lastCommandId});
+  const CommandIdle();
   
 
- final  String? lastCommandId;
 
-/// Create a copy of CommandState
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$CommandIdleCopyWith<CommandIdle> get copyWith => _$CommandIdleCopyWithImpl<CommandIdle>(this, _$identity);
+
 
 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandIdle&&(identical(other.lastCommandId, lastCommandId) || other.lastCommandId == lastCommandId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandIdle);
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,lastCommandId);
+int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'CommandState.idle(lastCommandId: $lastCommandId)';
+  return 'CommandState.idle()';
 }
 
 
 }
 
-/// @nodoc
-abstract mixin class $CommandIdleCopyWith<$Res> implements $CommandStateCopyWith<$Res> {
-  factory $CommandIdleCopyWith(CommandIdle value, $Res Function(CommandIdle) _then) = _$CommandIdleCopyWithImpl;
-@useResult
-$Res call({
- String? lastCommandId
-});
 
 
-
-
-}
-/// @nodoc
-class _$CommandIdleCopyWithImpl<$Res>
-    implements $CommandIdleCopyWith<$Res> {
-  _$CommandIdleCopyWithImpl(this._self, this._then);
-
-  final CommandIdle _self;
-  final $Res Function(CommandIdle) _then;
-
-/// Create a copy of CommandState
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? lastCommandId = freezed,}) {
-  return _then(CommandIdle(
-lastCommandId: freezed == lastCommandId ? _self.lastCommandId : lastCommandId // ignore: cast_nullable_to_non_nullable
-as String?,
-  ));
-}
-
-
-}
 
 /// @nodoc
 
