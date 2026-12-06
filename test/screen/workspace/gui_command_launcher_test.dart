@@ -251,6 +251,35 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a selected object prefills its layer name', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putLayer(const LayerDef(name: 'WALLS'));
+    final line = tab.document.addEntity(
+      const LineEntity(
+        id: 0,
+        start: Vec2.zero(),
+        end: Vec2(1, 0),
+        props: EntityProps(layer: 'WALLS'),
+      ),
+    );
+    tab.selection.replace([line.id]);
+    await tester.pump();
+
+    await _runCommandLine(tester, 'clayer');
+
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(field).controller?.text, 'WALLS');
+    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
   testWidgets('an empty block list says the drawing has none', (tester) async {
     final container = await pumpWorkbench(tester, document: true);
     final workspace = container.read(workspaceNotifierProvider.notifier);
