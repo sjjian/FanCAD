@@ -306,7 +306,7 @@ class InteractiveCommandInput extends CommandInput {
     while (maxPoints == null || points.length < maxPoints) {
       final next = await _point(
         PointInputSpec(
-          presentation: spec.effectivePresentation,
+          prompt: spec.effectivePresentation.action,
           basePoint: points.isEmpty ? spec.basePoint ?? lastPoint : points.last,
           preview: spec.preview,
           markers: [...spec.markers, ...points],
@@ -544,10 +544,7 @@ class InteractiveCommandInput extends CommandInput {
     if (supplied != null) return supplied;
     final answer = await _keyword(
       KeywordInputSpec(
-        presentation: InputPresentation(
-          action: spec.effectivePresentation.action,
-          placeholder: spec.effectivePresentation.placeholder,
-        ),
+        prompt: spec.effectivePresentation.action,
         options: const ['Yes', 'No'],
         defaultOption: (spec.defaultValue ?? false) ? 'Yes' : 'No',
       ),
@@ -559,7 +556,7 @@ class InteractiveCommandInput extends CommandInput {
     final ids = await _selection(
       SelectionInputSpec(
         name: spec.name,
-        presentation: spec.effectivePresentation,
+        prompt: spec.effectivePresentation.action,
         mode: SelectionMode.single,
         minCount: 1,
         filter: spec.filter,

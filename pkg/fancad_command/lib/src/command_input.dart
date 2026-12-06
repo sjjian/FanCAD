@@ -22,21 +22,6 @@ part 'command_input_json.dart';
 part 'command_input_decode.dart';
 part 'command_input_headless.dart';
 
-/// Builds the standard presentation for one prompt.
-///
-/// Each spec's `.prompt` constructor calls this, so hosts no longer need to
-/// know which options or default label a concrete input type shows.
-InputPresentation _prompt(
-  String message, {
-  List<String> options = const [],
-  String? defaultLabel,
-}) => InputPresentation(
-  action: message,
-  placeholder: message,
-  options: [for (final option in options) InputOption(option)],
-  defaultLabel: defaultLabel,
-);
-
 /// Builds the JSON Schema for one tagged [InputValue] variant.
 ///
 /// Every parameter uses the same envelope: `kind` selects the variant and the
@@ -131,7 +116,6 @@ sealed class InputSpec<T> {
     this.description = '',
     this.required = true,
     this.emptyPolicy = InputEmptyPolicy.invalid,
-    this.presentation,
     this.validator,
     this.defaultValue,
   });
@@ -139,10 +123,11 @@ sealed class InputSpec<T> {
   /// Public parameter name, or null for a prompt that is not a parameter.
   final String? name;
 
-  /// Prompt used when [presentation] is absent.
+  /// Human wording for the prompt.
   ///
-  /// Declarations keep [description] for the schema and this for the human
-  /// wording; extension headers use the same text for both.
+  /// Declarations keep [description] for the schema and this for the wording;
+  /// extension headers use the same text for both. Hosts turn it into the
+  /// display presentation, so a command does not carry a second copy.
   final String? prompt;
 
   /// Wire name used by help, the extension DSL and logs.
@@ -164,11 +149,6 @@ sealed class InputSpec<T> {
   /// How an empty answer is treated at the prompt.
   final InputEmptyPolicy emptyPolicy;
 
-  /// Stable display for the guide HUD.
-  ///
-  /// A named declaration may omit it; the runtime prompt always sets it.
-  final InputPresentation? presentation;
-
   /// Text, number or name validation. Selection and pointer steps validate
   /// through their own state.
   final InputValidator<T>? validator;
@@ -176,16 +156,15 @@ sealed class InputSpec<T> {
   /// Default shown at the prompt and used by a schema call.
   final T? defaultValue;
 
-  /// Prompt and placeholder for a declaration without [presentation].
+  /// Prompt and placeholder when no human wording was supplied.
   String get _fallbackPrompt => prompt ?? 'Specify ${name ?? 'value'}:';
 
   /// What the guide HUD shows for this step.
   InputPresentation get effectivePresentation =>
-      presentation ??
       InputPresentation(action: _fallbackPrompt, placeholder: _fallbackPrompt);
 
   /// One-line prompt for help and the extension bridge.
-  String get effectivePrompt => presentation?.action ?? _fallbackPrompt;
+  String get effectivePrompt => _fallbackPrompt;
 
   /// Enum values advertised for a choice, or empty for every other type.
   List<String> get schemaOptions => const [];
@@ -803,8 +782,8 @@ abstract class CommandInput {
 ///
 /// A host only has to answer [CommandInput.ask] and expose the session state;
 /// these helpers keep the interactive, scripted and fallback hosts from growing
-/// three copies of the same parameter rules. The spec owns the presentation,
-/// default and validation rules, so adding an input type does not touch a host.
+/// three copies of the same parameter rules. The spec owns the prompt, default
+/// and validation rules, so adding an input type does not touch a host.
 extension CommandInputPrompts on CommandInput {
   Future<Vec2> point(String message, {Vec2? basePoint, String? name}) async {
     final value = await ask(

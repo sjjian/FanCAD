@@ -8,7 +8,6 @@ class WindowInputSpec extends InputSpec<Bounds2> {
     super.description,
     super.required,
     super.emptyPolicy,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.preview,
@@ -19,7 +18,7 @@ class WindowInputSpec extends InputSpec<Bounds2> {
     String message, {
     String? name,
     PreviewBuilder? preview,
-  }) : this(name: name, presentation: _prompt(message), preview: preview);
+  }) : this(name: name, prompt: message, preview: preview);
 
   final PreviewBuilder? preview;
 

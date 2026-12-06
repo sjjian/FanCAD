@@ -8,7 +8,6 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
     super.description,
     super.required,
     super.emptyPolicy = InputEmptyPolicy.finish,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.basePoint,
@@ -27,7 +26,7 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
     List<Vec2> markers = const [],
   }) : this(
          name: name,
-         presentation: _prompt(message, options: keywords),
+         prompt: message,
          basePoint: basePoint,
          keywords: keywords,
          preview: preview,

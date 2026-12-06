@@ -83,14 +83,7 @@ void main() {
         args: CommandArgs({'n': 7}),
         params: const <CommandParam>[NumberInputSpec(name: 'n')],
       );
-      expect(
-        await input.ask(
-          const NumberInputSpec(
-            presentation: InputPresentation(action: 'n', placeholder: 'n'),
-          ),
-        ),
-        7,
-      );
+      expect(await input.ask(const NumberInputSpec(prompt: 'n')), 7);
     },
   );
 
@@ -102,7 +95,7 @@ void main() {
     expect(
       await input.ask(
         const PointInputSpec(
-          presentation: InputPresentation(action: 'at', placeholder: 'at'),
+          prompt: 'at',
           emptyPolicy: InputEmptyPolicy.finish,
         ),
       ),
@@ -161,13 +154,7 @@ void main() {
       ],
     );
     final points = await input.ask(
-      const PointRunInputSpec(
-        presentation: InputPresentation(
-          action: 'points',
-          placeholder: 'points',
-        ),
-        minPoints: 2,
-      ),
+      const PointRunInputSpec(prompt: 'points', minPoints: 2),
     );
     expect(points, isNotNull);
     expect(points!.length, 2);
@@ -183,15 +170,7 @@ void main() {
       params: const <CommandParam>[PointInputSpec(name: 'a')],
     );
     expect(
-      () => input.ask(
-        const PointRunInputSpec(
-          presentation: InputPresentation(
-            action: 'points',
-            placeholder: 'points',
-          ),
-          minPoints: 2,
-        ),
-      ),
+      () => input.ask(const PointRunInputSpec(prompt: 'points', minPoints: 2)),
       throwsA(isA<CommandCancelled>()),
     );
   });
@@ -204,10 +183,7 @@ void main() {
     expect(
       () => input.ask(
         TextInputSpec(
-          presentation: const InputPresentation(
-            action: 'name',
-            placeholder: 'name',
-          ),
+          prompt: 'name',
           validator: (raw) => raw == 'PART'
               ? const InputValidation.reject('PART already exists')
               : InputValidation.accept(raw),
@@ -230,10 +206,7 @@ void main() {
     );
     final value = await input.ask(
       TextInputSpec(
-        presentation: const InputPresentation(
-          action: 'name',
-          placeholder: 'name',
-        ),
+        prompt: 'name',
         validator: (raw) => InputValidation.accept(raw.toUpperCase()),
       ),
     );

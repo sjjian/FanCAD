@@ -8,7 +8,6 @@ class PointInputSpec extends InputSpec<Vec2> {
     super.description,
     super.required,
     super.emptyPolicy,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.basePoint,
@@ -26,7 +25,7 @@ class PointInputSpec extends InputSpec<Vec2> {
     InputEmptyPolicy emptyPolicy = InputEmptyPolicy.invalid,
   }) : this(
          name: name,
-         presentation: _prompt(message),
+         prompt: message,
          basePoint: basePoint,
          preview: preview,
          markers: markers,

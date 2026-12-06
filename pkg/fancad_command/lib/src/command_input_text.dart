@@ -8,7 +8,6 @@ class TextInputSpec extends InputSpec<String> {
     super.description,
     super.required,
     super.emptyPolicy,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.nameMode = InputNameMode.free,
@@ -25,7 +24,7 @@ class TextInputSpec extends InputSpec<String> {
     InputValidator<String>? validator,
   }) : this(
          name: name,
-         presentation: _prompt(message, defaultLabel: defaultValue),
+         prompt: message,
          defaultValue: defaultValue,
          nameMode: nameMode,
          candidates: candidates,

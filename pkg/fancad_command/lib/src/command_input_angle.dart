@@ -11,7 +11,6 @@ class AngleInputSpec extends InputSpec<double> {
     super.description,
     super.required,
     super.emptyPolicy,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.basePoint,
@@ -30,7 +29,7 @@ class AngleInputSpec extends InputSpec<double> {
     List<Vec2> markers = const [],
   }) : this(
          name: name,
-         presentation: _prompt(message),
+         prompt: message,
          basePoint: basePoint,
          preview: preview,
          markers: markers,

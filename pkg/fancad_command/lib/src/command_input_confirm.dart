@@ -8,7 +8,6 @@ class ConfirmInputSpec extends InputSpec<bool> {
     super.description,
     super.required,
     super.emptyPolicy = InputEmptyPolicy.acceptDefault,
-    super.presentation,
     super.validator,
     super.defaultValue = false,
   });
@@ -18,15 +17,7 @@ class ConfirmInputSpec extends InputSpec<bool> {
     String message, {
     String? name,
     bool defaultValue = false,
-  }) : this(
-         name: name,
-         presentation: _prompt(
-           message,
-           options: const ['Yes', 'No'],
-           defaultLabel: defaultValue ? 'Yes' : 'No',
-         ),
-         defaultValue: defaultValue,
-       );
+  }) : this(name: name, prompt: message, defaultValue: defaultValue);
 
   @override
   String get wireName => 'boolean';

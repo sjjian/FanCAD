@@ -11,7 +11,6 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
     super.description,
     super.required,
     super.emptyPolicy = InputEmptyPolicy.finish,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.basePoint,

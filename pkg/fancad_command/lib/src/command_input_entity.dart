@@ -8,7 +8,6 @@ class EntityInputSpec extends InputSpec<int> {
     super.description,
     super.required,
     super.emptyPolicy,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.filter,
@@ -19,7 +18,7 @@ class EntityInputSpec extends InputSpec<int> {
     String message, {
     String? name,
     SelectionFilter? filter,
-  }) : this(name: name, presentation: _prompt(message), filter: filter);
+  }) : this(name: name, prompt: message, filter: filter);
 
   final SelectionFilter? filter;
 

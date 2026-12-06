@@ -8,7 +8,6 @@ class SelectionInputSpec extends InputSpec<List<int>> {
     super.description,
     super.required,
     super.emptyPolicy,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.mode = SelectionMode.multiple,
@@ -27,7 +26,7 @@ class SelectionInputSpec extends InputSpec<List<int>> {
     bool single = false,
   }) : this(
          name: name,
-         presentation: _prompt(message),
+         prompt: message,
          mode: single ? SelectionMode.single : SelectionMode.multiple,
          initial: useExistingSelection
              ? SelectionInitial.keep

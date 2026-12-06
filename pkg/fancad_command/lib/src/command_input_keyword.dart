@@ -8,7 +8,6 @@ class KeywordInputSpec extends InputSpec<String> {
     String description = '',
     bool required = true,
     InputEmptyPolicy emptyPolicy = InputEmptyPolicy.invalid,
-    InputPresentation? presentation,
     InputValidator<String>? validator,
     required this.options,
     String? defaultOption,
@@ -18,7 +17,6 @@ class KeywordInputSpec extends InputSpec<String> {
          description: description,
          required: required,
          emptyPolicy: emptyPolicy,
-         presentation: presentation,
          validator: validator,
          defaultValue: defaultOption,
        );
@@ -31,11 +29,7 @@ class KeywordInputSpec extends InputSpec<String> {
     String? defaultOption,
   }) : this(
          name: name,
-         presentation: _prompt(
-           message,
-           options: options,
-           defaultLabel: defaultOption,
-         ),
+         prompt: message,
          options: options,
          defaultOption: defaultOption,
          emptyPolicy: defaultOption == null

@@ -11,7 +11,6 @@ class JsonInputSpec extends InputSpec<Object?> {
     super.description,
     super.required,
     super.emptyPolicy,
-    super.presentation,
     super.validator,
     super.defaultValue,
   });

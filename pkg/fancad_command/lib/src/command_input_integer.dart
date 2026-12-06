@@ -8,7 +8,6 @@ class IntegerInputSpec extends InputSpec<int> {
     super.description,
     super.required,
     super.emptyPolicy,
-    super.presentation,
     super.validator,
     super.defaultValue,
     this.min,
@@ -24,7 +23,7 @@ class IntegerInputSpec extends InputSpec<int> {
     num? max,
   }) : this(
          name: name,
-         presentation: _prompt(message, defaultLabel: defaultValue?.toString()),
+         prompt: message,
          defaultValue: defaultValue,
          emptyPolicy: defaultValue == null
              ? InputEmptyPolicy.invalid
