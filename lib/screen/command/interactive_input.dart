@@ -5,6 +5,8 @@ import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
+import '../../services/command/command_runtime.dart';
+
 import '../../services/command_line.dart';
 import 'input_session.dart';
 import 'selection_step.dart';

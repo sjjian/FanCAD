@@ -10,9 +10,8 @@ String _$commandRuntimeHash() => r'125f01b0ecf1aabd06aa68ec289d921e84983dd2';
 
 /// The shared command runtime for the current provider container.
 ///
-/// The runtime itself lives in `fancad_command`; this provider only keeps one
-/// instance alive. The workbench binds it to [CommandInteractionHost] so the
-/// pure runtime can build interactive input and tear down tools.
+/// The workbench binds it to `CommandInteractionHost` so the runtime can build
+/// interactive input and tear down tools.
 ///
 /// Copied from [commandRuntime].
 @ProviderFor(commandRuntime)

@@ -1,6 +1,8 @@
 import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 
+import '../../services/command/command_runtime.dart';
+
 import '../../services/workspace.dart';
 import 'interactive_input.dart';
 

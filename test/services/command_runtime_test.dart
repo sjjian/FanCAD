@@ -1,8 +1,9 @@
 import 'dart:async';
 
+import 'package:fancad/fancad.dart';
 import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 class _Host implements CommandControllerHost {
   _Host() {

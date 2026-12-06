@@ -4,6 +4,8 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
+import '../../services/command/command_runtime.dart';
+
 /// One command's wait for objects on one drawing tab.
 ///
 /// The ordinary selection tool keeps the pointer: clicking, Shift/Ctrl-clicking,

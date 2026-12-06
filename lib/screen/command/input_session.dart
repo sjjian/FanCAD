@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:fancad_command/host.dart';
 
+import '../../services/command/command_runtime.dart';
+
 import '../../services/command_line.dart';
 
 /// One command's wait for a value on one drawing tab.

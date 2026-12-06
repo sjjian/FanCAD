@@ -1,13 +1,9 @@
 import 'dart:async';
 
+import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import 'command.dart';
-import 'command_context.dart';
-import 'command_input.dart';
 import 'command_prompt_state.dart';
-import 'command_registry.dart';
-import 'command_services.dart';
 import 'command_state.dart';
 
 /// Host capabilities a [CommandController] needs while it runs one command.
@@ -39,17 +35,6 @@ abstract interface class CommandControllerHost {
   void cancelTools(String tabId);
 }
 
-/// Host callbacks used by the interactive input to report the current step.
-///
-/// Kept separate from [CommandController] so the input implementation can
-/// report state without exposing `run`/`cancel` to every prompt helper.
-abstract interface class CommandStepSink {
-  void beginPrompt(CommandPromptView prompt);
-  void updateSelection(CommandSelectionView? selection);
-  void endPrompt();
-  void setStatus(String status);
-}
-
 /// Drives one drawing tab's command session and publishes its state.
 ///
 /// The controller is the single management point for a tab: it starts and
@@ -57,7 +42,7 @@ abstract interface class CommandStepSink {
 /// input and selection reports into one [CommandState]. Hosts cache one
 /// controller per tab, so switching drawings only switches which state the UI
 /// renders.
-class CommandController implements CommandStepSink {
+class CommandController {
   CommandController({required this.tabId, required this.host});
 
   /// Drawing tab this controller belongs to.
@@ -265,7 +250,6 @@ class CommandController implements CommandStepSink {
   /// Drops the note when another key proves the Escape press has passed.
   void forgetEscapeConsumed() => _prompt?.forgetEscapeConsumed();
 
-  @override
   void beginPrompt(CommandPromptView prompt) {
     promptState.openPrompt(prompt);
   }
@@ -277,18 +261,15 @@ class CommandController implements CommandStepSink {
     );
   }
 
-  @override
   void updateSelection(CommandSelectionView? selection) {
     _updateRunning((current) => current.copyWith(selection: selection));
   }
 
-  @override
   void endPrompt() {
     _prompt?.reset();
     _updateRunning((current) => current.copyWith(selection: null));
   }
 
-  @override
   void setStatus(String status) {
     _updateRunning((current) => current.copyWith(status: status));
   }

@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../l10n/l10n.dart';
 import '../models/command_line.dart';
+import 'command/command_runtime.dart';
 import 'layout.dart';
 import 'providers.dart';
 

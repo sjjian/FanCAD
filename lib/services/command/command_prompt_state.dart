@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'command_input.dart';
+import 'package:fancad_command/fancad_command.dart';
+
 import 'command_state.dart';
 
 /// The live state of one command prompt.

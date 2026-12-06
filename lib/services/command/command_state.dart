@@ -1,33 +1,8 @@
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import 'command_input.dart';
-
 part 'command_state.freezed.dart';
-
-/// How the command line should tell the user to answer.
-///
-/// This is protocol, not UI copy: a command declares the kind of value it
-/// wants, and every host chooses how to present it.
-enum CommandPromptKind {
-  /// Click the drawing or type a coordinate.
-  point,
-
-  /// Click the drawing or type a number. Distance and angle.
-  measure,
-
-  /// Type text and press Enter. Names, tags, prompts.
-  text,
-
-  /// Type a number. The drawing is not an answer.
-  number,
-
-  /// Select objects, or type ids.
-  selection,
-
-  /// Pick one of the offered keywords, or type it.
-  choice,
-}
 
 /// The prompt a running command is waiting on.
 @freezed
