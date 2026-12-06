@@ -4,6 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
@@ -172,6 +173,67 @@ class DrawDimAngularCommand extends Command {
       );
     }
     return commitDraw(session, run, 'Angular Dimension', [entity]);
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'dimLine') return null;
+    final requestedStyle = (partial.value<String>('style') ?? '').trim();
+    final styleName = requestedStyle.isEmpty
+        ? document.currentDimStyle
+        : requestedStyle;
+    final style = document.namedDimStyle(styleName);
+    if (style == null) return null;
+
+    final arcId = partial.value<int>('arc');
+    final arc = arcId == null ? null : document.entity(arcId);
+    if (arc is ArcEntity) {
+      return (cursor) {
+        final entity = DimensionOperations.angularDimensionFromArc(
+          arc,
+          cursor,
+          styleName: style.name,
+        );
+        return entity == null ? const [] : previewOutline(document, entity);
+      };
+    }
+
+    final firstLineId = partial.value<int>('firstLine');
+    final secondLineId = partial.value<int>('secondLine');
+    if (firstLineId != null && secondLineId != null) {
+      final first = document.entity(firstLineId);
+      final second = document.entity(secondLineId);
+      if (first is LineEntity && second is LineEntity) {
+        return (cursor) {
+          final entity = DimensionOperations.angularDimensionFromLines(
+            first,
+            second,
+            cursor,
+            styleName: style.name,
+          );
+          return entity == null ? const [] : previewOutline(document, entity);
+        };
+      }
+    }
+
+    final vertex = partial.value<Vec2>('vertex');
+    final first = partial.value<Vec2>('first');
+    final second = partial.value<Vec2>('second');
+    if (vertex == null || first == null || second == null) return null;
+    return (cursor) {
+      final entity = DimensionOperations.angularDimension(
+        vertex,
+        first,
+        second,
+        cursor,
+        styleName: style.name,
+      );
+      return entity == null ? const [] : previewOutline(document, entity);
+    };
   }
 }
 

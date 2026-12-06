@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:fancad/commands/command_host.dart';
 import 'package:fancad/commands/draw/circle.dart';
+import 'package:fancad/commands/draw/dim_angular.dart';
 import 'package:fancad/commands/draw/dim_continue.dart';
 import 'package:fancad/commands/draw/dim_linear.dart';
 import 'package:fancad/commands/draw/dim_radius.dart';
@@ -167,6 +170,60 @@ void main() {
       ).whereType<OverlayPolyline>().single;
       expect(loop.closed, isTrue);
       expect(loop.points, hasLength(4));
+    }
+  });
+
+  test('angular dimension previews cover points, lines and an arc', () {
+    const dimLine = InputDecl(kind: InputKind.point, name: 'dimLine');
+    final previews = <PreviewBuilder?>[
+      const DrawDimAngularCommand().preview(
+        document,
+        const CommandParams(
+          values: {
+            'vertex': Vec2.zero(),
+            'first': Vec2(10, 0),
+            'second': Vec2(0, 10),
+          },
+        ),
+        dimLine,
+      ),
+    ];
+
+    final horizontal = document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    final vertical = document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(0, 10)),
+    );
+    previews.add(
+      const DrawDimAngularCommand().preview(
+        document,
+        CommandParams(
+          values: {'firstLine': horizontal.id, 'secondLine': vertical.id},
+        ),
+        dimLine,
+      ),
+    );
+
+    final arc = document.addEntity(
+      const ArcEntity(
+        id: 0,
+        center: Vec2.zero(),
+        radius: 5,
+        startAngle: 0,
+        endAngle: math.pi / 2,
+      ),
+    );
+    previews.add(
+      const DrawDimAngularCommand().preview(
+        document,
+        CommandParams(values: {'arc': arc.id}),
+        dimLine,
+      ),
+    );
+
+    for (final preview in previews) {
+      expect(preview!(const Vec2(5, 5)), isNotEmpty);
     }
   });
 
