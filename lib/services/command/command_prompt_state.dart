@@ -4,15 +4,17 @@ import 'package:fancad_command/fancad_command.dart';
 
 import 'command_state.dart';
 
-/// The live state of one command prompt.
+/// The live state of one command prompt's field.
 ///
 /// The text field still owns the characters. This object owns the decisions
 /// that change as the user types: whether Enter may appear, which error
 /// belongs under the field, and which existing-name candidate is highlighted.
 ///
-/// It is pure Dart so the command run can own it directly. Hosts
-/// subscribe to [changes] and render [view]; they never mutate the fields
-/// themselves.
+/// The prompt message itself lives on the command line, not here: one question
+/// has one source. This object is only the answer side of it.
+///
+/// It is pure Dart so the command run can own it directly. Hosts subscribe to
+/// [changes] and render [view]; they never mutate the fields themselves.
 class CommandPromptState {
   CommandPromptState({required this.inputId});
 
@@ -31,13 +33,9 @@ class CommandPromptState {
   bool _disposed = false;
 
   CommandInputView _view = const CommandInputView();
-  CommandPromptView? _prompt;
 
   /// The current view hosts render for the field.
   CommandInputView get view => _view;
-
-  /// The message and kind the prompt is waiting on, when one is open.
-  CommandPromptView? get prompt => _prompt;
 
   /// Every view change, starting with nothing; hosts read [view] first.
   Stream<CommandInputView> get changes => _changes.stream;
@@ -55,20 +53,6 @@ class CommandPromptState {
   String? get emptyLabel => _view.emptyLabel;
 
   bool get _openWithRows => _view.candidatesOpen && _view.candidates.isNotEmpty;
-
-  /// Opens the prompt message and kind this state belongs to.
-  void openPrompt(CommandPromptView prompt) {
-    if (_prompt == prompt) return;
-    _prompt = prompt;
-    _notify();
-  }
-
-  /// Ends the prompt message without discarding the typed state.
-  void closePrompt() {
-    if (_prompt == null) return;
-    _prompt = null;
-    _notify();
-  }
 
   /// Starts a new prompt.
   ///
@@ -216,13 +200,11 @@ class CommandPromptState {
 
   /// Forgets everything when the prompt ends.
   void reset() {
-    final hadPrompt = _prompt != null;
-    _prompt = null;
     _source = null;
     _escapeConsumed = false;
     _initialText = '';
     _initialTouched = false;
-    if (!hadPrompt && _view == const CommandInputView()) return;
+    if (_view == const CommandInputView()) return;
     _set(const CommandInputView());
   }
 
@@ -236,7 +218,6 @@ class CommandPromptState {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _prompt = null;
     _source = null;
     _listeners.clear();
     _changes.close();

@@ -74,19 +74,12 @@ class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
     // The field's width decides the list's width, and a window resize is the
     // only thing that changes it without an input event.
     MediaQuery.sizeOf(context);
-    final commandState = activeId == null
-        ? const CommandState.idle()
-        : ref.watch(commandViewProvider(activeId));
-    final controllerInput = commandState is CommandRunning
-        ? commandState.input
-        : null;
     final controls = activeId == null
         ? null
         : widget.workspace.promptControlsFor(activeId);
-    if (controllerInput == null && controls != null) {
-      ref.watch(promptViewProvider(controls));
-    }
-    final view = controllerInput ?? controls?.view;
+    final view = controls == null
+        ? null
+        : ref.watch(commandPromptInputProvider(controls));
     final tab = widget.workspace.active;
     final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
         ? tab.textSearch

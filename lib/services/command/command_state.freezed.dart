@@ -12,285 +12,6 @@ part of 'command_state.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
-mixin _$CommandPromptView {
-
- String get message; List<String> get keywords; bool get allowEmpty;/// The prompt can be ended with no value, as when a continuous point
-/// command is finished without supplying another point.
- bool get allowFinish; CommandPromptKind get kind;
-/// Create a copy of CommandPromptView
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$CommandPromptViewCopyWith<CommandPromptView> get copyWith => _$CommandPromptViewCopyWithImpl<CommandPromptView>(this as CommandPromptView, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandPromptView&&(identical(other.message, message) || other.message == message)&&const DeepCollectionEquality().equals(other.keywords, keywords)&&(identical(other.allowEmpty, allowEmpty) || other.allowEmpty == allowEmpty)&&(identical(other.allowFinish, allowFinish) || other.allowFinish == allowFinish)&&(identical(other.kind, kind) || other.kind == kind));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,message,const DeepCollectionEquality().hash(keywords),allowEmpty,allowFinish,kind);
-
-@override
-String toString() {
-  return 'CommandPromptView(message: $message, keywords: $keywords, allowEmpty: $allowEmpty, allowFinish: $allowFinish, kind: $kind)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $CommandPromptViewCopyWith<$Res>  {
-  factory $CommandPromptViewCopyWith(CommandPromptView value, $Res Function(CommandPromptView) _then) = _$CommandPromptViewCopyWithImpl;
-@useResult
-$Res call({
- String message, List<String> keywords, bool allowEmpty, bool allowFinish, CommandPromptKind kind
-});
-
-
-
-
-}
-/// @nodoc
-class _$CommandPromptViewCopyWithImpl<$Res>
-    implements $CommandPromptViewCopyWith<$Res> {
-  _$CommandPromptViewCopyWithImpl(this._self, this._then);
-
-  final CommandPromptView _self;
-  final $Res Function(CommandPromptView) _then;
-
-/// Create a copy of CommandPromptView
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? message = null,Object? keywords = null,Object? allowEmpty = null,Object? allowFinish = null,Object? kind = null,}) {
-  return _then(_self.copyWith(
-message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String,keywords: null == keywords ? _self.keywords : keywords // ignore: cast_nullable_to_non_nullable
-as List<String>,allowEmpty: null == allowEmpty ? _self.allowEmpty : allowEmpty // ignore: cast_nullable_to_non_nullable
-as bool,allowFinish: null == allowFinish ? _self.allowFinish : allowFinish // ignore: cast_nullable_to_non_nullable
-as bool,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
-as CommandPromptKind,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [CommandPromptView].
-extension CommandPromptViewPatterns on CommandPromptView {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _CommandPromptView value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _CommandPromptView() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _CommandPromptView value)  $default,){
-final _that = this;
-switch (_that) {
-case _CommandPromptView():
-return $default(_that);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _CommandPromptView value)?  $default,){
-final _that = this;
-switch (_that) {
-case _CommandPromptView() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String message,  List<String> keywords,  bool allowEmpty,  bool allowFinish,  CommandPromptKind kind)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _CommandPromptView() when $default != null:
-return $default(_that.message,_that.keywords,_that.allowEmpty,_that.allowFinish,_that.kind);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String message,  List<String> keywords,  bool allowEmpty,  bool allowFinish,  CommandPromptKind kind)  $default,) {final _that = this;
-switch (_that) {
-case _CommandPromptView():
-return $default(_that.message,_that.keywords,_that.allowEmpty,_that.allowFinish,_that.kind);case _:
-  throw StateError('Unexpected subclass');
-
-}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String message,  List<String> keywords,  bool allowEmpty,  bool allowFinish,  CommandPromptKind kind)?  $default,) {final _that = this;
-switch (_that) {
-case _CommandPromptView() when $default != null:
-return $default(_that.message,_that.keywords,_that.allowEmpty,_that.allowFinish,_that.kind);case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class _CommandPromptView implements CommandPromptView {
-  const _CommandPromptView({required this.message, final  List<String> keywords = const <String>[], this.allowEmpty = false, this.allowFinish = false, this.kind = CommandPromptKind.point}): _keywords = keywords;
-  
-
-@override final  String message;
- final  List<String> _keywords;
-@override@JsonKey() List<String> get keywords {
-  if (_keywords is EqualUnmodifiableListView) return _keywords;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_keywords);
-}
-
-@override@JsonKey() final  bool allowEmpty;
-/// The prompt can be ended with no value, as when a continuous point
-/// command is finished without supplying another point.
-@override@JsonKey() final  bool allowFinish;
-@override@JsonKey() final  CommandPromptKind kind;
-
-/// Create a copy of CommandPromptView
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$CommandPromptViewCopyWith<_CommandPromptView> get copyWith => __$CommandPromptViewCopyWithImpl<_CommandPromptView>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommandPromptView&&(identical(other.message, message) || other.message == message)&&const DeepCollectionEquality().equals(other._keywords, _keywords)&&(identical(other.allowEmpty, allowEmpty) || other.allowEmpty == allowEmpty)&&(identical(other.allowFinish, allowFinish) || other.allowFinish == allowFinish)&&(identical(other.kind, kind) || other.kind == kind));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,message,const DeepCollectionEquality().hash(_keywords),allowEmpty,allowFinish,kind);
-
-@override
-String toString() {
-  return 'CommandPromptView(message: $message, keywords: $keywords, allowEmpty: $allowEmpty, allowFinish: $allowFinish, kind: $kind)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$CommandPromptViewCopyWith<$Res> implements $CommandPromptViewCopyWith<$Res> {
-  factory _$CommandPromptViewCopyWith(_CommandPromptView value, $Res Function(_CommandPromptView) _then) = __$CommandPromptViewCopyWithImpl;
-@override @useResult
-$Res call({
- String message, List<String> keywords, bool allowEmpty, bool allowFinish, CommandPromptKind kind
-});
-
-
-
-
-}
-/// @nodoc
-class __$CommandPromptViewCopyWithImpl<$Res>
-    implements _$CommandPromptViewCopyWith<$Res> {
-  __$CommandPromptViewCopyWithImpl(this._self, this._then);
-
-  final _CommandPromptView _self;
-  final $Res Function(_CommandPromptView) _then;
-
-/// Create a copy of CommandPromptView
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? message = null,Object? keywords = null,Object? allowEmpty = null,Object? allowFinish = null,Object? kind = null,}) {
-  return _then(_CommandPromptView(
-message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
-as String,keywords: null == keywords ? _self._keywords : keywords // ignore: cast_nullable_to_non_nullable
-as List<String>,allowEmpty: null == allowEmpty ? _self.allowEmpty : allowEmpty // ignore: cast_nullable_to_non_nullable
-as bool,allowFinish: null == allowFinish ? _self.allowFinish : allowFinish // ignore: cast_nullable_to_non_nullable
-as bool,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
-as CommandPromptKind,
-  ));
-}
-
-
-}
-
-/// @nodoc
 mixin _$CommandInputView {
 
  String get text; String? get error; bool get canAccept; bool get hasCandidateSource; List<InputCandidate> get candidates; bool get candidatesOpen; int get highlighted; bool get allowFreeText; String? get emptyLabel;
@@ -948,11 +669,11 @@ return running(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String? lastCommandId)?  idle,TResult Function( String commandId,  String title,  ChangeSource source,  CommandPromptView? prompt,  CommandInputView? input,  CommandSelectionView? selection,  String? status)?  running,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String? lastCommandId)?  idle,TResult Function( String commandId,  String title,  ChangeSource source,  CommandSelectionView? selection,  String? status)?  running,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CommandIdle() when idle != null:
 return idle(_that.lastCommandId);case CommandRunning() when running != null:
-return running(_that.commandId,_that.title,_that.source,_that.prompt,_that.input,_that.selection,_that.status);case _:
+return running(_that.commandId,_that.title,_that.source,_that.selection,_that.status);case _:
   return orElse();
 
 }
@@ -970,11 +691,11 @@ return running(_that.commandId,_that.title,_that.source,_that.prompt,_that.input
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String? lastCommandId)  idle,required TResult Function( String commandId,  String title,  ChangeSource source,  CommandPromptView? prompt,  CommandInputView? input,  CommandSelectionView? selection,  String? status)  running,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String? lastCommandId)  idle,required TResult Function( String commandId,  String title,  ChangeSource source,  CommandSelectionView? selection,  String? status)  running,}) {final _that = this;
 switch (_that) {
 case CommandIdle():
 return idle(_that.lastCommandId);case CommandRunning():
-return running(_that.commandId,_that.title,_that.source,_that.prompt,_that.input,_that.selection,_that.status);}
+return running(_that.commandId,_that.title,_that.source,_that.selection,_that.status);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -988,11 +709,11 @@ return running(_that.commandId,_that.title,_that.source,_that.prompt,_that.input
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String? lastCommandId)?  idle,TResult? Function( String commandId,  String title,  ChangeSource source,  CommandPromptView? prompt,  CommandInputView? input,  CommandSelectionView? selection,  String? status)?  running,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String? lastCommandId)?  idle,TResult? Function( String commandId,  String title,  ChangeSource source,  CommandSelectionView? selection,  String? status)?  running,}) {final _that = this;
 switch (_that) {
 case CommandIdle() when idle != null:
 return idle(_that.lastCommandId);case CommandRunning() when running != null:
-return running(_that.commandId,_that.title,_that.source,_that.prompt,_that.input,_that.selection,_that.status);case _:
+return running(_that.commandId,_that.title,_that.source,_that.selection,_that.status);case _:
   return null;
 
 }
@@ -1070,14 +791,12 @@ as String?,
 
 
 class CommandRunning implements CommandState {
-  const CommandRunning({required this.commandId, required this.title, required this.source, this.prompt, this.input, this.selection, this.status});
+  const CommandRunning({required this.commandId, required this.title, required this.source, this.selection, this.status});
   
 
  final  String commandId;
  final  String title;
  final  ChangeSource source;
- final  CommandPromptView? prompt;
- final  CommandInputView? input;
  final  CommandSelectionView? selection;
  final  String? status;
 
@@ -1091,16 +810,16 @@ $CommandRunningCopyWith<CommandRunning> get copyWith => _$CommandRunningCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandRunning&&(identical(other.commandId, commandId) || other.commandId == commandId)&&(identical(other.title, title) || other.title == title)&&(identical(other.source, source) || other.source == source)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.input, input) || other.input == input)&&(identical(other.selection, selection) || other.selection == selection)&&(identical(other.status, status) || other.status == status));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandRunning&&(identical(other.commandId, commandId) || other.commandId == commandId)&&(identical(other.title, title) || other.title == title)&&(identical(other.source, source) || other.source == source)&&(identical(other.selection, selection) || other.selection == selection)&&(identical(other.status, status) || other.status == status));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,commandId,title,source,prompt,input,selection,status);
+int get hashCode => Object.hash(runtimeType,commandId,title,source,selection,status);
 
 @override
 String toString() {
-  return 'CommandState.running(commandId: $commandId, title: $title, source: $source, prompt: $prompt, input: $input, selection: $selection, status: $status)';
+  return 'CommandState.running(commandId: $commandId, title: $title, source: $source, selection: $selection, status: $status)';
 }
 
 
@@ -1111,11 +830,11 @@ abstract mixin class $CommandRunningCopyWith<$Res> implements $CommandStateCopyW
   factory $CommandRunningCopyWith(CommandRunning value, $Res Function(CommandRunning) _then) = _$CommandRunningCopyWithImpl;
 @useResult
 $Res call({
- String commandId, String title, ChangeSource source, CommandPromptView? prompt, CommandInputView? input, CommandSelectionView? selection, String? status
+ String commandId, String title, ChangeSource source, CommandSelectionView? selection, String? status
 });
 
 
-$CommandPromptViewCopyWith<$Res>? get prompt;$CommandInputViewCopyWith<$Res>? get input;$CommandSelectionViewCopyWith<$Res>? get selection;
+$CommandSelectionViewCopyWith<$Res>? get selection;
 
 }
 /// @nodoc
@@ -1128,44 +847,18 @@ class _$CommandRunningCopyWithImpl<$Res>
 
 /// Create a copy of CommandState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? commandId = null,Object? title = null,Object? source = null,Object? prompt = freezed,Object? input = freezed,Object? selection = freezed,Object? status = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? commandId = null,Object? title = null,Object? source = null,Object? selection = freezed,Object? status = freezed,}) {
   return _then(CommandRunning(
 commandId: null == commandId ? _self.commandId : commandId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
-as ChangeSource,prompt: freezed == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
-as CommandPromptView?,input: freezed == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
-as CommandInputView?,selection: freezed == selection ? _self.selection : selection // ignore: cast_nullable_to_non_nullable
+as ChangeSource,selection: freezed == selection ? _self.selection : selection // ignore: cast_nullable_to_non_nullable
 as CommandSelectionView?,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
 
 /// Create a copy of CommandState
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$CommandPromptViewCopyWith<$Res>? get prompt {
-    if (_self.prompt == null) {
-    return null;
-  }
-
-  return $CommandPromptViewCopyWith<$Res>(_self.prompt!, (value) {
-    return _then(_self.copyWith(prompt: value));
-  });
-}/// Create a copy of CommandState
-/// with the given fields replaced by the non-null parameter values.
-@override
-@pragma('vm:prefer-inline')
-$CommandInputViewCopyWith<$Res>? get input {
-    if (_self.input == null) {
-    return null;
-  }
-
-  return $CommandInputViewCopyWith<$Res>(_self.input!, (value) {
-    return _then(_self.copyWith(input: value));
-  });
-}/// Create a copy of CommandState
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')

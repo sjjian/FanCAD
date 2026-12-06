@@ -56,12 +56,12 @@ abstract class CommandLineModel with _$CommandLineModel {
     @Default([]) List<String> entered,
     @Default(CommandPaneModel()) CommandPaneModel pane,
 
-    /// Bumped when a pending request starts or ends.
+    /// The prompt the active tab is answering, or null when it is idle.
     ///
-    /// The command hub reads the prompt from the controller or the form's
-    /// prompt state; this is only the reactive signal for "is anything
-    /// waiting?".
-    @Default(0) int promptEpoch,
+    /// This is the single source of the prompt message, keywords and kind.
+    /// Command prompts and form prompts both register here, so the hub and the
+    /// canvas never have to merge two copies of the same question.
+    CommandPromptModel? prompt,
   }) = _CommandLineModel;
 }
 

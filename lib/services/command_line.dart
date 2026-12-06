@@ -167,13 +167,18 @@ class CommandLineNotifier extends _$CommandLineNotifier {
   PendingEntry? get pending => _pendingByTab[_activeKey];
 
   /// The prompt waiting on the active tab, if any.
-  ///
-  /// Derived from the pending request; the command hub reads the real prompt
-  /// from the command controller or the form's prompt state.
-  CommandPromptModel? get activePrompt => pending?.prompt;
+  CommandPromptModel? get activePrompt => _store.prompt;
 
-  void _bumpPromptEpoch() {
-    _setStore(_store.copyWith(promptEpoch: _store.promptEpoch + 1));
+  /// Mirrors the active tab's pending request into the model.
+  ///
+  /// The prompt object is the reactive signal for "is anything waiting?", so
+  /// the hub and canvas rebuild when a request opens, closes or is replaced,
+  /// and a tab switch swaps which question is visible. The comparison is by
+  /// value: a repeated prompt with the same message renders identically.
+  void _syncPrompt() {
+    final next = _pendingByTab[_activeKey]?.prompt;
+    if (_store.prompt == next) return;
+    _setStore(_store.copyWith(prompt: next));
   }
 
   /// The prompt belonging to [tabId], or the active prompt when null.
@@ -189,6 +194,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
         status: _statusByTab[key] ?? '',
         offeredInput: null,
         entered: List<String>.from(_enteredByTab[key] ?? const []),
+        prompt: _pendingByTab[key]?.prompt,
       ),
     );
   }
@@ -249,11 +255,11 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     _pendingByTab[key]?.cancel('Superseded by a new prompt');
     _pendingByTab[key] = entry;
     write(entry.message, level: HistoryLevel.prompt);
-    _bumpPromptEpoch();
+    _syncPrompt();
     return entry.completer.future.whenComplete(() {
       if (_pendingByTab[key] == entry) {
         _pendingByTab.remove(key);
-        _bumpPromptEpoch();
+        _syncPrompt();
       }
     });
   }
@@ -268,7 +274,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     if (entry == null) return;
     entry.cancel(reason);
     write('*Cancel*', level: HistoryLevel.warning);
-    _bumpPromptEpoch();
+    _syncPrompt();
   }
 
   /// Cancels [entry] only when it is still the tab's outstanding prompt.
@@ -285,7 +291,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     }
     if (owner != null) {
       _pendingByTab.remove(owner);
-      _bumpPromptEpoch();
+      _syncPrompt();
     }
     entry.cancel(reason);
   }
@@ -297,7 +303,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     if (entry == null || !entry.allowFinish) return false;
     _pendingByTab.remove(key);
     entry.finish();
-    _bumpPromptEpoch();
+    _syncPrompt();
     return true;
   }
 
@@ -308,7 +314,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     final entry = _pendingByTab.remove(key);
     if (entry == null) return false;
     entry.supply(value);
-    _bumpPromptEpoch();
+    _syncPrompt();
     return true;
   }
 
@@ -340,7 +346,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
       _pendingByTab.remove(key);
       entry.state?.reset();
       entry.finish();
-      _bumpPromptEpoch();
+      _syncPrompt();
       return null;
     }
 
@@ -353,7 +359,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
       _pendingByTab.remove(key);
       entry.state?.reset();
       entry.finish();
-      _bumpPromptEpoch();
+      _syncPrompt();
       return null;
     }
 
@@ -367,7 +373,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     entry.state?.reset();
     write('  $text');
     entry.supply(resolved);
-    _bumpPromptEpoch();
+    _syncPrompt();
     return null;
   }
 

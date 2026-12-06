@@ -88,24 +88,7 @@ void main() {
     expect(state.error, isNull);
   });
 
-  test('the prompt message lives with the input state', () {
-    final state = prompt();
-    expect(state.prompt, isNull);
-
-    const view = CommandPromptView(
-      message: 'Point:',
-      keywords: ['Finish'],
-      allowFinish: true,
-    );
-    state.openPrompt(view);
-    expect(state.prompt, view);
-
-    state.reset();
-    expect(state.prompt, isNull);
-    expect(state.view, const CommandInputView());
-  });
-
-  test('listeners and the change stream publish the current view', () {
+  test('listeners publish the current view', () {
     final state = prompt()..bindAcceptance((_) => false);
     final views = <CommandInputView>[];
     final changes = state.changes.listen(views.add);

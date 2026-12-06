@@ -77,15 +77,12 @@ class CommandRun {
   /// The live prompt this tab is waiting on, opened on first use.
   ///
   /// The run owns it: the interactive input reads its state, and hosts
-  /// read it only to drive the field and the candidate list.
+  /// read it only to drive the field and the candidate list. The prompt
+  /// message itself is on the command line, not here.
   CommandPromptState get promptState {
     final existing = _prompt;
     if (existing != null) return existing;
     final prompt = CommandPromptState(inputId: '$tabId#${_nextPromptId++}');
-    prompt.addListener(() {
-      if (!identical(_prompt, prompt)) return;
-      _publishPrompt(prompt);
-    });
     _prompt = prompt;
     return prompt;
   }
@@ -241,24 +238,8 @@ class CommandRun {
   /// Drops the note when another key proves the Escape press has passed.
   void forgetEscapeConsumed() => _prompt?.forgetEscapeConsumed();
 
-  void beginPrompt(CommandPromptView prompt) {
-    promptState.openPrompt(prompt);
-  }
-
-  /// Publishes the prompt message and input view after the prompt state changed.
-  void _publishPrompt(CommandPromptState prompt) {
-    _updateRunning(
-      (current) => current.copyWith(prompt: prompt.prompt, input: prompt.view),
-    );
-  }
-
   void updateSelection(CommandSelectionView? selection) {
     _updateRunning((current) => current.copyWith(selection: selection));
-  }
-
-  void endPrompt() {
-    _prompt?.reset();
-    _updateRunning((current) => current.copyWith(selection: null));
   }
 
   void setStatus(String status) {

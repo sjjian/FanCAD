@@ -4,21 +4,6 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'command_state.freezed.dart';
 
-/// The prompt a running command is waiting on.
-@freezed
-abstract class CommandPromptView with _$CommandPromptView {
-  const factory CommandPromptView({
-    required String message,
-    @Default(<String>[]) List<String> keywords,
-    @Default(false) bool allowEmpty,
-
-    /// The prompt can be ended with no value, as when a continuous point
-    /// command is finished without supplying another point.
-    @Default(false) bool allowFinish,
-    @Default(CommandPromptKind.point) CommandPromptKind kind,
-  }) = _CommandPromptView;
-}
-
 /// Live text, candidates and acceptance for the current prompt.
 @freezed
 abstract class CommandInputView with _$CommandInputView {
@@ -59,6 +44,9 @@ abstract class CommandSelectionView with _$CommandSelectionView {
 /// Idle and running are separate shapes so a UI cannot read a prompt from an
 /// idle tab or forget to clear one when the command ends. The run in
 /// `command_run.dart` owns the transitions; hosts only render this.
+///
+/// The prompt message lives on the command line, and the field's text lives in
+/// [CommandInputView]; this state only carries what belongs to the run itself.
 @freezed
 sealed class CommandState with _$CommandState {
   const factory CommandState.idle({String? lastCommandId}) = CommandIdle;
@@ -67,8 +55,6 @@ sealed class CommandState with _$CommandState {
     required String commandId,
     required String title,
     required ChangeSource source,
-    CommandPromptView? prompt,
-    CommandInputView? input,
     CommandSelectionView? selection,
     String? status,
   }) = CommandRunning;

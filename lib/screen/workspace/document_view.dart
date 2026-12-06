@@ -1444,8 +1444,8 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
-    // Form prompts have no command state; the pending request rebuilds this HUD
-    // when one opens or closes.
+    // Every prompt — command or form — registers with the command line, so this
+    // is the question the user is answering.
     final pendingPrompt = ref.watch(pendingPromptProvider);
     final commandState = activeId == null
         ? const CommandState.idle()
@@ -1463,27 +1463,12 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final pickingBbox = ref.watch(
       assistantNotifierProvider.select((state) => state.pickingBbox),
     );
-    final controls = activeId == null
-        ? null
-        : workspace.promptControlsFor(activeId);
-    final controlsPrompt = controls?.prompt;
-    final controllerPrompt = commandState is CommandRunning
-        ? commandState.prompt
-        : null;
     final selection = commandState is CommandRunning
         ? commandState.selection
         : null;
-    final promptMessage =
-        controllerPrompt?.message ??
-        controlsPrompt?.message ??
-        pendingPrompt?.message;
-    final promptKind =
-        controllerPrompt?.kind ?? controlsPrompt?.kind ?? pendingPrompt?.kind;
-    final promptKeywords =
-        controllerPrompt?.keywords ??
-        controlsPrompt?.keywords ??
-        pendingPrompt?.keywords ??
-        const <String>[];
+    final promptMessage = pendingPrompt?.message;
+    final promptKind = pendingPrompt?.kind;
+    final promptKeywords = pendingPrompt?.keywords ?? const <String>[];
     if (activeId != null) {
       // The object count in a selection step follows the live selection.
       ref.watch(
@@ -1873,14 +1858,8 @@ class _DynamicInputPrompt extends ConsumerWidget {
     final status = ref.watch(
       commandLineNotifierProvider.select((s) => s.status),
     );
-    final activeId = ref.watch(
-      workspaceNotifierProvider.select((s) => s.activeSessionId),
-    );
     final pendingPrompt = ref.watch(pendingPromptProvider);
-    final controls = activeId == null
-        ? null
-        : workspace.promptControlsFor(activeId);
-    final message = controls?.prompt?.message ?? pendingPrompt?.message ?? '';
+    final message = pendingPrompt?.message ?? '';
     final toolPrompt = tools.activeTool?.promptText ?? '';
     final prompt = message.isNotEmpty
         ? message

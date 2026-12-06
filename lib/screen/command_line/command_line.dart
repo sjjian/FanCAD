@@ -1026,8 +1026,8 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
-    // Form prompts have no command state; the pending request is what rebuilds
-    // the hub when one opens or closes.
+    // Every prompt — command or form — registers with the command line, so this
+    // is the question the user is answering.
     final pendingPrompt = ref.watch(pendingPromptProvider);
     final commandState = activeId == null
         ? const CommandState.idle()
@@ -1045,101 +1045,65 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final controls = activeId == null
         ? null
         : widget.workspace.promptControlsFor(activeId);
-    final controllerPrompt = commandState is CommandRunning
-        ? commandState.prompt
-        : null;
-    final controllerInput = commandState is CommandRunning
-        ? commandState.input
-        : null;
-    final controllerSelection = commandState is CommandRunning
+    // The answer side: text, candidates and Enter come from the prompt state,
+    // which both command and form prompts own.
+    final inputView = controls == null
+        ? null
+        : ref.watch(commandPromptInputProvider(controls));
+    final selection = commandState is CommandRunning
         ? commandState.selection
         : null;
-    final controlsPrompt = controls?.prompt;
-    final promptMessage =
-        controllerPrompt?.message ??
-        controlsPrompt?.message ??
-        pendingPrompt?.message;
-    final promptKeywords =
-        controllerPrompt?.keywords ??
-        controlsPrompt?.keywords ??
-        pendingPrompt?.keywords ??
-        const <String>[];
-    final promptKind =
-        controllerPrompt?.kind ?? controlsPrompt?.kind ?? pendingPrompt?.kind;
-    final promptAllowFinish =
-        controllerPrompt?.allowFinish ??
-        controlsPrompt?.allowFinish ??
-        pendingPrompt?.allowFinish ??
-        false;
-    final promptAllowEmpty =
-        controllerPrompt?.allowEmpty ??
-        controlsPrompt?.allowEmpty ??
-        pendingPrompt?.allowEmpty ??
-        false;
+    final promptMessage = pendingPrompt?.message;
+    final promptKeywords = pendingPrompt?.keywords ?? const <String>[];
+    final promptKind = pendingPrompt?.kind;
+    final promptAllowFinish = pendingPrompt?.allowFinish ?? false;
+    final promptAllowEmpty = pendingPrompt?.allowEmpty ?? false;
     final searching = _searching;
     final hint = promptKind == null
         ? ''
         : commandLineHint(context.l10n, promptKind);
     final placeholder = promptMessage == null
         ? ''
-        : controllerSelection != null
+        : selection != null
         ? promptMessage
         : promptKeywords.isEmpty
         ? '$promptMessage · $hint'
         : hint;
-    // The Enter button and the inline error follow the controller's prompt
-    // state. Transient form prompts have no command controller, so they fall
-    // back to their own input state.
-    Widget hub() {
-      final canAccept =
-          !searching &&
-          promptMessage != null &&
-          (controllerSelection != null
-              ? controllerSelection.canAccept
-              : controllerInput != null
-              ? controllerInput.canAccept
-              : controls != null
-              ? controls.view.canAccept
-              : promptKind != CommandPromptKind.selection &&
-                    (promptAllowFinish || promptAllowEmpty));
-      return CommandHub(
-        input: _input,
-        focusNode: widget.focusNode,
-        searching: searching,
-        awaiting: !searching && promptMessage != null,
-        running: !searching && running != null,
-        placeholder: searching ? '' : placeholder,
-        error: searching || controllerSelection != null
-            ? null
-            : controllerInput?.error ?? controls?.view.error,
-        selectionCount: searching ? null : controllerSelection?.count,
-        minSelection: controllerSelection?.minCount ?? 1,
-        canAccept: canAccept,
-        onSubmitted: _onSubmitted,
-        onAccept: () {
-          final state = _promptInput;
-          final value = state?.candidatesOpen == true
-              ? state!.highlightedCandidate?.value ?? _input.text
-              : _input.text;
-          _submit(value);
-        },
-        onCancel: _cancelPrompt,
-        onToggleMode: _toggleMode,
-        fieldLink: widget.fieldLink,
-        trailing: searching ? _textMatchControls(context.tokens) : null,
-      );
-    }
-
-    final fallback = controllerInput == null ? controls : null;
-    if (fallback != null) {
-      return Consumer(
-        builder: (context, ref, child) {
-          ref.watch(promptViewProvider(fallback));
-          return hub();
-        },
-      );
-    }
-    return hub();
+    // The Enter button and the inline error follow the prompt state. A
+    // selection step answers through the live selection instead of the field.
+    final canAccept =
+        !searching &&
+        promptMessage != null &&
+        (selection != null
+            ? selection.canAccept
+            : inputView != null
+            ? inputView.canAccept
+            : promptKind != CommandPromptKind.selection &&
+                  (promptAllowFinish || promptAllowEmpty));
+    return CommandHub(
+      input: _input,
+      focusNode: widget.focusNode,
+      searching: searching,
+      awaiting: !searching && promptMessage != null,
+      running: !searching && running != null,
+      placeholder: searching ? '' : placeholder,
+      error: searching || selection != null ? null : inputView?.error,
+      selectionCount: searching ? null : selection?.count,
+      minSelection: selection?.minCount ?? 1,
+      canAccept: canAccept,
+      onSubmitted: _onSubmitted,
+      onAccept: () {
+        final state = _promptInput;
+        final value = state?.candidatesOpen == true
+            ? state!.highlightedCandidate?.value ?? _input.text
+            : _input.text;
+        _submit(value);
+      },
+      onCancel: _cancelPrompt,
+      onToggleMode: _toggleMode,
+      fieldLink: widget.fieldLink,
+      trailing: searching ? _textMatchControls(context.tokens) : null,
+    );
   }
 
   void _onSubmitted(String raw) {

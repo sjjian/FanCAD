@@ -154,18 +154,7 @@ class InteractiveCommandInput extends CommandInput {
     return decoded.canAccept ? decoded.value : null;
   }
 
-  Future<Object?> _request(PendingEntry entry) {
-    run.beginPrompt(
-      CommandPromptView(
-        message: entry.message,
-        keywords: entry.keywords,
-        allowEmpty: entry.allowEmpty,
-        allowFinish: entry.allowFinish,
-        kind: entry.prompt.kind,
-      ),
-    );
-    return _session.request(entry).whenComplete(() => run.endPrompt());
-  }
+  Future<Object?> _request(PendingEntry entry) => _session.request(entry);
 
   // -------------------------------------------------------------------------
   // Prompts

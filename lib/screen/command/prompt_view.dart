@@ -7,36 +7,27 @@ import '../../services/command_line.dart';
 
 part 'prompt_view.g.dart';
 
-/// What a host sees of one prompt: the message waiting and the field state.
-typedef PromptSnapshot = ({CommandInputView input, CommandPromptView? prompt});
-
-/// Rebuilds a prompt's host when its state changes.
+/// Republishes a prompt's field state as a provider value.
 ///
-/// Command sessions already rebuild through [CommandView]; this provider is for
-/// prompts opened outside a command, such as the block or layer name picker a
-/// form asks for. It only republishes [CommandPromptState.view] and
-/// [CommandPromptState.prompt]; the state itself stays owned by the command
-/// run or the workspace.
+/// [CommandPromptState] is a plain object owned by the command run or by a
+/// form prompt, so it cannot be watched directly. This provider follows its
+/// listener and hands the field text, candidates and Enter state to the UI.
 @riverpod
-class PromptView extends _$PromptView {
+class CommandPromptInput extends _$CommandPromptInput {
   @override
-  PromptSnapshot build(CommandPromptState prompt) {
-    void onChanged() => state = (input: prompt.view, prompt: prompt.prompt);
+  CommandInputView build(CommandPromptState prompt) {
+    void onChanged() => state = prompt.view;
     prompt.addListener(onChanged);
     ref.onDispose(() => prompt.removeListener(onChanged));
-    return (input: prompt.view, prompt: prompt.prompt);
+    return prompt.view;
   }
 }
 
-/// The prompt waiting on the command line, derived from its pending request.
+/// The prompt the active tab is answering, or null when nothing is waiting.
 ///
-/// Production prompts also live in a prompt state. This covers direct
-/// command-line requests, such as a test or a scripted host, without storing a
-/// second copy of the prompt.
+/// Command prompts and form prompts both register a pending request with the
+/// command line, so this one value is the question the user sees. The answer
+/// side — text, candidates, Enter — is [CommandPromptInput].
 @riverpod
-CommandPromptModel? pendingPrompt(Ref ref) {
-  // The pending request bumps its epoch when it starts and finishes, so the
-  // host rebuilds without storing the prompt itself in the model.
-  ref.watch(commandLineNotifierProvider.select((state) => state.promptEpoch));
-  return ref.read(commandLineNotifierProvider.notifier).activePrompt;
-}
+CommandPromptModel? pendingPrompt(Ref ref) =>
+    ref.watch(commandLineNotifierProvider.select((state) => state.prompt));
