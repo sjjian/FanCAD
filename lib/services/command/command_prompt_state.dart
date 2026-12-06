@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fancad_command/fancad_command.dart';
 
 import 'command_state.dart';
@@ -13,16 +11,14 @@ import 'command_state.dart';
 /// The prompt message itself lives on the command line, not here: one question
 /// has one source. This object is only the answer side of it.
 ///
-/// It is pure Dart so the command run can own it directly. Hosts subscribe to
-/// [changes] and render [view]; they never mutate the fields themselves.
+/// It is pure Dart so the command run can own it directly. Hosts subscribe with
+/// [addListener] and render [view]; they never mutate the fields themselves.
 class CommandPromptState {
   CommandPromptState({required this.inputId});
 
   /// Identity of this prompt, unique per command session.
   final String inputId;
 
-  final StreamController<CommandInputView> _changes =
-      StreamController<CommandInputView>.broadcast(sync: true);
   final List<void Function()> _listeners = [];
 
   InputCandidates? _source;
@@ -37,20 +33,12 @@ class CommandPromptState {
   /// The current view hosts render for the field.
   CommandInputView get view => _view;
 
-  /// Every view change, starting with nothing; hosts read [view] first.
-  Stream<CommandInputView> get changes => _changes.stream;
-
-  String get text => _view.text;
-  String? get error => _view.error;
-  bool get canAccept => _view.canAccept;
-  bool get hasError => _view.hasError;
-  bool get hasCandidateSource => _view.hasCandidateSource;
-  List<InputCandidate> get candidates => _view.candidates;
+  /// Whether the candidate list is showing. Callers that only need to react to
+  /// the list use this instead of rebuilding from [view].
   bool get candidatesOpen => _view.candidatesOpen;
-  int get highlighted => _view.highlighted;
+
+  /// The row Enter would take, or null when no list is open.
   InputCandidate? get highlightedCandidate => _view.highlightedCandidate;
-  bool get allowFreeText => _view.allowFreeText;
-  String? get emptyLabel => _view.emptyLabel;
 
   bool get _openWithRows => _view.candidatesOpen && _view.candidates.isNotEmpty;
 
@@ -121,11 +109,13 @@ class CommandPromptState {
     if (_source == null) return;
     _escapeConsumed = false;
     final pristine =
-        _initialText.isNotEmpty && text == _initialText && !_initialTouched;
-    final visible = _source?.filtered(pristine ? '' : text) ?? const [];
+        _initialText.isNotEmpty &&
+        _view.text == _initialText &&
+        !_initialTouched;
+    final visible = _source?.filtered(pristine ? '' : _view.text) ?? const [];
     _set(
       _build(
-        text: text,
+        text: _view.text,
         error: _view.error,
         candidates: visible,
         candidatesOpen: true,
@@ -208,19 +198,18 @@ class CommandPromptState {
     _set(const CommandInputView());
   }
 
-  /// Registers a change listener. Hosts that cannot use [changes] use this.
+  /// Registers a change listener. The single way hosts hear about a change.
   void addListener(void Function() listener) => _listeners.add(listener);
 
   /// Removes a listener added with [addListener].
   void removeListener(void Function() listener) => _listeners.remove(listener);
 
-  /// Releases the stream once the command that owned this prompt is gone.
+  /// Releases the listeners once the command that owned this prompt is gone.
   void dispose() {
     if (_disposed) return;
     _disposed = true;
     _source = null;
     _listeners.clear();
-    _changes.close();
   }
 
   void _set(CommandInputView next) {
@@ -234,7 +223,6 @@ class CommandPromptState {
     for (final listener in List.of(_listeners)) {
       listener();
     }
-    if (!_changes.isClosed) _changes.add(_view);
   }
 
   /// Whether Enter is available for this text and candidate list.

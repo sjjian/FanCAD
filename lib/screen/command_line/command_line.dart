@@ -985,7 +985,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         _setText(recalled);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowDown:
-        if (candidates?.hasCandidateSource == true) {
+        if (candidates?.view.hasCandidateSource == true) {
           candidates!.openCandidates();
           setState(() {});
           return KeyEventResult.handled;

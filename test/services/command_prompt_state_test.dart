@@ -23,14 +23,14 @@ void main() {
       final state = prompt()
         ..bindAcceptance((text) => text == 'PART')
         ..begin(candidates: names());
-      expect(state.candidatesOpen, isFalse);
-      expect(state.canAccept, isFalse);
+      expect(state.view.candidatesOpen, isFalse);
+      expect(state.view.canAccept, isFalse);
 
       state.openCandidates();
-      expect(state.candidatesOpen, isTrue);
-      expect(state.candidates.first.value, 'PART');
-      expect(state.highlightedCandidate?.value, 'PART');
-      expect(state.canAccept, isTrue);
+      expect(state.view.candidatesOpen, isTrue);
+      expect(state.view.candidates.first.value, 'PART');
+      expect(state.view.highlightedCandidate?.value, 'PART');
+      expect(state.view.canAccept, isTrue);
     },
   );
 
@@ -41,18 +41,21 @@ void main() {
         ..bindAcceptance((text) => text == 'PART' || text == 'PANEL')
         ..begin(candidates: names());
       state.updateQuery('PA');
-      expect(state.candidates.map((item) => item.value), ['PART', 'PANEL']);
+      expect(state.view.candidates.map((item) => item.value), [
+        'PART',
+        'PANEL',
+      ]);
 
       state.moveCandidate(1);
-      expect(state.highlightedCandidate?.value, 'PANEL');
-      expect(state.canAccept, isTrue);
+      expect(state.view.highlightedCandidate?.value, 'PANEL');
+      expect(state.view.canAccept, isTrue);
 
       state.closeCandidates();
-      expect(state.candidatesOpen, isFalse);
-      expect(state.canAccept, isFalse, reason: 'PA is not an exact name');
+      expect(state.view.candidatesOpen, isFalse);
+      expect(state.view.canAccept, isFalse, reason: 'PA is not an exact name');
 
       state.updateQuery('PART');
-      expect(state.canAccept, isTrue);
+      expect(state.view.canAccept, isTrue);
     },
   );
 
@@ -61,12 +64,12 @@ void main() {
       ..bindAcceptance((text) => text == 'PART')
       ..begin(candidates: names());
     state.openCandidates();
-    expect(state.highlightedCandidate?.value, 'PART');
-    expect(state.canAccept, isTrue);
+    expect(state.view.highlightedCandidate?.value, 'PART');
+    expect(state.view.canAccept, isTrue);
 
     state.moveCandidate(1);
-    expect(state.highlightedCandidate?.value, 'PANEL');
-    expect(state.canAccept, isFalse);
+    expect(state.view.highlightedCandidate?.value, 'PANEL');
+    expect(state.view.canAccept, isFalse);
   });
 
   test('a query with no row still shows the list but cannot be accepted', () {
@@ -74,26 +77,22 @@ void main() {
       ..bindAcceptance((_) => false)
       ..begin(candidates: names());
     state.updateQuery('ZZZ');
-    expect(state.candidatesOpen, isTrue);
-    expect(state.candidates, isEmpty);
-    expect(state.highlightedCandidate, isNull);
-    expect(state.canAccept, isFalse);
+    expect(state.view.candidatesOpen, isTrue);
+    expect(state.view.candidates, isEmpty);
+    expect(state.view.highlightedCandidate, isNull);
+    expect(state.view.canAccept, isFalse);
 
     state.reject('No match for "ZZZ".');
-    expect(state.error, 'No match for "ZZZ".');
+    expect(state.view.error, 'No match for "ZZZ".');
 
     state.reset();
-    expect(state.candidatesOpen, isFalse);
-    expect(state.hasCandidateSource, isFalse);
-    expect(state.error, isNull);
+    expect(state.view.candidatesOpen, isFalse);
+    expect(state.view.hasCandidateSource, isFalse);
+    expect(state.view.error, isNull);
   });
 
   test('listeners publish the current view', () {
     final state = prompt()..bindAcceptance((_) => false);
-    final views = <CommandInputView>[];
-    final changes = state.changes.listen(views.add);
-    addTearDown(changes.cancel);
-
     var notified = 0;
     void listener() => notified++;
     state.addListener(listener);
@@ -101,11 +100,11 @@ void main() {
 
     state.begin(candidates: names(), text: 'PA');
     expect(notified, 1);
-    expect(views.last.text, 'PA');
+    expect(state.view.text, 'PA');
 
     state.updateQuery('PART');
     expect(notified, 2);
-    expect(views.last.text, 'PART');
-    expect(views.last.canAccept, isFalse);
+    expect(state.view.text, 'PART');
+    expect(state.view.canAccept, isFalse);
   });
 }

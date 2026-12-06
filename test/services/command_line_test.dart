@@ -144,7 +144,7 @@ void main() {
       expect(line.isAwaitingInput, isTrue);
       expect(line.submit('nope'), isNull);
       expect(line.isAwaitingInput, isTrue);
-      expect(state.error, 'Invalid value: “nope”.');
+      expect(state.view.error, 'Invalid value: “nope”.');
       expect(
         line.state.lines.where((item) => item.level == HistoryLevel.error),
         isEmpty,
@@ -152,7 +152,7 @@ void main() {
       expect(line.submit('1,2'), isNull);
       expect(await future, const Vec2(1, 2));
       expect(line.isAwaitingInput, isFalse);
-      expect(state.error, isNull);
+      expect(state.view.error, isNull);
     });
 
     test('a candidate prompt names the value it could not match', () async {
@@ -171,7 +171,7 @@ void main() {
       );
       expect(line.submit('NOPE'), isNull);
       expect(line.isAwaitingInput, isTrue);
-      expect(state.error, 'No match for “NOPE”.');
+      expect(state.view.error, 'No match for “NOPE”.');
       line.cancelPending();
       await expectLater(pending, throwsA(isA<CommandCancelled>()));
     });
@@ -190,7 +190,7 @@ void main() {
         );
         expect(line.submit(''), isNull);
         expect(line.isAwaitingInput, isTrue);
-        expect(state.error, 'A value is required.');
+        expect(state.view.error, 'A value is required.');
 
         expect(line.supplyFromPointer(const Vec2(4, 5)), isTrue);
         expect(await pending, const Vec2(4, 5));
