@@ -52,8 +52,13 @@ void main() {
     expect(header.blocksSize, 0x27f);
     expect(header.extrasStart, 0x146e);
     expect(header.extrasSize, 0);
-    expect(header.tables.map((table) => table.name),
-        ['BLOCK', 'LAYER', 'STYLE', 'LTYPE', 'VIEW']);
+    expect(header.tables.map((table) => table.name), [
+      'BLOCK',
+      'LAYER',
+      'STYLE',
+      'LTYPE',
+      'VIEW',
+    ]);
     expect(header.tables.first.address, 0x0b4c);
     expect(header.tables[1].number, 2);
     expect(header.headerVariablesStart, 0x2c + 5 * 10);

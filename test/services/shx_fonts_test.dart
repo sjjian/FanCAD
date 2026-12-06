@@ -177,7 +177,9 @@ void main() {
 
     test('copies the active folder into the library', () async {
       final folder = tempDir(prefix: 'fancad-source-a');
-      File(p.join(folder.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
+      File(
+        p.join(folder.path, 'txt.shx'),
+      ).writeAsBytesSync(_fontBytes(65, 'A'));
       File(
         p.join(folder.path, 'romans.shx'),
       ).writeAsBytesSync(_fontBytes(82, 'R'));
@@ -302,30 +304,35 @@ void main() {
       expect(matches.last.matchedFonts, ['gbcbig.shx']);
     });
 
-    test('reset clears the source and the library but keeps discovered', () async {
-      final root = tempDir(prefix: 'fancad-source-reset');
-      File(p.join(root.path, 'txt.shx')).writeAsBytesSync(_fontBytes(65, 'A'));
-      final host = libraryHost(active: root.path);
-      await host.fonts.addDiscoveredDirectories([root.path]);
-      await host.fonts.sync();
-      final library = File(p.join(host.support.path, 'fonts', 'txt.shx'));
-      expect(library.existsSync(), isTrue);
+    test(
+      'reset clears the source and the library but keeps discovered',
+      () async {
+        final root = tempDir(prefix: 'fancad-source-reset');
+        File(
+          p.join(root.path, 'txt.shx'),
+        ).writeAsBytesSync(_fontBytes(65, 'A'));
+        final host = libraryHost(active: root.path);
+        await host.fonts.addDiscoveredDirectories([root.path]);
+        await host.fonts.sync();
+        final library = File(p.join(host.support.path, 'fonts', 'txt.shx'));
+        expect(library.existsSync(), isTrue);
 
-      await host.fonts.reset();
+        await host.fonts.reset();
 
-      expect(host.fonts.state.activeDirectory, isNull);
-      // Discovery already ran for this machine, so the list keeps its folders.
-      expect(host.fonts.state.discoveredDirectories, contains(root.path));
-      expect(host.fonts.state.initialDiscoveryDone, isTrue);
-      expect(library.existsSync(), isFalse);
-      expect(
-        host.container.read(fontSourceCountsProvider).counts[root.path],
-        1,
-      );
+        expect(host.fonts.state.activeDirectory, isNull);
+        // Discovery already ran for this machine, so the list keeps its folders.
+        expect(host.fonts.state.discoveredDirectories, contains(root.path));
+        expect(host.fonts.state.initialDiscoveryDone, isTrue);
+        expect(library.existsSync(), isFalse);
+        expect(
+          host.container.read(fontSourceCountsProvider).counts[root.path],
+          1,
+        );
 
-      final notifier = host.container.read(shxFontsNotifierProvider.notifier);
-      await notifier.reload(drawingPath: '', requiredMain: const ['txt.shx']);
-      expect(notifier.tableFor().families, isEmpty);
-    });
+        final notifier = host.container.read(shxFontsNotifierProvider.notifier);
+        await notifier.reload(drawingPath: '', requiredMain: const ['txt.shx']);
+        expect(notifier.tableFor().families, isEmpty);
+      },
+    );
   });
 }

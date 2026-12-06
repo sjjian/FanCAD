@@ -552,17 +552,18 @@ void satReaderTest() {
     // AutoCAD writes the body's placement into the ACIS stream when a REGION
     // is moved, so the matrix has to be applied or the geometry lands at the
     // modelling origin instead of where the entity sits.
-    final sat = _satSquare(const [
-      Vec2(0, 0),
-      Vec2(10, 0),
-      Vec2(10, 10),
-      Vec2(0, 10),
-    ]).replaceFirst(
-      'End-of-ACIS-data ',
-      'transform \$-1 \$-1 1 0 0 0 1 0 0 0 1 25 -40 0 1 '
-          'no_rotate no_reflect no_shear #\n'
+    final sat =
+        _satSquare(const [
+          Vec2(0, 0),
+          Vec2(10, 0),
+          Vec2(10, 10),
+          Vec2(0, 10),
+        ]).replaceFirst(
           'End-of-ACIS-data ',
-    );
+          'transform \$-1 \$-1 1 0 0 0 1 0 0 0 1 25 -40 0 1 '
+              'no_rotate no_reflect no_shear #\n'
+              'End-of-ACIS-data ',
+        );
     final geometry = const AcisSatReader().read(sat);
     expect(geometry, isNotNull);
     expect(geometry!.components, hasLength(1));

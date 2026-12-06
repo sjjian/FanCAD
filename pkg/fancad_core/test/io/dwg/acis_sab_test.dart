@@ -81,12 +81,7 @@ final class _LongString {
 /// A unit square with a body `transform` record carrying a translation.
 List<List<Object>> _squareRecords(double tx, double ty) => [
   <Object>[r'body', -1, 1, -1, -1],
-  <Object>[
-    r'transform',
-    -1,
-    -1,
-    _LongString('1 0 0 0 1 0 0 0 1 $tx $ty 0 1'),
-  ],
+  <Object>[r'transform', -1, -1, _LongString('1 0 0 0 1 0 0 0 1 $tx $ty 0 1')],
   <Object>[r'loop', -1, -1, -1, 3],
   for (var i = 0; i < 4; i++)
     <Object>[r'coedge', -1, -1, -1, 3 + (i + 1) % 4, -1, -1, 7 + i],

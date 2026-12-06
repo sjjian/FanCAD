@@ -79,8 +79,7 @@ _Host _host({
   final container = ProviderContainer(
     overrides: [
       settingsProvider.overrideWithValue(settings),
-      if (platform != null)
-        platformHostProvider.overrideWithValue(platform),
+      if (platform != null) platformHostProvider.overrideWithValue(platform),
       if (probe != null) shxFontScanProbeProvider.overrideWithValue(probe),
     ],
   );
@@ -138,9 +137,7 @@ void main() {
 
     final folder = tempDir(prefix: 'fancad-font-source');
     File(p.join(folder.path, 'txt.shx')).writeAsBytesSync(_shxFont());
-    final host = _host(
-      platform: _FakePlatformHost(directory: folder.path),
-    );
+    final host = _host(platform: _FakePlatformHost(directory: folder.path));
 
     await tester.pumpWidget(_page(host));
     await tester.pumpAndSettle();
@@ -158,10 +155,9 @@ void main() {
               1,
     );
 
-    expect(
-      host.settings.getStringList(SettingsKeys.shxDiscoveredDirectories),
-      [folder.path],
-    );
+    expect(host.settings.getStringList(SettingsKeys.shxDiscoveredDirectories), [
+      folder.path,
+    ]);
     expect(host.settings.getString(SettingsKeys.shxActiveDirectory), isEmpty);
     expect(
       File(p.join(host.support.path, 'fonts', 'txt.shx')).existsSync(),
@@ -178,7 +174,10 @@ void main() {
           _scanIdle(host),
     );
 
-    expect(host.settings.getString(SettingsKeys.shxActiveDirectory), folder.path);
+    expect(
+      host.settings.getString(SettingsKeys.shxActiveDirectory),
+      folder.path,
+    );
     expect(
       find.byKey(Key('fonts-source-active-${folder.path}')),
       findsOneWidget,
@@ -198,9 +197,7 @@ void main() {
 
     final folder = tempDir(prefix: 'fancad-font-discovered');
     File(p.join(folder.path, 'txt.shx')).writeAsBytesSync(_shxFont());
-    final host = _host(
-      probe: ({bool refresh = false}) async => [folder.path],
-    );
+    final host = _host(probe: ({bool refresh = false}) async => [folder.path]);
     await tester.pumpWidget(_page(host));
     await tester.pumpAndSettle();
 
@@ -216,58 +213,62 @@ void main() {
               1,
     );
 
-    expect(
-      host.settings.getStringList(SettingsKeys.shxDiscoveredDirectories),
-      [folder.path],
-    );
+    expect(host.settings.getStringList(SettingsKeys.shxDiscoveredDirectories), [
+      folder.path,
+    ]);
     expect(host.settings.getString(SettingsKeys.shxActiveDirectory), isEmpty);
     expect(find.text('Added 1 sources'), findsOneWidget);
     expect(find.byKey(Key('fonts-source-use-${folder.path}')), findsOneWidget);
   });
 
-  testWidgets('clicking Use on another folder switches the single active source', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'clicking Use on another folder switches the single active source',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    final first = tempDir(prefix: 'fancad-font-first');
-    final second = tempDir(prefix: 'fancad-font-second');
-    File(p.join(first.path, 'txt.shx')).writeAsBytesSync(_shxFont());
-    File(p.join(second.path, 'romans.shx')).writeAsBytesSync(_shxFont());
-    final host = _host(
-      active: first.path,
-      discovered: [first.path, second.path],
-    );
-    final firstLib = File(p.join(host.support.path, 'fonts', 'txt.shx'));
-    final secondLib = File(p.join(host.support.path, 'fonts', 'romans.shx'));
+      final first = tempDir(prefix: 'fancad-font-first');
+      final second = tempDir(prefix: 'fancad-font-second');
+      File(p.join(first.path, 'txt.shx')).writeAsBytesSync(_shxFont());
+      File(p.join(second.path, 'romans.shx')).writeAsBytesSync(_shxFont());
+      final host = _host(
+        active: first.path,
+        discovered: [first.path, second.path],
+      );
+      final firstLib = File(p.join(host.support.path, 'fonts', 'txt.shx'));
+      final secondLib = File(p.join(host.support.path, 'fonts', 'romans.shx'));
 
-    await tester.pumpWidget(_page(host));
-    await _waitFor(tester, () => firstLib.existsSync() && _scanIdle(host));
-    expect(firstLib.existsSync(), isTrue);
-    expect(
-      find.byKey(Key('fonts-source-active-${first.path}')),
-      findsOneWidget,
-    );
-    expect(find.byKey(Key('fonts-source-use-${second.path}')), findsOneWidget);
+      await tester.pumpWidget(_page(host));
+      await _waitFor(tester, () => firstLib.existsSync() && _scanIdle(host));
+      expect(firstLib.existsSync(), isTrue);
+      expect(
+        find.byKey(Key('fonts-source-active-${first.path}')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(Key('fonts-source-use-${second.path}')),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.byKey(Key('fonts-source-use-${second.path}')));
-    await _waitFor(
-      tester,
-      () =>
-          secondLib.existsSync() &&
-          !firstLib.existsSync() &&
-          _scanIdle(host),
-    );
+      await tester.tap(find.byKey(Key('fonts-source-use-${second.path}')));
+      await _waitFor(
+        tester,
+        () =>
+            secondLib.existsSync() && !firstLib.existsSync() && _scanIdle(host),
+      );
 
-    expect(host.settings.getString(SettingsKeys.shxActiveDirectory), second.path);
-    expect(
-      find.byKey(Key('fonts-source-active-${second.path}')),
-      findsOneWidget,
-    );
-    expect(find.byKey(Key('fonts-source-use-${first.path}')), findsOneWidget);
-  });
+      expect(
+        host.settings.getString(SettingsKeys.shxActiveDirectory),
+        second.path,
+      );
+      expect(
+        find.byKey(Key('fonts-source-active-${second.path}')),
+        findsOneWidget,
+      );
+      expect(find.byKey(Key('fonts-source-use-${first.path}')), findsOneWidget);
+    },
+  );
 
   testWidgets('clearing drops the selection and empties the library', (
     tester,
@@ -300,14 +301,10 @@ void main() {
 
     expect(host.settings.getString(SettingsKeys.shxActiveDirectory), isEmpty);
     // The discovered list survives, so the folder can be picked again.
-    expect(
-      host.settings.getStringList(SettingsKeys.shxDiscoveredDirectories),
-      [folder.path],
-    );
-    expect(
-      host.settings.getBool(SettingsKeys.shxInitialDiscoveryDone),
-      isTrue,
-    );
+    expect(host.settings.getStringList(SettingsKeys.shxDiscoveredDirectories), [
+      folder.path,
+    ]);
+    expect(host.settings.getBool(SettingsKeys.shxInitialDiscoveryDone), isTrue);
     expect(library.existsSync(), isFalse);
     expect(find.byKey(const Key('fonts-empty')), findsNothing);
     expect(find.byKey(Key('fonts-source-use-${folder.path}')), findsOneWidget);
@@ -340,7 +337,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(platform.revealed, folder.path);
-    expect(host.settings.getString(SettingsKeys.shxActiveDirectory), folder.path);
+    expect(
+      host.settings.getString(SettingsKeys.shxActiveDirectory),
+      folder.path,
+    );
   });
 
   testWidgets('missing SHX prompt dialog returns the chosen folder', (
@@ -371,10 +371,7 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                chosen = await showShxFontPromptDialog(
-                  context,
-                  prompt: prompt,
-                );
+                chosen = await showShxFontPromptDialog(context, prompt: prompt);
               },
               child: const Text('Open'),
             ),
@@ -399,10 +396,7 @@ void main() {
     await tester.tap(find.byKey(const Key('shx-font-prompt-confirm')));
     await tester.pumpAndSettle();
 
-    expect(
-      chosen,
-      '/Applications/GstarCAD.app/Contents/Resources/Fonts',
-    );
+    expect(chosen, '/Applications/GstarCAD.app/Contents/Resources/Fonts');
   });
 
   test('scan warnings are shown in the active language', () async {
