@@ -4,6 +4,14 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// The command running on the workspace's active tab, if any.
+String? runningCommandOf(Workspace workspace) {
+  final activeId = workspace.state.activeSessionId;
+  return activeId == null
+      ? null
+      : workspace.commandRuntime.runningFor(activeId);
+}
+
 /// Headless [WorkspaceNotifier] with built-in commands and drawing codecs.
 ///
 /// This is the same entry point a plugin or an AI tool call takes, so tests

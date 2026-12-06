@@ -264,14 +264,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   late final CommandRuntime commandRuntime = ref.read(commandRuntimeProvider)
     ..bind(this, toolFor: (tabId) => _hosts[tabId]?.tools);
 
-  /// The command running on the active tab, when any.
-  ///
-  /// Derived from the cached controller; the UI watches [CommandState] instead.
-  String? get runningCommand {
-    final activeId = state.activeSessionId;
-    return activeId == null ? null : commandRuntime.runningFor(activeId);
-  }
-
   /// A prompt a form opened outside a command session, such as the block or
   /// layer picker before an edit dialog.
   InputState? _transientPromptState;

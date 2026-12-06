@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
+import '../../support/workspace.dart';
 
 /// Opens the same GUI form the command hub would open.
 Future<void> _openGuiCommand(
@@ -105,7 +106,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isTrue);
-    expect(workspace.runningCommand, 'edit.insert');
+    expect(runningCommandOf(workspace), 'edit.insert');
     expect(workspace.commandLine.state.prompt?.message, contains('point'));
 
     workspace.commandLine.cancelPending();

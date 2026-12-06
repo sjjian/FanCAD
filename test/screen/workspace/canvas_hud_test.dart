@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
+import '../../support/workspace.dart';
 
 void main() {
   testWidgets('clickable leftovers sit on the canvas, not in window chrome', (
@@ -573,7 +574,7 @@ void main() {
     expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
     final workspace = container.read(workspaceNotifierProvider.notifier);
     expect(
-      workspace.runningCommand ?? workspace.commands.lastCommandId,
+      runningCommandOf(workspace) ?? workspace.commands.lastCommandId,
       secondId,
     );
   });
@@ -706,7 +707,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isTrue);
-    expect(workspace.runningCommand, 'test.requiredProbe');
+    expect(runningCommandOf(workspace), 'test.requiredProbe');
     expect(find.byKey(const Key('command-input-error')), findsOneWidget);
     expect(applied, isEmpty);
 
@@ -776,12 +777,12 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const Key('canvas-command-suggest')), findsOneWidget);
-    expect(workspace.runningCommand, isNull);
+    expect(runningCommandOf(workspace), isNull);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
-    expect(workspace.runningCommand, isNull);
+    expect(runningCommandOf(workspace), isNull);
     expect(_commandText(tester), 'L');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -1036,7 +1037,7 @@ void main() {
     expect(_commandText(tester), 'Lobby');
     expect(workspace.active!.textSearch.open, isTrue);
     expect(workspace.active!.textSearch.query, 'Lobby');
-    expect(workspace.runningCommand, isNot('edit.pasteClip'));
+    expect(runningCommandOf(workspace), isNot('edit.pasteClip'));
 
     await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
     await tester.pump();
@@ -1049,7 +1050,7 @@ void main() {
     await tester.pump();
 
     expect(_commandText(tester), 'LINE');
-    expect(workspace.runningCommand, isNot('edit.pasteClip'));
+    expect(runningCommandOf(workspace), isNot('edit.pasteClip'));
   });
 
   testWidgets('FIND opens search instead of a command the letters match', (
@@ -1068,7 +1069,7 @@ void main() {
     await tester.pump();
 
     expect(workspace.active!.textSearch.open, isTrue);
-    expect(workspace.runningCommand, isNull);
+    expect(runningCommandOf(workspace), isNull);
     expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
   });
 
@@ -1090,7 +1091,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isTrue);
-    expect(workspace.runningCommand, 'edit.erase');
+    expect(runningCommandOf(workspace), 'edit.erase');
 
     workspace.acceptActivePrompt();
     final result = await pending;

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
+import '../../support/workspace.dart';
 
 Tooltip _scopeTooltip(WidgetTester tester) => tester.widget<Tooltip>(
   find.descendant(
@@ -1025,7 +1026,7 @@ void main() {
 
     expect(tab.maximizedLayoutName, isNull);
     expect(
-      container.read(workspaceNotifierProvider.notifier).runningCommand,
+      runningCommandOf(container.read(workspaceNotifierProvider.notifier)),
       isNull,
     );
   });
@@ -1493,7 +1494,7 @@ void main() {
     await tester.pump();
 
     expect(workspace.clipboard.isEmpty, isTrue);
-    expect(workspace.runningCommand, isNull);
+    expect(runningCommandOf(workspace), isNull);
     expect(workspace.state.notices, isEmpty);
   });
 
@@ -1543,7 +1544,7 @@ void main() {
             .map((e) => e.text)
             .join(' | '),
       );
-      expect(workspace.runningCommand, isNull);
+      expect(runningCommandOf(workspace), isNull);
       expect(workspace.active!.selection.ids, isEmpty);
       expect(workspace.state.notices, isEmpty);
 
@@ -1556,7 +1557,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
       await tester.pump();
-      expect(workspace.runningCommand, 'edit.pasteClip');
+      expect(runningCommandOf(workspace), 'edit.pasteClip');
       expect(workspace.active!.tools.activeTool, isA<PointPromptTool>());
 
       final dest = workspace.active!;
@@ -1626,7 +1627,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
     await tester.pump();
-    expect(workspace.runningCommand, isNot('edit.pasteClip'));
+    expect(runningCommandOf(workspace), isNot('edit.pasteClip'));
   });
 
   testWidgets('hovering a bbox chip in a reply strokes that box', (
