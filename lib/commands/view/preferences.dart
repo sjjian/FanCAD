@@ -11,6 +11,8 @@ class WorkbenchPreferencesCommand extends FanCadCommand
   @override
   String get id => 'workbench.preferences';
   @override
+  bool get requiresDrawing => false;
+  @override
   String get title => 'Settings...';
   @override
   String get category => _view;

@@ -37,6 +37,9 @@ abstract class FanCadCommand {
   String? get icon => null;
   bool get repeatable => true;
 
+  /// Whether this command can run with no drawing open.
+  bool get requiresDrawing => true;
+
   Future<CommandResult> run(CommandContext context);
 
   CommandDescriptor toDescriptor() => CommandDescriptor(
@@ -51,6 +54,7 @@ abstract class FanCadCommand {
     aiExposure: aiExposure,
     icon: icon,
     repeatable: repeatable,
+    requiresDrawing: requiresDrawing,
     keybindings: switch (this) {
       final CommandKeybindings keys => keys.keybindings,
       _ => const [],

@@ -13,6 +13,8 @@ class FileOpenRecentCommand extends FanCadCommand {
   @override
   String get id => 'file.openRecent';
   @override
+  bool get requiresDrawing => false;
+  @override
   String get title => 'Open Recent';
   @override
   String get category => _category;

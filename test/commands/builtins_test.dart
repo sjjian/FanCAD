@@ -17,6 +17,18 @@ void main() {
   });
 
   group('registry contract', () {
+    test('the shell policy is declared on the command itself', () {
+      bool requiresDrawing(String id) =>
+          workspace.commands.find(id)!.requiresDrawing;
+
+      expect(requiresDrawing('file.open'), isFalse);
+      expect(requiresDrawing('file.new'), isFalse);
+      expect(requiresDrawing('file.list'), isFalse);
+      expect(requiresDrawing('workbench.preferences'), isFalse);
+      expect(requiresDrawing('draw.line'), isTrue);
+      expect(requiresDrawing('file.save'), isTrue);
+    });
+
     test('every alias resolves to its command', () {
       for (final descriptor in workspace.commands.all) {
         for (final alias in descriptor.aliases) {

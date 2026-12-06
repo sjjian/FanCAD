@@ -13,6 +13,8 @@ class FileNewCommand extends FanCadCommand implements CommandKeybindings {
   @override
   String get id => 'file.new';
   @override
+  bool get requiresDrawing => false;
+  @override
   String get title => 'New Drawing';
   @override
   String get category => _category;

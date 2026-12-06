@@ -13,6 +13,8 @@ class FileActivateCommand extends FanCadCommand {
   @override
   String get id => 'file.activate';
   @override
+  bool get requiresDrawing => false;
+  @override
   String get title => 'Activate Drawing';
   @override
   String get category => _category;

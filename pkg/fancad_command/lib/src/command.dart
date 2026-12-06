@@ -159,6 +159,7 @@ class CommandDescriptor {
     this.when,
     this.extensionId = '',
     this.repeatable = true,
+    this.requiresDrawing = true,
   });
 
   /// Dotted, namespaced identifier, for example `draw.line`.
@@ -226,6 +227,15 @@ class CommandDescriptor {
   /// Whether pressing Enter on an empty command line repeats it.
   @JsonKey(includeToJson: false)
   final bool repeatable;
+
+  /// Whether the command needs a drawing to act on.
+  ///
+  /// Host commands such as opening a file, changing preferences or listing
+  /// saved extensions still run when every tab is gone. A drawing command may
+  /// create a tab instead, so this is about which commands the shell can run
+  /// without one, not about whether they mutate geometry.
+  @JsonKey(includeToJson: false)
+  final bool requiresDrawing;
 
   bool get isBuiltIn => extensionId.isEmpty;
 

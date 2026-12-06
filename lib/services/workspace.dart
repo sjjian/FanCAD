@@ -1119,7 +1119,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (descriptor == null) {
       return _CommandRunPlan.failure('Unknown command: $idOrAlias');
     }
-    final host = _isHostCommand(descriptor.id);
+    final host = !descriptor.requiresDrawing;
     if (entry == _CommandEntry.interactive && _store.assistantBusy && !host) {
       return _CommandRunPlan.failure(
         'The assistant is working. Stop it before starting a command.',
@@ -1246,15 +1246,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     }
     return null;
   }
-
-  static bool _isHostCommand(String id) =>
-      id == 'file.open' ||
-      id == 'file.openRecent' ||
-      id == 'file.new' ||
-      id == 'file.list' ||
-      id == 'file.activate' ||
-      id == 'workbench.preferences' ||
-      id.startsWith('extensions.');
 
   /// Save and close have nowhere to act when the last tab is already gone.
   /// Inventing a blank drawing just so the command can run would leave that

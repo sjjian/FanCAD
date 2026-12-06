@@ -234,6 +234,8 @@ class ExtensionsDocCommand extends FanCadCommand {
   @override
   String get id => 'extensions.doc';
   @override
+  bool get requiresDrawing => false;
+  @override
   String get title => 'Extension Guide';
   @override
   String get category => _category;
@@ -258,6 +260,8 @@ class ExtensionsListCommand extends FanCadCommand {
 
   @override
   String get id => 'extensions.list';
+  @override
+  bool get requiresDrawing => false;
   @override
   String get title => 'List Extensions';
   @override
@@ -298,6 +302,8 @@ class ExtensionsReadCommand extends FanCadCommand {
 
   @override
   String get id => 'extensions.read';
+  @override
+  bool get requiresDrawing => false;
   @override
   String get title => 'Read Extension';
   @override
@@ -345,6 +351,8 @@ class ExtensionsWriteCommand extends FanCadCommand {
 
   @override
   String get id => 'extensions.write';
+  @override
+  bool get requiresDrawing => false;
   @override
   String get title => 'Write Extension';
   @override
@@ -397,6 +405,8 @@ class ExtensionsDeleteCommand extends FanCadCommand {
   @override
   String get id => 'extensions.delete';
   @override
+  bool get requiresDrawing => false;
+  @override
   String get title => 'Delete Extension';
   @override
   String get category => _category;
@@ -442,6 +452,8 @@ class ExtensionsRunCommand extends FanCadCommand {
 
   @override
   String get id => 'extensions.run';
+  @override
+  bool get requiresDrawing => false;
   @override
   String get title => 'Run Extension';
   @override

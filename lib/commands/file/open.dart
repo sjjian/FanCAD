@@ -14,6 +14,8 @@ class FileOpenCommand extends FanCadCommand implements CommandKeybindings {
   @override
   String get id => 'file.open';
   @override
+  bool get requiresDrawing => false;
+  @override
   String get title => 'Open...';
   @override
   String get category => _category;

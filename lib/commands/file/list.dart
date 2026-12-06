@@ -14,6 +14,8 @@ class FileListCommand extends FanCadCommand {
   @override
   String get id => 'file.list';
   @override
+  bool get requiresDrawing => false;
+  @override
   String get title => 'List Drawings';
   @override
   String get category => _category;
