@@ -952,6 +952,9 @@ void main() {
       expect(insert.position, const Vec2(0, 0));
       expect(document.blocks['CORNER']!.entityIds, hasLength(2));
       expect(document.blocks['CORNER']!.basePoint, const Vec2(0, 0));
+      // The command ends on the base point pick: the insert must not stay
+      // selected, or the block draws dashed with grips until the next click.
+      expect(workspace.active!.session.selection.isEmpty, isTrue);
     });
 
     test('block refuses a name that already exists', () async {

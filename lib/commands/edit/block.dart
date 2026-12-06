@@ -129,7 +129,10 @@ class EditBlockCommand extends FanCadCommand {
       for (final id in committed.change.added)
         if (context.document.entity(id) is InsertEntity) id,
     ];
-    context.selection.replace(insertIds);
+    // BLOCK ends on the base point pick, so nothing is left for the user to
+    // act on. Keeping the insert selected would leave the whole block dashed
+    // with grips until the next click on the canvas.
+    context.selection.clear();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Block "$name": ${members.length} object(s) defined.',
