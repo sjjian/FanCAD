@@ -55,6 +55,24 @@ class PendingApproval {
   }
 }
 
+/// One finished interactive command, for the guide HUD's short result line.
+///
+/// The same message still goes to history; this is only the transient copy the
+/// canvas shows before returning to the idle guide.
+class CommandOutcomeNotice {
+  const CommandOutcomeNotice({
+    required this.sessionId,
+    required this.message,
+    required this.isError,
+  });
+
+  /// Drawing tab the command ran on, so a result never leaks into another tab.
+  final String sessionId;
+
+  final String message;
+  final bool isError;
+}
+
 /// Builds [FileCommands] for a workspace. Tests override this instead of
 /// constructing the notifier by hand.
 typedef WorkspaceFileCommandsFactory =
@@ -238,6 +256,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       StreamController<int>.broadcast();
   final StreamController<void> _commandFocusRequests =
       StreamController<void>.broadcast();
+  final StreamController<CommandOutcomeNotice> _commandOutcomes =
+      StreamController<CommandOutcomeNotice>.broadcast();
 
   /// Command sessions of every open drawing tab.
   late final CommandRuntime commandRuntime = CommandRuntime(this);
@@ -313,6 +333,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (_commandFocusRequests.isClosed) return;
     _commandFocusRequests.add(null);
   }
+
+  /// Fires when an interactive command finishes with something to report.
+  Stream<CommandOutcomeNotice> get commandOutcomes => _commandOutcomes.stream;
 
   /// Fires when a property row asks for the canvas text editor.
   Stream<int> get textEditRequests => _textEditRequests.stream;
@@ -1110,7 +1133,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       args: args,
       source: source,
     );
-    _report(descriptor, result);
+    _report(descriptor, result, target.session.id);
     _rememberResult(result);
     return result;
   }
@@ -1557,18 +1580,35 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     return run(parsed.descriptor!.id, args: parsed.args);
   }
 
-  void _report(CommandDescriptor descriptor, CommandResult result) {
+  void _report(
+    CommandDescriptor descriptor,
+    CommandResult result,
+    String sessionId,
+  ) {
     switch (result.status) {
       case CommandStatus.ok:
-        if (result.message.isNotEmpty) commandLine.writeSuccess(result.message);
+        if (result.message.isEmpty) return;
+        commandLine.writeSuccess(result.message);
+        _showOutcome(sessionId, result.message, isError: false);
       case CommandStatus.cancelled:
         commandLine.write('*Cancel*', level: HistoryLevel.warning);
       case CommandStatus.failed:
-        // The user is already looking at the command line and, from stage 4,
-        // the top guide HUD. A floating notice would duplicate that line.
-        // Background, AI and MCP failures notify from their own callers.
-        commandLine.writeError('${descriptor.title}: ${result.message}');
+        final message = '${descriptor.title}: ${result.message}';
+        // The result line is the top guide's copy; history keeps its own.
+        commandLine.writeError(message);
+        _showOutcome(sessionId, message, isError: true);
     }
+  }
+
+  void _showOutcome(String sessionId, String message, {required bool isError}) {
+    if (_commandOutcomes.isClosed) return;
+    _commandOutcomes.add(
+      CommandOutcomeNotice(
+        sessionId: sessionId,
+        message: message,
+        isError: isError,
+      ),
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -2219,6 +2259,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (!_attributeEditRequests.isClosed) _attributeEditRequests.close();
     if (!_hatchEditRequests.isClosed) _hatchEditRequests.close();
     if (!_commandFocusRequests.isClosed) _commandFocusRequests.close();
+    if (!_commandOutcomes.isClosed) _commandOutcomes.close();
   }
 
   static bool _sameDrawingFile(String? existing, String incoming) {

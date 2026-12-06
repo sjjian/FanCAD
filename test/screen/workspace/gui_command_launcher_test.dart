@@ -364,6 +364,35 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a finished command shows a short result above the canvas', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+
+    final result = await workspace.run(
+      'edit.block',
+      args: {
+        'ids': [line.id],
+        'name': 'PART',
+        'base': [0, 0],
+      },
+    );
+    expect(result.isOk, isTrue, reason: result.message);
+    await tester.pump();
+
+    expect(find.byKey(const Key('canvas-command-result')), findsOneWidget);
+    expect(find.textContaining('PART'), findsWidgets);
+
+    // The result is a short-lived guide line, not a permanent banner.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const Key('canvas-command-result')), findsNothing);
+  });
+
   testWidgets('Quick Select runs from a filter and layer choice', (
     tester,
   ) async {

@@ -1581,14 +1581,58 @@ class _CanvasNoticeBanner extends StatelessWidget {
 /// Shared chrome for the floating strip at the top of the drawing.
 /// Keeps the current prompt in the drawing, so a LINE or MOVE does not depend
 /// on the user looking down at the command line.
-class _CanvasPromptHud extends ConsumerWidget {
+class _CanvasPromptHud extends ConsumerStatefulWidget {
   const _CanvasPromptHud({required this.workspace, required this.onKeyword});
 
   final Workspace workspace;
   final ValueChanged<String> onKeyword;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CanvasPromptHud> createState() => _CanvasPromptHudState();
+}
+
+class _CanvasPromptHudState extends ConsumerState<_CanvasPromptHud> {
+  StreamSubscription<CommandOutcomeNotice>? _outcomes;
+  Timer? _resultTimer;
+  CommandOutcomeNotice? _result;
+
+  Workspace get workspace => widget.workspace;
+
+  ValueChanged<String> get onKeyword => widget.onKeyword;
+
+  @override
+  void initState() {
+    super.initState();
+    _outcomes = workspace.commandOutcomes.listen(_onOutcome);
+  }
+
+  @override
+  void didUpdateWidget(_CanvasPromptHud oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspace == widget.workspace) return;
+    _outcomes?.cancel();
+    _outcomes = widget.workspace.commandOutcomes.listen(_onOutcome);
+  }
+
+  @override
+  void dispose() {
+    _outcomes?.cancel();
+    _resultTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onOutcome(CommandOutcomeNotice notice) {
+    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
+    if (!mounted || notice.sessionId != activeId) return;
+    _resultTimer?.cancel();
+    setState(() => _result = notice);
+    _resultTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _result = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tokens = context.tokens;
     final promptState = ref.watch(
       commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
@@ -1653,6 +1697,8 @@ class _CanvasPromptHud extends ConsumerWidget {
       );
     }
     if (running == null && promptModel == null) {
+      final result = _result;
+      if (result != null) return _outcome(context, result);
       if (export == null) return const SizedBox.shrink();
       return _exportStatus(context, export);
     }
@@ -1672,6 +1718,37 @@ class _CanvasPromptHud extends ConsumerWidget {
           : commandLineHint(context.l10n, promptModel.kind),
       options: promptModel?.keywords ?? const <String>[],
       onOption: onKeyword,
+    );
+  }
+
+  /// The short success or failure line after a command finishes.
+  ///
+  /// The same message is already in history; this copy returns to the idle
+  /// guide after a few seconds so the top of the canvas does not stay busy.
+  Widget _outcome(BuildContext context, CommandOutcomeNotice result) {
+    final tokens = context.tokens;
+    final colour = result.isError ? tokens.danger : tokens.accent;
+    return CanvasTopCard(
+      cardKey: const Key('canvas-command-result'),
+      borderColor: result.isError ? tokens.danger : tokens.accent,
+      child: Row(
+        children: [
+          Icon(
+            result.isError ? Icons.error_outline : Icons.check_circle_outline,
+            size: FanCadTokens.iconMedium,
+            color: colour,
+          ),
+          const SizedBox(width: FanCadTokens.space2),
+          Expanded(
+            child: Text(
+              result.message,
+              style: tokens.bodyStyle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
