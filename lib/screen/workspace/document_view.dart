@@ -1307,12 +1307,8 @@ class CanvasViewportChrome extends ConsumerWidget {
     return Stack(
       children: [
         _MaybeEmptyHint(tab: tab),
-        _CanvasPromptHost(
+        _CanvasTopHost(
           key: ValueKey(tab.session.id),
-          workspace: workspace,
-          tab: tab,
-        ),
-        _CanvasNoticeHost(
           workspace: workspace,
           tab: tab,
           onStopAssistant: onStopAssistant,
@@ -1322,27 +1318,45 @@ class CanvasViewportChrome extends ConsumerWidget {
   }
 }
 
-/// Hides the command strip while the cursor HUD is up.
+/// One floating strip at the top of the drawing.
+///
+/// The command guide, a command result, a canvas warning and the export status
+/// all want the same place, so this host picks exactly one. The order is the
+/// active command, the bounding-box pick, a canvas mode (assistant busy, block
+/// editing), a fresh result, the view warnings (locked layers, hidden
+/// objects), then the export status. Stacking them let a warning cover the
+/// result or the guide, which reads as a lost message.
 ///
 /// [ToolController] notifies on every pointer move. This listens and rebuilds
 /// only when [ToolController.showDynamicInput] flips, so a drag does not
 /// rebuild the strip or walk the drawing.
-class _CanvasPromptHost extends StatefulWidget {
-  const _CanvasPromptHost({
+class _CanvasTopHost extends ConsumerStatefulWidget {
+  const _CanvasTopHost({
     super.key,
     required this.workspace,
     required this.tab,
+    this.onStopAssistant,
   });
 
   final Workspace workspace;
   final DocumentTab tab;
 
+  /// Stops the in-flight assistant turn from the notice banner.
+  final VoidCallback? onStopAssistant;
+
   @override
-  State<_CanvasPromptHost> createState() => _CanvasPromptHostState();
+  ConsumerState<_CanvasTopHost> createState() => _CanvasTopHostState();
 }
 
-class _CanvasPromptHostState extends State<_CanvasPromptHost> {
+class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
   bool _dynamicShown = false;
+  StreamSubscription<CommandOutcomeNotice>? _outcomes;
+  Timer? _resultTimer;
+  CommandOutcomeNotice? _result;
+
+  Workspace get workspace => widget.workspace;
+
+  DocumentTab get tab => widget.tab;
 
   ToolController get _tools => widget.tab.tools;
 
@@ -1351,20 +1365,28 @@ class _CanvasPromptHostState extends State<_CanvasPromptHost> {
     super.initState();
     _dynamicShown = _tools.showDynamicInput;
     _tools.addListener(_onTools);
+    _outcomes = workspace.commandOutcomes.listen(_onOutcome);
   }
 
   @override
-  void didUpdateWidget(_CanvasPromptHost oldWidget) {
+  void didUpdateWidget(_CanvasTopHost oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tab.tools == widget.tab.tools) return;
-    oldWidget.tab.tools.removeListener(_onTools);
-    _dynamicShown = _tools.showDynamicInput;
-    _tools.addListener(_onTools);
+    if (oldWidget.tab.tools != widget.tab.tools) {
+      oldWidget.tab.tools.removeListener(_onTools);
+      _dynamicShown = _tools.showDynamicInput;
+      _tools.addListener(_onTools);
+    }
+    if (oldWidget.workspace != widget.workspace) {
+      _outcomes?.cancel();
+      _outcomes = widget.workspace.commandOutcomes.listen(_onOutcome);
+    }
   }
 
   @override
   void dispose() {
     _tools.removeListener(_onTools);
+    _outcomes?.cancel();
+    _resultTimer?.cancel();
     super.dispose();
   }
 
@@ -1374,34 +1396,21 @@ class _CanvasPromptHostState extends State<_CanvasPromptHost> {
     setState(() => _dynamicShown = show);
   }
 
+  void _onOutcome(CommandOutcomeNotice notice) {
+    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
+    if (!mounted || notice.sessionId != activeId) return;
+    _resultTimer?.cancel();
+    setState(() => _result = notice);
+    _resultTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _result = null);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_dynamicShown) return const SizedBox.shrink();
-    return _CanvasPromptHud(
-      workspace: widget.workspace,
-      onKeyword: (keyword) {
-        final remaining = widget.workspace.commandLine.submit(keyword);
-        if (remaining != null) {
-          widget.workspace.submitCommandLine(remaining);
-        }
-      },
-    );
-  }
-}
-
-class _CanvasNoticeHost extends ConsumerWidget {
-  const _CanvasNoticeHost({
-    required this.workspace,
-    required this.tab,
-    this.onStopAssistant,
-  });
-
-  final Workspace workspace;
-  final DocumentTab tab;
-  final VoidCallback? onStopAssistant;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+    final tab = widget.tab;
+    // Hidden objects and locked layers follow edits and the selection, so a
+    // notice can appear without a prompt or command event.
     ref.watch(
       documentTabNotifierProvider(
         tab.session.id,
@@ -1410,6 +1419,90 @@ class _CanvasNoticeHost extends ConsumerWidget {
     final assistantBusy = ref.watch(
       workspaceNotifierProvider.select((s) => s.assistantBusy),
     );
+    final promptState = ref.watch(
+      commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
+    );
+    final running = ref.watch(
+      workspaceNotifierProvider.select((s) => s.runningCommand),
+    );
+    final export = ref.watch(
+      workspaceNotifierProvider.select((state) {
+        final session = state.active;
+        if (session == null || !session.export.open) return null;
+        return session.export;
+      }),
+    );
+    final pickingBbox = ref.watch(
+      assistantNotifierProvider.select((state) => state.pickingBbox),
+    );
+    final promptModel = promptState.$1;
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
+    );
+    if (activeId != null) {
+      // The object count in a selection step follows the live selection.
+      ref.watch(
+        documentTabNotifierProvider(activeId).select((s) => s.selectionEpoch),
+      );
+    }
+    final selectionStep = activeId == null
+        ? null
+        : workspace.commandRuntime.selectionStepFor(activeId);
+
+    // Typing a point puts the cursor HUD where the guide would be. A warning
+    // is not a step, so it still has a claim on the top slot.
+    if (!_dynamicShown) {
+      if (pickingBbox && running == null && promptModel == null) {
+        return _bboxPrompt(context);
+      }
+      if (running != null || promptModel != null) {
+        final basePrompt = promptModel?.message ?? promptState.$2;
+        if (basePrompt.isNotEmpty) {
+          final title = running == null
+              ? null
+              : workspace.commands.find(running)?.title;
+          return CommandGuideHud(
+            title: title,
+            action: basePrompt,
+            guidance: selectionStep != null
+                ? context.l10n.selection_guide
+                : promptModel == null
+                ? null
+                : commandLineHint(context.l10n, promptModel.kind),
+            options: promptModel?.keywords ?? const <String>[],
+            onOption: (keyword) {
+              final remaining = workspace.commandLine.submit(keyword);
+              if (remaining != null) {
+                workspace.submitCommandLine(remaining);
+              }
+            },
+          );
+        }
+      }
+    }
+
+    // A mode banner explains what the canvas currently is, so it outranks a
+    // result left over from the command that opened it.
+    final editedName = tab.document.editedBlockName;
+    final mode = _canvasMode(
+      context,
+      workspace: workspace,
+      onStopAssistant: widget.onStopAssistant,
+      assistantBusy: assistantBusy,
+      editedBlock: editedName,
+      editingXref:
+          editedName != null &&
+          (tab.document.blocks[editedName]?.isXref ?? false),
+    );
+    if (mode != null) return mode;
+
+    // The command just finished. Its result is the newest thing the user did,
+    // so it outranks the persistent warning and the export status.
+    if (running == null && promptModel == null) {
+      final result = _result;
+      if (result != null) return _outcome(context, result);
+    }
+
     var hiddenCount = 0;
     for (final entity in tab.document.activeEntities) {
       if (!entity.props.visible) hiddenCount += 1;
@@ -1426,36 +1519,64 @@ class _CanvasNoticeHost extends ConsumerWidget {
       if (layer != null && layer.locked) lockedLayers.add(layer.name);
     }
     final sortedLockedLayers = lockedLayers.toList()..sort();
-    final editedName = tab.document.editedBlockName;
-    return _canvasNotice(
-          context,
-          workspace: workspace,
-          onStopAssistant: onStopAssistant,
-          assistantBusy: assistantBusy,
-          hiddenCount: hiddenCount,
-          hiddenLayers: hiddenLayers,
-          lockedLayers: sortedLockedLayers,
-          editedBlock: editedName,
-          editingXref:
-              editedName != null &&
-              (tab.document.blocks[editedName]?.isXref ?? false),
-        ) ??
-        const SizedBox.shrink();
+    final warning = _canvasWarning(
+      context,
+      workspace: workspace,
+      hiddenCount: hiddenCount,
+      hiddenLayers: hiddenLayers,
+      lockedLayers: sortedLockedLayers,
+    );
+    if (warning != null) return warning;
+    if (running == null && promptModel == null && export != null) {
+      return _exportStatus(context, workspace, export);
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _bboxPrompt(BuildContext context) {
+    final tokens = context.tokens;
+    return CanvasTopCard(
+      cardKey: const Key('canvas-bbox-prompt'),
+      borderColor: tokens.borderStrong,
+      child: Row(
+        children: [
+          Icon(
+            Icons.crop_free,
+            size: FanCadTokens.iconMedium,
+            color: tokens.accent,
+          ),
+          const SizedBox(width: FanCadTokens.space2),
+          Expanded(
+            child: Text(
+              context.l10n.assistant_pick_bbox_prompt,
+              style: tokens.bodyStyle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: FanCadTokens.space1),
+            child: PromptKeywordChip(
+              label: context.l10n.cancel,
+              muted: true,
+              onPressed: () =>
+                  ref.read(assistantNotifierProvider.notifier).stopBboxPick(),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
-/// One floating strip: assistant first, then block editing, then a selected
-/// object on a locked layer, then hidden objects and off layers. The locked
-/// selection is action-relevant, so it outranks the ambient view notices.
-/// Overlay so it does not shift the drawing.
-Widget? _canvasNotice(
+/// A mode that explains the canvas itself: the assistant holds it read-only,
+/// or a block is open for editing. These outrank a command result, because the
+/// banner is what the next click will mean.
+Widget? _canvasMode(
   BuildContext context, {
   required Workspace workspace,
   required VoidCallback? onStopAssistant,
   required bool assistantBusy,
-  required int hiddenCount,
-  required int hiddenLayers,
-  required List<String> lockedLayers,
   required String? editedBlock,
   required bool editingXref,
 }) {
@@ -1480,6 +1601,20 @@ Widget? _canvasNotice(
       onAction: () => workspace.run('block.close'),
     );
   }
+  return null;
+}
+
+/// Ambient warnings about the view and the selection. The locked selection is
+/// action-relevant, so it outranks hidden objects and off layers. A fresh
+/// command result outranks the whole group so its message is not swallowed.
+Widget? _canvasWarning(
+  BuildContext context, {
+  required Workspace workspace,
+  required int hiddenCount,
+  required int hiddenLayers,
+  required List<String> lockedLayers,
+}) {
+  final l10n = context.l10n;
   if (lockedLayers.isNotEmpty) {
     final message = switch (lockedLayers.length) {
       1 => l10n.object_layer_locked(lockedLayers.single),
@@ -1578,238 +1713,98 @@ class _CanvasNoticeBanner extends StatelessWidget {
   }
 }
 
-/// Shared chrome for the floating strip at the top of the drawing.
-/// Keeps the current prompt in the drawing, so a LINE or MOVE does not depend
-/// on the user looking down at the command line.
-class _CanvasPromptHud extends ConsumerStatefulWidget {
-  const _CanvasPromptHud({required this.workspace, required this.onKeyword});
-
-  final Workspace workspace;
-  final ValueChanged<String> onKeyword;
-
-  @override
-  ConsumerState<_CanvasPromptHud> createState() => _CanvasPromptHudState();
+/// The short success or failure line after a command finishes.
+///
+/// The same message is already in history; this copy returns to the idle
+/// guide after a few seconds so the top of the canvas does not stay busy.
+Widget _outcome(BuildContext context, CommandOutcomeNotice result) {
+  final tokens = context.tokens;
+  final colour = result.isError ? tokens.danger : tokens.accent;
+  return CanvasTopCard(
+    cardKey: const Key('canvas-command-result'),
+    borderColor: result.isError ? tokens.danger : tokens.accent,
+    child: Row(
+      children: [
+        Icon(
+          result.isError ? Icons.error_outline : Icons.check_circle_outline,
+          size: FanCadTokens.iconMedium,
+          color: colour,
+        ),
+        const SizedBox(width: FanCadTokens.space2),
+        Expanded(
+          child: Text(
+            result.message,
+            style: tokens.bodyStyle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
-class _CanvasPromptHudState extends ConsumerState<_CanvasPromptHud> {
-  StreamSubscription<CommandOutcomeNotice>? _outcomes;
-  Timer? _resultTimer;
-  CommandOutcomeNotice? _result;
-
-  Workspace get workspace => widget.workspace;
-
-  ValueChanged<String> get onKeyword => widget.onKeyword;
-
-  @override
-  void initState() {
-    super.initState();
-    _outcomes = workspace.commandOutcomes.listen(_onOutcome);
-  }
-
-  @override
-  void didUpdateWidget(_CanvasPromptHud oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.workspace == widget.workspace) return;
-    _outcomes?.cancel();
-    _outcomes = widget.workspace.commandOutcomes.listen(_onOutcome);
-  }
-
-  @override
-  void dispose() {
-    _outcomes?.cancel();
-    _resultTimer?.cancel();
-    super.dispose();
-  }
-
-  void _onOutcome(CommandOutcomeNotice notice) {
-    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
-    if (!mounted || notice.sessionId != activeId) return;
-    _resultTimer?.cancel();
-    setState(() => _result = notice);
-    _resultTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _result = null);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    final promptState = ref.watch(
-      commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
-    );
-    final running = ref.watch(
-      workspaceNotifierProvider.select((s) => s.runningCommand),
-    );
-    final export = ref.watch(
-      workspaceNotifierProvider.select((state) {
-        final session = state.active;
-        if (session == null || !session.export.open) return null;
-        return session.export;
-      }),
-    );
-    final pickingBbox = ref.watch(
-      assistantNotifierProvider.select((state) => state.pickingBbox),
-    );
-    final promptModel = promptState.$1;
-    final activeId = ref.watch(
-      workspaceNotifierProvider.select((s) => s.activeSessionId),
-    );
-    if (activeId != null) {
-      // The object count in a selection step follows the live selection.
-      ref.watch(
-        documentTabNotifierProvider(activeId).select((s) => s.selectionEpoch),
-      );
-    }
-    final selectionStep = activeId == null
-        ? null
-        : workspace.commandRuntime.selectionStepFor(activeId);
-    if (pickingBbox && running == null && promptModel == null) {
-      return CanvasTopCard(
-        cardKey: const Key('canvas-bbox-prompt'),
-        borderColor: tokens.borderStrong,
-        child: Row(
-          children: [
-            Icon(
-              Icons.crop_free,
-              size: FanCadTokens.iconMedium,
-              color: tokens.accent,
-            ),
-            const SizedBox(width: FanCadTokens.space2),
-            Expanded(
-              child: Text(
-                context.l10n.assistant_pick_bbox_prompt,
-                style: tokens.bodyStyle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: FanCadTokens.space1),
-              child: PromptKeywordChip(
-                label: context.l10n.cancel,
-                muted: true,
-                onPressed: () =>
-                    ref.read(assistantNotifierProvider.notifier).stopBboxPick(),
-              ),
-            ),
-          ],
+Widget _exportStatus(
+  BuildContext context,
+  Workspace workspace,
+  ExportStateModel export,
+) {
+  final tokens = context.tokens;
+  final l10n = context.l10n;
+  final scope = switch (export.scope) {
+    ExportScope.extents => l10n.export_scope_extents,
+    ExportScope.view => l10n.export_scope_view,
+    ExportScope.window => l10n.export_scope_window,
+    ExportScope.selection => l10n.export_scope_selection,
+  };
+  return CanvasTopCard(
+    cardKey: const Key('canvas-export-status'),
+    borderColor: tokens.borderStrong,
+    child: Row(
+      children: [
+        Icon(
+          Icons.download_outlined,
+          size: FanCadTokens.iconMedium,
+          color: tokens.accent,
         ),
-      );
-    }
-    if (running == null && promptModel == null) {
-      final result = _result;
-      if (result != null) return _outcome(context, result);
-      if (export == null) return const SizedBox.shrink();
-      return _exportStatus(context, export);
-    }
-    final basePrompt = promptModel?.message ?? promptState.$2;
-    if (basePrompt.isEmpty) return const SizedBox.shrink();
-    final title = running == null
-        ? null
-        : workspace.commands.find(running)?.title;
-
-    return CommandGuideHud(
-      title: title,
-      action: basePrompt,
-      guidance: selectionStep != null
-          ? context.l10n.selection_guide
-          : promptModel == null
-          ? null
-          : commandLineHint(context.l10n, promptModel.kind),
-      options: promptModel?.keywords ?? const <String>[],
-      onOption: onKeyword,
-    );
-  }
-
-  /// The short success or failure line after a command finishes.
-  ///
-  /// The same message is already in history; this copy returns to the idle
-  /// guide after a few seconds so the top of the canvas does not stay busy.
-  Widget _outcome(BuildContext context, CommandOutcomeNotice result) {
-    final tokens = context.tokens;
-    final colour = result.isError ? tokens.danger : tokens.accent;
-    return CanvasTopCard(
-      cardKey: const Key('canvas-command-result'),
-      borderColor: result.isError ? tokens.danger : tokens.accent,
-      child: Row(
-        children: [
-          Icon(
-            result.isError ? Icons.error_outline : Icons.check_circle_outline,
-            size: FanCadTokens.iconMedium,
-            color: colour,
-          ),
-          const SizedBox(width: FanCadTokens.space2),
-          Expanded(
-            child: Text(
-              result.message,
-              style: tokens.bodyStyle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _exportStatus(BuildContext context, ExportStateModel export) {
-    final tokens = context.tokens;
-    final l10n = context.l10n;
-    final scope = switch (export.scope) {
-      ExportScope.extents => l10n.export_scope_extents,
-      ExportScope.view => l10n.export_scope_view,
-      ExportScope.window => l10n.export_scope_window,
-      ExportScope.selection => l10n.export_scope_selection,
-    };
-    return CanvasTopCard(
-      cardKey: const Key('canvas-export-status'),
-      borderColor: tokens.borderStrong,
-      child: Row(
-        children: [
-          Icon(
-            Icons.download_outlined,
-            size: FanCadTokens.iconMedium,
+        const SizedBox(width: FanCadTokens.space2),
+        Text(
+          l10n.export_menu,
+          style: tokens.labelStyle.copyWith(
             color: tokens.accent,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(width: FanCadTokens.space2),
-          Text(
-            l10n.export_menu,
-            style: tokens.labelStyle.copyWith(
-              color: tokens.accent,
-              fontWeight: FontWeight.w600,
-            ),
+        ),
+        const SizedBox(width: FanCadTokens.space2),
+        Expanded(
+          child: Text(
+            l10n.export_status_detail(export.format.label, scope),
+            style: tokens.bodyStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(width: FanCadTokens.space2),
-          Expanded(
-            child: Text(
-              l10n.export_status_detail(export.format.label, scope),
-              style: tokens.bodyStyle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: FanCadTokens.space1),
+          child: PromptKeywordChip(
+            key: const Key('export-commit'),
+            label: l10n.export_menu,
+            filled: true,
+            onPressed: () =>
+                unawaited(commitExport(context, workspace, export)),
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: FanCadTokens.space1),
-            child: PromptKeywordChip(
-              key: const Key('export-commit'),
-              label: l10n.export_menu,
-              filled: true,
-              onPressed: () =>
-                  unawaited(commitExport(context, workspace, export)),
-            ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: FanCadTokens.space1),
+          child: PromptKeywordChip(
+            label: l10n.cancel,
+            muted: true,
+            onPressed: workspace.endExport,
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: FanCadTokens.space1),
-            child: PromptKeywordChip(
-              label: l10n.cancel,
-              muted: true,
-              onPressed: workspace.endExport,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }
 
 /// Prompt label for the cursor HUD. The distance fields follow the viewport

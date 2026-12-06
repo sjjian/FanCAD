@@ -480,6 +480,41 @@ void main() {
     expect(find.byKey(const Key('canvas-command-result')), findsNothing);
   });
 
+  testWidgets('a canvas warning waits its turn behind the command result', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    tab.session.edit('Hide', (tx) {
+      tx.putLayer(const LayerDef(name: '0', visible: false));
+    });
+    await tester.pump();
+    expect(find.byKey(const Key('canvas-layers-off')), findsOneWidget);
+
+    final result = await workspace.run(
+      'edit.block',
+      args: {
+        'ids': [line.id],
+        'name': 'PART',
+        'base': [0, 0],
+      },
+    );
+    expect(result.isOk, isTrue, reason: result.message);
+    await tester.pump();
+
+    // The warning had the same slot; the result is newer, so it shows first.
+    expect(find.byKey(const Key('canvas-command-result')), findsOneWidget);
+    expect(find.byKey(const Key('canvas-layers-off')), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const Key('canvas-command-result')), findsNothing);
+    expect(find.byKey(const Key('canvas-layers-off')), findsOneWidget);
+  });
+
   testWidgets('Quick Select runs from a filter and layer choice', (
     tester,
   ) async {
