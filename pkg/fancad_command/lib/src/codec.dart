@@ -105,9 +105,13 @@ List<int>? parseSelectionValue(Object? value) {
 /// Decodes one caller argument into the declared kind.
 Object? decodeInputValue(Object? raw, InputDecl decl, {Vec2? base}) {
   if (raw == null) return null;
-  if (raw is Map && raw['kind'] is String && decl.kind != InputKind.json) {
-    final tagged = _decodeTagged(raw);
-    if (tagged != null) return tagged;
+  if (raw is Map && raw['kind'] is String) {
+    if (raw['kind'] == 'json' && raw.containsKey('value')) {
+      raw = raw['value'];
+    } else if (decl.kind != InputKind.json) {
+      final tagged = _decodeTagged(raw);
+      if (tagged != null) raw = tagged;
+    }
   }
 
   switch (decl.kind) {
