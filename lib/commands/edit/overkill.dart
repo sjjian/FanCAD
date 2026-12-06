@@ -20,6 +20,7 @@ const _spec = CommandSpec(
       kind: InputKind.selection,
       name: 'ids',
       required: false,
+      interactive: true,
       description: 'Objects to inspect; omitted uses the current space',
     ),
   ],

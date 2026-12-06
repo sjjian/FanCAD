@@ -1017,6 +1017,25 @@ void main() {
     expect(app.document.entities.whereType<LineEntity>().length, 2);
   });
 
+  test(
+    'overkill prompts but Enter still keeps the all-objects default',
+    () async {
+      final app = Headless();
+      await app.drawLine(0, 0, 10, 0);
+      await app.drawLine(10, 0, 0, 0);
+      app.workspace.active!.selection.clear();
+
+      final running = app.workspace.run('edit.overkill');
+      await Future<void>.delayed(Duration.zero);
+      expect(_activeInput(app.workspace)?.name, 'ids');
+      expect(app.workspace.acceptActiveInput(), isTrue);
+      final result = await running;
+
+      expect(result.isOk, isTrue, reason: result.message);
+      expect(app.document.entityCount, 1);
+    },
+  );
+
   test('an AI circle missing the centre fails instead of waiting', () async {
     final app = Headless();
     final result = await app.workspace.runHeadless(

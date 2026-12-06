@@ -2065,7 +2065,8 @@
         {
           "kind": "selection",
           "name": "ids",
-          "required": false
+          "required": false,
+          "interactive": true
         }
       ]
     },
