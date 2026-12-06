@@ -1422,7 +1422,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
             return CommandContext(
               session: _transient().session,
               args: commandArgs,
-              input: HeadlessCommandInput(
+              input: CommandInput.fromArgs(
                 args: commandArgs,
                 params: each.params,
                 log: log ?? commandLine.write,
@@ -1457,7 +1457,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         source: source,
         contextBuilder: (each) {
           final commandArgs = CommandArgs(args);
-          final argsInput = HeadlessCommandInput(
+          final argsInput = CommandInput.fromArgs(
             args: commandArgs,
             params: each.params,
             log: log ?? commandLine.write,

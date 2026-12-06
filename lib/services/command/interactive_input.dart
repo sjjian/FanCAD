@@ -702,7 +702,7 @@ class InteractiveCommandInput extends CommandInput {
 class FallbackCommandInput extends CommandInput {
   FallbackCommandInput({required this.primary, required this.fallbackOf});
 
-  final HeadlessCommandInput primary;
+  final CommandInput primary;
   final CommandInput Function() fallbackOf;
 
   CommandInput? _fallback;

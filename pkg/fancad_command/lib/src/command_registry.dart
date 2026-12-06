@@ -7,6 +7,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'command.dart';
 import 'command_context.dart';
+import 'command_input.dart';
 import 'disposable.dart';
 
 part 'command_registry.g.dart';
