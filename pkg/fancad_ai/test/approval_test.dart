@@ -9,14 +9,10 @@ HandlerCommand _command({
   required String title,
   CommandRisk risk = CommandRisk.edit,
 }) => HandlerCommand(
-      spec: CommandSpec(
-        id: id,
-        title: title,
-        inputs: const [],
-      ),
-      risk: risk,
-      handler: (_, _) async => const CommandResult.ok(),
-    );
+  spec: CommandSpec(id: id, title: title, inputs: const []),
+  risk: risk,
+  handler: (_, _) async => const CommandResult.ok(),
+);
 
 void main() {
   late CommandRegistry registry;
@@ -56,11 +52,7 @@ void main() {
   test('arguments can make a call destructive', () {
     const policy = ApprovalPolicy();
     final apply = HandlerCommand(
-      spec: CommandSpec(
-        id: 'edit.apply',
-        title: 'Apply',
-        inputs: const [],
-      ),
+      spec: CommandSpec(id: 'edit.apply', title: 'Apply', inputs: const []),
       riskOf: (args) =>
           args['replace'] == true ? CommandRisk.destructive : CommandRisk.edit,
       handler: (_, _) async => const CommandResult.ok(),
@@ -122,8 +114,14 @@ void main() {
         LlmToolCall(id: '2', name: 'file_save', arguments: {'path': '/a.dxf'}),
       ],
       commands: [
-        HandlerCommand(spec: CommandSpec(id: 'edit.erase', title: 'Erase', inputs: []), handler: _noop),
-        HandlerCommand(spec: CommandSpec(id: 'file.save', title: 'Save', inputs: []), handler: _noop),
+        HandlerCommand(
+          spec: CommandSpec(id: 'edit.erase', title: 'Erase', inputs: []),
+          handler: _noop,
+        ),
+        HandlerCommand(
+          spec: CommandSpec(id: 'file.save', title: 'Save', inputs: []),
+          handler: _noop,
+        ),
       ],
       highlightIds: [1],
     );
@@ -156,8 +154,14 @@ void main() {
         ),
       ],
       commands: [
-        HandlerCommand(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
-        HandlerCommand(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
+        HandlerCommand(
+          spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
+          handler: _noop,
+        ),
+        HandlerCommand(
+          spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
+          handler: _noop,
+        ),
       ],
     );
 
@@ -171,18 +175,17 @@ void main() {
   test('a leftover draw batch does not wait for approval', () {
     final ellipseRegistry = CommandRegistry()
       ..register(
-        HandlerCommand(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
+        HandlerCommand(
+          spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
+          handler: _noop,
+        ),
       )
       ..register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'edit.erase',
-        title: 'Erase',
-        inputs: const [],
-      ),
-      risk: CommandRisk.destructive,
-      handler: _noop,
-    ),
+          spec: CommandSpec(id: 'edit.erase', title: 'Erase', inputs: const []),
+          risk: CommandRisk.destructive,
+          handler: _noop,
+        ),
       );
 
     const policy = ApprovalPolicy();

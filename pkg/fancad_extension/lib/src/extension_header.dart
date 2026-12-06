@@ -171,10 +171,7 @@ InputKind _kindOf(String rawType) => switch (rawType.toLowerCase()) {
 Object? _default(InputKind kind, String? token, String name) {
   if (kind == InputKind.confirm && token == null) return false;
   if (token == null) return null;
-  final value = decodeInputValue(
-    token,
-    InputDecl(kind: kind, name: name),
-  );
+  final value = decodeInputValue(token, InputDecl(kind: kind, name: name));
   if (value == null) {
     throw FormatException('"$token" is not a ${_wireName(kind)} default');
   }

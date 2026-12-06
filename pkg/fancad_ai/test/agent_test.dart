@@ -16,7 +16,6 @@ LlmToolCall _run(
   arguments: {'action': 'run', 'path': path, if (args.isNotEmpty) 'args': args},
 );
 
-
 CommandParams _decodeRun(
   CommandDefinition definition,
   Map<String, Object?> args,
@@ -58,33 +57,33 @@ void main() {
     ran = [];
     registry.register(
       HandlerCommand(
-      spec: CommandSpec(
-        id: 'query.summary',
-        title: 'Summary',
-        description: 'Summarises the drawing.',
-        inputs: const [],
-      ),
-      risk: CommandRisk.readOnly,
-      handler: (session, run) async {
+        spec: CommandSpec(
+          id: 'query.summary',
+          title: 'Summary',
+          description: 'Summarises the drawing.',
+          inputs: const [],
+        ),
+        risk: CommandRisk.readOnly,
+        handler: (session, run) async {
           ran.add('query.summary');
           return CommandResult.ok(
             data: {'entityCount': session.document.entityCount},
           );
         },
-    ),
+      ),
     );
     registry.register(
       HandlerCommand(
-      spec: CommandSpec(
-        id: 'draw.line',
-        title: 'Line',
-        description: 'Draws a line.',
-        inputs: const [
-          InputDecl(kind: InputKind.point, name: 'start'),
-          InputDecl(kind: InputKind.point, name: 'end'),
-        ],
-      ),
-      handler: (session, run) async {
+        spec: CommandSpec(
+          id: 'draw.line',
+          title: 'Line',
+          description: 'Draws a line.',
+          inputs: const [
+            InputDecl(kind: InputKind.point, name: 'start'),
+            InputDecl(kind: InputKind.point, name: 'end'),
+          ],
+        ),
+        handler: (session, run) async {
           ran.add('draw.line');
           session.edit('LINE', (transaction) {
             transaction.add(
@@ -97,21 +96,17 @@ void main() {
           }, source: run.source);
           return const CommandResult.ok(message: 'drew a line');
         },
-    ),
+      ),
     );
     registry.register(
       HandlerCommand(
-      spec: CommandSpec(
-        id: 'edit.erase',
-        title: 'Erase',
-        inputs: const [],
-      ),
-      risk: CommandRisk.destructive,
-      handler: (_, _) async {
+        spec: CommandSpec(id: 'edit.erase', title: 'Erase', inputs: const []),
+        risk: CommandRisk.destructive,
+        handler: (_, _) async {
           ran.add('edit.erase');
           return const CommandResult.ok();
         },
-    ),
+      ),
     );
   });
 
@@ -206,13 +201,13 @@ void main() {
   test('a drawing png follows every tool result in that turn', () async {
     registry.register(
       HandlerCommand(
-      spec: CommandSpec(
-        id: 'print.export',
-        title: 'Export',
-        inputs: const [],
-      ),
-      risk: CommandRisk.readOnly,
-      handler: (_, _) async => CommandResult.ok(
+        spec: CommandSpec(
+          id: 'print.export',
+          title: 'Export',
+          inputs: const [],
+        ),
+        risk: CommandRisk.readOnly,
+        handler: (_, _) async => CommandResult.ok(
           data: {
             'bytes': 4,
             'image': {
@@ -221,7 +216,7 @@ void main() {
             },
           },
         ),
-    ),
+      ),
     );
     late List<LlmMessage> followUp;
     var round = 0;
@@ -412,16 +407,16 @@ void main() {
     () async {
       registry.register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'view.zoomIn',
-        title: 'Zoom In',
-        inputs: const [],
-      ),
-      handler: (_, _) async {
+          spec: CommandSpec(
+            id: 'view.zoomIn',
+            title: 'Zoom In',
+            inputs: const [],
+          ),
+          handler: (_, _) async {
             ran.add('view.zoomIn');
             return const CommandResult.ok();
           },
-    ),
+        ),
       );
       final conversation = Conversation();
       final agent = AgentLoop(
@@ -488,15 +483,15 @@ void main() {
     final lineRegistry = CommandRegistry()
       ..register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'draw.line',
-        title: 'Line',
-        inputs: const [
-            InputDecl(kind: InputKind.point, name: 'start'),
-            InputDecl(kind: InputKind.point, name: 'end'),
-          ],
-      ),
-      handler: (session, run) async {
+          spec: CommandSpec(
+            id: 'draw.line',
+            title: 'Line',
+            inputs: const [
+              InputDecl(kind: InputKind.point, name: 'start'),
+              InputDecl(kind: InputKind.point, name: 'end'),
+            ],
+          ),
+          handler: (session, run) async {
             session.edit('LINE', (transaction) {
               transaction.add(
                 LineEntity(
@@ -508,7 +503,7 @@ void main() {
             }, source: run.source);
             return const CommandResult.ok();
           },
-    ),
+        ),
       );
     final lineSession = DocumentSession(id: 't', document: CadDocument());
     final provider = _IncompleteToolProvider();

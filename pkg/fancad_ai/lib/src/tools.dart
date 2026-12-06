@@ -38,8 +38,7 @@ final CommandDefinition _execApproval = HandlerCommand(
 Future<CommandResult> _execNotACommand(
   DocumentSession session,
   CommandParams run,
-) async =>
-    const CommandResult.failed('exec is not a drawing command');
+) async => const CommandResult.failed('exec is not a drawing command');
 
 /// The command a tool call will run.
 ///

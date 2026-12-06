@@ -21,14 +21,14 @@ void main() {
     final registry = CommandRegistry();
     registry.register(
       HandlerCommand(
-      spec: CommandSpec(
-        id: 'query.summary',
-        title: 'Summary',
-        inputs: const [],
+        spec: CommandSpec(
+          id: 'query.summary',
+          title: 'Summary',
+          inputs: const [],
+        ),
+        risk: CommandRisk.readOnly,
+        handler: (_, _) async => const CommandResult.ok(),
       ),
-      risk: CommandRisk.readOnly,
-      handler: (_, _) async => const CommandResult.ok(),
-    ),
     );
     expect(commandForPath(registry, 'query.summary')?.id, 'query.summary');
     expect(commandForPath(registry, 'query_summary'), isNull);

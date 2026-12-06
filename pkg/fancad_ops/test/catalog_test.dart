@@ -13,54 +13,54 @@ void main() {
     registry = CommandRegistry()
       ..register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'draw.line',
-        title: 'Line',
-        category: 'Draw',
-        description: 'Draws a segment.',
-        aliases: const ['L'],
-        inputs: const [
-            InputDecl(kind: InputKind.point, name: 'start'),
-            InputDecl(kind: InputKind.point, name: 'end'),
-          ],
-      ),
-      handler: (_, _) async => const CommandResult.ok(message: 'drew'),
-    ),
+          spec: CommandSpec(
+            id: 'draw.line',
+            title: 'Line',
+            category: 'Draw',
+            description: 'Draws a segment.',
+            aliases: const ['L'],
+            inputs: const [
+              InputDecl(kind: InputKind.point, name: 'start'),
+              InputDecl(kind: InputKind.point, name: 'end'),
+            ],
+          ),
+          handler: (_, _) async => const CommandResult.ok(message: 'drew'),
+        ),
       )
       ..register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'query.summary',
-        title: 'Summary',
-        category: 'Query',
-        inputs: const [],
-      ),
-      risk: CommandRisk.readOnly,
-      handler: (_, _) async => const CommandResult.ok(data: {'n': 0}),
-    ),
+          spec: CommandSpec(
+            id: 'query.summary',
+            title: 'Summary',
+            category: 'Query',
+            inputs: const [],
+          ),
+          risk: CommandRisk.readOnly,
+          handler: (_, _) async => const CommandResult.ok(data: {'n': 0}),
+        ),
       )
       ..register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'file.open',
-        title: 'Open',
-        category: 'File',
-        inputs: const [InputDecl(kind: InputKind.text, name: 'path')],
-      ),
-      handler: (_, _) async => const CommandResult.ok(),
-    ),
+          spec: CommandSpec(
+            id: 'file.open',
+            title: 'Open',
+            category: 'File',
+            inputs: const [InputDecl(kind: InputKind.text, name: 'path')],
+          ),
+          handler: (_, _) async => const CommandResult.ok(),
+        ),
       )
       ..register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'plugins.write',
-        title: 'Write Extension File',
-        category: 'Extensions',
-        inputs: const [],
-      ),
-      aiExposure: AiExposure.hostOnly,
-      handler: (_, _) async => const CommandResult.ok(),
-    ),
+          spec: CommandSpec(
+            id: 'plugins.write',
+            title: 'Write Extension File',
+            category: 'Extensions',
+            inputs: const [],
+          ),
+          aiExposure: AiExposure.hostOnly,
+          handler: (_, _) async => const CommandResult.ok(),
+        ),
       );
     catalog = OperationCatalog()
       ..addProvider(
@@ -182,14 +182,20 @@ void main() {
       catalog.register(
         operationFromCommand(
           HandlerCommand(
-      spec: CommandSpec(
-        id: 'draw.polyline',
-        title: 'Polyline',
-        description: 'Draws a connected sequence of segments.',
-        inputs: const [InputDecl(kind: InputKind.points, name: 'points', required: false)],
-      ),
-      handler: (_, _) async => const CommandResult.ok(),
-    ),
+            spec: CommandSpec(
+              id: 'draw.polyline',
+              title: 'Polyline',
+              description: 'Draws a connected sequence of segments.',
+              inputs: const [
+                InputDecl(
+                  kind: InputKind.points,
+                  name: 'points',
+                  required: false,
+                ),
+              ],
+            ),
+            handler: (_, _) async => const CommandResult.ok(),
+          ),
           (id, args, {tab}) async => const CommandResult.cancelled(),
         ),
       );

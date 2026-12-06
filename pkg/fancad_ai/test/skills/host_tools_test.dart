@@ -8,14 +8,14 @@ void main() {
     final registry = CommandRegistry()
       ..register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'query.selection',
-        title: 'Query Selection',
-        inputs: const [],
-      ),
-      risk: CommandRisk.readOnly,
-      handler: (_, _) async => const CommandResult.ok(),
-    ),
+          spec: CommandSpec(
+            id: 'query.selection',
+            title: 'Query Selection',
+            inputs: const [],
+          ),
+          risk: CommandRisk.readOnly,
+          handler: (_, _) async => const CommandResult.ok(),
+        ),
       );
     expect(registry.find('session.supply'), isNull);
 
