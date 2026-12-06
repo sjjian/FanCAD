@@ -1131,7 +1131,7 @@ void main() {
       final inserted = await run('edit.insert', {
         'name': 'TITLE',
         'at': [10, 0],
-        'NO': 'A-01',
+        'attributes': {'NO': 'A-01'},
       });
       expect(inserted.status, CommandStatus.ok, reason: inserted.message);
       final insertId = (inserted.data!['ids']! as List).first as int;
@@ -1170,7 +1170,7 @@ void main() {
       final inserted = await run('edit.insert', {
         'name': 'TITLE',
         'at': [10, 0],
-        'NO': 'A-01',
+        'attributes': {'NO': 'A-01'},
       });
       final insertId = (inserted.data!['ids']! as List).first as int;
 
@@ -1214,7 +1214,7 @@ void main() {
       final inserted = await run('edit.insert', {
         'name': 'TITLE',
         'at': [10, 0],
-        'NO': 'A-01',
+        'attributes': {'NO': 'A-01'},
         'REV': '1',
       });
       final insertId = (inserted.data!['ids']! as List).first as int;

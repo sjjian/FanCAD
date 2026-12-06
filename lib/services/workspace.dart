@@ -11,6 +11,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../commands/builtins.dart';
 import '../commands/command.dart';
+import 'command/locked_skips.dart';
 import '../commands/command_host.dart';
 import '../commands/file/commands.dart';
 import '../l10n/l10n.dart';
@@ -1513,13 +1514,18 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
         '${definition.title} needs ${missing.name}.',
       );
     }
+    session.skippedIds.clear();
+    CommandResult result;
     try {
-      return await definition.execute(session, params);
+      result = await definition.execute(session, params);
     } on CommandCancelled catch (cancelled) {
-      return CommandResult.cancelled(cancelled.reason);
+      result = CommandResult.cancelled(cancelled.reason);
     } catch (error) {
-      return CommandResult.failed('$error');
+      result = CommandResult.failed('$error');
     }
+    result = noteLockedSkips(result, session, session.skippedIds);
+    session.skippedIds.clear();
+    return result;
   }
 
   void _report(

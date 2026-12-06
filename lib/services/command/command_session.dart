@@ -4,6 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../../models/command_session.dart';
+import 'locked_skips.dart';
 
 /// What one `add` did.
 sealed class AddResult {
@@ -204,6 +205,7 @@ class CommandSession {
       source: source,
       interactive: interactive,
     );
+    session.skippedIds.clear();
     CommandResult result;
     final missing = _missingInput();
     if (missing != null) {
@@ -217,6 +219,8 @@ class CommandSession {
         result = CommandResult.failed('$error');
       }
     }
+    result = noteLockedSkips(result, session, session.skippedIds);
+    session.skippedIds.clear();
     _publish(phase: CommandSessionPhase.done, values: params, result: result);
     _done = null;
     if (done != null && !done.isCompleted) done.complete(result);

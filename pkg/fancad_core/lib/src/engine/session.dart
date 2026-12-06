@@ -200,6 +200,12 @@ class DocumentSession {
   /// The AI layer listens here to build its turn receipt.
   Stream<CommittedTransaction> get transactions => _transactions.stream;
 
+  /// Ids the transaction layer refused because their layer is locked.
+  ///
+  /// Commands clear this before one run and read it after, so a partial edit
+  /// can be reported without a context object.
+  final Set<int> skippedIds = {};
+
   bool get isDirty => _dirty;
 
   /// Clears the dirty flag after the host wrote the document to disk.
@@ -238,6 +244,7 @@ class DocumentSession {
     // Observers still see the transaction when every edit was skipped and
     // commit returns null. Command reporting uses this to explain locked
     // objects instead of leaving the caller with a silent no-op.
+    skippedIds.addAll(transaction.skipped);
     onTransaction?.call(transaction);
     final committed = transaction.commit();
     if (committed == null) return null;
