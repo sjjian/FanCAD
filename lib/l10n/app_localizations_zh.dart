@@ -1027,6 +1027,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get no_layers => '此图纸没有图层。';
 
   @override
+  String get no_xrefs => '此图纸没有外部参照。';
+
+  @override
   String no_layers_match(String query) {
     return '没有匹配“$query”的图层。';
   }

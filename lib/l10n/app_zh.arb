@@ -1545,6 +1545,10 @@
   "@no_layers": {
     "description": "no layers"
   },
+  "no_xrefs": "此图纸没有外部参照。",
+  "@no_xrefs": {
+    "description": "no external references in the candidate list"
+  },
   "no_layers_match": "没有匹配“{query}”的图层。",
   "@no_layers_match": {
     "description": "no layers match",

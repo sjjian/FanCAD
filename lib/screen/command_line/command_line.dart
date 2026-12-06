@@ -613,8 +613,10 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   TextEditingController? _ownedInput;
   TextSearchSignal? _signal;
   String? _seenSession;
-  bool _shownCanAccept = false;
-  String? _shownError;
+
+  /// Set while the pane itself writes the field, so the controller listener
+  /// mirrors the value instead of treating it as typing that opens candidates.
+  bool _syncingInput = false;
 
   TextEditingController get _input => widget.input ?? _ownedInput!;
 
@@ -744,19 +746,13 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     }
     final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
     if (!mounted || activeId == null) return;
-    final state = widget.workspace.inputStateFor(activeId);
-    if (state == null) return;
+    if (_syncingInput) {
+      widget.workspace.syncInputText(_input.text);
+      return;
+    }
     widget.workspace.updateInputText(_input.text);
-    // Candidate prompts rebuild with every edit: opening, filtering or
-    // highlighting the list is part of the visible answer.
-    if (state.hasCandidateSource) {
-      setState(() {});
-      return;
-    }
-    if (state.canAccept == _shownCanAccept && state.error == _shownError) {
-      return;
-    }
-    setState(() {});
+    // The hub listens to InputState, so Enter, errors and the candidate list
+    // rebuild themselves without rebuilding the whole pane per keystroke.
   }
 
   void _leaveSearch() {
@@ -788,7 +784,9 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     if (!mounted || _searching) return;
     final offered = _model.takeOfferedInput();
     if (offered != null) {
+      _syncingInput = true;
       _setText(offered);
+      _syncingInput = false;
       if (widget.workspace.active?.tools.showDynamicInput != true) {
         widget.focusNode.requestFocus();
       }
@@ -1061,8 +1059,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
               ? inputState.canAccept
               : prompt.kind != CommandPromptKind.selection &&
                     (prompt.allowFinish || prompt.allowEmpty));
-      _shownCanAccept = canAccept;
-      _shownError = inputState?.error;
       return CommandHub(
         input: _input,
         focusNode: widget.focusNode,

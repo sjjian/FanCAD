@@ -19,6 +19,13 @@ class InputState extends ChangeNotifier {
   bool _escapeConsumed = false;
   bool Function(String text)? _acceptText;
 
+  /// Text a prompt started with, and whether the user has edited it.
+  ///
+  /// A prefilled field opens the full list on Down rather than a list filtered
+  /// to the one value already shown; typing then filters as usual.
+  String _initialText = '';
+  bool _initialTouched = false;
+
   String get text => _text;
 
   String? get error => _error;
@@ -46,6 +53,14 @@ class InputState extends ChangeNotifier {
 
   bool get allowFreeText => _source?.allowFreeText ?? true;
 
+  /// Text for an empty list because the drawing has none, or null when the
+  /// empty list is just a query with no match.
+  String? get emptyLabel {
+    final source = _source;
+    if (source == null || source.source().isNotEmpty) return null;
+    return source.emptyLabel;
+  }
+
   /// Starts a new prompt.
   ///
   /// A candidate list starts closed: the user opens it by typing or pressing
@@ -62,6 +77,8 @@ class InputState extends ChangeNotifier {
     _candidatesOpen = false;
     _highlighted = 0;
     _escapeConsumed = false;
+    _initialText = text;
+    _initialTouched = false;
     _visible = _filtered(text);
     notifyListeners();
   }
@@ -79,8 +96,24 @@ class InputState extends ChangeNotifier {
     _text = text;
     _error = null;
     _escapeConsumed = false;
+    _initialTouched = true;
     _visible = _filtered(text);
     if (_source != null) _candidatesOpen = true;
+    _highlighted = 0;
+    _recomputeCanAccept();
+    notifyListeners();
+  }
+
+  /// Mirrors text the field already shows without opening the candidate list.
+  ///
+  /// The pane uses this when it applies a prefill or a line picked from
+  /// history, so the field and the prompt agree without a flash of candidates.
+  void syncText(String text) {
+    _text = text;
+    _error = null;
+    _escapeConsumed = false;
+    _visible = _filtered(text);
+    _candidatesOpen = false;
     _highlighted = 0;
     _recomputeCanAccept();
     notifyListeners();
@@ -90,7 +123,9 @@ class InputState extends ChangeNotifier {
   void openCandidates() {
     if (_source == null) return;
     _escapeConsumed = false;
-    _visible = _filtered(_text);
+    final pristine =
+        _initialText.isNotEmpty && _text == _initialText && !_initialTouched;
+    _visible = _filtered(pristine ? '' : _text);
     if (_candidatesOpen && _highlighted == 0 && _visible.isNotEmpty) {
       _recomputeCanAccept();
       notifyListeners();
@@ -170,6 +205,8 @@ class InputState extends ChangeNotifier {
     _candidatesOpen = false;
     _highlighted = 0;
     _escapeConsumed = false;
+    _initialText = '';
+    _initialTouched = false;
     notifyListeners();
   }
 

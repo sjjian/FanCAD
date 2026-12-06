@@ -26,7 +26,12 @@ class InputCandidate {
 /// A source of candidates for an existing-name input.
 @immutable
 class InputCandidates {
-  const InputCandidates({required this.source, this.allowFreeText = false});
+  const InputCandidates({
+    required this.source,
+    this.allowFreeText = false,
+    this.initial,
+    this.emptyLabel,
+  });
 
   /// Resolves the candidates. The list is rebuilt on every input change so it
   /// always reflects the current drawing.
@@ -34,4 +39,21 @@ class InputCandidates {
 
   /// Whether a value outside the list may be submitted.
   final bool allowFreeText;
+
+  /// A starting value for the field, usually derived from the current
+  /// selection.
+  ///
+  /// A prefilled value does not skip the step: Enter still confirms it. Null
+  /// leaves the field empty, which is what a destructive command should do
+  /// when nothing is selected.
+  final String? Function()? initial;
+
+  /// Text for a list with no rows because the drawing has none, for example
+  /// "This drawing has no blocks".
+  ///
+  /// Null uses the generic no-match line, which is right when a query simply
+  /// filters every row out.
+  final String? emptyLabel;
+
+  String? get initialValue => initial?.call();
 }

@@ -303,11 +303,7 @@ Map<String, String> insertAttributeDefaults(
     if (definition.asksOnInsert) definition.tag: definition.defaultValue,
 };
 
-Future<void> insertBlockFromGui(
-  BuildContext context,
-  Workspace workspace,
-  String blockName,
-) async {
+Future<void> insertBlockFromGui(Workspace workspace, String blockName) async {
   final tab = workspace.activeDrawing;
   if (tab == null) return;
   final document = tab.document;

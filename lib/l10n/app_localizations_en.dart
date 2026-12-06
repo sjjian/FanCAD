@@ -1041,6 +1041,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get no_layers => 'This drawing has no layers.';
 
   @override
+  String get no_xrefs => 'This drawing has no external references.';
+
+  @override
   String no_layers_match(String query) {
     return 'No layers match “$query”.';
   }

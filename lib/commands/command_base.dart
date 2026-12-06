@@ -79,27 +79,37 @@ InputCandidates blockCandidatesFor(
   Iterable<int> selection,
   AppLocalizations l10n, {
   bool includeXref = true,
-}) => InputCandidates(
-  source: () {
-    final current = _selectedBlockName(document, selection);
-    final blocks =
-        document.insertableBlocks
-            .where((block) => includeXref || !block.isXref)
-            .toList()
-          ..sort(
-            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-          );
-    return [
-      for (final block in blocks)
-        InputCandidate(
-          value: block.name,
-          label: block.name,
-          detail: block.isXref ? l10n.block_xref : null,
-          current: block.name == current,
-        ),
-    ];
-  },
-);
+}) {
+  bool usable(BlockRecord block) => includeXref || !block.isXref;
+  return InputCandidates(
+    emptyLabel: l10n.no_blocks,
+    initial: () {
+      final current = _selectedBlockName(document, selection);
+      if (current == null) return null;
+      // An xref is not a valid target for BEDIT, so a selection pointing at one
+      // must not prefill the field with a name the list cannot offer.
+      final present = document.insertableBlocks.any(
+        (block) =>
+            usable(block) && block.name.toUpperCase() == current.toUpperCase(),
+      );
+      return present ? current : null;
+    },
+    source: () {
+      final current = _selectedBlockName(document, selection);
+      final blocks = document.insertableBlocks.where(usable).toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      return [
+        for (final block in blocks)
+          InputCandidate(
+            value: block.name,
+            label: block.name,
+            detail: block.isXref ? l10n.block_xref : null,
+            current: block.name == current,
+          ),
+      ];
+    },
+  );
+}
 
 /// Existing layer names, with the layer shared by the selection marked.
 InputCandidates layerCandidates(CommandContext context) =>
@@ -110,6 +120,10 @@ InputCandidates layerCandidatesFor(
   Iterable<int> selection,
   AppLocalizations l10n,
 ) => InputCandidates(
+  emptyLabel: l10n.no_layers,
+  // Only a layer shared by the selection is a safe starting value. Falling
+  // back to the current layer would make layer.delete one Enter away.
+  initial: () => _selectedLayerName(document, selection),
   source: () {
     final current = _currentLayerName(document, selection);
     final layers = document.layers.values.toList()
@@ -130,12 +144,15 @@ InputCandidates layerCandidatesFor(
 
 /// Existing external references, with a selected one marked.
 InputCandidates xrefCandidates(CommandContext context) =>
-    xrefCandidatesFor(context.document, context.selection.ids);
+    xrefCandidatesFor(context.document, context.selection.ids, context.l10n);
 
 InputCandidates xrefCandidatesFor(
   CadDocument document,
   Iterable<int> selection,
+  AppLocalizations l10n,
 ) => InputCandidates(
+  emptyLabel: l10n.no_xrefs,
+  initial: () => _selectedXrefName(document, selection),
   source: () {
     final current = _selectedXrefName(document, selection);
     final blocks = [
@@ -184,7 +201,12 @@ String? _selectedXrefName(CadDocument document, Iterable<int> selection) {
   return name;
 }
 
-String _currentLayerName(CadDocument document, Iterable<int> selection) {
+String _currentLayerName(CadDocument document, Iterable<int> selection) =>
+    _selectedLayerName(document, selection) ?? document.currentLayer;
+
+/// The layer shared by every selected object, or null when there is none or
+/// the selection spans more than one layer.
+String? _selectedLayerName(CadDocument document, Iterable<int> selection) {
   String? name;
   for (final id in selection) {
     final entity = document.entity(id);
@@ -192,8 +214,8 @@ String _currentLayerName(CadDocument document, Iterable<int> selection) {
     if (name == null) {
       name = entity.props.layer;
     } else if (name != entity.props.layer) {
-      return document.currentLayer;
+      return null;
     }
   }
-  return name ?? document.currentLayer;
+  return name;
 }

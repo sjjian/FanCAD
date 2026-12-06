@@ -276,7 +276,7 @@ class _BlocksPanelState extends ConsumerState<BlocksPanel>
       final closed = await _workspace.run('block.close');
       if (closed.status != CommandStatus.ok || !mounted) return;
     }
-    await insertBlockFromGui(context, _workspace, name);
+    await insertBlockFromGui(_workspace, name);
   }
 
   static String _summary(

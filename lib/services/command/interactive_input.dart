@@ -58,6 +58,9 @@ class InteractiveCommandInput extends CommandInputBase {
   /// Re-validates the field's text for the current prompt.
   void updateText(String text) => _session.updateText(text);
 
+  /// Mirrors a prefill into the prompt without opening candidates.
+  void syncText(String text) => _session.syncText(text);
+
   bool _cancelled = false;
 
   /// The last point the user supplied, which relative coordinate entry and

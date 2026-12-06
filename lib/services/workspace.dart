@@ -1171,6 +1171,21 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (_transientPromptTab == id) _transientPromptState?.updateQuery(text);
   }
 
+  /// Mirrors text the field already shows, such as a prefill, into the prompt.
+  ///
+  /// Unlike [updateInputText] this does not open the candidate list: a
+  /// prefilled value should still look like an untouched step.
+  void syncInputText(String text) {
+    final id = _store.activeSessionId;
+    if (id == null) return;
+    final input = commandRuntime.inputFor(id);
+    if (input != null) {
+      input.syncText(text);
+      return;
+    }
+    if (_transientPromptTab == id) _transientPromptState?.syncText(text);
+  }
+
   /// Asks for an existing name from the hub outside a running command.
   ///
   /// Form commands use this for their first step: the block or layer picker
@@ -1207,9 +1222,15 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         return null;
       },
     )..state = state;
+    final prefill = candidates.initialValue ?? '';
     state
-      ..begin(candidates: candidates)
-      ..bindAcceptance((text) => entry.accept(text) != null);
+      ..bindAcceptance((text) => entry.accept(text) != null)
+      ..begin(
+        candidates: candidates,
+        text: prefill,
+        canAccept: entry.accept(prefill) != null,
+      );
+    if (prefill.isNotEmpty) commandLine.offerInput(prefill);
     _transientPromptState = state;
     _transientPromptTab = id;
     // The form was opened from a menu or panel, so the field does not have

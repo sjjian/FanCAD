@@ -190,6 +190,82 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a selected block prefills its name but still waits for Enter', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document
+      ..putBlock(const BlockRecord(name: 'PART'))
+      ..putBlock(const BlockRecord(name: 'PANEL'));
+    final insert = tab.document.addEntity(
+      const InsertEntity(id: 0, blockName: 'PART', position: Vec2.zero()),
+    );
+    tab.selection.replace([insert.id]);
+    await tester.pump();
+
+    await _runCommandLine(tester, 'INSERT');
+
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(field).controller?.text, 'PART');
+    expect(find.byKey(const Key('command-candidates')), findsNothing);
+    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
+
+    // An untouched prefill is not a query: Down shows every block again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidate-PART')), findsOneWidget);
+    expect(find.byKey(const Key('command-candidate-PANEL')), findsOneWidget);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
+  testWidgets('no selection leaves a destructive layer prompt empty', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putLayer(const LayerDef(name: 'WALLS'));
+    await tester.pump();
+
+    await _runCommandLine(tester, 'clayer');
+
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(field).controller?.text, isEmpty);
+    expect(find.byKey(const Key('command-prompt-accept')), findsNothing);
+
+    await tester.enterText(field, 'WALLS');
+    await tester.pump();
+    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
+  testWidgets('an empty block list says the drawing has none', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+
+    await _runCommandLine(tester, 'INSERT');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+
+    expect(find.byKey(const Key('command-candidates-empty')), findsOneWidget);
+    expect(find.text('This drawing has no blocks.'), findsOneWidget);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
   testWidgets('a layer command picks a name from the candidate list', (
     tester,
   ) async {

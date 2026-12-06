@@ -31,8 +31,16 @@ class InputSession {
   Future<Object?> request(PendingEntry entry) {
     _entry = entry;
     entry.state = state;
-    state.begin(canAccept: _canAccept(entry, ''), candidates: entry.candidates);
     state.bindAcceptance((text) => _canAccept(entry, text));
+    // A value derived from the selection starts in the field but is still just
+    // an answer to confirm with Enter. The list stays closed until asked for.
+    final prefill = entry.candidates?.initialValue ?? '';
+    state.begin(
+      canAccept: _canAccept(entry, prefill),
+      candidates: entry.candidates,
+      text: prefill,
+    );
+    if (prefill.isNotEmpty) commandLine.offerInput(prefill);
     return commandLine.request(entry, tabId: tabId).whenComplete(() {
       if (!identical(_entry, entry)) return;
       _entry = null;
@@ -51,6 +59,16 @@ class InputSession {
       return;
     }
     state.updateQuery(text);
+  }
+
+  /// Mirrors text the field already shows, such as a prefill, without opening
+  /// the candidate list.
+  void syncText(String text) {
+    if (_entry == null) {
+      state.reset();
+      return;
+    }
+    state.syncText(text);
   }
 
   static bool _canAccept(PendingEntry entry, String text) {

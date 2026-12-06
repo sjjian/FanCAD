@@ -403,9 +403,6 @@ extension FanCadCommandCopy on CommandContext {
   AppLocalizations get l10n =>
       lookupAppLocalizations(Locale(FanCadLanguage.parse(services.locale)));
 
-  /// The step alone. The guide HUD pairs it with the command title.
-  String commandStep(String step) => step;
-
   /// CAD command-line step without the verb.
   ///
   /// The verb used to be prefixed here, which made the guide HUD repeat the

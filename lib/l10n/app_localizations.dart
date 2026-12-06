@@ -1878,6 +1878,12 @@ abstract class AppLocalizations {
   /// **'This drawing has no layers.'**
   String get no_layers;
 
+  /// no external references in the candidate list
+  ///
+  /// In en, this message translates to:
+  /// **'This drawing has no external references.'**
+  String get no_xrefs;
+
   /// no layers match
   ///
   /// In en, this message translates to:

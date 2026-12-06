@@ -31,16 +31,28 @@ class CommandCandidates extends ConsumerWidget {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((state) => state.activeSessionId),
     );
-    final state = activeId == null ? null : workspace.inputStateFor(activeId);
-    if (state == null) return const SizedBox.shrink();
-    final tab = workspace.active;
-    final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
-        ? tab.textSearch
-        : null;
+    // A new command installs a new InputState even when its first prompt reads
+    // exactly like the previous command's last one. Listening to the runtime
+    // makes this widget reattach to the state that is actually live.
     return ListenableBuilder(
-      listenable: search == null ? state : Listenable.merge([state, search]),
-      builder: (context, _) =>
-          _buildList(context, state, searching: search?.open == true),
+      listenable: workspace.commandRuntime,
+      builder: (context, _) {
+        final state = activeId == null
+            ? null
+            : workspace.inputStateFor(activeId);
+        if (state == null) return const SizedBox.shrink();
+        final tab = workspace.active;
+        final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
+            ? tab.textSearch
+            : null;
+        return ListenableBuilder(
+          listenable: search == null
+              ? state
+              : Listenable.merge([state, search]),
+          builder: (context, _) =>
+              _buildList(context, state, searching: search?.open == true),
+        );
+      },
     );
   }
 
@@ -87,7 +99,7 @@ class CommandCandidates extends ConsumerWidget {
                           vertical: FanCadTokens.space2,
                         ),
                         child: Text(
-                          l10n.candidate_no_match,
+                          state.emptyLabel ?? l10n.candidate_no_match,
                           key: const Key('command-candidates-empty'),
                           style: tokens.bodyStyle.copyWith(
                             color: tokens.textMuted,
