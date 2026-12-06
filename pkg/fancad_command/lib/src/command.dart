@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:fancad_core/fancad_core.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -801,17 +802,7 @@ class CommandDescriptor {
   /// Ad-hoc prompts are never part of a descriptor, so every entry here has a
   /// name; the null check keeps a misdeclared spec out of the schema instead of
   /// emitting a `null` property.
-  Map<String, Object?> toolSchema() => {
-    'type': 'object',
-    'properties': {
-      for (final param in params)
-        if (param.name case final name?) name: param.toJsonSchema(),
-    },
-    'required': [
-      for (final param in params)
-        if (param.required) ?param.name,
-    ],
-  };
+  Map<String, Object?> toolSchema() => InputSpec.schemaFor(params);
 
   /// The full tool definition handed to the LLM provider.
   Map<String, Object?> toToolDefinition() => {
@@ -826,10 +817,8 @@ class CommandDescriptor {
   String toString() => 'CommandDescriptor($id)';
 }
 
-List<Map<String, Object?>> _paramsToJson(List<CommandParam> params) => [
-  for (final param in params)
-    if (param.name != null) param.toParamJson(),
-];
+List<Map<String, Object?>> _paramsToJson(List<CommandParam> params) =>
+    InputSpec.rowsFor(params);
 
 List<String>? _omitEmptyStringList(List<String> values) =>
     values.isEmpty ? null : values;
@@ -1018,4 +1007,59 @@ class CommandArgs {
 
   @override
   String toString() => 'CommandArgs($_values)';
+}
+
+class CoordinateParser {
+  const CoordinateParser._();
+
+  /// Parses [raw] into a drawing point. [base] is the last point, needed for
+  /// the relative forms. Returns null when the text is not a coordinate.
+  static Vec2? parse(String raw, {Vec2? base}) {
+    var text = raw.trim();
+    if (text.isEmpty) return null;
+
+    final relative = text.startsWith('@');
+    if (relative) text = text.substring(1).trim();
+    if (text.isEmpty) return null;
+
+    // Polar: length < angle-in-degrees.
+    final polarSplit = text.indexOf('<');
+    if (polarSplit > 0) {
+      final length = double.tryParse(text.substring(0, polarSplit).trim());
+      final degrees = double.tryParse(text.substring(polarSplit + 1).trim());
+      if (length == null || degrees == null) return null;
+      final offset = Vec2.polar(degrees * math.pi / 180, length);
+      if (relative) {
+        if (base == null) return null;
+        return base + offset;
+      }
+      return offset;
+    }
+
+    final parts = text.split(RegExp('[, ]+'));
+    if (parts.length < 2) return null;
+    final x = double.tryParse(parts[0].trim());
+    final y = double.tryParse(parts[1].trim());
+    if (x == null || y == null) return null;
+    final point = Vec2(x, y);
+    if (!relative) return point;
+    if (base == null) return null;
+    return base + point;
+  }
+
+  /// Parses a distance, accepting a plain number.
+  static double? parseDistance(String raw) {
+    final value = double.tryParse(raw.trim());
+    if (value == null || !value.isFinite) return null;
+    return value;
+  }
+
+  /// Parses an angle given in degrees, returning radians.
+  static double? parseAngle(String raw) {
+    var text = raw.trim();
+    if (text.startsWith('<')) text = text.substring(1).trim();
+    final degrees = double.tryParse(text);
+    if (degrees == null || !degrees.isFinite) return null;
+    return degrees * math.pi / 180;
+  }
 }

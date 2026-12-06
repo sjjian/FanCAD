@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
@@ -8,7 +7,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../l10n/l10n.dart';
 import '../models/command_line.dart';
-import 'command/candidate_match.dart';
 import 'command/input_state.dart';
 import 'layout.dart';
 import 'providers.dart';
@@ -386,7 +384,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     final candidates = entry.candidates;
     if (candidates != null &&
         !candidates.allowFreeText &&
-        matchInputCandidate(candidates, text) == null) {
+        candidates.match(text) == null) {
       return l10n.candidate_no_match_for(text);
     }
     return l10n.invalid_value(text);
@@ -438,57 +436,3 @@ class CommandLineNotifier extends _$CommandLineNotifier {
 /// single command, so they are handled in one place:
 /// `10,20` absolute, `@5,0` relative to the last point, `@10<45` relative
 /// polar, and `<45` an angle lock at the current distance.
-class CoordinateParser {
-  const CoordinateParser._();
-
-  /// Parses [raw] into a drawing point. [base] is the last point, needed for
-  /// the relative forms. Returns null when the text is not a coordinate.
-  static Vec2? parse(String raw, {Vec2? base}) {
-    var text = raw.trim();
-    if (text.isEmpty) return null;
-
-    final relative = text.startsWith('@');
-    if (relative) text = text.substring(1).trim();
-    if (text.isEmpty) return null;
-
-    // Polar: length < angle-in-degrees.
-    final polarSplit = text.indexOf('<');
-    if (polarSplit > 0) {
-      final length = double.tryParse(text.substring(0, polarSplit).trim());
-      final degrees = double.tryParse(text.substring(polarSplit + 1).trim());
-      if (length == null || degrees == null) return null;
-      final offset = Vec2.polar(degrees * math.pi / 180, length);
-      if (relative) {
-        if (base == null) return null;
-        return base + offset;
-      }
-      return offset;
-    }
-
-    final parts = text.split(RegExp('[, ]+'));
-    if (parts.length < 2) return null;
-    final x = double.tryParse(parts[0].trim());
-    final y = double.tryParse(parts[1].trim());
-    if (x == null || y == null) return null;
-    final point = Vec2(x, y);
-    if (!relative) return point;
-    if (base == null) return null;
-    return base + point;
-  }
-
-  /// Parses a distance, accepting a plain number.
-  static double? parseDistance(String raw) {
-    final value = double.tryParse(raw.trim());
-    if (value == null || !value.isFinite) return null;
-    return value;
-  }
-
-  /// Parses an angle given in degrees, returning radians.
-  static double? parseAngle(String raw) {
-    var text = raw.trim();
-    if (text.startsWith('<')) text = text.substring(1).trim();
-    final degrees = double.tryParse(text);
-    if (degrees == null || !degrees.isFinite) return null;
-    return degrees * math.pi / 180;
-  }
-}

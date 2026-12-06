@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fancad_extension/fancad_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../commands/extension/header.dart';
 import '../../commands/extension/paths.dart';
 import '../../l10n/l10n.dart';
 import '../../services/extension.dart';

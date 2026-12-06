@@ -390,6 +390,28 @@ sealed class InputSpec<T> {
     ..._schemaFields,
   };
 
+  /// JSON Schema object for a whole parameter list.
+  ///
+  /// This is the shape `CommandDescriptor` and the operations catalog both
+  /// advertise, so a command and its CLI/MCP view cannot drift apart.
+  static Map<String, Object?> schemaFor(Iterable<CommandParam> params) => {
+    'type': 'object',
+    'properties': {
+      for (final param in params)
+        if (param.name case final name?) name: param.toJsonSchema(),
+    },
+    'required': [
+      for (final param in params)
+        if (param.required) ?param.name,
+    ],
+  };
+
+  /// Parameter rows used by descriptor JSON and help output.
+  static List<Map<String, Object?>> rowsFor(Iterable<CommandParam> params) => [
+    for (final param in params)
+      if (param.name != null) param.toParamJson(),
+  ];
+
   @override
   String toString() =>
       '${name ?? runtimeType}: ${type.name}${required ? '' : '?'}';
@@ -1179,6 +1201,65 @@ class InputCandidates {
   final String? emptyLabel;
 
   String? get initialValue => initial?.call();
+
+  /// Best match for [raw]: exact, then prefix, then substring.
+  ///
+  /// The caller decides what to do when nothing matches, for example keeping
+  /// the typed text as a new name.
+  InputCandidate? match(String raw) {
+    final needle = raw.trim().toLowerCase();
+    if (needle.isEmpty) return null;
+    InputCandidate? prefix;
+    InputCandidate? contains;
+    for (final candidate in source()) {
+      final label = candidate.label.toLowerCase();
+      final value = candidate.value.toLowerCase();
+      if (label == needle || value == needle) return candidate;
+      if (prefix == null &&
+          (label.startsWith(needle) || value.startsWith(needle))) {
+        prefix = candidate;
+      } else if (contains == null &&
+          (label.contains(needle) || value.contains(needle))) {
+        contains = candidate;
+      }
+    }
+    return prefix ?? contains;
+  }
+
+  /// Candidates for [query], exact matches first and the current value pinned
+  /// within each group.
+  List<InputCandidate> filtered(String query) {
+    final all = source();
+    if (all.isEmpty) return const [];
+    final needle = query.trim().toLowerCase();
+    if (needle.isEmpty) return _currentFirst(all);
+    final exact = <InputCandidate>[];
+    final prefix = <InputCandidate>[];
+    final contains = <InputCandidate>[];
+    for (final candidate in all) {
+      final label = candidate.label.toLowerCase();
+      final value = candidate.value.toLowerCase();
+      if (label == needle || value == needle) {
+        exact.add(candidate);
+      } else if (label.startsWith(needle) || value.startsWith(needle)) {
+        prefix.add(candidate);
+      } else if (label.contains(needle) || value.contains(needle)) {
+        contains.add(candidate);
+      }
+    }
+    return [
+      ..._currentFirst(exact),
+      ..._currentFirst(prefix),
+      ..._currentFirst(contains),
+    ];
+  }
+
+  static List<InputCandidate> _currentFirst(List<InputCandidate> items) => [
+    for (final candidate in items)
+      if (candidate.current) candidate,
+    for (final candidate in items)
+      if (!candidate.current) candidate,
+  ];
 }
 
 /// The result of validating one raw input string.

@@ -79,7 +79,7 @@ class InputState extends ChangeNotifier {
     _escapeConsumed = false;
     _initialText = text;
     _initialTouched = false;
-    _visible = _filtered(text);
+    _visible = _source?.filtered(text) ?? const [];
     notifyListeners();
   }
 
@@ -97,7 +97,7 @@ class InputState extends ChangeNotifier {
     _error = null;
     _escapeConsumed = false;
     _initialTouched = true;
-    _visible = _filtered(text);
+    _visible = _source?.filtered(text) ?? const [];
     if (_source != null) _candidatesOpen = true;
     _highlighted = 0;
     _recomputeCanAccept();
@@ -112,7 +112,7 @@ class InputState extends ChangeNotifier {
     _text = text;
     _error = null;
     _escapeConsumed = false;
-    _visible = _filtered(text);
+    _visible = _source?.filtered(text) ?? const [];
     _candidatesOpen = false;
     _highlighted = 0;
     _recomputeCanAccept();
@@ -125,7 +125,7 @@ class InputState extends ChangeNotifier {
     _escapeConsumed = false;
     final pristine =
         _initialText.isNotEmpty && _text == _initialText && !_initialTouched;
-    _visible = _filtered(pristine ? '' : _text);
+    _visible = _source?.filtered(pristine ? '' : _text) ?? const [];
     if (_candidatesOpen && _highlighted == 0 && _visible.isNotEmpty) {
       _recomputeCanAccept();
       notifyListeners();
@@ -223,44 +223,4 @@ class InputState extends ChangeNotifier {
     }
     _canAccept = accept?.call(_text) ?? false;
   }
-
-  List<InputCandidate> _filtered(String query) {
-    final all = _source?.source() ?? const <InputCandidate>[];
-    if (all.isEmpty) return const [];
-    final needle = query.trim().toLowerCase();
-    if (needle.isEmpty) {
-      return [
-        for (final candidate in all)
-          if (candidate.current) candidate,
-        for (final candidate in all)
-          if (!candidate.current) candidate,
-      ];
-    }
-    final exact = <InputCandidate>[];
-    final prefix = <InputCandidate>[];
-    final contains = <InputCandidate>[];
-    for (final candidate in all) {
-      final label = candidate.label.toLowerCase();
-      final value = candidate.value.toLowerCase();
-      if (label == needle || value == needle) {
-        exact.add(candidate);
-      } else if (label.startsWith(needle) || value.startsWith(needle)) {
-        prefix.add(candidate);
-      } else if (label.contains(needle) || value.contains(needle)) {
-        contains.add(candidate);
-      }
-    }
-    return [
-      ..._currentFirst(exact),
-      ..._currentFirst(prefix),
-      ..._currentFirst(contains),
-    ];
-  }
-
-  List<InputCandidate> _currentFirst(List<InputCandidate> items) => [
-    for (final candidate in items)
-      if (candidate.current) candidate,
-    for (final candidate in items)
-      if (!candidate.current) candidate,
-  ];
 }

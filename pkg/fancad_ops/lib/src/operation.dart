@@ -43,17 +43,7 @@ class Operation {
   CommandRisk riskFor(Map<String, Object?> args) => riskOf?.call(args) ?? risk;
 
   /// JSON Schema for [params], the same shape a command already advertised.
-  Map<String, Object?> schema() => {
-    'type': 'object',
-    'properties': {
-      for (final param in params)
-        if (param.name case final name?) name: param.toJsonSchema(),
-    },
-    'required': [
-      for (final param in params)
-        if (param.required) ?param.name,
-    ],
-  };
+  Map<String, Object?> schema() => InputSpec.schemaFor(params);
 
   Map<String, Object?> summaryJson() => {
     'id': id,
@@ -69,17 +59,7 @@ class Operation {
     if (description.isNotEmpty) 'description': description,
     if (aliases.isNotEmpty) 'aliases': aliases,
     'risk': risk.name,
-    'params': [
-      for (final param in params)
-        if (param.name != null)
-          {
-            'name': param.name,
-            'type': param.type.name,
-            'required': param.required,
-            if (param.description.isNotEmpty) 'description': param.description,
-            if (param.schemaOptions.isNotEmpty) 'options': param.schemaOptions,
-          },
-    ],
+    'params': InputSpec.rowsFor(params),
   };
 }
 

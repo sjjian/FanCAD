@@ -7,7 +7,6 @@ import 'package:fancad_render/fancad_render.dart';
 
 import '../../models/command_line.dart';
 import '../command_line.dart';
-import 'candidate_match.dart';
 import 'input_session.dart';
 import 'input_state.dart';
 import 'selection_step.dart';
@@ -479,7 +478,7 @@ class InteractiveCommandInput extends CommandInput {
           // A command's own validator explains its rejection (duplicate name,
           // reserved prefix). The command line supplies candidate and generic
           // fallbacks in the current language when this returns null.
-          final matched = matchInputCandidate(candidates, raw);
+          final matched = candidates?.match(raw);
           final parsed = matched?.value ?? (raw.isEmpty ? defaultValue : raw);
           final validation = spec.validator?.call(parsed ?? '');
           return validation != null && !validation.canAccept
@@ -487,7 +486,7 @@ class InteractiveCommandInput extends CommandInput {
               : null;
         },
         accept: (raw) {
-          final matched = matchInputCandidate(candidates, raw);
+          final matched = candidates?.match(raw);
           final parsed = matched?.value ?? (raw.isEmpty ? defaultValue : raw);
           return spec.tryValidate(parsed);
         },

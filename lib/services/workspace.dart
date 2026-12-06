@@ -20,7 +20,6 @@ import '../models/workspace.dart';
 import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
-import 'command/candidate_match.dart';
 import 'command/command_runtime.dart';
 import 'command/command_session.dart';
 import 'command/input_state.dart';
@@ -1232,13 +1231,12 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       completer: Completer<Object?>(),
       candidates: candidates,
       rejectMessage: (raw) =>
-          matchInputCandidate(candidates, raw) == null &&
-              !candidates.allowFreeText
+          candidates.match(raw) == null && !candidates.allowFreeText
           ? (rejectMessage?.call(raw) ??
                 l10nForLanguage(locale).candidate_no_match_for(raw))
           : null,
       accept: (raw) {
-        final matched = matchInputCandidate(candidates, raw);
+        final matched = candidates.match(raw);
         if (matched != null) return matched.value;
         final text = raw.trim();
         if (candidates.allowFreeText && text.isNotEmpty) return text;
