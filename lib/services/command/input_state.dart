@@ -174,7 +174,17 @@ class InputState extends ChangeNotifier {
   }
 
   void _recomputeCanAccept() {
-    _canAccept = _openWithRows || (_acceptText?.call(_text) ?? false);
+    final accept = _acceptText;
+    if (_openWithRows) {
+      // A highlighted row still has to satisfy the command. The protocol lets a
+      // prompt offer candidates and reject one of them, so "list is open" alone
+      // must not show Enter.
+      final candidate = highlightedCandidate;
+      _canAccept =
+          candidate != null && (accept == null || accept(candidate.value));
+      return;
+    }
+    _canAccept = accept?.call(_text) ?? false;
   }
 
   List<InputCandidate> _filtered(String query) {

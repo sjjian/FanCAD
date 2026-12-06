@@ -405,8 +405,6 @@ Future<bool> _launchHandledCommand(
   }
 }
 
-/// Asks for one filter field and then its value, so `select.query` opens a
-/// menu instead of a command-line prompt.
 /// Collects objects for a form command that needs a selection first.
 ///
 /// The hidden `query.` prefix keeps this helper out of search and the command
@@ -431,6 +429,10 @@ Future<List<int>?> _pickSelectionForForm(
       },
     ),
   );
+  final tabId = workspace.activeDrawing?.session.id;
+  final previous = tabId == null
+      ? null
+      : workspace.commandRuntime.lastCommandFor(tabId);
   try {
     final result = await workspace.run('query.formSelection');
     if (!result.isOk) return null;
@@ -439,10 +441,17 @@ Future<List<int>?> _pickSelectionForForm(
         if (id is int) id,
     ];
   } finally {
+    // Picking objects is part of this form, not a command the user ran. Leave
+    // an empty Enter repeating whatever it repeated before.
+    if (tabId != null) {
+      workspace.commandRuntime.setLastCommand(tabId, previous);
+    }
     registration.dispose();
   }
 }
 
+/// Asks for one filter field and then its value, so `select.query` opens a
+/// menu instead of a command-line prompt.
 Future<Map<String, Object?>?> _chooseSelectQuery(
   BuildContext context,
   CadDocument document,

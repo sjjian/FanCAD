@@ -459,8 +459,15 @@ class InteractiveCommandInput extends CommandInputBase {
         allowEmpty: defaultValue != null,
         candidates: candidates,
         rejectMessage: (raw) {
-          if (candidates == null || candidates.allowFreeText) return null;
-          return 'No match for "$raw".';
+          // A command's own validator explains its rejection (duplicate name,
+          // reserved prefix). The command line supplies candidate and generic
+          // fallbacks in the current language when this returns null.
+          final matched = matchInputCandidate(candidates, raw);
+          final parsed = matched?.value ?? (raw.isEmpty ? defaultValue : raw);
+          final validation = spec.validator?.call(parsed ?? '');
+          return validation != null && !validation.canAccept
+              ? validation.error
+              : null;
         },
         accept: (raw) {
           final matched = matchInputCandidate(candidates, raw);

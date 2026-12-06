@@ -46,6 +46,19 @@ class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
   /// The command an empty Enter repeats on [tabId], or null.
   String? lastCommandFor(String tabId) => _lastCommands[tabId];
 
+  /// Restores the command an empty Enter repeats on [tabId].
+  ///
+  /// Internal steps such as the form selection helper run through the normal
+  /// command path, so they would otherwise become the repeated command even
+  /// though the user never typed them.
+  void setLastCommand(String tabId, String? commandId) {
+    if (commandId == null) {
+      _lastCommands.remove(tabId);
+    } else {
+      _lastCommands[tabId] = commandId;
+    }
+  }
+
   /// Starts [descriptor] on [session], superseding that tab's previous command.
   ///
   /// Another drawing keeps its own prompt and tool. The caller is responsible

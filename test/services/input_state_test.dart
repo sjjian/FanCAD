@@ -32,7 +32,7 @@ void main() {
     'typing filters, arrows move, Escape hides and Enter can still accept',
     () {
       final state = InputState()
-        ..bindAcceptance((text) => text == 'PART')
+        ..bindAcceptance((text) => text == 'PART' || text == 'PANEL')
         ..begin(candidates: names());
       state.updateQuery('PA');
       expect(state.candidates.map((item) => item.value), ['PART', 'PANEL']);
@@ -49,6 +49,19 @@ void main() {
       expect(state.canAccept, isTrue);
     },
   );
+
+  test('a highlighted row the command rejects keeps Enter hidden', () {
+    final state = InputState()
+      ..bindAcceptance((text) => text == 'PART')
+      ..begin(candidates: names());
+    state.openCandidates();
+    expect(state.highlightedCandidate?.value, 'PART');
+    expect(state.canAccept, isTrue);
+
+    state.moveCandidate(1);
+    expect(state.highlightedCandidate?.value, 'PANEL');
+    expect(state.canAccept, isFalse);
+  });
 
   test('a query with no row still shows the list but cannot be accepted', () {
     final state = InputState()

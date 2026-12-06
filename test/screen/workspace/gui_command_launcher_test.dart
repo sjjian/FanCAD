@@ -135,11 +135,16 @@ void main() {
     );
     expect(state?.candidatesOpen, isTrue);
     expect(find.byKey(const Key('command-candidates')), findsOneWidget);
+    // The highlighted row is an acceptable answer, so Enter appears.
+    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.byKey(const Key('command-candidates')), findsNothing);
     expect(workspace.commandLine.isAwaitingInput, isTrue);
+    // Escape only closes the list. Enter must disappear with it instead of
+    // submitting the still-unconfirmed text.
+    expect(find.byKey(const Key('command-prompt-accept')), findsNothing);
 
     await tester.enterText(field, 'PAR');
     await tester.pump();
@@ -150,6 +155,35 @@ void main() {
       'PART',
       reason: 'Tab fills the field without advancing',
     );
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
+  testWidgets('text search cannot stack on a waiting candidate prompt', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putBlock(const BlockRecord(name: 'PART'));
+
+    await _runCommandLine(tester, 'INSERT');
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(field);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidates')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('canvas-hud-mode-switch')));
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidates')), findsNothing);
+    expect(tab.textSearch.open, isFalse);
     expect(workspace.commandLine.isAwaitingInput, isTrue);
 
     workspace.commandLine.cancelPending();
@@ -210,6 +244,45 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(workspace.commandLine.state.prompt?.message, contains('base'));
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
+  testWidgets('Block rejects an existing name inside the field', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putBlock(const BlockRecord(name: 'PART'));
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    tab.selection.replace([line.id]);
+    await tester.pump();
+
+    await _runCommandLine(tester, 'B');
+    await tester.tap(find.byKey(const Key('command-prompt-accept')));
+    await tester.pump();
+    expect(workspace.commandLine.state.prompt?.message, contains('block name'));
+
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'part');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+
+    // The command's own validator explains the rejection; Enter stays hidden.
+    expect(workspace.commandLine.state.prompt?.message, contains('block name'));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('command-input-error'))).data,
+      contains('already exists'),
+    );
+    expect(find.byKey(const Key('command-prompt-accept')), findsNothing);
 
     workspace.commandLine.cancelPending();
     await tester.pump();
@@ -292,6 +365,11 @@ void main() {
 
     await _openGuiCommand(tester, container, 'layer.update');
 
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'command-line',
+      reason: 'a prompt opened from the command list takes the field',
+    );
     final field = find.descendant(
       of: find.byKey(const Key('canvas-command-dock')),
       matching: find.byType(TextField),
@@ -371,6 +449,9 @@ void main() {
     expect(find.byKey(const Key('array-form-apply')), findsOneWidget);
     await tester.tap(find.byKey(const Key('array-form-cancel')));
     await tester.pumpAndSettle();
+    // Cancelling the form leaves nothing to repeat: the internal selection
+    // step must not become the command an empty Enter runs.
+    expect(workspace.commandRuntime.lastCommandFor(tab.session.id), isNull);
   });
 
   testWidgets('Edit Layout changes the current paper size in a form', (

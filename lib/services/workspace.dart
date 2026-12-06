@@ -236,6 +236,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       StreamController<int>.broadcast();
   final StreamController<int> _hatchEditRequests =
       StreamController<int>.broadcast();
+  final StreamController<void> _commandFocusRequests =
+      StreamController<void>.broadcast();
 
   /// Command sessions of every open drawing tab.
   late final CommandRuntime commandRuntime = CommandRuntime(this);
@@ -299,6 +301,18 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// Fires when an open drawing is missing SHX fonts that a discovered CAD
   /// folder can supply.
   Stream<ShxFontPromptModel> get shxFontPrompts => _shxFontPrompts.stream;
+
+  /// Fires when the command hub should take keyboard focus.
+  ///
+  /// A prompt opened by a panel or a menu leaves focus on the widget that was
+  /// clicked, so the field would ignore typing until the user clicked it.
+  Stream<void> get commandFocusRequests => _commandFocusRequests.stream;
+
+  /// Asks the window to focus the command hub.
+  void requestCommandFocus() {
+    if (_commandFocusRequests.isClosed) return;
+    _commandFocusRequests.add(null);
+  }
 
   /// Fires when a property row asks for the canvas text editor.
   Stream<int> get textEditRequests => _textEditRequests.stream;
@@ -1182,7 +1196,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       rejectMessage: (raw) =>
           matchInputCandidate(candidates, raw) == null &&
               !candidates.allowFreeText
-          ? (rejectMessage?.call(raw) ?? 'No match for "$raw".')
+          ? (rejectMessage?.call(raw) ??
+                l10nForLanguage(locale).candidate_no_match_for(raw))
           : null,
       accept: (raw) {
         final matched = matchInputCandidate(candidates, raw);
@@ -1197,6 +1212,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       ..bindAcceptance((text) => entry.accept(text) != null);
     _transientPromptState = state;
     _transientPromptTab = id;
+    // The form was opened from a menu or panel, so the field does not have
+    // focus and typing would go nowhere until a click.
+    requestCommandFocus();
     try {
       final value = await commandLine.request(entry, tabId: id);
       return value is String ? value : null;
@@ -2179,6 +2197,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (!_textEditRequests.isClosed) _textEditRequests.close();
     if (!_attributeEditRequests.isClosed) _attributeEditRequests.close();
     if (!_hatchEditRequests.isClosed) _hatchEditRequests.close();
+    if (!_commandFocusRequests.isClosed) _commandFocusRequests.close();
   }
 
   static bool _sameDrawingFile(String? existing, String incoming) {

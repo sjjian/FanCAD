@@ -1037,15 +1037,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         : widget.workspace.inputStateFor(activeId);
     final prompt = promptState.$1;
     final searching = _searching;
-    final canAccept =
-        !searching &&
-        prompt != null &&
-        (selectionStep != null
-            ? selectionStep.canAccept
-            : inputState != null
-            ? inputState.canAccept
-            : prompt.kind != CommandPromptKind.selection &&
-                  (prompt.allowFinish || prompt.allowEmpty));
     final hint = prompt == null
         ? ''
         : commandLineHint(context.l10n, prompt.kind);
@@ -1056,31 +1047,54 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         : prompt.keywords.isEmpty
         ? '${prompt.message} · $hint'
         : hint;
-    _shownCanAccept = canAccept;
-    _shownError = inputState?.error;
-    return CommandHub(
-      input: _input,
-      focusNode: widget.focusNode,
-      searching: searching,
-      awaiting: !searching && prompt != null,
-      running: !searching && running != null,
-      placeholder: searching ? '' : placeholder,
-      error: searching || selectionStep != null ? null : inputState?.error,
-      selectionCount: searching ? null : selectionStep?.count,
-      minSelection: selectionStep?.minCount ?? 1,
-      canAccept: canAccept,
-      onSubmitted: _onSubmitted,
-      onAccept: () {
-        final state = _promptInput;
-        final value = state?.candidatesOpen == true
-            ? state!.highlightedCandidate?.value ?? _input.text
-            : _input.text;
-        _submit(value);
-      },
-      onCancel: _cancelPrompt,
-      onToggleMode: _toggleMode,
-      trailing: searching ? _textMatchControls(context.tokens) : null,
-    );
+    // The Enter button and the inline error belong to [InputState]. Escape can
+    // close a candidate list from the window or the field without rebuilding
+    // this pane, so read the state when the hub builds instead of only after a
+    // text edit.
+    Widget hub() {
+      final canAccept =
+          !searching &&
+          prompt != null &&
+          (selectionStep != null
+              ? selectionStep.canAccept
+              : inputState != null
+              ? inputState.canAccept
+              : prompt.kind != CommandPromptKind.selection &&
+                    (prompt.allowFinish || prompt.allowEmpty));
+      _shownCanAccept = canAccept;
+      _shownError = inputState?.error;
+      return CommandHub(
+        input: _input,
+        focusNode: widget.focusNode,
+        searching: searching,
+        awaiting: !searching && prompt != null,
+        running: !searching && running != null,
+        placeholder: searching ? '' : placeholder,
+        error: searching || selectionStep != null ? null : inputState?.error,
+        selectionCount: searching ? null : selectionStep?.count,
+        minSelection: selectionStep?.minCount ?? 1,
+        canAccept: canAccept,
+        onSubmitted: _onSubmitted,
+        onAccept: () {
+          final state = _promptInput;
+          final value = state?.candidatesOpen == true
+              ? state!.highlightedCandidate?.value ?? _input.text
+              : _input.text;
+          _submit(value);
+        },
+        onCancel: _cancelPrompt,
+        onToggleMode: _toggleMode,
+        trailing: searching ? _textMatchControls(context.tokens) : null,
+      );
+    }
+
+    if (inputState case final state?) {
+      return ListenableBuilder(
+        listenable: state,
+        builder: (context, _) => hub(),
+      );
+    }
+    return hub();
   }
 
   void _onSubmitted(String raw) {
@@ -1113,6 +1127,17 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     if (_searching) {
       _leaveSearch();
       widget.focusNode.requestFocus();
+      return;
+    }
+    // A command prompt owns the field. Text search would stack its own results
+    // over the candidate list on the same input, so stay in command mode and
+    // close any list the prompt already opened.
+    final state = _promptInput;
+    if (_model.isAwaitingInput) {
+      if (state?.candidatesOpen == true) {
+        state!.closeCandidates();
+        setState(() {});
+      }
       return;
     }
     final tab = widget.workspace.active;

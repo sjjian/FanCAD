@@ -33,14 +33,25 @@ class CommandCandidates extends ConsumerWidget {
     );
     final state = activeId == null ? null : workspace.inputStateFor(activeId);
     if (state == null) return const SizedBox.shrink();
+    final tab = workspace.active;
+    final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
+        ? tab.textSearch
+        : null;
     return ListenableBuilder(
-      listenable: state,
-      builder: (context, _) => _buildList(context, state),
+      listenable: search == null ? state : Listenable.merge([state, search]),
+      builder: (context, _) =>
+          _buildList(context, state, searching: search?.open == true),
     );
   }
 
-  Widget _buildList(BuildContext context, InputState state) {
-    if (!state.candidatesOpen) return const SizedBox.shrink();
+  Widget _buildList(
+    BuildContext context,
+    InputState state, {
+    required bool searching,
+  }) {
+    // Search mode uses the same field for drawn text. A command's candidate
+    // list must not sit on top of those results.
+    if (searching || !state.candidatesOpen) return const SizedBox.shrink();
     final tokens = context.tokens;
     final l10n = context.l10n;
     final empty = state.candidates.isEmpty;

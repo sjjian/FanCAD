@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fancad/fancad.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -137,7 +138,7 @@ void main() {
       expect(line.isAwaitingInput, isTrue);
       expect(line.submit('nope'), isNull);
       expect(line.isAwaitingInput, isTrue);
-      expect(state.error, 'Invalid value: "nope"');
+      expect(state.error, 'Invalid value: “nope”.');
       expect(
         line.state.lines.where((item) => item.level == HistoryLevel.error),
         isEmpty,
@@ -146,6 +147,27 @@ void main() {
       expect(await future, const Vec2(1, 2));
       expect(line.isAwaitingInput, isFalse);
       expect(state.error, isNull);
+    });
+
+    test('a candidate prompt names the value it could not match', () async {
+      final line = commandLine();
+      final state = InputState();
+      final candidates = InputCandidates(
+        source: () => const [InputCandidate(value: 'PART', label: 'PART')],
+      );
+      final pending = line.request(
+        PendingEntry(
+          message: 'Block name:',
+          completer: Completer<Object?>(),
+          candidates: candidates,
+          accept: (raw) => raw == 'PART' ? raw : null,
+        )..state = state,
+      );
+      expect(line.submit('NOPE'), isNull);
+      expect(line.isAwaitingInput, isTrue);
+      expect(state.error, 'No match for “NOPE”.');
+      line.cancelPending();
+      await expectLater(pending, throwsA(isA<CommandCancelled>()));
     });
 
     test(

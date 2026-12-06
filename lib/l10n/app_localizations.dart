@@ -2040,6 +2040,12 @@ abstract class AppLocalizations {
   /// **'A value is required.'**
   String get value_required;
 
+  /// validation message for a value the prompt cannot parse
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid value: “{text}”.'**
+  String invalid_value(String text);
+
   /// validation message for a malformed numeric property
   ///
   /// In en, this message translates to:

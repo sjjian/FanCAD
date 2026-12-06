@@ -6,9 +6,12 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../l10n/l10n.dart';
 import '../models/command_line.dart';
+import 'command/candidate_match.dart';
 import 'command/input_state.dart';
 import 'layout.dart';
+import 'providers.dart';
 
 part 'command_line.g.dart';
 
@@ -341,10 +344,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     final resolved = entry.accept(text);
     if (resolved == null) {
       final rejection = entry.rejectMessage?.call(text);
-      entry.state?.reject(
-        rejection ??
-            (text.isEmpty ? 'A value is required.' : 'Invalid value: "$text"'),
-      );
+      entry.state?.reject(rejection ?? _rejectionFor(entry, text));
       return null;
     }
     _pendingByTab.remove(key);
@@ -354,6 +354,25 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     _setStore(_store.copyWith(prompt: null));
     return null;
   }
+
+  /// The line under the field when a prompt rejects a value.
+  ///
+  /// A candidate prompt separates "not in the list" from a malformed value,
+  /// matching the list's own empty state. Everything else is generic.
+  String _rejectionFor(PendingEntry entry, String text) {
+    final l10n = _l10n;
+    if (text.isEmpty) return l10n.value_required;
+    final candidates = entry.candidates;
+    if (candidates != null &&
+        !candidates.allowFreeText &&
+        matchInputCandidate(candidates, text) == null) {
+      return l10n.candidate_no_match_for(text);
+    }
+    return l10n.invalid_value(text);
+  }
+
+  AppLocalizations get _l10n =>
+      l10nForLanguage(ref.read(appSettingsProvider).appearance.load().language);
 
   void _setStore(CommandLineModel next) {
     state = next;

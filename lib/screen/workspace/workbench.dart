@@ -59,6 +59,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
   StreamSubscription<String>? _panelReveals;
   StreamSubscription<PendingApproval>? _approvals;
   StreamSubscription<ShxFontPromptModel>? _shxFontPrompts;
+  StreamSubscription<void>? _commandFocusRequests;
   bool _promptingShxFonts = false;
   late final FanCadSplitController _sidebarSplit;
   late final FanCadSplitController _assistantSplit;
@@ -109,6 +110,9 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     });
     _approvals = workspace.approvals.listen(_showApproval);
     _shxFontPrompts = workspace.shxFontPrompts.listen(_showShxFontPrompt);
+    _commandFocusRequests = workspace.commandFocusRequests.listen((_) {
+      if (mounted) _commandFocus.requestFocus();
+    });
     unawaited(_bindWindowClose());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _commandFocus.requestFocus();
@@ -127,6 +131,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     _panelReveals?.cancel();
     _approvals?.cancel();
     _shxFontPrompts?.cancel();
+    _commandFocusRequests?.cancel();
     _sidebarSplit.removeListener(_noteViewOcclusion);
     _assistantSplit.removeListener(_noteViewOcclusion);
     _sidebarSplit.dispose();
