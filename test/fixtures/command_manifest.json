@@ -779,6 +779,16 @@
           "name": "end",
           "from": "start",
           "required": true
+        },
+        {
+          "kind": "points",
+          "name": "vertices",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "closed",
+          "required": false
         }
       ]
     },
@@ -1733,6 +1743,11 @@
           "required": false
         },
         {
+          "kind": "json",
+          "name": "attributes",
+          "required": false
+        },
+        {
           "kind": "distance",
           "name": "scale",
           "required": false
@@ -1884,6 +1899,11 @@
         {
           "kind": "distance",
           "name": "rowSpacing",
+          "required": false
+        },
+        {
+          "kind": "json",
+          "name": "attributes",
           "required": false
         },
         {

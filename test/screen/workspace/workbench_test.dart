@@ -1372,6 +1372,32 @@ void main() {
     expect(_hasActiveInput(container), isFalse);
   });
 
+  testWidgets('POLYLINE collects an optional point run through the hub', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+
+    final pending = workspace.run('draw.polyline');
+    await tester.pump();
+    await tester.pump();
+
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    for (final text in ['0,0', '10,0', '10,10', 'finish']) {
+      await tester.enterText(field, text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+    final result = await pending;
+    await tester.pump();
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entities.single, isA<PolylineEntity>());
+    expect(_hasActiveInput(container), isFalse);
+  });
+
   testWidgets('a selection prompt accepts picks without pressing Enter', (
     tester,
   ) async {
@@ -2049,10 +2075,7 @@ void main() {
     final document = workspace.active!.document;
     expect(document.blocks.containsKey('WIDGET'), isFalse);
     expect(document.blocks['PART']!.description, 'Part block');
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('a layout edit asks for the new name in the editor', (
@@ -2084,10 +2107,7 @@ void main() {
     final names = workspace.active!.document.layouts.map((item) => item.name);
     expect(names, isNot(contains('Layout1')));
     expect(names, contains('SHEET'));
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 }
 
