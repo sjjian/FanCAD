@@ -509,6 +509,8 @@ void main() {
     expect(tab.document.editedBlockName, 'PART');
     expect(find.byKey(const Key('canvas-block-edit')), findsOneWidget);
     expect(find.byKey(const Key('canvas-command-result')), findsNothing);
+    // The sidebar follows the canvas into block edit.
+    expect(container.read(layoutNotifierProvider).sidebarView, 'blocks');
 
     await workspace.run('block.close');
     await tester.pump();

@@ -479,6 +479,9 @@ bool openBlockEditor(CommandContext context, String name) {
     context.view.holdView();
   }
   context.view.zoomTo(null);
+  // The block list is what the user needs next, so the sidebar follows the
+  // canvas into block edit whichever command opened it.
+  context.ui.revealPanel('blocks');
   return true;
 }
 
