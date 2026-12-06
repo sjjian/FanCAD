@@ -140,9 +140,13 @@ class CommandHub extends StatelessWidget {
                           padding: const EdgeInsets.only(
                             left: FanCadTokens.space1,
                           ),
-                          child: PromptKeywordChip(
+                          child: FanCadIconButton(
                             key: const Key('command-prompt-accept'),
-                            label: l10n.accept,
+                            icon: Icons.keyboard_return,
+                            tooltip: l10n.accept,
+                            isActive: true,
+                            size: 24,
+                            iconSize: FanCadTokens.iconMedium,
                             onPressed: onAccept,
                           ),
                         ),
@@ -151,10 +155,12 @@ class CommandHub extends StatelessWidget {
                           padding: const EdgeInsets.only(
                             left: FanCadTokens.space1,
                           ),
-                          child: PromptKeywordChip(
+                          child: FanCadIconButton(
                             key: const Key('command-prompt-cancel'),
-                            label: l10n.cancel,
-                            muted: true,
+                            icon: Icons.close,
+                            tooltip: l10n.cancel,
+                            size: 24,
+                            iconSize: FanCadTokens.iconMedium,
                             onPressed: onCancel,
                           ),
                         ),

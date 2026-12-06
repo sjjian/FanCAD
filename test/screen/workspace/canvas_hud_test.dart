@@ -432,7 +432,7 @@ void main() {
       // Keyword options belong to the guide HUD above the canvas; the hub only
       // carries the field, its error, Enter and Cancel.
       expect(find.text('Undo'), findsNothing);
-      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.byKey(const Key('command-prompt-cancel')), findsOneWidget);
     },
   );
 
