@@ -164,23 +164,16 @@ const List<CommandParam> plotFilterParams = [
   TextInputSpec(
     name: 'layers',
     description:
-        'Layer names to include, comma-separated or a list. '
+        'Layer names to include, comma-separated. '
         'Omit to plot every printable layer.',
     required: false,
   ),
 ];
 
-/// Names from a list or a comma-separated string. Null when the argument
-/// was omitted, which means every printable layer.
+/// Names from a comma-separated string. Null when the argument was omitted,
+/// which means every printable layer.
 Set<String>? exportLayerFilter(CommandArgs args) {
   if (!args.has('layers')) return null;
-  final value = args['layers'];
-  if (value is List) {
-    return {
-      for (final item in value)
-        if (item.toString().trim().isNotEmpty) item.toString().trim(),
-    };
-  }
   final text = args.text('layers')?.trim() ?? '';
   if (text.isEmpty) return {};
   return text

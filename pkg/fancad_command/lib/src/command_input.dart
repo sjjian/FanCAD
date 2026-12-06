@@ -329,7 +329,6 @@ class CommandArgs {
 
   void consume(String name) => _consumed.add(name);
 
-  Map<String, Object?> get raw => Map.unmodifiable(_values);
   bool get isEmpty => _values.isEmpty;
   bool get isNotEmpty => _values.isNotEmpty;
 
@@ -339,8 +338,6 @@ class CommandArgs {
     _values[name] = value;
     _normalized.removeWhere((key, _) => key.$1 == name);
   }
-
-  Object? operator [](String name) => _values[name];
 
   final Map<(String, Type), InputValue?> _normalized = {};
 

@@ -961,7 +961,7 @@ void main() {
       final path = '${dir.path}/layers.svg';
       final result = await run('print.export', {
         'path': path,
-        'layers': ['A'],
+        'layers': 'A',
         'scope': 'selection',
       });
       expect(result.status, CommandStatus.ok, reason: result.message);

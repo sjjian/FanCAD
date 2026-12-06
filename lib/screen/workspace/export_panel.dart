@@ -163,7 +163,7 @@ Future<void> commitExport(
     'path': chosen,
     'format': extension,
     'scope': preview.scope.name,
-    'layers': _visibleLayerNames(tab),
+    'layers': _visibleLayerNames(tab).join(','),
     if (preview.scope == ExportScope.window && window != null) ...{
       'corner1': [window.minX, window.minY],
       'corner2': [window.maxX, window.maxY],
