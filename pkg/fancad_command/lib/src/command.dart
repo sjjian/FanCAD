@@ -73,6 +73,17 @@ abstract class CommandDefinition {
   /// The effect. [params] holds the decoded values.
   Future<CommandResult> execute(DocumentSession session, CommandParams params);
 
+  /// Feedback to draw while [current] still waits for a value.
+  ///
+  /// A declarative pure function: it reads the drawing and the values already
+  /// collected, and returns shapes for the cursor. It never collects input,
+  /// waits or mutates anything, so headless callers simply ignore it.
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => null;
+
   /// Result for a missing required parameter when no person can answer it.
   CommandResult missingRequired(InputDecl input) =>
       CommandResult.cancelled('${spec.title} needs ${input.name}.');

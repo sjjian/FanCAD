@@ -1439,6 +1439,68 @@ void main() {
     expect(tab.document.entities.single, isA<PolylineEntity>());
   });
 
+  testWidgets('ROTATE keeps a ghost while the angle is typed', (tester) async {
+    late Workspace workspace;
+    late int lineId;
+    await pumpWorkbench(
+      tester,
+      prepare: (container) {
+        workspace = container.read(workspaceNotifierProvider.notifier)
+          ..newDocument();
+        workspace.setSnapEnabled(false);
+        workspace.setOrtho(false);
+        workspace.setPolar(false);
+        workspace.setShowGrid(false);
+        workspace.active!.session.edit('LINE', (transaction) {
+          lineId = transaction.add(
+            const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+          );
+        });
+      },
+    );
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+    await gesture.moveTo(tester.getCenter(find.byType(CadCanvas)));
+    await tester.pump();
+
+    final pending = workspace.run(
+      'edit.rotate',
+      args: {
+        'ids': [lineId],
+      },
+    );
+    await tester.pump();
+    await tester.pump();
+
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    await tester.enterText(field, '0,0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+
+    final tab = workspace.active!;
+    expect(tab.tools.activeTool, isA<PreviewHoldTool>());
+    expect(
+      tab.tools.buildOverlay().shapes,
+      isNotEmpty,
+      reason: 'the rotation ghost should stay while the angle is typed',
+    );
+
+    await tester.enterText(field, '90');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    final result = await pending;
+    await tester.pump();
+
+    expect(result.isOk, isTrue, reason: result.message);
+    final line = tab.document.entity(lineId)! as LineEntity;
+    expect(line.end.x, closeTo(0, 1e-6));
+    expect(line.end.y, closeTo(10, 1e-6));
+  });
+
   testWidgets('POLYLINE collects an optional point run through the hub', (
     tester,
   ) async {

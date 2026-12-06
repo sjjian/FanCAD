@@ -63,6 +63,13 @@ class PasteClipCommand extends Command implements CommandKeybindings {
         original: false,
         to: run.value<Vec2>('to'),
       );
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => current.name == 'to' ? clipboardPastePreview(store) : null;
 }
 
 class PasteBlockCommand extends Command implements CommandKeybindings {
@@ -86,4 +93,11 @@ class PasteBlockCommand extends Command implements CommandKeybindings {
         original: false,
         to: run.value<Vec2>('to'),
       );
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) => current.name == 'to' ? clipboardPastePreview(store) : null;
 }

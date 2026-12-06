@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 import 'helpers.dart';
@@ -60,5 +61,24 @@ class DrawCircle3pCommand extends Command {
       );
     }
     return commitDraw(session, run, 'Circle', [circle]);
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'third') return null;
+    final first = partial.value<Vec2>('first');
+    final second = partial.value<Vec2>('second');
+    if (first == null || second == null) return null;
+    return (cursor) {
+      final circle = EditOperations.circleThrough(first, second, cursor);
+      if (circle == null) {
+        return [OverlayLine(first, cursor), OverlayLine(second, cursor)];
+      }
+      return previewOutline(document, circle);
+    };
   }
 }

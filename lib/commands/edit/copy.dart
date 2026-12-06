@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 
@@ -83,5 +84,26 @@ class EditCopyCommand extends Command {
       data: {'ids': committed.change.added},
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'to') return null;
+    final from = partial.value<Vec2>('from');
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    if (from == null || ids.isEmpty) return null;
+    final ghosts = previewOutlines(document, ids);
+    if (ghosts.isEmpty) return null;
+    return (cursor) {
+      final delta = cursor - from;
+      return [
+        for (final shape in ghosts) shape.translated(delta),
+        OverlayLine(from, cursor),
+      ];
+    };
   }
 }

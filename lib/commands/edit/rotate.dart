@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 import 'helpers.dart';
@@ -61,5 +62,28 @@ class EditRotateCommand extends Command {
       Mat3.rotationAbout(angle, base),
       copy: false,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'angle') return null;
+    final base = partial.value<Vec2>('base');
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    if (base == null || ids.isEmpty) return null;
+    final ghosts = previewOutlines(document, ids);
+    if (ghosts.isEmpty) return null;
+    return (cursor) {
+      final delta = cursor - base;
+      final angle = delta.length < 1e-12 ? 0.0 : delta.angle;
+      final matrix = Mat3.rotationAbout(angle, base);
+      return [
+        for (final shape in ghosts) shape.transformed(matrix),
+        OverlayLine(base, cursor),
+      ];
+    };
   }
 }

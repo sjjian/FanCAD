@@ -1,19 +1,7 @@
 import 'package:fancad/screen/commands/declared_inputs.dart';
-import 'package:fancad/screen/commands/draw/arc.dart';
-import 'package:fancad/screen/commands/draw/circle.dart';
-import 'package:fancad/screen/commands/draw/circle_3p.dart';
-import 'package:fancad/screen/commands/draw/circle_diameter.dart';
-import 'package:fancad/screen/commands/draw/ellipse.dart';
 import 'package:fancad/screen/commands/draw/line.dart';
-import 'package:fancad/screen/commands/draw/polygon.dart';
 import 'package:fancad/screen/commands/draw/polyline.dart';
-import 'package:fancad/screen/commands/draw/ray.dart';
-import 'package:fancad/screen/commands/draw/rectangle.dart';
 import 'package:fancad/screen/commands/draw/spline.dart';
-import 'package:fancad/screen/commands/draw/xline.dart';
-import 'package:fancad/screen/commands/edit/copy.dart';
-import 'package:fancad/screen/commands/edit/move.dart';
-import 'package:fancad/screen/commands/edit/stretch.dart';
 import 'package:fancad/screen/commands/registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,30 +15,39 @@ void main() {
     expect(canvasOperations.keys.where((id) => !ids.contains(id)), isEmpty);
   });
 
-  test('commands with a canvas gesture get their operation', () {
-    expect(createCanvasOperation('draw.circle'), isA<CircleCenterRadius>());
-    expect(createCanvasOperation('draw.circle2p'), isA<CircleDiameter>());
-    expect(createCanvasOperation('draw.circle3p'), isA<CircleThreePoints>());
+  test('only a local point run needs its own operation', () {
     expect(createCanvasOperation('draw.line'), isA<LineOperation>());
     expect(createCanvasOperation('draw.polyline'), isA<PolylineOperation>());
     expect(createCanvasOperation('draw.spline'), isA<SplineOperation>());
-    expect(createCanvasOperation('edit.move'), isA<MoveOperation>());
-    expect(createCanvasOperation('edit.copy'), isA<CopyOperation>());
-    expect(createCanvasOperation('edit.stretch'), isA<StretchOperation>());
-    expect(createCanvasOperation('draw.arc'), isA<ArcOperation>());
-    expect(createCanvasOperation('draw.ellipse'), isA<EllipseOperation>());
-    expect(createCanvasOperation('draw.polygon'), isA<PolygonOperation>());
-    expect(createCanvasOperation('draw.ray'), isA<RayOperation>());
-    expect(createCanvasOperation('draw.rectangle'), isA<RectangleOperation>());
-    expect(createCanvasOperation('draw.xline'), isA<XlineOperation>());
   });
 
-  test('commands without a custom gesture use the declared inputs', () {
-    expect(
-      createCanvasOperation('draw.rectangle'),
-      isA<DeclaredInputsOperation>(),
-    );
-    expect(createCanvasOperation('layer.new'), isA<DeclaredInputsOperation>());
+  test('every other command uses the declared inputs', () {
+    for (final id in [
+      'draw.circle',
+      'draw.circle2p',
+      'draw.circle3p',
+      'draw.rectangle',
+      'draw.arc',
+      'draw.polygon',
+      'draw.ellipse',
+      'draw.ray',
+      'draw.xline',
+      'edit.move',
+      'edit.copy',
+      'edit.rotate',
+      'edit.scale',
+      'edit.mirror',
+      'edit.offset',
+      'edit.pasteClip',
+      'edit.pasteBlock',
+      'layer.new',
+    ]) {
+      expect(
+        createCanvasOperation(id),
+        isA<DeclaredInputsOperation>(),
+        reason: id,
+      );
+    }
     expect(createCanvasOperation(null), isA<DeclaredInputsOperation>());
   });
 }

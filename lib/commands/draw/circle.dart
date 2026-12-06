@@ -55,4 +55,19 @@ class DrawCircleCommand extends Command {
       ),
     ]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'radius') return null;
+    final center = partial.value<Vec2>('center');
+    if (center == null) return null;
+    return (cursor) => [
+      OverlayArc(center: center, radius: center.distanceTo(cursor)),
+      OverlayLine(center, cursor),
+    ];
+  }
 }

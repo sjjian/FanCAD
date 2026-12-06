@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 
@@ -87,5 +88,25 @@ class EditOffsetCommand extends Command {
       data: {'ids': committed.change.added},
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'side') return null;
+    final distance = partial.value<double>('distance') ?? 0;
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    if (distance <= 0 || ids.isEmpty) return null;
+    return (cursor) {
+      final shapes = <OverlayShape>[];
+      for (final entity in previewEntities(document, ids)) {
+        final offset = EditOperations.offset(entity, distance, cursor);
+        if (offset != null) shapes.addAll(previewOutline(document, offset));
+      }
+      return shapes.isEmpty ? [OverlayPoint(cursor)] : shapes;
+    };
   }
 }

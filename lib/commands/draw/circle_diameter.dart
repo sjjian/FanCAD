@@ -54,4 +54,22 @@ class DrawCircle2pCommand extends Command {
       ),
     ]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'second') return null;
+    final first = partial.value<Vec2>('first');
+    if (first == null) return null;
+    return (cursor) {
+      final center = Vec2((first.x + cursor.x) / 2, (first.y + cursor.y) / 2);
+      return [
+        OverlayArc(center: center, radius: first.distanceTo(cursor) / 2),
+        OverlayLine(first, cursor),
+      ];
+    };
+  }
 }

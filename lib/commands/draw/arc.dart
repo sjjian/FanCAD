@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 import 'helpers.dart';
@@ -66,5 +67,24 @@ class DrawArcCommand extends Command {
       );
     }
     return commitDraw(session, run, 'Arc', [arc]);
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'end') return null;
+    final start = partial.value<Vec2>('start');
+    final via = partial.value<Vec2>('via');
+    if (start == null || via == null) return null;
+    return (cursor) {
+      final arc = EditOperations.arcThrough(start, via, cursor);
+      if (arc == null) {
+        return [OverlayLine(start, via), OverlayLine(via, cursor)];
+      }
+      return previewOutline(document, arc);
+    };
   }
 }

@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 import 'helpers.dart';
@@ -60,5 +61,43 @@ class EditScaleCommand extends Command {
       Mat3.scalingAbout(factor, factor, base),
       copy: false,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'factor') return null;
+    final base = partial.value<Vec2>('base');
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    if (base == null || ids.isEmpty) return null;
+    final ghosts = previewOutlines(document, ids);
+    if (ghosts.isEmpty) return null;
+    var reference = 0.0;
+    for (final entity in previewEntities(document, ids)) {
+      final bounds = document.boundsOfEntity(entity);
+      if (bounds.isEmpty) continue;
+      for (final corner in [
+        Vec2(bounds.minX, bounds.minY),
+        Vec2(bounds.maxX, bounds.minY),
+        Vec2(bounds.maxX, bounds.maxY),
+        Vec2(bounds.minX, bounds.maxY),
+      ]) {
+        final distance = base.distanceTo(corner);
+        if (distance > reference) reference = distance;
+      }
+    }
+    if (reference < 1e-9) return null;
+    return (cursor) {
+      final factor = base.distanceTo(cursor) / reference;
+      if (factor <= 0) return [OverlayLine(base, cursor)];
+      final matrix = Mat3.scalingAbout(factor, factor, base);
+      return [
+        for (final shape in ghosts) shape.transformed(matrix),
+        OverlayLine(base, cursor),
+      ];
+    };
   }
 }

@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 
@@ -90,5 +91,31 @@ class EditStretchCommand extends Command {
       data: {'ids': committed.change.modified},
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name == 'corner2') {
+      final first = partial.value<Vec2>('corner1');
+      if (first == null) return null;
+      return (cursor) => [OverlayRect(first, cursor, crossing: true)];
+    }
+    if (current.name != 'to') return null;
+    final from = partial.value<Vec2>('from');
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    if (from == null || ids.isEmpty) return null;
+    final ghosts = previewOutlines(document, ids);
+    if (ghosts.isEmpty) return null;
+    return (cursor) {
+      final delta = cursor - from;
+      return [
+        for (final shape in ghosts) shape.translated(delta),
+        OverlayLine(from, cursor),
+      ];
+    };
   }
 }

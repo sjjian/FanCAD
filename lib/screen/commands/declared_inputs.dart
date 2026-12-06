@@ -1,7 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
-import 'package:meta/meta.dart';
 
 import '../../models/command_session.dart';
 import 'operation.dart';
@@ -10,12 +9,14 @@ import 'operation.dart';
 /// described by its [InputDecl] list.
 ///
 /// It handles one declaration at a time: a point, a point measured from an
-/// earlier anchor, a window, or the live selection. Commands with a gesture of
-/// their own subclass this and override [previewFor], or replace it with a
-/// dedicated operation.
+/// earlier anchor, a window, or the live selection. The feedback each step
+/// draws comes from [CommandDefinition.preview], so the command owns it and
+/// this surface only supplies the cursor. A command whose gesture cannot be
+/// expressed as one declaration at a time uses a dedicated operation instead.
 class DeclaredInputsOperation implements CanvasOperation {
   PointPromptTool? _pointTool;
   WindowPromptTool? _windowTool;
+  PreviewHoldTool? _holdTool;
   SelectionWatcher? _selection;
   ToolController? _tools;
   String? _token;
@@ -42,7 +43,7 @@ class DeclaredInputsOperation implements CanvasOperation {
       case InputKind.selection:
         _syncSelection(context, current);
       default:
-        _clear();
+        _syncHold(context, state, current, commandId);
     }
   }
 
@@ -62,7 +63,7 @@ class DeclaredInputsOperation implements CanvasOperation {
       message: _promptFor(decl),
       anchor: anchor,
       markers: _markersFor(state, decl),
-      preview: previewFor(context, state, decl),
+      preview: _previewFor(context, state, decl),
     );
     _pointTool = tool;
     tool.hover = context.tools.hoverPoint;
@@ -99,7 +100,7 @@ class DeclaredInputsOperation implements CanvasOperation {
       message: _promptFor(decl),
       anchor: anchor,
       markers: _markersFor(state, decl),
-      preview: previewFor(context, state, decl),
+      preview: _previewFor(context, state, decl),
     );
     _pointTool = tool;
     tool.hover = context.tools.hoverPoint;
@@ -151,22 +152,47 @@ class DeclaredInputsOperation implements CanvasOperation {
     selection.start();
   }
 
-  /// Draws the feedback for [decl] at the cursor.
+  /// Keeps a typed step's preview alive while the command line collects it.
   ///
-  /// The default only knows distances measured from an earlier declaration.
-  /// Commands whose pick has a shape of its own override this.
-  @protected
-  PreviewBuilder? previewFor(
+  /// Angle, number, text and confirm answers come from the command line, so
+  /// the canvas would otherwise go blank between two picks. A command that
+  /// returns a preview for such a step gets a passive tool that only tracks
+  /// the cursor.
+  void _syncHold(
     CanvasContext context,
     CommandSessionModel state,
     InputDecl decl,
+    String commandId,
   ) {
-    if (decl.kind != InputKind.distance) return null;
-    final from = decl.from;
-    final anchor = from == null ? null : state.values?.value<Vec2>(from);
-    if (anchor == null) return null;
-    return (cursor) => [OverlayLine(anchor, cursor)];
+    final preview = _previewFor(context, state, decl);
+    if (preview == null) {
+      _clear();
+      return;
+    }
+    final token = 'hold|${decl.name}|$commandId';
+    if (token == _token) return;
+    _resetForNewInput();
+    _token = token;
+    final tool = PreviewHoldTool(
+      message: _promptFor(decl),
+      preview: preview,
+      markers: _markersFor(state, decl),
+    );
+    _holdTool = tool;
+    tool.hover = context.tools.hoverPoint;
+    context.tools.push(tool);
   }
+
+  /// The feedback the command itself asks for at this step.
+  PreviewBuilder? _previewFor(
+    CanvasContext context,
+    CommandSessionModel state,
+    InputDecl decl,
+  ) => context.session.definition.preview(
+    context.drawing,
+    state.values ?? const CommandParams(),
+    decl,
+  );
 
   Vec2? _anchorOf(CommandSessionModel state, InputDecl decl) {
     final from = decl.from;
@@ -210,6 +236,11 @@ class DeclaredInputsOperation implements CanvasOperation {
         window != null &&
         identical(tools.activeTool, window) &&
         !window.isComplete) {
+      tools.cancel();
+    }
+    final hold = _holdTool;
+    _holdTool = null;
+    if (tools != null && hold != null && identical(tools.activeTool, hold)) {
       tools.cancel();
     }
   }

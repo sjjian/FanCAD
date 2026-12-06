@@ -58,4 +58,19 @@ class DrawXlineCommand extends Command {
       ),
     ]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'through') return null;
+    final origin = partial.value<Vec2>('origin');
+    if (origin == null) return null;
+    return (cursor) {
+      final delta = cursor - origin;
+      return [OverlayLine(origin - delta, cursor), OverlayPoint(origin)];
+    };
+  }
 }

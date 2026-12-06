@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 import 'helpers.dart';
@@ -60,5 +61,28 @@ class DrawPolygonCommand extends Command {
         props: EntityProps(layer: session.document.currentLayer),
       ),
     ]);
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'radius') return null;
+    final center = partial.value<Vec2>('center');
+    final sides = partial.value<int>('sides');
+    if (center == null || sides == null || sides < 3) return null;
+    return (cursor) {
+      final polygon = EditOperations.polygon(
+        center: center,
+        radius: center.distanceTo(cursor),
+        sides: sides,
+      );
+      return [
+        ...previewOutline(document, polygon),
+        OverlayLine(center, cursor),
+      ];
+    };
   }
 }

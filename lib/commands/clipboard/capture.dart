@@ -110,6 +110,20 @@ Future<CommandResult> pasteClipboard(
   );
 }
 
+/// The clipboard following the insertion point, for PASTECLIP and PASTEBLOCK.
+///
+/// The command already owns the store, so the preview reads it directly
+/// instead of going through the workspace.
+PreviewBuilder? clipboardPastePreview(ClipboardStore store) {
+  final clip = store.clip;
+  if (clip == null || clip.isEmpty) return null;
+  final shapes = pastePreviewShapes(clip);
+  final base = clip.basePoint;
+  return (cursor) => [
+    for (final shape in shapes) shape.translated(cursor - base),
+  ];
+}
+
 /// Clip geometry in source coordinates, including INSERT contents from the
 /// clip rather than the destination drawing.
 List<OverlayShape> pastePreviewShapes(

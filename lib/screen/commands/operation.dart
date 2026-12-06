@@ -14,7 +14,8 @@ typedef CanvasOperationFactory = CanvasOperation Function();
 /// The presenter creates one operation per run, hands it every session
 /// snapshot and disposes it when the run ends. An operation owns tools and
 /// local picks; it sends values to [CommandSession] but never executes the
-/// command itself.
+/// command itself. Feedback comes from the command's own preview, so an
+/// operation only decides how a step is collected.
 abstract class CanvasOperation {
   /// Applies the snapshot the session just published.
   void sync(CanvasContext context, CommandSessionModel state);

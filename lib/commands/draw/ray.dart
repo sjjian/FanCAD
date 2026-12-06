@@ -57,4 +57,16 @@ class DrawRayCommand extends Command {
       ),
     ]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'through') return null;
+    final origin = partial.value<Vec2>('origin');
+    if (origin == null) return null;
+    return (cursor) => [OverlayLine(origin, cursor), OverlayPoint(origin)];
+  }
 }

@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 import 'helpers.dart';
@@ -66,5 +67,36 @@ class EditMirrorCommand extends Command {
       Mat3.mirror(first, second - first),
       copy: run.value<bool>('keepOriginal') ?? true,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    final first = partial.value<Vec2>('first');
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    if (first == null || ids.isEmpty) return null;
+    final ghosts = previewOutlines(document, ids);
+    if (ghosts.isEmpty) return null;
+    if (current.name == 'second') {
+      return (cursor) {
+        final delta = cursor - first;
+        if (delta.length < 1e-12) return [OverlayLine(first, cursor)];
+        final matrix = Mat3.mirror(first, delta);
+        return [
+          for (final shape in ghosts) shape.transformed(matrix),
+          OverlayLine(first, cursor),
+        ];
+      };
+    }
+    if (current.name != 'keepOriginal') return null;
+    final second = partial.value<Vec2>('second');
+    if (second == null) return null;
+    final delta = second - first;
+    if (delta.length < 1e-12) return null;
+    final matrix = Mat3.mirror(first, delta);
+    return (_) => [for (final shape in ghosts) shape.transformed(matrix)];
   }
 }

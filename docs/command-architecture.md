@@ -19,6 +19,7 @@
 
 1. **`fancad_command` 包内只保留命令定义和注册。**
    - 包内允许：`CommandSpec`、`InputDecl`、`InputKind`、`Command`、`CommandParams`、`CommandResult`、`CommandRegistry`、纯参数编解码、JSON Schema。
+   - `CommandDefinition.preview(document, partial, current)` 是允许的：它只返回 `fancad_core` 的 `OverlayShape`，是声明式几何反馈，不是流程，也不依赖 Flutter。
    - 包内禁止：`CommandContext`、`CommandServices`、`CommandSession`、`CommandRuns`、`CommandStep`、`CommandChain`、`Completer`、交互队列、等待 UI 的逻辑。
    - `CommandSession` 只允许存在于 app 的 services 层，作为轻量状态。
 
@@ -166,16 +167,14 @@ class ViewZoomInCommand extends Command {
 - AI / MCP：参数齐了就执行；缺参数返回 `cancelled` / `failed`，由调用方决定重试或问人。
 - 不再有“AI 缺几何参数 → services 挂着等十字光标”的隐式流程；需要的话由 UI 显式接管。
 
-### 6.1 画布 operation 目录
+### 6.1 预览归命令，采集归 screen
 
-`lib/screen/commands/` 镜像 `lib/commands/` 的分组，但不强制每条命令一个文件：
-
-- 有自定义交互的命令才建同名文件，例如 `lib/commands/draw/circle_3p.dart` ↔ `lib/screen/commands/draw/circle_3p.dart`。
-- 没有自定义交互的命令不建 screen 文件，`registry.dart` 回退到 `DeclaredInputsOperation`，仍由 `CommandSpec.inputs` 驱动。
-- 同族共享代码放 `shared/`，例如 `draw/shared/point_run.dart`、`edit/shared/transform.dart`。
-- 每组一个 `operations.dart` 聚合表，只登记真正有自定义交互的命令；`registry.dart` 合并这些表。
-- 新增命令不需要先写 UI；只有声明表达不了该操作的预览、结束或提交规则时，才加一个薄 profile。
-- 复杂的、重写事件循环的 adapter 仍控制在每命令最多 1 个；复用通用采集器的 profile 不按 adapter 计数。
+- 预览写在 `CommandDefinition.preview` 里，和执行同一个文件、同一套 `EditOperations`，避免“预览和结果不一致”。
+- `DeclaredInputsOperation` 对 point / distance / window / selection 直接调用命令的 preview；对 angle / number / text / confirm 这类命令行输入，用 `PreviewHoldTool` 让预览在输入期间继续显示。
+- `lib/screen/commands/` 只保留“声明表达不了的流程”：目前是 LINE / POLYLINE / SPLINE 的多点循环（`draw/shared/point_run.dart`）。
+- `registry.dart` 只登记这些流程型命令；其余命令全部回退到 `DeclaredInputsOperation`，不需要 screen 文件。
+- 新增命令默认自动获得画布交互；只有需要循环收集、局部撤销或一次性提交多个值时，才加一个 operation。
+- 复杂的、重写事件循环的 adapter 仍控制在每命令最多 1 个。
 
 ## 7. app 侧删除/重写清单
 
@@ -218,8 +217,8 @@ class ViewZoomInCommand extends Command {
 - 任意入口都用同一套 `Command.execute`。
 - UI 关闭/取消不会留下 services 里的悬挂会话。
 - 命令缺参数时，行为由调用方决定，而不是由命令层隐式等待。
-- 普通命令 1 个业务文件 + 测试；复杂命令最多 1 个 UI adapter；薄 operation profile 复用 `shared/` 采集器。
-- `lib/screen/commands` 只登记有自定义交互的命令，其余走 `DeclaredInputsOperation`。
+- 普通命令 1 个业务文件 + 测试；复杂命令最多 1 个 UI adapter。
+- 预览属于命令（`CommandDefinition.preview`），`lib/screen/commands` 只登记流程型命令，其余走 `DeclaredInputsOperation`。
 
 ## 10. 已确认的决定
 

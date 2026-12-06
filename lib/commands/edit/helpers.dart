@@ -4,6 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 
 List<Vec2> editPointList(Object? value) => parsePointsValue(value);
 
@@ -572,11 +573,5 @@ List<OverlayShape> editOutline(
   CadEntity entity, {
   double tolerance = 0.05,
   ShxFontTable shxFonts = const ShxFontTable(),
-}) {
-  final sink = PolylineSink();
-  entity.emit(
-    document.emitContext(tolerance: tolerance, shxFonts: shxFonts),
-    sink,
-  );
-  return overlayOutlinesOf(sink);
-}
+}) =>
+    previewOutline(document, entity, tolerance: tolerance, shxFonts: shxFonts);

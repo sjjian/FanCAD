@@ -1,5 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
+import '../preview.dart';
 
 import '../command.dart';
 import 'helpers.dart';
@@ -61,5 +62,26 @@ class DrawEllipseCommand extends Command {
       );
     }
     return commitDraw(session, run, 'Ellipse', [ellipse]);
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'otherRadius') return null;
+    final center = partial.value<Vec2>('center');
+    final axisEnd = partial.value<Vec2>('axisEnd');
+    if (center == null || axisEnd == null) return null;
+    return (cursor) {
+      final ellipse = EditOperations.ellipse(
+        center: center,
+        axisEnd: axisEnd,
+        otherRadius: center.distanceTo(cursor),
+      );
+      if (ellipse == null) return [OverlayLine(center, cursor)];
+      return previewOutline(document, ellipse);
+    };
   }
 }
