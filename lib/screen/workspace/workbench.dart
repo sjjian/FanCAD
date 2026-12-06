@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:fancad_command/fancad_command.dart';
-import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 import '../../models/command_entry.dart';
@@ -11,7 +9,6 @@ import '../../models/command_entry.dart';
 import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../models/assistant.dart';
-import '../../models/command_input.dart';
 import '../../models/command_session.dart';
 import '../../models/fonts.dart';
 import '../../models/layout.dart';
