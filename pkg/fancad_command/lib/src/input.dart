@@ -51,6 +51,21 @@ enum ParamType {
   points,
 }
 
+/// Builds the standard presentation for one prompt.
+///
+/// Each spec's `.prompt` constructor calls this, so hosts no longer need to
+/// know which options or default label a concrete input type shows.
+InputPresentation _prompt(
+  String message, {
+  List<String> options = const [],
+  String? defaultLabel,
+}) => InputPresentation(
+  action: message,
+  placeholder: message,
+  options: [for (final option in options) InputOption(option)],
+  defaultLabel: defaultLabel,
+);
+
 /// How an empty answer is treated.
 enum InputEmptyPolicy {
   /// Required: an empty Enter reports an error and stays in the input.
@@ -193,57 +208,149 @@ sealed class InputSpec<T> {
   /// Upper bound for a numeric type.
   num? get max => null;
 
-  /// The JSON Schema fragment advertised to the language model.
-  Map<String, Object?> toJsonSchema() {
-    final schema = <String, Object?>{
-      'description': description.isEmpty ? (name ?? 'value') : description,
-    };
+  /// Builds the right spec for a type that is only known at runtime.
+  ///
+  /// Extension headers, plugin bridges and tool adapters read a `ParamType` from
+  /// text or JSON. The factory lives on the sealed family so every host gets the
+  /// same construction rules instead of repeating the switch.
+  static InputSpec<Object?> fromType(
+    ParamType type, {
+    String? name,
+    String? prompt,
+    String description = '',
+    bool required = true,
+    Object? defaultValue,
+    List<String> options = const [],
+    num? min,
+    num? max,
+  }) {
     switch (type) {
       case ParamType.text:
       case ParamType.layer:
       case ParamType.block:
-        schema['type'] = 'string';
-      case ParamType.number:
-      case ParamType.distance:
-      case ParamType.angle:
-        schema['type'] = 'number';
-        if (min != null) schema['minimum'] = min;
-        if (max != null) schema['maximum'] = max;
-      case ParamType.integer:
-      case ParamType.entity:
-        schema['type'] = 'integer';
-      case ParamType.boolean:
-        schema['type'] = 'boolean';
-      case ParamType.point:
-        schema['type'] = 'array';
-        schema['items'] = {'type': 'number'};
-        schema['minItems'] = 2;
-        schema['maxItems'] = 2;
-        schema['description'] =
-            '${schema['description']} as [x, y] in drawing units';
-      case ParamType.selection:
-        schema['type'] = 'array';
-        schema['items'] = {'type': 'integer'};
-        schema['description'] = '${schema['description']} (entity ids)';
+        return TextInputSpec(
+          name: name,
+          prompt: prompt,
+          type: type,
+          description: description,
+          required: required,
+          defaultValue: defaultValue?.toString(),
+        );
       case ParamType.choice:
-        schema['type'] = 'string';
-        schema['enum'] = schemaOptions;
-      case ParamType.json:
-        schema['type'] = 'object';
+        return KeywordInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          options: options,
+          defaultOption: defaultValue?.toString(),
+        );
+      case ParamType.boolean:
+        return ConfirmInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is bool ? defaultValue : null,
+        );
+      case ParamType.point:
+        return PointInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is Vec2 ? defaultValue : null,
+        );
+      case ParamType.entity:
+        return EntityInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is num ? defaultValue.toInt() : null,
+        );
+      case ParamType.selection:
+        return SelectionInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is List<int> ? defaultValue : null,
+        );
+      case ParamType.number:
+        return NumberInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
+          min: min,
+          max: max,
+        );
+      case ParamType.integer:
+        return IntegerInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is num ? defaultValue.toInt() : null,
+          min: min,
+          max: max,
+        );
+      case ParamType.distance:
+        return DistanceInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
+          min: min,
+          max: max,
+        );
+      case ParamType.angle:
+        return AngleInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
+          min: min,
+          max: max,
+        );
       case ParamType.points:
-        schema['type'] = 'array';
-        schema['minItems'] = 2;
-        schema['items'] = {
-          'type': 'array',
-          'items': {'type': 'number'},
-          'minItems': 2,
-          'maxItems': 2,
-        };
-        schema['description'] =
-            '${schema['description']} as [[x, y], [x, y], ...]';
+        return PointRunInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue is List<Vec2> ? defaultValue : null,
+        );
+      case ParamType.json:
+        return JsonInputSpec(
+          name: name,
+          prompt: prompt,
+          description: description,
+          required: required,
+          defaultValue: defaultValue,
+        );
     }
-    return schema;
   }
+
+  /// Description line shared by every schema fragment.
+  String get schemaDescription =>
+      description.isEmpty ? (name ?? 'value') : description;
+
+  /// Wire shape for this input, without the leading description.
+  ///
+  /// Each concrete spec owns its own shape, so a new input type cannot
+  /// silently advertise another type's JSON Schema.
+  Map<String, Object?> get schemaFields;
+
+  /// The JSON Schema fragment advertised to the language model.
+  Map<String, Object?> toJsonSchema() => {
+    'description': schemaDescription,
+    ...schemaFields,
+  };
 
   @override
   String toString() =>
@@ -283,9 +390,35 @@ class PointInputSpec extends InputSpec<Vec2> {
     this.markers = const [],
   });
 
+  /// One crosshair prompt for [message].
+  PointInputSpec.prompt(
+    String message, {
+    String? name,
+    Vec2? basePoint,
+    PreviewBuilder? preview,
+    List<Vec2> markers = const [],
+    InputEmptyPolicy emptyPolicy = InputEmptyPolicy.invalid,
+  }) : this(
+         name: name,
+         presentation: _prompt(message),
+         basePoint: basePoint,
+         preview: preview,
+         markers: markers,
+         emptyPolicy: emptyPolicy,
+       );
+
   final Vec2? basePoint;
   final PreviewBuilder? preview;
   final List<Vec2> markers;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'array',
+    'items': {'type': 'number'},
+    'minItems': 2,
+    'maxItems': 2,
+    'description': '$schemaDescription as [x, y] in drawing units',
+  };
 }
 
 /// Waits for one point or one of [keywords].
@@ -311,10 +444,36 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
     this.markers = const [],
   });
 
+  /// One prompt that accepts a point or one of [keywords].
+  PointOrKeywordInputSpec.prompt(
+    String message, {
+    String? name,
+    Vec2? basePoint,
+    List<String> keywords = const [],
+    PreviewBuilder? preview,
+    List<Vec2> markers = const [],
+  }) : this(
+         name: name,
+         presentation: _prompt(message, options: keywords),
+         basePoint: basePoint,
+         keywords: keywords,
+         preview: preview,
+         markers: markers,
+       );
+
   final Vec2? basePoint;
   final List<String> keywords;
   final PreviewBuilder? preview;
   final List<Vec2> markers;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'array',
+    'items': {'type': 'number'},
+    'minItems': 2,
+    'maxItems': 2,
+    'description': '$schemaDescription as [x, y] in drawing units',
+  };
 }
 
 /// Waits for a run of points, finished by an empty Enter.
@@ -345,6 +504,19 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
   final List<Vec2> markers;
   final int minPoints;
   final int? maxPoints;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'array',
+    'minItems': 2,
+    'items': {
+      'type': 'array',
+      'items': {'type': 'number'},
+      'minItems': 2,
+      'maxItems': 2,
+    },
+    'description': '$schemaDescription as [[x, y], [x, y], ...]',
+  };
 }
 
 /// Waits for a length, entered as a number or picked as two points.
@@ -367,6 +539,21 @@ class DistanceInputSpec extends InputSpec<double> {
     this.max,
   });
 
+  /// One length prompt for [message].
+  DistanceInputSpec.prompt(
+    String message, {
+    String? name,
+    Vec2? basePoint,
+    PreviewBuilder? preview,
+    List<Vec2> markers = const [],
+  }) : this(
+         name: name,
+         presentation: _prompt(message),
+         basePoint: basePoint,
+         preview: preview,
+         markers: markers,
+       );
+
   final Vec2? basePoint;
   final PreviewBuilder? preview;
   final List<Vec2> markers;
@@ -376,6 +563,13 @@ class DistanceInputSpec extends InputSpec<double> {
 
   @override
   final num? max;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'number',
+    if (min != null) 'minimum': min,
+    if (max != null) 'maximum': max,
+  };
 }
 
 /// Waits for an angle, entered in degrees on the command line.
@@ -398,6 +592,21 @@ class AngleInputSpec extends InputSpec<double> {
     this.max,
   });
 
+  /// One angle prompt for [message].
+  AngleInputSpec.prompt(
+    String message, {
+    String? name,
+    Vec2? basePoint,
+    PreviewBuilder? preview,
+    List<Vec2> markers = const [],
+  }) : this(
+         name: name,
+         presentation: _prompt(message),
+         basePoint: basePoint,
+         preview: preview,
+         markers: markers,
+       );
+
   final Vec2? basePoint;
   final PreviewBuilder? preview;
   final List<Vec2> markers;
@@ -407,6 +616,13 @@ class AngleInputSpec extends InputSpec<double> {
 
   @override
   final num? max;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'number',
+    if (min != null) 'minimum': min,
+    if (max != null) 'maximum': max,
+  };
 }
 
 /// Waits for a real number.
@@ -426,11 +642,36 @@ class NumberInputSpec extends InputSpec<double> {
     this.max,
   });
 
+  /// One number prompt for [message], with the usual default handling.
+  NumberInputSpec.prompt(
+    String message, {
+    String? name,
+    double? defaultValue,
+    num? min,
+    num? max,
+  }) : this(
+         name: name,
+         presentation: _prompt(message, defaultLabel: defaultValue?.toString()),
+         defaultValue: defaultValue,
+         emptyPolicy: defaultValue == null
+             ? InputEmptyPolicy.invalid
+             : InputEmptyPolicy.acceptDefault,
+         min: min,
+         max: max,
+       );
+
   @override
   final num? min;
 
   @override
   final num? max;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'number',
+    if (min != null) 'minimum': min,
+    if (max != null) 'maximum': max,
+  };
 }
 
 /// Waits for a whole number.
@@ -450,11 +691,31 @@ class IntegerInputSpec extends InputSpec<int> {
     this.max,
   });
 
+  /// One integer prompt for [message], with the usual default handling.
+  IntegerInputSpec.prompt(
+    String message, {
+    String? name,
+    int? defaultValue,
+    num? min,
+    num? max,
+  }) : this(
+         name: name,
+         presentation: _prompt(message, defaultLabel: defaultValue?.toString()),
+         defaultValue: defaultValue,
+         emptyPolicy: defaultValue == null
+             ? InputEmptyPolicy.invalid
+             : InputEmptyPolicy.acceptDefault,
+         min: min,
+         max: max,
+       );
+
   @override
   final num? min;
 
   @override
   final num? max;
+  @override
+  Map<String, Object?> get schemaFields => {'type': 'integer'};
 }
 
 /// Waits for text.
@@ -479,8 +740,30 @@ class TextInputSpec extends InputSpec<String> {
     this.candidates,
   });
 
+  /// One text prompt for [message], with the usual default handling.
+  TextInputSpec.prompt(
+    String message, {
+    String? name,
+    String? defaultValue,
+    InputNameMode nameMode = InputNameMode.free,
+    InputCandidates? candidates,
+    InputValidator<String>? validator,
+  }) : this(
+         name: name,
+         presentation: _prompt(message, defaultLabel: defaultValue),
+         defaultValue: defaultValue,
+         nameMode: nameMode,
+         candidates: candidates,
+         validator: validator,
+         emptyPolicy: defaultValue == null
+             ? InputEmptyPolicy.invalid
+             : InputEmptyPolicy.acceptDefault,
+       );
+
   final InputNameMode nameMode;
   final InputCandidates? candidates;
+  @override
+  Map<String, Object?> get schemaFields => {'type': 'string'};
 }
 
 /// Waits for one of [options].
@@ -510,12 +793,38 @@ class KeywordInputSpec extends InputSpec<String> {
          defaultValue: defaultOption,
        );
 
+  /// One keyword prompt for [message] offering [options].
+  KeywordInputSpec.prompt(
+    String message,
+    List<String> options, {
+    String? name,
+    String? defaultOption,
+  }) : this(
+         name: name,
+         presentation: _prompt(
+           message,
+           options: options,
+           defaultLabel: defaultOption,
+         ),
+         options: options,
+         defaultOption: defaultOption,
+         emptyPolicy: defaultOption == null
+             ? InputEmptyPolicy.invalid
+             : InputEmptyPolicy.acceptDefault,
+       );
+
   final List<String> options;
 
   String? get defaultOption => defaultValue;
 
   @override
   List<String> get schemaOptions => options;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'string',
+    if (type == ParamType.choice) 'enum': schemaOptions,
+  };
 }
 
 /// Waits for a yes/no answer.
@@ -532,6 +841,23 @@ class ConfirmInputSpec extends InputSpec<bool> {
     super.paramTypes = const {ParamType.boolean},
     super.defaultValue = false,
   });
+
+  /// One Yes/No prompt for [message].
+  ConfirmInputSpec.prompt(
+    String message, {
+    String? name,
+    bool defaultValue = false,
+  }) : this(
+         name: name,
+         presentation: _prompt(
+           message,
+           options: const ['Yes', 'No'],
+           defaultLabel: defaultValue ? 'Yes' : 'No',
+         ),
+         defaultValue: defaultValue,
+       );
+  @override
+  Map<String, Object?> get schemaFields => {'type': 'boolean'};
 }
 
 /// Declarative filter for a selection step.
@@ -579,6 +905,22 @@ class SelectionInputSpec extends InputSpec<List<int>> {
     this.autoAcceptSingleOnChange = true,
   });
 
+  /// One pick prompt for [message].
+  SelectionInputSpec.prompt(
+    String message, {
+    String? name,
+    bool useExistingSelection = true,
+    bool single = false,
+  }) : this(
+         name: name,
+         presentation: _prompt(message),
+         mode: single ? SelectionMode.single : SelectionMode.multiple,
+         initial: useExistingSelection
+             ? SelectionInitial.keep
+             : SelectionInitial.clear,
+         useExistingSelection: useExistingSelection,
+       );
+
   final SelectionMode mode;
   final int minCount;
   final SelectionInitial initial;
@@ -596,6 +938,13 @@ class SelectionInputSpec extends InputSpec<List<int>> {
   /// A preselection that already contains one object still waits for Enter;
   /// only a selection change after the step starts auto-accepts.
   final bool autoAcceptSingleOnChange;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'array',
+    'items': {'type': 'integer'},
+    'description': '$schemaDescription (entity ids)',
+  };
 }
 
 /// Waits for one entity id.
@@ -614,7 +963,16 @@ class EntityInputSpec extends InputSpec<int> {
     this.filter,
   });
 
+  /// One entity pick for [message].
+  EntityInputSpec.prompt(
+    String message, {
+    String? name,
+    SelectionFilter? filter,
+  }) : this(name: name, presentation: _prompt(message), filter: filter);
+
   final SelectionFilter? filter;
+  @override
+  Map<String, Object?> get schemaFields => {'type': 'integer'};
 }
 
 /// Waits for a rectangular window.
@@ -633,7 +991,27 @@ class WindowInputSpec extends InputSpec<Bounds2> {
     this.preview,
   });
 
+  /// One window prompt for [message].
+  WindowInputSpec.prompt(
+    String message, {
+    String? name,
+    PreviewBuilder? preview,
+  }) : this(name: name, presentation: _prompt(message), preview: preview);
+
   final PreviewBuilder? preview;
+
+  @override
+  Map<String, Object?> get schemaFields => {
+    'type': 'array',
+    'minItems': 2,
+    'items': {
+      'type': 'array',
+      'items': {'type': 'number'},
+      'minItems': 2,
+      'maxItems': 2,
+    },
+    'description': '$schemaDescription as [[x, y], [x, y], ...]',
+  };
 }
 
 /// Carries a structured JSON value for plugins.
@@ -653,134 +1031,8 @@ class JsonInputSpec extends InputSpec<Object?> {
     super.paramTypes = const {ParamType.json},
     super.defaultValue,
   });
-}
-
-/// Builds the right spec for a type that is only known at runtime.
-///
-/// Extension headers, plugin bridges and tool adapters read a `ParamType` from
-/// text or JSON; this keeps that one switch in the protocol package instead of
-/// repeating it in every host.
-InputSpec<Object?> inputSpecForType(
-  ParamType type, {
-  String? name,
-  String? prompt,
-  String description = '',
-  bool required = true,
-  Object? defaultValue,
-  List<String> options = const [],
-  num? min,
-  num? max,
-}) {
-  switch (type) {
-    case ParamType.text:
-    case ParamType.layer:
-    case ParamType.block:
-      return TextInputSpec(
-        name: name,
-        prompt: prompt,
-        type: type,
-        description: description,
-        required: required,
-        defaultValue: defaultValue?.toString(),
-      );
-    case ParamType.choice:
-      return KeywordInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        options: options,
-        defaultOption: defaultValue?.toString(),
-      );
-    case ParamType.boolean:
-      return ConfirmInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is bool ? defaultValue : null,
-      );
-    case ParamType.point:
-      return PointInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is Vec2 ? defaultValue : null,
-      );
-    case ParamType.entity:
-      return EntityInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is num ? defaultValue.toInt() : null,
-      );
-    case ParamType.selection:
-      return SelectionInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is List<int> ? defaultValue : null,
-      );
-    case ParamType.number:
-      return NumberInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
-        min: min,
-        max: max,
-      );
-    case ParamType.integer:
-      return IntegerInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is num ? defaultValue.toInt() : null,
-        min: min,
-        max: max,
-      );
-    case ParamType.distance:
-      return DistanceInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
-        min: min,
-        max: max,
-      );
-    case ParamType.angle:
-      return AngleInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
-        min: min,
-        max: max,
-      );
-    case ParamType.points:
-      return PointRunInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue is List<Vec2> ? defaultValue : null,
-      );
-    case ParamType.json:
-      return JsonInputSpec(
-        name: name,
-        prompt: prompt,
-        description: description,
-        required: required,
-        defaultValue: defaultValue,
-      );
-  }
+  @override
+  Map<String, Object?> get schemaFields => {'type': 'object'};
 }
 
 /// One option offered by an input, such as a keyword or a small enumeration.

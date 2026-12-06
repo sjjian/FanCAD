@@ -125,7 +125,7 @@ CommandParam _paramSpec(String line) {
       throw FormatException('"$token" is not a default for ${type.name}');
     }
   }
-  return inputSpecForType(
+  return InputSpec.fromType(
     type,
     name: name,
     prompt: rest.isEmpty ? null : rest,

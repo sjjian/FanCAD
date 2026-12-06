@@ -9,22 +9,15 @@ import 'input.dart';
 /// Implementations supply [ask]; everything else is protocol code. That keeps
 /// the interactive, scripted and fallback inputs from growing three copies of
 /// the same parameter rules.
+///
+/// The concrete presentation, default and empty-answer rules live on the spec
+/// classes: `PointInputSpec.prompt(...)` knows what a point step shows, and
+/// `NumberInputSpec.prompt(...)` knows how a default changes emptiness. This
+/// class only chooses the spec and unwraps the answer, so adding a new input
+/// type does not touch every host.
 abstract class CommandInputBase implements CommandInput {
   @override
   Future<T?> ask<T>(InputSpec<T> spec);
-
-  InputPresentation _presentation(
-    String message, {
-    List<String> keywords = const [],
-    String? unit,
-    String? defaultLabel,
-  }) => InputPresentation(
-    action: message,
-    placeholder: message,
-    options: [for (final keyword in keywords) InputOption(keyword)],
-    unit: unit,
-    defaultLabel: defaultLabel,
-  );
 
   /// Applies [InputSpec.validator] to a resolved value.
   ///
@@ -57,11 +50,7 @@ abstract class CommandInputBase implements CommandInput {
   @override
   Future<Vec2> point(String message, {Vec2? basePoint, String? name}) async {
     final value = await ask(
-      PointInputSpec(
-        name: name,
-        presentation: _presentation(message),
-        basePoint: basePoint,
-      ),
+      PointInputSpec.prompt(message, name: name, basePoint: basePoint),
     );
     if (value == null) throw const CommandCancelled();
     return value;
@@ -70,9 +59,9 @@ abstract class CommandInputBase implements CommandInput {
   @override
   Future<Vec2?> pointOrNull(String message, {Vec2? basePoint, String? name}) =>
       ask(
-        PointInputSpec(
+        PointInputSpec.prompt(
+          message,
           name: name,
-          presentation: _presentation(message),
           basePoint: basePoint,
           emptyPolicy: InputEmptyPolicy.finish,
         ),
@@ -85,9 +74,9 @@ abstract class CommandInputBase implements CommandInput {
     List<String> keywords = const [],
     String? name,
   }) => ask(
-    PointOrKeywordInputSpec(
+    PointOrKeywordInputSpec.prompt(
+      message,
       name: name,
-      presentation: _presentation(message, keywords: keywords),
       basePoint: basePoint,
       keywords: keywords,
     ),
@@ -100,11 +89,7 @@ abstract class CommandInputBase implements CommandInput {
     String? name,
   }) async {
     final value = await ask(
-      DistanceInputSpec(
-        name: name,
-        presentation: _presentation(message),
-        basePoint: basePoint,
-      ),
+      DistanceInputSpec.prompt(message, name: name, basePoint: basePoint),
     );
     if (value == null) throw const CommandCancelled();
     return value;
@@ -113,11 +98,7 @@ abstract class CommandInputBase implements CommandInput {
   @override
   Future<double> angle(String message, {Vec2? basePoint, String? name}) async {
     final value = await ask(
-      AngleInputSpec(
-        name: name,
-        presentation: _presentation(message),
-        basePoint: basePoint,
-      ),
+      AngleInputSpec.prompt(message, name: name, basePoint: basePoint),
     );
     if (value == null) throw const CommandCancelled();
     return value;
@@ -130,17 +111,7 @@ abstract class CommandInputBase implements CommandInput {
     String? name,
   }) async {
     final value = await ask(
-      NumberInputSpec(
-        name: name,
-        presentation: _presentation(
-          message,
-          defaultLabel: defaultValue?.toString(),
-        ),
-        defaultValue: defaultValue,
-        emptyPolicy: defaultValue == null
-            ? InputEmptyPolicy.invalid
-            : InputEmptyPolicy.acceptDefault,
-      ),
+      NumberInputSpec.prompt(message, name: name, defaultValue: defaultValue),
     );
     if (value == null) throw const CommandCancelled();
     return value;
@@ -149,17 +120,7 @@ abstract class CommandInputBase implements CommandInput {
   @override
   Future<int> integer(String message, {int? defaultValue, String? name}) async {
     final value = await ask(
-      IntegerInputSpec(
-        name: name,
-        presentation: _presentation(
-          message,
-          defaultLabel: defaultValue?.toString(),
-        ),
-        defaultValue: defaultValue,
-        emptyPolicy: defaultValue == null
-            ? InputEmptyPolicy.invalid
-            : InputEmptyPolicy.acceptDefault,
-      ),
+      IntegerInputSpec.prompt(message, name: name, defaultValue: defaultValue),
     );
     if (value == null) throw const CommandCancelled();
     return value;
@@ -175,16 +136,13 @@ abstract class CommandInputBase implements CommandInput {
     String? name,
   }) async {
     final value = await ask(
-      TextInputSpec(
+      TextInputSpec.prompt(
+        message,
         name: name,
-        presentation: _presentation(message, defaultLabel: defaultValue),
         defaultValue: defaultValue,
         nameMode: nameMode,
         candidates: candidates,
         validator: validator,
-        emptyPolicy: defaultValue == null
-            ? InputEmptyPolicy.invalid
-            : InputEmptyPolicy.acceptDefault,
       ),
     );
     if (value == null) throw const CommandCancelled();
@@ -199,18 +157,11 @@ abstract class CommandInputBase implements CommandInput {
     String? name,
   }) async {
     final value = await ask(
-      KeywordInputSpec(
+      KeywordInputSpec.prompt(
+        message,
+        options,
         name: name,
-        presentation: _presentation(
-          message,
-          keywords: options,
-          defaultLabel: defaultOption,
-        ),
-        options: options,
         defaultOption: defaultOption,
-        emptyPolicy: defaultOption == null
-            ? InputEmptyPolicy.invalid
-            : InputEmptyPolicy.acceptDefault,
       ),
     );
     if (value == null) throw const CommandCancelled();
@@ -224,15 +175,7 @@ abstract class CommandInputBase implements CommandInput {
     String? name,
   }) async {
     final value = await ask(
-      ConfirmInputSpec(
-        name: name,
-        presentation: _presentation(
-          message,
-          keywords: const ['Yes', 'No'],
-          defaultLabel: defaultValue ? 'Yes' : 'No',
-        ),
-        defaultValue: defaultValue,
-      ),
+      ConfirmInputSpec.prompt(message, name: name, defaultValue: defaultValue),
     );
     return value ?? defaultValue;
   }
@@ -244,11 +187,7 @@ abstract class CommandInputBase implements CommandInput {
     String? name,
   }) async {
     final value = await ask(
-      EntityInputSpec(
-        name: name,
-        presentation: _presentation(message),
-        filter: filter,
-      ),
+      EntityInputSpec.prompt(message, name: name, filter: filter),
     );
     if (value == null) throw const CommandCancelled();
     return value;
@@ -262,14 +201,11 @@ abstract class CommandInputBase implements CommandInput {
     String? name,
   }) async {
     final value = await ask(
-      SelectionInputSpec(
+      SelectionInputSpec.prompt(
+        message,
         name: name,
-        presentation: _presentation(message),
-        mode: single ? SelectionMode.single : SelectionMode.multiple,
-        initial: useExistingSelection
-            ? SelectionInitial.keep
-            : SelectionInitial.clear,
         useExistingSelection: useExistingSelection,
+        single: single,
       ),
     );
     if (value == null) throw const CommandCancelled();
@@ -278,9 +214,7 @@ abstract class CommandInputBase implements CommandInput {
 
   @override
   Future<Bounds2> window(String message, {String? name}) async {
-    final value = await ask(
-      WindowInputSpec(name: name, presentation: _presentation(message)),
-    );
+    final value = await ask(WindowInputSpec.prompt(message, name: name));
     if (value == null) throw const CommandCancelled();
     return value;
   }
