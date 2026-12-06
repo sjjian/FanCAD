@@ -46,9 +46,8 @@ abstract class ShxFontPromptModel with _$ShxFontPromptModel {
 /// is never written to `settings.json`.
 @freezed
 abstract class ShxFontCountsModel with _$ShxFontCountsModel {
-  const factory ShxFontCountsModel({
-    @Default({}) Map<String, int> counts,
-  }) = _ShxFontCountsModel;
+  const factory ShxFontCountsModel({@Default({}) Map<String, int> counts}) =
+      _ShxFontCountsModel;
 }
 
 /// State of the SHX lookup for the open drawings.

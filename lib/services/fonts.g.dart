@@ -6,7 +6,7 @@ part of 'fonts.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$fontsNotifierHash() => r'5264be4c8eaa2658c541b5fee16ea2feb77bd251';
+String _$fontsNotifierHash() => r'f5e686c046f3653fd0e980341d70959b9f768273';
 
 /// SHX font folders and the FanCAD font library they feed.
 ///

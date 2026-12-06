@@ -435,7 +435,6 @@ class FontsNotifier extends _$FontsNotifier {
 
   bool _contains(Iterable<String> paths, String path) =>
       paths.any((dir) => sameFontPath(dir, path));
-
 }
 
 /// Runtime `.shx` count for each known font folder.

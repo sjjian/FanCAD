@@ -159,7 +159,8 @@ class _CachedShxFont {
 /// never offers an empty `Fonts` directory. The result is cached for the
 /// session: installing a CAD application while FanCAD runs is a restart case,
 /// and a repeated disk walk on every drawing open is not worth it.
-class ShxFontDiscovery {  static List<String>? _sessionCache;
+class ShxFontDiscovery {
+  static List<String>? _sessionCache;
 
   static void resetSessionCache() {
     _sessionCache = null;

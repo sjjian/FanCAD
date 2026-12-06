@@ -62,9 +62,7 @@ class _FontsPageState extends ConsumerState<FontsPage> {
         (s) => (scanning: s.scanning, warnings: s.warnings),
       ),
     );
-    final counts = ref.watch(
-      fontSourceCountsProvider.select((s) => s.counts),
-    );
+    final counts = ref.watch(fontSourceCountsProvider.select((s) => s.counts));
     final directories = _allDirectories(
       fonts.discoveredDirectories,
       fonts.activeDirectory,
@@ -256,7 +254,6 @@ class _FontsPageState extends ConsumerState<FontsPage> {
       // A desktop without a file-manager opener is not worth a dialog.
     }
   }
-
 }
 
 class _FontSourceCard extends StatelessWidget {
@@ -294,9 +291,7 @@ class _FontSourceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.surfaceRaised,
         borderRadius: BorderRadius.circular(FanCadTokens.radius),
-        border: Border.all(
-          color: active ? tokens.accent : tokens.borderStrong,
-        ),
+        border: Border.all(color: active ? tokens.accent : tokens.borderStrong),
       ),
       child: Row(
         children: [
