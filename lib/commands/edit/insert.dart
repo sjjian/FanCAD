@@ -33,6 +33,8 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.points,
       name: 'points',
+      interactive: true,
+      allowsEmpty: true,
       required: false,
       description: 'Array of additional [x, y] insertion points',
     ),

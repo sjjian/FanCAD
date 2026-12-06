@@ -1609,6 +1609,10 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     await tester.pump();
+    await tester.enterText(field, 'finish');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
 
     final insert = tab.document.entities.whereType<InsertEntity>().single;
     expect(insert.position, const Vec2(2, 3));

@@ -53,6 +53,7 @@
    - 可选但命令离开它就做不了事的几何输入（插入点、目标实体、边界点、裁剪边）必须标 `interactive: true`；否则 session 会跳过它并让命令在空参数下执行。
    - `InputKind.entity` 是单选：点击对象后按 Enter 接受最近一次拾取；可选实体步骤在空选择上按 Enter 表示跳过。
    - `InputKind.selection` 接受整个选择集；可选选择步骤在空选择上按 Enter 表示跳过。
+   - 可选的 `points` 用 `allowsEmpty: true` 表示“没有追加点也能结束”，例如 COPY 的额外目标、INSERT 的额外插入点、DIMCONTINUE 的后续原点；没有这个标记的 points 至少需要两个点。
 
 7. **`Workspace.invoke(CommandCall)` 是唯一执行入口。**
    - UI 的 session 在参数齐了以后，最终也调用 `invoke`。
@@ -174,7 +175,7 @@ class ViewZoomInCommand extends Command {
 
 - 预览写在 `CommandDefinition.preview` 里，和执行同一个文件、同一套 `EditOperations`，避免“预览和结果不一致”。
 - `DeclaredInputsOperation` 对 point / distance / window / selection / entity 直接调用命令的 preview；对 angle / number / text / confirm 这类命令行输入，用 `PreviewHoldTool` 让预览在输入期间继续显示。
-- 任意命令只要把 `points` 标为 `interactive: true`，就自动获得循环拾取（`lib/screen/commands/point_run.dart`），不需要按命令 id 登记。LINE、POLYLINE、SPLINE、LEADER 共用它。
+- 任意命令只要把 `points` 标为 `interactive: true`，就自动获得循环拾取（`lib/screen/commands/point_run.dart`），不需要按命令 id 登记。LINE、POLYLINE、SPLINE、LEADER 共用它；COPY / INSERT / DIMCONTINUE 的追加点用 `allowsEmpty: true` 允许零追加结束。
 - presenter 只按当前声明切换 `DeclaredInputsOperation` 和 `PointRunOperation`；没有 `commandId -> operation` 注册表，也不需要为普通命令建 screen 文件。
 - 新增命令默认自动获得画布交互；只有需要声明表达不了的局部撤销或一次性提交多个非 points 值时，才加一个 operation。
 - 复杂的、重写事件循环的 adapter 仍控制在每命令最多 1 个。

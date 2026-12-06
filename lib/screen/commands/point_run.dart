@@ -34,6 +34,10 @@ class PointRunOperation implements CanvasOperation, CommandTextSink {
 
   bool get _canClose => _hasClose && _points.length >= _minClosePoints;
 
+  /// A points array that may legitimately stay empty, such as COPY's extra
+  /// destinations or INSERT's extra placements.
+  bool get _allowsEmpty => _decl.allowsEmpty;
+
   @override
   void sync(CanvasContext context, CommandSessionModel state) {
     if (_started || _done) return;
@@ -103,13 +107,13 @@ class PointRunOperation implements CanvasOperation, CommandTextSink {
   bool get acceptsText => true;
 
   @override
-  bool get canFinish => _points.length >= 2;
+  bool get canFinish => _points.length >= (_allowsEmpty ? 0 : 2);
 
   @override
   Future<String?> submitText(String raw) async {
     final text = raw.trim();
     if (text.isEmpty) {
-      if (_points.length >= 2) {
+      if (canFinish) {
         finish();
         return null;
       }
@@ -165,7 +169,7 @@ class PointRunOperation implements CanvasOperation, CommandTextSink {
 
   void _submit({bool closed = false}) {
     if (_done) return;
-    if (_points.length < 2) {
+    if (_points.length < 2 && !_allowsEmpty) {
       cancel();
       return;
     }

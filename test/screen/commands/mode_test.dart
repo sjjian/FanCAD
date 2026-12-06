@@ -20,6 +20,10 @@ void main() {
       ('draw.polyline', 'points'),
       ('draw.spline', 'points'),
       ('draw.leader', 'points'),
+      ('edit.copy', 'destinations'),
+      ('edit.insert', 'points'),
+      ('draw.dimContinue', 'points'),
+      ('draw.dimBaseline', 'points'),
     ]) {
       expect(
         usesPointRun(_step(app, commandId, input)),
@@ -29,11 +33,9 @@ void main() {
     }
   });
 
-  test('api-only arrays and single picks are not point runs', () {
+  test('single picks are not point runs', () {
     final app = Headless(document: false);
     for (final (commandId, input) in [
-      ('edit.copy', 'destinations'),
-      ('edit.insert', 'points'),
       ('draw.circle', 'radius'),
       ('draw.line', 'start'),
       ('edit.trim', 'edges'),

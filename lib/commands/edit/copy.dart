@@ -29,6 +29,8 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.points,
       name: 'destinations',
+      interactive: true,
+      allowsEmpty: true,
       required: false,
       description: 'Additional [x, y] destinations, one copy each',
     ),

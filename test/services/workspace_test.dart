@@ -87,6 +87,9 @@ void main() {
           'to': [10, 0],
         },
       );
+      await pumpEventQueue();
+      expect(_currentInput(ws, tab.session.id)?.name, 'destinations');
+      expect(ws.acceptActiveInput(), isTrue);
       final result = await pending;
       expect(result.isOk, isTrue, reason: result.message);
       expect(tab.document.entities, hasLength(2));
@@ -956,6 +959,9 @@ void main() {
       'point': [2, 3],
     });
     expect(supplied['status'], 'ok');
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'points');
+    expect(app.workspace.acceptActiveInput(), isTrue);
     final result = await running;
 
     expect(result.isOk, isTrue, reason: result.message);
@@ -1035,6 +1041,86 @@ void main() {
       expect(app.document.entityCount, 1);
     },
   );
+
+  test('copy finishes with no extra destinations', () async {
+    final app = Headless();
+    final id = await app.drawLine(0, 0, 10, 0);
+    app.workspace.active!.selection.replace([id]);
+
+    final running = app.workspace.run('edit.copy');
+    await Future<void>.delayed(Duration.zero);
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    app.workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    await Future<void>.delayed(Duration.zero);
+    app.workspace.supplyInteractive({
+      'point': [0, 5],
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'destinations');
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(app.document.entities.whereType<LineEntity>().length, 2);
+  });
+
+  test('copy accepts one more destination before finishing', () async {
+    final app = Headless();
+    final id = await app.drawLine(0, 0, 10, 0);
+    app.workspace.active!.selection.replace([id]);
+
+    final running = app.workspace.run('edit.copy');
+    await Future<void>.delayed(Duration.zero);
+    app.workspace.acceptActiveInput();
+    await Future<void>.delayed(Duration.zero);
+    app.workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    await Future<void>.delayed(Duration.zero);
+    app.workspace.supplyInteractive({
+      'point': [0, 5],
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'destinations');
+
+    final supplied = app.workspace.supplyInteractive({
+      'point': [0, 10],
+    });
+    expect(supplied['status'], 'ok');
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(app.document.entities.whereType<LineEntity>().length, 3);
+  });
+
+  test('insert stamps an extra point before finishing', () async {
+    final app = Headless();
+    app.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+      blockName: 'WIDGET',
+    );
+
+    final running = app.workspace.run('edit.insert', args: {'name': 'WIDGET'});
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'at');
+    app.workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'points');
+
+    final supplied = app.workspace.supplyInteractive({
+      'point': [5, 5],
+    });
+    expect(supplied['status'], 'ok');
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(app.document.entities.whereType<InsertEntity>().length, 2);
+  });
 
   test('an AI circle missing the centre fails instead of waiting', () async {
     final app = Headless();

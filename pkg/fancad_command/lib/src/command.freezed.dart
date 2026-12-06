@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$InputDecl {
 
- InputKind get kind; String get name; String? get from; bool get required; Object? get defaultValue; String? get prompt; String get description; List<String> get options; bool get interactive;
+ InputKind get kind; String get name; String? get from; bool get required; Object? get defaultValue; String? get prompt; String get description; List<String> get options; bool get interactive; bool get allowsEmpty;
 /// Create a copy of InputDecl
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $InputDeclCopyWith<InputDecl> get copyWith => _$InputDeclCopyWithImpl<InputDecl>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is InputDecl&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.name, name) || other.name == name)&&(identical(other.from, from) || other.from == from)&&(identical(other.required, required) || other.required == required)&&const DeepCollectionEquality().equals(other.defaultValue, defaultValue)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.options, options)&&(identical(other.interactive, interactive) || other.interactive == interactive));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is InputDecl&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.name, name) || other.name == name)&&(identical(other.from, from) || other.from == from)&&(identical(other.required, required) || other.required == required)&&const DeepCollectionEquality().equals(other.defaultValue, defaultValue)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.options, options)&&(identical(other.interactive, interactive) || other.interactive == interactive)&&(identical(other.allowsEmpty, allowsEmpty) || other.allowsEmpty == allowsEmpty));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,kind,name,from,required,const DeepCollectionEquality().hash(defaultValue),prompt,description,const DeepCollectionEquality().hash(options),interactive);
+int get hashCode => Object.hash(runtimeType,kind,name,from,required,const DeepCollectionEquality().hash(defaultValue),prompt,description,const DeepCollectionEquality().hash(options),interactive,allowsEmpty);
 
 @override
 String toString() {
-  return 'InputDecl(kind: $kind, name: $name, from: $from, required: $required, defaultValue: $defaultValue, prompt: $prompt, description: $description, options: $options, interactive: $interactive)';
+  return 'InputDecl(kind: $kind, name: $name, from: $from, required: $required, defaultValue: $defaultValue, prompt: $prompt, description: $description, options: $options, interactive: $interactive, allowsEmpty: $allowsEmpty)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $InputDeclCopyWith<$Res>  {
   factory $InputDeclCopyWith(InputDecl value, $Res Function(InputDecl) _then) = _$InputDeclCopyWithImpl;
 @useResult
 $Res call({
- InputKind kind, String name, String? from, bool required, Object? defaultValue, String? prompt, String description, List<String> options, bool interactive
+ InputKind kind, String name, String? from, bool required, Object? defaultValue, String? prompt, String description, List<String> options, bool interactive, bool allowsEmpty
 });
 
 
@@ -62,7 +62,7 @@ class _$InputDeclCopyWithImpl<$Res>
 
 /// Create a copy of InputDecl
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? name = null,Object? from = freezed,Object? required = null,Object? defaultValue = freezed,Object? prompt = freezed,Object? description = null,Object? options = null,Object? interactive = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? name = null,Object? from = freezed,Object? required = null,Object? defaultValue = freezed,Object? prompt = freezed,Object? description = null,Object? options = null,Object? interactive = null,Object? allowsEmpty = null,}) {
   return _then(_self.copyWith(
 kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as InputKind,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -72,6 +72,7 @@ as bool,defaultValue: freezed == defaultValue ? _self.defaultValue : defaultValu
 as String?,description: null == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String,options: null == options ? _self.options : options // ignore: cast_nullable_to_non_nullable
 as List<String>,interactive: null == interactive ? _self.interactive : interactive // ignore: cast_nullable_to_non_nullable
+as bool,allowsEmpty: null == allowsEmpty ? _self.allowsEmpty : allowsEmpty // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -157,10 +158,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( InputKind kind,  String name,  String? from,  bool required,  Object? defaultValue,  String? prompt,  String description,  List<String> options,  bool interactive)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( InputKind kind,  String name,  String? from,  bool required,  Object? defaultValue,  String? prompt,  String description,  List<String> options,  bool interactive,  bool allowsEmpty)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _InputDecl() when $default != null:
-return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultValue,_that.prompt,_that.description,_that.options,_that.interactive);case _:
+return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultValue,_that.prompt,_that.description,_that.options,_that.interactive,_that.allowsEmpty);case _:
   return orElse();
 
 }
@@ -178,10 +179,10 @@ return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultVal
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( InputKind kind,  String name,  String? from,  bool required,  Object? defaultValue,  String? prompt,  String description,  List<String> options,  bool interactive)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( InputKind kind,  String name,  String? from,  bool required,  Object? defaultValue,  String? prompt,  String description,  List<String> options,  bool interactive,  bool allowsEmpty)  $default,) {final _that = this;
 switch (_that) {
 case _InputDecl():
-return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultValue,_that.prompt,_that.description,_that.options,_that.interactive);case _:
+return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultValue,_that.prompt,_that.description,_that.options,_that.interactive,_that.allowsEmpty);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -198,10 +199,10 @@ return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultVal
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( InputKind kind,  String name,  String? from,  bool required,  Object? defaultValue,  String? prompt,  String description,  List<String> options,  bool interactive)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( InputKind kind,  String name,  String? from,  bool required,  Object? defaultValue,  String? prompt,  String description,  List<String> options,  bool interactive,  bool allowsEmpty)?  $default,) {final _that = this;
 switch (_that) {
 case _InputDecl() when $default != null:
-return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultValue,_that.prompt,_that.description,_that.options,_that.interactive);case _:
+return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultValue,_that.prompt,_that.description,_that.options,_that.interactive,_that.allowsEmpty);case _:
   return null;
 
 }
@@ -213,7 +214,7 @@ return $default(_that.kind,_that.name,_that.from,_that.required,_that.defaultVal
 
 
 class _InputDecl implements InputDecl {
-  const _InputDecl({required this.kind, required this.name, this.from, this.required = true, this.defaultValue, this.prompt, this.description = '', final  List<String> options = const <String>[], this.interactive = false}): _options = options;
+  const _InputDecl({required this.kind, required this.name, this.from, this.required = true, this.defaultValue, this.prompt, this.description = '', final  List<String> options = const <String>[], this.interactive = false, this.allowsEmpty = false}): _options = options;
   
 
 @override final  InputKind kind;
@@ -231,6 +232,7 @@ class _InputDecl implements InputDecl {
 }
 
 @override@JsonKey() final  bool interactive;
+@override@JsonKey() final  bool allowsEmpty;
 
 /// Create a copy of InputDecl
 /// with the given fields replaced by the non-null parameter values.
@@ -242,16 +244,16 @@ _$InputDeclCopyWith<_InputDecl> get copyWith => __$InputDeclCopyWithImpl<_InputD
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _InputDecl&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.name, name) || other.name == name)&&(identical(other.from, from) || other.from == from)&&(identical(other.required, required) || other.required == required)&&const DeepCollectionEquality().equals(other.defaultValue, defaultValue)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other._options, _options)&&(identical(other.interactive, interactive) || other.interactive == interactive));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _InputDecl&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.name, name) || other.name == name)&&(identical(other.from, from) || other.from == from)&&(identical(other.required, required) || other.required == required)&&const DeepCollectionEquality().equals(other.defaultValue, defaultValue)&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other._options, _options)&&(identical(other.interactive, interactive) || other.interactive == interactive)&&(identical(other.allowsEmpty, allowsEmpty) || other.allowsEmpty == allowsEmpty));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,kind,name,from,required,const DeepCollectionEquality().hash(defaultValue),prompt,description,const DeepCollectionEquality().hash(_options),interactive);
+int get hashCode => Object.hash(runtimeType,kind,name,from,required,const DeepCollectionEquality().hash(defaultValue),prompt,description,const DeepCollectionEquality().hash(_options),interactive,allowsEmpty);
 
 @override
 String toString() {
-  return 'InputDecl(kind: $kind, name: $name, from: $from, required: $required, defaultValue: $defaultValue, prompt: $prompt, description: $description, options: $options, interactive: $interactive)';
+  return 'InputDecl(kind: $kind, name: $name, from: $from, required: $required, defaultValue: $defaultValue, prompt: $prompt, description: $description, options: $options, interactive: $interactive, allowsEmpty: $allowsEmpty)';
 }
 
 
@@ -262,7 +264,7 @@ abstract mixin class _$InputDeclCopyWith<$Res> implements $InputDeclCopyWith<$Re
   factory _$InputDeclCopyWith(_InputDecl value, $Res Function(_InputDecl) _then) = __$InputDeclCopyWithImpl;
 @override @useResult
 $Res call({
- InputKind kind, String name, String? from, bool required, Object? defaultValue, String? prompt, String description, List<String> options, bool interactive
+ InputKind kind, String name, String? from, bool required, Object? defaultValue, String? prompt, String description, List<String> options, bool interactive, bool allowsEmpty
 });
 
 
@@ -279,7 +281,7 @@ class __$InputDeclCopyWithImpl<$Res>
 
 /// Create a copy of InputDecl
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? name = null,Object? from = freezed,Object? required = null,Object? defaultValue = freezed,Object? prompt = freezed,Object? description = null,Object? options = null,Object? interactive = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? name = null,Object? from = freezed,Object? required = null,Object? defaultValue = freezed,Object? prompt = freezed,Object? description = null,Object? options = null,Object? interactive = null,Object? allowsEmpty = null,}) {
   return _then(_InputDecl(
 kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as InputKind,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -289,6 +291,7 @@ as bool,defaultValue: freezed == defaultValue ? _self.defaultValue : defaultValu
 as String?,description: null == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String,options: null == options ? _self._options : options // ignore: cast_nullable_to_non_nullable
 as List<String>,interactive: null == interactive ? _self.interactive : interactive // ignore: cast_nullable_to_non_nullable
+as bool,allowsEmpty: null == allowsEmpty ? _self.allowsEmpty : allowsEmpty // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

@@ -43,6 +43,7 @@ abstract class InputDecl with _$InputDecl {
     @Default('') String description,
     @Default(<String>[]) List<String> options,
     @Default(false) bool interactive,
+    @Default(false) bool allowsEmpty,
   }) = _InputDecl;
 }
 

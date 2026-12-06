@@ -57,7 +57,13 @@ List<Vec2> parsePointsValue(Object? value) {
     return [for (final key in keys) ?parsePointValue(value[key])];
   }
   if (value is! List) return const [];
-  final asPoints = [for (final item in value) ?parsePointValue(item)];
+  if (value.length == 2 && value.every((item) => item is num)) {
+    final point = parsePointValue(value);
+    if (point != null) return [point];
+  }
+  final asPoints = [
+    for (final item in value) ?(item is Vec2 ? item : parsePointValue(item)),
+  ];
   if (asPoints.length >= 2) return asPoints;
   if (value.length >= 4) {
     final flat = <Vec2>[];

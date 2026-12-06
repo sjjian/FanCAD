@@ -516,7 +516,9 @@
         {
           "kind": "points",
           "name": "points",
-          "required": false
+          "required": false,
+          "interactive": true,
+          "allowsEmpty": true
         },
         {
           "kind": "distance",
@@ -548,7 +550,9 @@
         {
           "kind": "points",
           "name": "points",
-          "required": false
+          "required": false,
+          "interactive": true,
+          "allowsEmpty": true
         }
       ]
     },
@@ -1537,7 +1541,9 @@
         {
           "kind": "points",
           "name": "destinations",
-          "required": false
+          "required": false,
+          "interactive": true,
+          "allowsEmpty": true
         }
       ]
     },
@@ -1780,7 +1786,9 @@
         {
           "kind": "points",
           "name": "points",
-          "required": false
+          "required": false,
+          "interactive": true,
+          "allowsEmpty": true
         },
         {
           "kind": "json",
