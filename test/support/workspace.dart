@@ -7,9 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// The command running on the workspace's active tab, if any.
 String? runningCommandOf(Workspace workspace) {
   final activeId = workspace.state.activeSessionId;
-  return activeId == null
-      ? null
-      : workspace.commandRuntime.runningFor(activeId);
+  return activeId == null ? null : workspace.commandRuns.runningFor(activeId);
 }
 
 /// Headless [WorkspaceNotifier] with built-in commands and drawing codecs.
@@ -36,7 +34,7 @@ class Headless {
     );
     addTearDown(container.dispose);
     workspace = container.read(workspaceNotifierProvider.notifier);
-    workspace.commandRuntime.bind(CommandInteractionHost(workspace));
+    workspace.commandRuns.bind(CommandInteractionHost(workspace));
     if (document) workspace.newDocument();
   }
 

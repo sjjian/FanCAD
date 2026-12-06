@@ -13,7 +13,7 @@ import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 import '../command/prompt_view.dart';
 import '../../services/command_line.dart';
 import '../../services/shx_fonts.dart';
@@ -199,7 +199,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       world,
     );
     final commandRunning =
-        ref.read(commandRuntimeProvider).runningFor(tab.session.id) != null;
+        ref.read(commandRunsProvider).runningFor(tab.session.id) != null;
     final target = canvasTextEditTarget(
       document: tab.document,
       entityId: hit?.entityId,
@@ -469,7 +469,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     final tab = widget.tab;
     if (tab.isStartPage || tab.isOpeningShell) return;
     if (!identical(widget.workspace.active, tab)) return;
-    if (ref.read(commandRuntimeProvider).runningFor(tab.session.id) != null) {
+    if (ref.read(commandRunsProvider).runningFor(tab.session.id) != null) {
       return;
     }
     final entity = tab.document.entity(entityId);
@@ -485,7 +485,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     if (tab.isStartPage || tab.isOpeningShell) return;
     if (!identical(widget.workspace.active, tab)) return;
     final running =
-        ref.read(commandRuntimeProvider).runningFor(tab.session.id) != null;
+        ref.read(commandRunsProvider).runningFor(tab.session.id) != null;
     final insert = canvasAttributeEditTarget(
       document: tab.document,
       entityId: entityId,
@@ -502,7 +502,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     if (tab.isStartPage || tab.isOpeningShell) return;
     if (!identical(widget.workspace.active, tab)) return;
     final running =
-        ref.read(commandRuntimeProvider).runningFor(tab.session.id) != null;
+        ref.read(commandRunsProvider).runningFor(tab.session.id) != null;
     final hatch = canvasHatchEditTarget(
       document: tab.document,
       entityId: entityId,
@@ -670,7 +670,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
         color: context.tokens.textFaint,
       ),
     );
-    final running = ref.read(commandRuntimeProvider).runningFor(tab.session.id);
+    final running = ref.read(commandRunsProvider).runningFor(tab.session.id);
     ObjectEditor? editEditor;
     int? editEntityId;
     if (running == null && tab.selection.ids.length == 1) {

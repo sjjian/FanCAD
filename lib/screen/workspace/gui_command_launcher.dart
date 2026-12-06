@@ -432,7 +432,7 @@ Future<List<int>?> _pickSelectionForForm(
   final tabId = workspace.activeDrawing?.session.id;
   final previous = tabId == null
       ? null
-      : workspace.commandRuntime.lastCommandFor(tabId);
+      : workspace.commandRuns.lastCommandFor(tabId);
   try {
     final result = await workspace.run('query.formSelection');
     if (!result.isOk) return null;
@@ -444,7 +444,7 @@ Future<List<int>?> _pickSelectionForForm(
     // Picking objects is part of this form, not a command the user ran. Leave
     // an empty Enter repeating whatever it repeated before.
     if (tabId != null) {
-      workspace.commandRuntime.setLastCommand(tabId, previous);
+      workspace.commandRuns.setLastCommand(tabId, previous);
     }
     registration.dispose();
   }

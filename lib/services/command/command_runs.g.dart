@@ -1,34 +1,34 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'command_runtime.dart';
+part of 'command_runs.dart';
 
 // **************************************************************************
 // RiverpodGenerator
 // **************************************************************************
 
-String _$commandRuntimeHash() => r'125f01b0ecf1aabd06aa68ec289d921e84983dd2';
+String _$commandRunsHash() => r'32be10d14fff9998f951fc4bec3faeab821163f0';
 
 /// The shared command runtime for the current provider container.
 ///
 /// The workbench binds it to `CommandInteractionHost` so the runtime can build
 /// interactive input and tear down tools.
 ///
-/// Copied from [commandRuntime].
-@ProviderFor(commandRuntime)
-final commandRuntimeProvider = Provider<CommandRuntime>.internal(
-  commandRuntime,
-  name: r'commandRuntimeProvider',
+/// Copied from [commandRuns].
+@ProviderFor(commandRuns)
+final commandRunsProvider = Provider<CommandRuns>.internal(
+  commandRuns,
+  name: r'commandRunsProvider',
   debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
       ? null
-      : _$commandRuntimeHash,
+      : _$commandRunsHash,
   dependencies: null,
   allTransitiveDependencies: null,
 );
 
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
-typedef CommandRuntimeRef = ProviderRef<CommandRuntime>;
-String _$commandViewHash() => r'fbcbffe3c99b6924a6a280a9ebfda1dc4f755dd2';
+typedef CommandRunsRef = ProviderRef<CommandRuns>;
+String _$commandViewHash() => r'1d89f38121f84dd95b341a88fb0448cc8a435f38';
 
 /// Copied from Dart SDK
 class _SystemHash {
@@ -60,7 +60,7 @@ abstract class _$CommandView
 
 /// The command state the UI renders for one drawing tab.
 ///
-/// This is a thin projection of the cached [CommandController]. It exists so
+/// This is a thin projection of the cached [CommandRun]. It exists so
 /// widgets can watch a state slice instead of reaching into the runtime and
 /// listening to internal prompt objects.
 ///
@@ -70,7 +70,7 @@ const commandViewProvider = CommandViewFamily();
 
 /// The command state the UI renders for one drawing tab.
 ///
-/// This is a thin projection of the cached [CommandController]. It exists so
+/// This is a thin projection of the cached [CommandRun]. It exists so
 /// widgets can watch a state slice instead of reaching into the runtime and
 /// listening to internal prompt objects.
 ///
@@ -78,7 +78,7 @@ const commandViewProvider = CommandViewFamily();
 class CommandViewFamily extends Family<CommandState> {
   /// The command state the UI renders for one drawing tab.
   ///
-  /// This is a thin projection of the cached [CommandController]. It exists so
+  /// This is a thin projection of the cached [CommandRun]. It exists so
   /// widgets can watch a state slice instead of reaching into the runtime and
   /// listening to internal prompt objects.
   ///
@@ -87,7 +87,7 @@ class CommandViewFamily extends Family<CommandState> {
 
   /// The command state the UI renders for one drawing tab.
   ///
-  /// This is a thin projection of the cached [CommandController]. It exists so
+  /// This is a thin projection of the cached [CommandRun]. It exists so
   /// widgets can watch a state slice instead of reaching into the runtime and
   /// listening to internal prompt objects.
   ///
@@ -120,7 +120,7 @@ class CommandViewFamily extends Family<CommandState> {
 
 /// The command state the UI renders for one drawing tab.
 ///
-/// This is a thin projection of the cached [CommandController]. It exists so
+/// This is a thin projection of the cached [CommandRun]. It exists so
 /// widgets can watch a state slice instead of reaching into the runtime and
 /// listening to internal prompt objects.
 ///
@@ -129,7 +129,7 @@ class CommandViewProvider
     extends AutoDisposeNotifierProviderImpl<CommandView, CommandState> {
   /// The command state the UI renders for one drawing tab.
   ///
-  /// This is a thin projection of the cached [CommandController]. It exists so
+  /// This is a thin projection of the cached [CommandRun]. It exists so
   /// widgets can watch a state slice instead of reaching into the runtime and
   /// listening to internal prompt objects.
   ///

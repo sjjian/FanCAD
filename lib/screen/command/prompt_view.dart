@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../models/command_line.dart';
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 import '../../services/command_line.dart';
 
 part 'prompt_view.g.dart';
@@ -16,7 +16,7 @@ typedef PromptSnapshot = ({CommandInputView input, CommandPromptView? prompt});
 /// prompts opened outside a command, such as the block or layer name picker a
 /// form asks for. It only republishes [CommandPromptState.view] and
 /// [CommandPromptState.prompt]; the state itself stays owned by the command
-/// controller or the workspace.
+/// run or the workspace.
 @riverpod
 class PromptView extends _$PromptView {
   @override

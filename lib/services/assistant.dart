@@ -325,7 +325,7 @@ class AssistantNotifier extends _$AssistantNotifier {
     if (_store.busy) return false;
     final activeId = workspace.state.activeSessionId;
     if (activeId != null &&
-        workspace.commandRuntime.runningFor(activeId) != null) {
+        workspace.commandRuns.runningFor(activeId) != null) {
       return false;
     }
     if (workspace.commandLine.isAwaitingInput) return false;

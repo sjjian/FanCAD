@@ -686,7 +686,7 @@ void main() {
     await tester.pumpAndSettle();
     // Cancelling the form leaves nothing to repeat: the internal selection
     // step must not become the command an empty Enter runs.
-    expect(workspace.commandRuntime.lastCommandFor(tab.session.id), isNull);
+    expect(workspace.commandRuns.lastCommandFor(tab.session.id), isNull);
   });
 
   testWidgets('Edit Layout changes the current paper size in a form', (

@@ -14,7 +14,7 @@ import '../../models/layout.dart';
 import '../../models/sidebar.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 import '../../services/fonts.dart';
 import '../../services/layout.dart';
 import '../../services/workspace.dart';
@@ -73,7 +73,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
   void initState() {
     super.initState();
     ref
-        .read(commandRuntimeProvider)
+        .read(commandRunsProvider)
         .bind(
           CommandInteractionHost(ref.read(workspaceNotifierProvider.notifier)),
         );

@@ -65,7 +65,7 @@ abstract class _$PromptView
 /// prompts opened outside a command, such as the block or layer name picker a
 /// form asks for. It only republishes [CommandPromptState.view] and
 /// [CommandPromptState.prompt]; the state itself stays owned by the command
-/// controller or the workspace.
+/// run or the workspace.
 ///
 /// Copied from [PromptView].
 @ProviderFor(PromptView)
@@ -77,7 +77,7 @@ const promptViewProvider = PromptViewFamily();
 /// prompts opened outside a command, such as the block or layer name picker a
 /// form asks for. It only republishes [CommandPromptState.view] and
 /// [CommandPromptState.prompt]; the state itself stays owned by the command
-/// controller or the workspace.
+/// run or the workspace.
 ///
 /// Copied from [PromptView].
 class PromptViewFamily extends Family<PromptSnapshot> {
@@ -87,7 +87,7 @@ class PromptViewFamily extends Family<PromptSnapshot> {
   /// prompts opened outside a command, such as the block or layer name picker a
   /// form asks for. It only republishes [CommandPromptState.view] and
   /// [CommandPromptState.prompt]; the state itself stays owned by the command
-  /// controller or the workspace.
+  /// run or the workspace.
   ///
   /// Copied from [PromptView].
   const PromptViewFamily();
@@ -98,7 +98,7 @@ class PromptViewFamily extends Family<PromptSnapshot> {
   /// prompts opened outside a command, such as the block or layer name picker a
   /// form asks for. It only republishes [CommandPromptState.view] and
   /// [CommandPromptState.prompt]; the state itself stays owned by the command
-  /// controller or the workspace.
+  /// run or the workspace.
   ///
   /// Copied from [PromptView].
   PromptViewProvider call(CommandPromptState prompt) {
@@ -133,7 +133,7 @@ class PromptViewFamily extends Family<PromptSnapshot> {
 /// prompts opened outside a command, such as the block or layer name picker a
 /// form asks for. It only republishes [CommandPromptState.view] and
 /// [CommandPromptState.prompt]; the state itself stays owned by the command
-/// controller or the workspace.
+/// run or the workspace.
 ///
 /// Copied from [PromptView].
 class PromptViewProvider
@@ -144,7 +144,7 @@ class PromptViewProvider
   /// prompts opened outside a command, such as the block or layer name picker a
   /// form asks for. It only republishes [CommandPromptState.view] and
   /// [CommandPromptState.prompt]; the state itself stays owned by the command
-  /// controller or the workspace.
+  /// run or the workspace.
   ///
   /// Copied from [PromptView].
   PromptViewProvider(CommandPromptState prompt)

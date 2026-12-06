@@ -76,7 +76,7 @@ export 'screen/workspace/shx_font_prompt_dialog.dart';
 export 'screen/workspace/workbench.dart';
 export 'services/assistant.dart';
 export 'services/clipboard.dart';
-export 'services/command/command_runtime.dart';
+export 'services/command/command_runs.dart';
 export 'services/command_catalog.dart';
 export 'services/command_line.dart';
 export 'services/extension.dart';

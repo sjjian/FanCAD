@@ -10,7 +10,7 @@ import 'command_state.dart';
 /// that change as the user types: whether Enter may appear, which error
 /// belongs under the field, and which existing-name candidate is highlighted.
 ///
-/// It is pure Dart so the command controller can own it directly. Hosts
+/// It is pure Dart so the command run can own it directly. Hosts
 /// subscribe to [changes] and render [view]; they never mutate the fields
 /// themselves.
 class CommandPromptState {

@@ -5,7 +5,7 @@ import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 
 import '../../services/command_line.dart';
 import 'input_session.dart';
@@ -24,7 +24,7 @@ class InteractiveCommandInput extends CommandInput {
     required this.tools,
     required this.commandLine,
     required this.args,
-    required this.controller,
+    required this.run,
     required List<CommandParam> params,
   }) : _params = params;
 
@@ -42,14 +42,14 @@ class InteractiveCommandInput extends CommandInput {
   final List<CommandParam> _params;
 
   /// Owner of the live prompt state this input reports through.
-  final CommandController controller;
+  final CommandRun run;
 
   /// The per-tab prompt and pointer/keyboard race for this command.
   late final InputSession _session = InputSession(
     tabId: sessionId,
     commandLine: commandLine,
-    state: controller.promptState,
-    controller: controller,
+    state: run.promptState,
+    run: run,
   );
 
   /// The object-selection step currently waiting, if any.
@@ -155,7 +155,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<Object?> _request(PendingEntry entry) {
-    controller.beginPrompt(
+    run.beginPrompt(
       CommandPromptView(
         message: entry.message,
         keywords: entry.keywords,
@@ -164,7 +164,7 @@ class InteractiveCommandInput extends CommandInput {
         kind: entry.prompt.kind,
       ),
     );
-    return _session.request(entry).whenComplete(() => controller.endPrompt());
+    return _session.request(entry).whenComplete(() => run.endPrompt());
   }
 
   // -------------------------------------------------------------------------
@@ -603,7 +603,7 @@ class InteractiveCommandInput extends CommandInput {
       initial: spec.initial,
       filter: spec.filter,
       autoAcceptSingleOnChange: spec.autoAcceptSingleOnChange,
-      onChanged: controller.updateSelection,
+      onChanged: run.updateSelection,
     );
     _selectionStep = step;
     step.start();
@@ -646,7 +646,7 @@ class InteractiveCommandInput extends CommandInput {
     } finally {
       step.end();
       if (identical(_selectionStep, step)) _selectionStep = null;
-      controller.updateSelection(null);
+      run.updateSelection(null);
     }
   }
 

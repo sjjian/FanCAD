@@ -20,7 +20,7 @@ import '../models/workspace.dart';
 import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
-import 'command/command_runtime.dart';
+import 'command/command_runs.dart';
 import 'command_catalog.dart';
 import 'command_line.dart';
 import 'fonts.dart';
@@ -256,7 +256,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// The runtime itself lives in `fancad_command`; the workbench binds it to
   /// the interaction host. Resolved lazily so a rebuild of this notifier does
   /// not read a second runtime.
-  late final CommandRuntime commandRuntime = ref.read(commandRuntimeProvider);
+  late final CommandRuns commandRuns = ref.read(commandRunsProvider);
 
   /// A prompt a form opened outside a command session, such as the block or
   /// layer picker before an edit dialog.
@@ -266,7 +266,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   /// Prompt operations for [tabId], from the command or a transient form.
   CommandPromptState? promptControlsFor(String tabId) =>
-      commandRuntime.promptControlsFor(tabId) ??
+      commandRuns.promptControlsFor(tabId) ??
       (_transientPromptTab == tabId ? _transientPromptState : null);
 
   Timer? _flashTimer;
@@ -367,7 +367,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     final id = _store.activeSessionId;
     return (id == null
             ? null
-            : commandRuntime.inputFor(id)?.collectedPointCount) ??
+            : commandRuns.inputFor(id)?.collectedPointCount) ??
         _store.collectedPointCount;
   }
 
@@ -966,7 +966,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (index == _store.activeIndex && record.export.open) {
       endExport();
     }
-    commandRuntime.removeTab(record.id);
+    commandRuns.removeTab(record.id);
     _hosts.remove(record.id);
     if (tab != null) {
       _selectionReveals.remove(tab)?.cancel();
@@ -1084,7 +1084,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       commandLine.writeError(plan.failure!);
       return CommandResult.failed(plan.failure!);
     }
-    final result = await commandRuntime.run(
+    final result = await commandRuns.run(
       descriptor: plan.descriptor!,
       session: plan.session!,
       args: plan.args!,
@@ -1214,7 +1214,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       return _CommandRunPlan.failure('No drawing is open');
     }
     if (source == ChangeSource.ai) {
-      final running = commandRuntime.runningFor(target.id);
+      final running = commandRuns.runningFor(target.id);
       if (running != null && descriptor.risk != CommandRisk.readOnly) {
         return _CommandRunPlan.failure(
           '$running is running. Stop it or wait before changing the drawing.',
@@ -1469,7 +1469,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     final target = plan.session!;
     final taggedArgs = plan.args!;
     CommandInput? handed;
-    CommandController? handedSession;
+    CommandRun? handedSession;
     try {
       final result = await commands.run(
         descriptor.id,
@@ -1487,15 +1487,15 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
             input = FallbackCommandInput(
               primary: argsInput,
               fallbackOf: () {
-                final controller = commandRuntime.controllerFor(target.id);
-                handed = commandRuntime.createInput(
-                  controller: controller,
+                final run = commandRuns.runFor(target.id);
+                handed = commandRuns.createInput(
+                  run: run,
                   descriptor: descriptor,
                   session: target,
                   args: commandArgs,
                   params: each.params,
                 );
-                handedSession = commandRuntime.attach(
+                handedSession = commandRuns.attach(
                   descriptor: descriptor,
                   session: target,
                   input: handed!,
@@ -1525,7 +1525,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
           handedSession != null && identical(handedSession!.input, handed);
       if (ownsHandoff) {
         handed?.cancel();
-        commandRuntime.end(handedSession!);
+        commandRuns.end(handedSession!);
       }
     }
   }
@@ -1590,7 +1590,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       final activeId = _store.activeSessionId;
       final last = activeId == null
           ? null
-          : commandRuntime.lastCommandFor(activeId);
+          : commandRuns.lastCommandFor(activeId);
       if (last == null) return null;
       return run(last);
     }
@@ -2111,9 +2111,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       viewport = _describedView(tab.viewport.viewport);
     }
     final path = tab?.filePath?.trim() ?? '';
-    final running = commandRuntime.runningFor(session.id)?.trim() ?? '';
+    final running = commandRuns.runningFor(session.id)?.trim() ?? '';
     final prompt = commandLine.pendingFor(session.id)?.message.trim() ?? '';
-    final input = commandRuntime.inputFor(session.id);
+    final input = commandRuns.inputFor(session.id);
     final collected =
         input?.collectedPointCount ??
         (state.activeSessionId == session.id ? state.collectedPointCount : 0);

@@ -4,7 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 
 /// One command's wait for objects on one drawing tab.
 ///
@@ -41,7 +41,7 @@ class SelectionStep {
   /// only a selection change after the step starts auto-accepts.
   final bool autoAcceptSingleOnChange;
 
-  /// Reports the live count and Enter availability to the command controller.
+  /// Reports the live count and Enter availability to the command run.
   final void Function(CommandSelectionView)? onChanged;
 
   final Completer<List<int>> _result = Completer<List<int>>();

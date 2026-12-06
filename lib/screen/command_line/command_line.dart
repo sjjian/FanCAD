@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 import '../command/prompt_view.dart';
 import '../../services/command_line.dart';
 import '../../services/providers.dart';
@@ -453,7 +453,7 @@ void _jumpToTextHit(WidgetRef ref, Workspace workspace, TextSearchHit hit) {
   workspace.frameText(hit.bounds);
   final tab = workspace.active;
   if (tab == null) return;
-  if (workspace.commandRuntime.runningFor(tab.session.id) != null) {
+  if (workspace.commandRuns.runningFor(tab.session.id) != null) {
     workspace.flashHighlights([hit.selectId]);
     return;
   }

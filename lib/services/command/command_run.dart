@@ -6,12 +6,12 @@ import 'package:fancad_core/fancad_core.dart';
 import 'command_prompt_state.dart';
 import 'command_state.dart';
 
-/// Host capabilities a [CommandController] needs while it runs one command.
+/// Host capabilities a [CommandRun] needs while it runs one command.
 ///
-/// The controller itself stays free of tabs, widgets and tools. A host answers
+/// The run itself stays free of tabs, widgets and tools. A host answers
 /// how to build the input for this tab, how to drop a prompt and how to cancel
 /// the tools the command installed.
-abstract interface class CommandControllerHost {
+abstract interface class CommandRunHost {
   CommandRegistry get commandRegistry;
   CommandServices get commandServices;
 
@@ -21,7 +21,7 @@ abstract interface class CommandControllerHost {
   /// parameters for the command actually being invoked, not the descriptor's
   /// advertised list.
   CommandInput createInput({
-    required CommandController controller,
+    required CommandRun run,
     required CommandDescriptor descriptor,
     required DocumentSession session,
     required CommandArgs args,
@@ -31,19 +31,19 @@ abstract interface class CommandControllerHost {
 
 /// Drives one drawing tab's command session and publishes its state.
 ///
-/// The controller is the single management point for a tab: it starts and
+/// The run is the single management point for a tab: it starts and
 /// supersedes commands, owns the last repeatable command, and folds prompt,
 /// input and selection reports into one [CommandState]. Hosts cache one
-/// controller per tab, so switching drawings only switches which state the UI
+/// run per tab, so switching drawings only switches which state the UI
 /// renders.
-class CommandController {
-  CommandController({required this.tabId, required this.host});
+class CommandRun {
+  CommandRun({required this.tabId, required this.host});
 
-  /// Drawing tab this controller belongs to.
+  /// Drawing tab this run belongs to.
   final String tabId;
 
-  /// Application hooks the controller cannot own itself.
-  final CommandControllerHost host;
+  /// Application hooks the run cannot own itself.
+  final CommandRunHost host;
 
   final StreamController<CommandState> _changes =
       StreamController<CommandState>.broadcast(sync: true);
@@ -76,7 +76,7 @@ class CommandController {
 
   /// The live prompt this tab is waiting on, opened on first use.
   ///
-  /// The controller owns it: the interactive input reads its state, and hosts
+  /// The run owns it: the interactive input reads its state, and hosts
   /// read it only to drive the field and the candidate list.
   CommandPromptState get promptState {
     final existing = _prompt;
@@ -129,7 +129,7 @@ class CommandController {
         contextBuilder: (each) {
           final commandArgs = CommandArgs(args);
           final input = host.createInput(
-            controller: this,
+            run: this,
             descriptor: descriptor,
             session: session,
             args: commandArgs,
@@ -265,7 +265,7 @@ class CommandController {
     _updateRunning((current) => current.copyWith(status: status));
   }
 
-  /// Releases the controller when its tab closes.
+  /// Releases the run when its tab closes.
   void dispose() {
     if (_disposed) return;
     _disposed = true;
@@ -296,7 +296,7 @@ class CommandController {
 
   void _checkNotDisposed() {
     if (_disposed) {
-      throw StateError('CommandController for $tabId is disposed.');
+      throw StateError('CommandRun for $tabId is disposed.');
     }
   }
 }

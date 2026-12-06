@@ -93,7 +93,7 @@ void main() {
     final pending = ws.run('edit.erase');
     await pumpEventQueue();
     final step =
-        (ws.commandRuntime.inputFor(tab.session.id) as InteractiveCommandInput?)
+        (ws.commandRuns.inputFor(tab.session.id) as InteractiveCommandInput?)
             ?.selectionStep;
     expect(step, isNotNull);
     expect(step!.count, 1);
@@ -128,8 +128,7 @@ void main() {
     final pending = ws.run('edit.erase');
     await pumpEventQueue();
     final step =
-        (ws.commandRuntime.inputFor(tab.session.id)
-                as InteractiveCommandInput?)!
+        (ws.commandRuns.inputFor(tab.session.id) as InteractiveCommandInput?)!
             .selectionStep!;
     expect(step.count, 0);
     expect(step.canAccept, isFalse);
@@ -177,7 +176,7 @@ void main() {
     await pumpEventQueue();
     expect(tab.selection.isEmpty, isTrue, reason: 'BREAK starts unselected');
     expect(
-      (ws.commandRuntime.inputFor(tab.session.id) as InteractiveCommandInput?)
+      (ws.commandRuns.inputFor(tab.session.id) as InteractiveCommandInput?)
           ?.selectionStep,
       isNotNull,
     );
@@ -186,7 +185,7 @@ void main() {
     await pumpEventQueue();
 
     expect(
-      (ws.commandRuntime.inputFor(tab.session.id) as InteractiveCommandInput?)
+      (ws.commandRuns.inputFor(tab.session.id) as InteractiveCommandInput?)
           ?.selectionStep,
       isNull,
     );
@@ -206,7 +205,7 @@ void main() {
     expect(ws.commandLine.submit(''), isNull);
     await pumpEventQueue();
     expect(ws.commandLine.isAwaitingInput, isTrue);
-    expect(ws.commandRuntime.runningFor(tab.session.id), 'edit.erase');
+    expect(ws.commandRuns.runningFor(tab.session.id), 'edit.erase');
 
     ws.cancelActive();
     expect((await pending).isCancelled, isTrue);
@@ -489,10 +488,10 @@ void main() {
       },
     );
     expect(result.isOk, isTrue, reason: result.message);
-    expect(ws.commandRuntime.lastCommandFor(a.session.id), 'draw.circle');
+    expect(ws.commandRuns.lastCommandFor(a.session.id), 'draw.circle');
 
     ws.activateTab(b);
-    expect(ws.commandRuntime.lastCommandFor(b.session.id), isNull);
+    expect(ws.commandRuns.lastCommandFor(b.session.id), isNull);
     // An empty Enter on a drawing with no history does nothing, rather than
     // repeating the other tab's command.
     expect(await ws.submitCommandLine(''), isNull);

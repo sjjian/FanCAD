@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fancad_command/host.dart';
 
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 
 import '../../services/command_line.dart';
 
@@ -19,7 +19,7 @@ class InputSession {
     required this.tabId,
     required this.commandLine,
     required this.state,
-    this.controller,
+    this.run,
   });
 
   /// Drawing tab this session belongs to.
@@ -27,11 +27,11 @@ class InputSession {
 
   final CommandLineNotifier commandLine;
 
-  /// The controller-owned prompt state the hub shows for the current prompt.
+  /// The run-owned prompt state the hub shows for the current prompt.
   final CommandPromptState state;
 
-  /// Reports the prompt status to the command controller, when one owns it.
-  final CommandController? controller;
+  /// Reports the prompt status to the command run, when one owns it.
+  final CommandRun? run;
 
   /// The request this session is currently offering, if any.
   PendingEntry? _entry;
@@ -88,7 +88,7 @@ class InputSession {
   /// Updates this tab's idle prompt without touching another drawing.
   void setStatus(String message) {
     commandLine.setStatus(message, tabId: tabId);
-    controller?.setStatus(message);
+    run?.setStatus(message);
   }
 
   /// Drops the outstanding prompt, as a superseded input does.

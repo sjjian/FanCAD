@@ -5,7 +5,7 @@ import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Host implements CommandControllerHost {
+class _Host implements CommandRunHost {
   _Host() {
     registry.register(
       CommandDescriptor(
@@ -31,7 +31,7 @@ class _Host implements CommandControllerHost {
 
   @override
   CommandInput createInput({
-    required CommandController controller,
+    required CommandRun run,
     required CommandDescriptor descriptor,
     required DocumentSession session,
     required CommandArgs args,
@@ -41,22 +41,22 @@ class _Host implements CommandControllerHost {
 
 void main() {
   late _Host host;
-  late CommandRuntime runtime;
+  late CommandRuns runtime;
   late DocumentSession session;
 
   setUp(() {
     host = _Host();
-    runtime = CommandRuntime()..bind(host);
+    runtime = CommandRuns()..bind(host);
     session = DocumentSession(id: 'a', document: CadDocument());
   });
 
   tearDown(() => runtime.dispose());
 
-  test('caches one controller per tab', () {
-    final first = runtime.controllerFor('a');
-    expect(runtime.controllerFor('a'), same(first));
-    expect(runtime.controllerFor('b'), isNot(same(first)));
-    expect(runtime.controllerIfAny('c'), isNull);
+  test('caches one run per tab', () {
+    final first = runtime.runFor('a');
+    expect(runtime.runFor('a'), same(first));
+    expect(runtime.runFor('b'), isNot(same(first)));
+    expect(runtime.runIfAny('c'), isNull);
   });
 
   test('reports the running command until it finishes', () async {
@@ -74,16 +74,16 @@ void main() {
     expect(runtime.lastCommandFor('a'), 'test.wait');
   });
 
-  test('removeTab disposes its controller and repeat history', () async {
+  test('removeTab disposes its run and repeat history', () async {
     final descriptor = host.registry.find('test.wait')!;
-    final run = runtime.run(descriptor: descriptor, session: session);
+    final pending = runtime.run(descriptor: descriptor, session: session);
     await Future<void>.delayed(Duration.zero);
     host.finish();
-    await run;
+    await pending;
 
-    final controller = runtime.controllerFor('a');
+    final run = runtime.runFor('a');
     runtime.removeTab('a');
-    expect(runtime.controllerIfAny('a'), isNull);
-    expect(controller.state, isA<CommandIdle>());
+    expect(runtime.runIfAny('a'), isNull);
+    expect(run.state, isA<CommandIdle>());
   });
 }

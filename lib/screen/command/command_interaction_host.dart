@@ -1,7 +1,7 @@
 import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 
 import '../../services/workspace.dart';
 import 'interactive_input.dart';
@@ -12,7 +12,7 @@ import 'interactive_input.dart';
 /// need the canvas and command line: the tools of a tab, the interactive input
 /// implementation and prompt cancellation. It is bound once by the workbench,
 /// or by a test harness that drives commands without a widget tree.
-class CommandInteractionHost implements CommandControllerHost {
+class CommandInteractionHost implements CommandRunHost {
   CommandInteractionHost(this.workspace);
 
   final WorkspaceNotifier workspace;
@@ -25,7 +25,7 @@ class CommandInteractionHost implements CommandControllerHost {
 
   @override
   CommandInput createInput({
-    required CommandController controller,
+    required CommandRun run,
     required CommandDescriptor descriptor,
     required DocumentSession session,
     required CommandArgs args,
@@ -38,7 +38,7 @@ class CommandInteractionHost implements CommandControllerHost {
       commandLine: workspace.commandLine,
       args: args,
       params: params,
-      controller: controller,
+      run: run,
     );
   }
 

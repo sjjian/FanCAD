@@ -57,8 +57,8 @@ abstract class CommandSelectionView with _$CommandSelectionView {
 /// The observable state of one drawing tab's command session.
 ///
 /// Idle and running are separate shapes so a UI cannot read a prompt from an
-/// idle tab or forget to clear one when the command ends. The controller in
-/// `command_controller.dart` owns the transitions; hosts only render this.
+/// idle tab or forget to clear one when the command ends. The run in
+/// `command_run.dart` owns the transitions; hosts only render this.
 @freezed
 sealed class CommandState with _$CommandState {
   const factory CommandState.idle({String? lastCommandId}) = CommandIdle;

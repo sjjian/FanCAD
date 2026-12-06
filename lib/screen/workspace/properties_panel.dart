@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../commands/edit/helpers.dart';
 import '../../l10n/l10n.dart';
-import '../../services/command/command_runtime.dart';
+import '../../services/command/command_runs.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
