@@ -105,7 +105,7 @@ class CommandController implements CommandStepSink {
     final prompt = CommandPromptState(inputId: '$tabId#${_nextPromptId++}');
     prompt.addListener(() {
       if (!identical(_prompt, prompt)) return;
-      _publishInput(prompt.view);
+      _publishPrompt(prompt);
     });
     _prompt = prompt;
     return prompt;
@@ -267,12 +267,14 @@ class CommandController implements CommandStepSink {
 
   @override
   void beginPrompt(CommandPromptView prompt) {
-    _updateRunning((current) => current.copyWith(prompt: prompt));
+    promptState.openPrompt(prompt);
   }
 
-  /// Publishes the current prompt view after the prompt state changed.
-  void _publishInput(CommandInputView input) {
-    _updateRunning((current) => current.copyWith(input: input));
+  /// Publishes the prompt message and input view after the prompt state changed.
+  void _publishPrompt(CommandPromptState prompt) {
+    _updateRunning(
+      (current) => current.copyWith(prompt: prompt.prompt, input: prompt.view),
+    );
   }
 
   @override
@@ -282,9 +284,8 @@ class CommandController implements CommandStepSink {
 
   @override
   void endPrompt() {
-    _updateRunning(
-      (current) => current.copyWith(prompt: null, input: null, selection: null),
-    );
+    _prompt?.reset();
+    _updateRunning((current) => current.copyWith(selection: null));
   }
 
   @override

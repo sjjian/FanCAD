@@ -1058,14 +1058,26 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         ? commandState.selection
         : null;
     final prompt = promptState.$1;
-    final promptMessage = controllerPrompt?.message ?? prompt?.message;
+    final controlsPrompt = controls?.prompt;
+    final promptMessage =
+        controllerPrompt?.message ?? controlsPrompt?.message ?? prompt?.message;
     final promptKeywords =
-        controllerPrompt?.keywords ?? prompt?.keywords ?? const <String>[];
-    final promptKind = controllerPrompt?.kind ?? prompt?.kind;
+        controllerPrompt?.keywords ??
+        controlsPrompt?.keywords ??
+        prompt?.keywords ??
+        const <String>[];
+    final promptKind =
+        controllerPrompt?.kind ?? controlsPrompt?.kind ?? prompt?.kind;
     final promptAllowFinish =
-        controllerPrompt?.allowFinish ?? prompt?.allowFinish ?? false;
+        controllerPrompt?.allowFinish ??
+        controlsPrompt?.allowFinish ??
+        prompt?.allowFinish ??
+        false;
     final promptAllowEmpty =
-        controllerPrompt?.allowEmpty ?? prompt?.allowEmpty ?? false;
+        controllerPrompt?.allowEmpty ??
+        controlsPrompt?.allowEmpty ??
+        prompt?.allowEmpty ??
+        false;
     final searching = _searching;
     final hint = promptKind == null
         ? ''

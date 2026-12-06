@@ -1345,6 +1345,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         return null;
       },
     )..state = state;
+    state.openPrompt(
+      CommandPromptView(message: entry.message, kind: entry.prompt.kind),
+    );
     final prefill = candidates.initialValue ?? '';
     state
       ..bindAcceptance((text) => entry.accept(text) != null)

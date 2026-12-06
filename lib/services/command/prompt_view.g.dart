@@ -6,7 +6,7 @@ part of 'prompt_view.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$promptViewHash() => r'687bfc459e12e6a82bff5ac2e503b81bbf976cb0';
+String _$promptViewHash() => r'23e4bbd32ebafa90ea0ba573c77e36a45369d8c2';
 
 /// Copied from Dart SDK
 class _SystemHash {
@@ -30,18 +30,19 @@ class _SystemHash {
 }
 
 abstract class _$PromptView
-    extends BuildlessAutoDisposeNotifier<CommandInputView> {
+    extends BuildlessAutoDisposeNotifier<PromptSnapshot> {
   late final CommandPromptState prompt;
 
-  CommandInputView build(CommandPromptState prompt);
+  PromptSnapshot build(CommandPromptState prompt);
 }
 
 /// Rebuilds a prompt's host when its state changes.
 ///
 /// Command sessions already rebuild through [CommandView]; this provider is for
 /// prompts opened outside a command, such as the block or layer name picker a
-/// form asks for. It only republishes [CommandPromptState.view]; the state
-/// itself stays owned by the command controller or the workspace.
+/// form asks for. It only republishes [CommandPromptState.view] and
+/// [CommandPromptState.prompt]; the state itself stays owned by the command
+/// controller or the workspace.
 ///
 /// Copied from [PromptView].
 @ProviderFor(PromptView)
@@ -51,17 +52,19 @@ const promptViewProvider = PromptViewFamily();
 ///
 /// Command sessions already rebuild through [CommandView]; this provider is for
 /// prompts opened outside a command, such as the block or layer name picker a
-/// form asks for. It only republishes [CommandPromptState.view]; the state
-/// itself stays owned by the command controller or the workspace.
+/// form asks for. It only republishes [CommandPromptState.view] and
+/// [CommandPromptState.prompt]; the state itself stays owned by the command
+/// controller or the workspace.
 ///
 /// Copied from [PromptView].
-class PromptViewFamily extends Family<CommandInputView> {
+class PromptViewFamily extends Family<PromptSnapshot> {
   /// Rebuilds a prompt's host when its state changes.
   ///
   /// Command sessions already rebuild through [CommandView]; this provider is for
   /// prompts opened outside a command, such as the block or layer name picker a
-  /// form asks for. It only republishes [CommandPromptState.view]; the state
-  /// itself stays owned by the command controller or the workspace.
+  /// form asks for. It only republishes [CommandPromptState.view] and
+  /// [CommandPromptState.prompt]; the state itself stays owned by the command
+  /// controller or the workspace.
   ///
   /// Copied from [PromptView].
   const PromptViewFamily();
@@ -70,8 +73,9 @@ class PromptViewFamily extends Family<CommandInputView> {
   ///
   /// Command sessions already rebuild through [CommandView]; this provider is for
   /// prompts opened outside a command, such as the block or layer name picker a
-  /// form asks for. It only republishes [CommandPromptState.view]; the state
-  /// itself stays owned by the command controller or the workspace.
+  /// form asks for. It only republishes [CommandPromptState.view] and
+  /// [CommandPromptState.prompt]; the state itself stays owned by the command
+  /// controller or the workspace.
   ///
   /// Copied from [PromptView].
   PromptViewProvider call(CommandPromptState prompt) {
@@ -104,18 +108,20 @@ class PromptViewFamily extends Family<CommandInputView> {
 ///
 /// Command sessions already rebuild through [CommandView]; this provider is for
 /// prompts opened outside a command, such as the block or layer name picker a
-/// form asks for. It only republishes [CommandPromptState.view]; the state
-/// itself stays owned by the command controller or the workspace.
+/// form asks for. It only republishes [CommandPromptState.view] and
+/// [CommandPromptState.prompt]; the state itself stays owned by the command
+/// controller or the workspace.
 ///
 /// Copied from [PromptView].
 class PromptViewProvider
-    extends AutoDisposeNotifierProviderImpl<PromptView, CommandInputView> {
+    extends AutoDisposeNotifierProviderImpl<PromptView, PromptSnapshot> {
   /// Rebuilds a prompt's host when its state changes.
   ///
   /// Command sessions already rebuild through [CommandView]; this provider is for
   /// prompts opened outside a command, such as the block or layer name picker a
-  /// form asks for. It only republishes [CommandPromptState.view]; the state
-  /// itself stays owned by the command controller or the workspace.
+  /// form asks for. It only republishes [CommandPromptState.view] and
+  /// [CommandPromptState.prompt]; the state itself stays owned by the command
+  /// controller or the workspace.
   ///
   /// Copied from [PromptView].
   PromptViewProvider(CommandPromptState prompt)
@@ -144,7 +150,7 @@ class PromptViewProvider
   final CommandPromptState prompt;
 
   @override
-  CommandInputView runNotifierBuild(covariant PromptView notifier) {
+  PromptSnapshot runNotifierBuild(covariant PromptView notifier) {
     return notifier.build(prompt);
   }
 
@@ -165,7 +171,7 @@ class PromptViewProvider
   }
 
   @override
-  AutoDisposeNotifierProviderElement<PromptView, CommandInputView>
+  AutoDisposeNotifierProviderElement<PromptView, PromptSnapshot>
   createElement() {
     return _PromptViewProviderElement(this);
   }
@@ -186,13 +192,13 @@ class PromptViewProvider
 
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
-mixin PromptViewRef on AutoDisposeNotifierProviderRef<CommandInputView> {
+mixin PromptViewRef on AutoDisposeNotifierProviderRef<PromptSnapshot> {
   /// The parameter `prompt` of this provider.
   CommandPromptState get prompt;
 }
 
 class _PromptViewProviderElement
-    extends AutoDisposeNotifierProviderElement<PromptView, CommandInputView>
+    extends AutoDisposeNotifierProviderElement<PromptView, PromptSnapshot>
     with PromptViewRef {
   _PromptViewProviderElement(super.provider);
 

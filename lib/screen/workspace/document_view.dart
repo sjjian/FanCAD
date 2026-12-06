@@ -1201,6 +1201,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
                     ),
                   if (_dynamicShown)
                     _DynamicInputPrompt(
+                      workspace: widget.workspace,
                       tools: tab.tools,
                       hudKey: _dynHudKey,
                       viewport: tab.viewport,
@@ -1460,16 +1461,27 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
       assistantNotifierProvider.select((state) => state.pickingBbox),
     );
     final promptModel = promptState.$1;
+    final controls = activeId == null
+        ? null
+        : workspace.promptControlsFor(activeId);
+    final controlsPrompt = controls?.prompt;
     final controllerPrompt = commandState is CommandRunning
         ? commandState.prompt
         : null;
     final selection = commandState is CommandRunning
         ? commandState.selection
         : null;
-    final promptMessage = controllerPrompt?.message ?? promptModel?.message;
-    final promptKind = controllerPrompt?.kind ?? promptModel?.kind;
+    final promptMessage =
+        controllerPrompt?.message ??
+        controlsPrompt?.message ??
+        promptModel?.message;
+    final promptKind =
+        controllerPrompt?.kind ?? controlsPrompt?.kind ?? promptModel?.kind;
     final promptKeywords =
-        controllerPrompt?.keywords ?? promptModel?.keywords ?? const <String>[];
+        controllerPrompt?.keywords ??
+        controlsPrompt?.keywords ??
+        promptModel?.keywords ??
+        const <String>[];
     if (activeId != null) {
       // The object count in a selection step follows the live selection.
       ref.watch(
@@ -1839,6 +1851,7 @@ Widget _exportStatus(
 /// controller; this only rebuilds when the prompt text changes.
 class _DynamicInputPrompt extends ConsumerWidget {
   const _DynamicInputPrompt({
+    required this.workspace,
     required this.tools,
     required this.hudKey,
     required this.viewport,
@@ -1846,6 +1859,7 @@ class _DynamicInputPrompt extends ConsumerWidget {
     required this.angleFocus,
   });
 
+  final Workspace workspace;
   final ToolController tools;
   final GlobalKey<DynamicInputHudState> hudKey;
   final ViewportController viewport;
@@ -1857,7 +1871,13 @@ class _DynamicInputPrompt extends ConsumerWidget {
     final promptState = ref.watch(
       commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
     );
-    final message = promptState.$1?.message ?? '';
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
+    );
+    final controls = activeId == null
+        ? null
+        : workspace.promptControlsFor(activeId);
+    final message = controls?.prompt?.message ?? promptState.$1?.message ?? '';
     final status = promptState.$2;
     final toolPrompt = tools.activeTool?.promptText ?? '';
     final prompt = message.isNotEmpty

@@ -30,9 +30,13 @@ class CommandPromptState {
   bool _disposed = false;
 
   CommandInputView _view = const CommandInputView();
+  CommandPromptView? _prompt;
 
-  /// The current view hosts render.
+  /// The current view hosts render for the field.
   CommandInputView get view => _view;
+
+  /// The message and kind the prompt is waiting on, when one is open.
+  CommandPromptView? get prompt => _prompt;
 
   /// Every view change, starting with nothing; hosts read [view] first.
   Stream<CommandInputView> get changes => _changes.stream;
@@ -50,6 +54,20 @@ class CommandPromptState {
   String? get emptyLabel => _view.emptyLabel;
 
   bool get _openWithRows => _view.candidatesOpen && _view.candidates.isNotEmpty;
+
+  /// Opens the prompt message and kind this state belongs to.
+  void openPrompt(CommandPromptView prompt) {
+    if (_prompt == prompt) return;
+    _prompt = prompt;
+    _notify();
+  }
+
+  /// Ends the prompt message without discarding the typed state.
+  void closePrompt() {
+    if (_prompt == null) return;
+    _prompt = null;
+    _notify();
+  }
 
   /// Starts a new prompt.
   ///
@@ -197,11 +215,13 @@ class CommandPromptState {
 
   /// Forgets everything when the prompt ends.
   void reset() {
+    final hadPrompt = _prompt != null;
+    _prompt = null;
     _source = null;
     _escapeConsumed = false;
     _initialText = '';
     _initialTouched = false;
-    if (_view == const CommandInputView()) return;
+    if (!hadPrompt && _view == const CommandInputView()) return;
     _set(const CommandInputView());
   }
 
@@ -215,6 +235,7 @@ class CommandPromptState {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _prompt = null;
     _source = null;
     _listeners.clear();
     _changes.close();
@@ -223,10 +244,15 @@ class CommandPromptState {
   void _set(CommandInputView next) {
     if (_disposed) return;
     _view = next;
+    _notify();
+  }
+
+  void _notify() {
+    if (_disposed) return;
     for (final listener in List.of(_listeners)) {
       listener();
     }
-    if (!_changes.isClosed) _changes.add(next);
+    if (!_changes.isClosed) _changes.add(_view);
   }
 
   /// Whether Enter is available for this text and candidate list.
