@@ -13,7 +13,7 @@ import '../../services/command/command_runs.dart';
 import '../../services/command_line.dart';
 import '../../services/providers.dart';
 import '../../services/workspace.dart';
-import '../command/prompt_view.dart';
+import '../command_input/prompt_view.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import '../workspace/gui_command_launcher.dart';

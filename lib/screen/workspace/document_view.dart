@@ -17,7 +17,7 @@ import '../../services/command/command_runs.dart';
 import '../../services/command_line.dart';
 import '../../services/shx_fonts.dart';
 import '../../services/workspace.dart';
-import '../command/prompt_view.dart';
+import '../command_input/prompt_view.dart';
 import '../command_line/command_guide_hud.dart';
 import '../command_line/command_key_router.dart';
 import '../command_line/command_line.dart';

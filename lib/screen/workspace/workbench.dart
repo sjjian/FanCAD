@@ -19,7 +19,7 @@ import '../../services/fonts.dart';
 import '../../services/layout.dart';
 import '../../services/workspace.dart';
 import '../assistant/ai_panel.dart';
-import '../command/command_interaction_host.dart';
+import '../command_input/command_interaction_host.dart';
 import '../command_line/command_line.dart';
 import '../extension/extensions_panel.dart';
 import '../settings/settings_dialog.dart';

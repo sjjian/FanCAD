@@ -12,6 +12,10 @@ import 'interactive_input.dart';
 /// need the canvas and command line: the tools of a tab, the interactive input
 /// implementation and prompt cancellation. It is bound once by the workbench,
 /// or by a test harness that drives commands without a widget tree.
+///
+/// This directory is the input side of a command: pointer and keyboard
+/// adapters with no widgets, so a prompt can be answered by a test that never
+/// pumps a frame. Everything that renders lives in `screen/command_line`.
 class CommandInteractionHost implements CommandRunHost {
   CommandInteractionHost(this.workspace);
 
