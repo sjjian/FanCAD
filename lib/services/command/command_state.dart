@@ -14,13 +14,10 @@ abstract class CommandInputView with _$CommandInputView {
     @Default(<InputCandidate>[]) List<InputCandidate> candidates,
     @Default(false) bool candidatesOpen,
     @Default(0) int highlighted,
-    @Default(true) bool allowFreeText,
     String? emptyLabel,
   }) = _CommandInputView;
 
   const CommandInputView._();
-
-  bool get hasError => error != null;
 
   InputCandidate? get highlightedCandidate {
     if (!candidatesOpen || candidates.isEmpty) return null;

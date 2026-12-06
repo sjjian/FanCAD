@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CommandInputView {
 
- String get text; String? get error; bool get canAccept; bool get hasCandidateSource; List<InputCandidate> get candidates; bool get candidatesOpen; int get highlighted; bool get allowFreeText; String? get emptyLabel;
+ String get text; String? get error; bool get canAccept; bool get hasCandidateSource; List<InputCandidate> get candidates; bool get candidatesOpen; int get highlighted; String? get emptyLabel;
 /// Create a copy of CommandInputView
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $CommandInputViewCopyWith<CommandInputView> get copyWith => _$CommandInputViewCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandInputView&&(identical(other.text, text) || other.text == text)&&(identical(other.error, error) || other.error == error)&&(identical(other.canAccept, canAccept) || other.canAccept == canAccept)&&(identical(other.hasCandidateSource, hasCandidateSource) || other.hasCandidateSource == hasCandidateSource)&&const DeepCollectionEquality().equals(other.candidates, candidates)&&(identical(other.candidatesOpen, candidatesOpen) || other.candidatesOpen == candidatesOpen)&&(identical(other.highlighted, highlighted) || other.highlighted == highlighted)&&(identical(other.allowFreeText, allowFreeText) || other.allowFreeText == allowFreeText)&&(identical(other.emptyLabel, emptyLabel) || other.emptyLabel == emptyLabel));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandInputView&&(identical(other.text, text) || other.text == text)&&(identical(other.error, error) || other.error == error)&&(identical(other.canAccept, canAccept) || other.canAccept == canAccept)&&(identical(other.hasCandidateSource, hasCandidateSource) || other.hasCandidateSource == hasCandidateSource)&&const DeepCollectionEquality().equals(other.candidates, candidates)&&(identical(other.candidatesOpen, candidatesOpen) || other.candidatesOpen == candidatesOpen)&&(identical(other.highlighted, highlighted) || other.highlighted == highlighted)&&(identical(other.emptyLabel, emptyLabel) || other.emptyLabel == emptyLabel));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,text,error,canAccept,hasCandidateSource,const DeepCollectionEquality().hash(candidates),candidatesOpen,highlighted,allowFreeText,emptyLabel);
+int get hashCode => Object.hash(runtimeType,text,error,canAccept,hasCandidateSource,const DeepCollectionEquality().hash(candidates),candidatesOpen,highlighted,emptyLabel);
 
 @override
 String toString() {
-  return 'CommandInputView(text: $text, error: $error, canAccept: $canAccept, hasCandidateSource: $hasCandidateSource, candidates: $candidates, candidatesOpen: $candidatesOpen, highlighted: $highlighted, allowFreeText: $allowFreeText, emptyLabel: $emptyLabel)';
+  return 'CommandInputView(text: $text, error: $error, canAccept: $canAccept, hasCandidateSource: $hasCandidateSource, candidates: $candidates, candidatesOpen: $candidatesOpen, highlighted: $highlighted, emptyLabel: $emptyLabel)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $CommandInputViewCopyWith<$Res>  {
   factory $CommandInputViewCopyWith(CommandInputView value, $Res Function(CommandInputView) _then) = _$CommandInputViewCopyWithImpl;
 @useResult
 $Res call({
- String text, String? error, bool canAccept, bool hasCandidateSource, List<InputCandidate> candidates, bool candidatesOpen, int highlighted, bool allowFreeText, String? emptyLabel
+ String text, String? error, bool canAccept, bool hasCandidateSource, List<InputCandidate> candidates, bool candidatesOpen, int highlighted, String? emptyLabel
 });
 
 
@@ -62,7 +62,7 @@ class _$CommandInputViewCopyWithImpl<$Res>
 
 /// Create a copy of CommandInputView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? error = freezed,Object? canAccept = null,Object? hasCandidateSource = null,Object? candidates = null,Object? candidatesOpen = null,Object? highlighted = null,Object? allowFreeText = null,Object? emptyLabel = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? error = freezed,Object? canAccept = null,Object? hasCandidateSource = null,Object? candidates = null,Object? candidatesOpen = null,Object? highlighted = null,Object? emptyLabel = freezed,}) {
   return _then(_self.copyWith(
 text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
@@ -71,8 +71,7 @@ as bool,hasCandidateSource: null == hasCandidateSource ? _self.hasCandidateSourc
 as bool,candidates: null == candidates ? _self.candidates : candidates // ignore: cast_nullable_to_non_nullable
 as List<InputCandidate>,candidatesOpen: null == candidatesOpen ? _self.candidatesOpen : candidatesOpen // ignore: cast_nullable_to_non_nullable
 as bool,highlighted: null == highlighted ? _self.highlighted : highlighted // ignore: cast_nullable_to_non_nullable
-as int,allowFreeText: null == allowFreeText ? _self.allowFreeText : allowFreeText // ignore: cast_nullable_to_non_nullable
-as bool,emptyLabel: freezed == emptyLabel ? _self.emptyLabel : emptyLabel // ignore: cast_nullable_to_non_nullable
+as int,emptyLabel: freezed == emptyLabel ? _self.emptyLabel : emptyLabel // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -158,10 +157,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String text,  String? error,  bool canAccept,  bool hasCandidateSource,  List<InputCandidate> candidates,  bool candidatesOpen,  int highlighted,  bool allowFreeText,  String? emptyLabel)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String text,  String? error,  bool canAccept,  bool hasCandidateSource,  List<InputCandidate> candidates,  bool candidatesOpen,  int highlighted,  String? emptyLabel)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CommandInputView() when $default != null:
-return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,_that.candidates,_that.candidatesOpen,_that.highlighted,_that.allowFreeText,_that.emptyLabel);case _:
+return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,_that.candidates,_that.candidatesOpen,_that.highlighted,_that.emptyLabel);case _:
   return orElse();
 
 }
@@ -179,10 +178,10 @@ return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String text,  String? error,  bool canAccept,  bool hasCandidateSource,  List<InputCandidate> candidates,  bool candidatesOpen,  int highlighted,  bool allowFreeText,  String? emptyLabel)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String text,  String? error,  bool canAccept,  bool hasCandidateSource,  List<InputCandidate> candidates,  bool candidatesOpen,  int highlighted,  String? emptyLabel)  $default,) {final _that = this;
 switch (_that) {
 case _CommandInputView():
-return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,_that.candidates,_that.candidatesOpen,_that.highlighted,_that.allowFreeText,_that.emptyLabel);case _:
+return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,_that.candidates,_that.candidatesOpen,_that.highlighted,_that.emptyLabel);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -199,10 +198,10 @@ return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String text,  String? error,  bool canAccept,  bool hasCandidateSource,  List<InputCandidate> candidates,  bool candidatesOpen,  int highlighted,  bool allowFreeText,  String? emptyLabel)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String text,  String? error,  bool canAccept,  bool hasCandidateSource,  List<InputCandidate> candidates,  bool candidatesOpen,  int highlighted,  String? emptyLabel)?  $default,) {final _that = this;
 switch (_that) {
 case _CommandInputView() when $default != null:
-return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,_that.candidates,_that.candidatesOpen,_that.highlighted,_that.allowFreeText,_that.emptyLabel);case _:
+return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,_that.candidates,_that.candidatesOpen,_that.highlighted,_that.emptyLabel);case _:
   return null;
 
 }
@@ -214,7 +213,7 @@ return $default(_that.text,_that.error,_that.canAccept,_that.hasCandidateSource,
 
 
 class _CommandInputView extends CommandInputView {
-  const _CommandInputView({this.text = '', this.error, this.canAccept = false, this.hasCandidateSource = false, final  List<InputCandidate> candidates = const <InputCandidate>[], this.candidatesOpen = false, this.highlighted = 0, this.allowFreeText = true, this.emptyLabel}): _candidates = candidates,super._();
+  const _CommandInputView({this.text = '', this.error, this.canAccept = false, this.hasCandidateSource = false, final  List<InputCandidate> candidates = const <InputCandidate>[], this.candidatesOpen = false, this.highlighted = 0, this.emptyLabel}): _candidates = candidates,super._();
   
 
 @override@JsonKey() final  String text;
@@ -230,7 +229,6 @@ class _CommandInputView extends CommandInputView {
 
 @override@JsonKey() final  bool candidatesOpen;
 @override@JsonKey() final  int highlighted;
-@override@JsonKey() final  bool allowFreeText;
 @override final  String? emptyLabel;
 
 /// Create a copy of CommandInputView
@@ -243,16 +241,16 @@ _$CommandInputViewCopyWith<_CommandInputView> get copyWith => __$CommandInputVie
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommandInputView&&(identical(other.text, text) || other.text == text)&&(identical(other.error, error) || other.error == error)&&(identical(other.canAccept, canAccept) || other.canAccept == canAccept)&&(identical(other.hasCandidateSource, hasCandidateSource) || other.hasCandidateSource == hasCandidateSource)&&const DeepCollectionEquality().equals(other._candidates, _candidates)&&(identical(other.candidatesOpen, candidatesOpen) || other.candidatesOpen == candidatesOpen)&&(identical(other.highlighted, highlighted) || other.highlighted == highlighted)&&(identical(other.allowFreeText, allowFreeText) || other.allowFreeText == allowFreeText)&&(identical(other.emptyLabel, emptyLabel) || other.emptyLabel == emptyLabel));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommandInputView&&(identical(other.text, text) || other.text == text)&&(identical(other.error, error) || other.error == error)&&(identical(other.canAccept, canAccept) || other.canAccept == canAccept)&&(identical(other.hasCandidateSource, hasCandidateSource) || other.hasCandidateSource == hasCandidateSource)&&const DeepCollectionEquality().equals(other._candidates, _candidates)&&(identical(other.candidatesOpen, candidatesOpen) || other.candidatesOpen == candidatesOpen)&&(identical(other.highlighted, highlighted) || other.highlighted == highlighted)&&(identical(other.emptyLabel, emptyLabel) || other.emptyLabel == emptyLabel));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,text,error,canAccept,hasCandidateSource,const DeepCollectionEquality().hash(_candidates),candidatesOpen,highlighted,allowFreeText,emptyLabel);
+int get hashCode => Object.hash(runtimeType,text,error,canAccept,hasCandidateSource,const DeepCollectionEquality().hash(_candidates),candidatesOpen,highlighted,emptyLabel);
 
 @override
 String toString() {
-  return 'CommandInputView(text: $text, error: $error, canAccept: $canAccept, hasCandidateSource: $hasCandidateSource, candidates: $candidates, candidatesOpen: $candidatesOpen, highlighted: $highlighted, allowFreeText: $allowFreeText, emptyLabel: $emptyLabel)';
+  return 'CommandInputView(text: $text, error: $error, canAccept: $canAccept, hasCandidateSource: $hasCandidateSource, candidates: $candidates, candidatesOpen: $candidatesOpen, highlighted: $highlighted, emptyLabel: $emptyLabel)';
 }
 
 
@@ -263,7 +261,7 @@ abstract mixin class _$CommandInputViewCopyWith<$Res> implements $CommandInputVi
   factory _$CommandInputViewCopyWith(_CommandInputView value, $Res Function(_CommandInputView) _then) = __$CommandInputViewCopyWithImpl;
 @override @useResult
 $Res call({
- String text, String? error, bool canAccept, bool hasCandidateSource, List<InputCandidate> candidates, bool candidatesOpen, int highlighted, bool allowFreeText, String? emptyLabel
+ String text, String? error, bool canAccept, bool hasCandidateSource, List<InputCandidate> candidates, bool candidatesOpen, int highlighted, String? emptyLabel
 });
 
 
@@ -280,7 +278,7 @@ class __$CommandInputViewCopyWithImpl<$Res>
 
 /// Create a copy of CommandInputView
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? text = null,Object? error = freezed,Object? canAccept = null,Object? hasCandidateSource = null,Object? candidates = null,Object? candidatesOpen = null,Object? highlighted = null,Object? allowFreeText = null,Object? emptyLabel = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? text = null,Object? error = freezed,Object? canAccept = null,Object? hasCandidateSource = null,Object? candidates = null,Object? candidatesOpen = null,Object? highlighted = null,Object? emptyLabel = freezed,}) {
   return _then(_CommandInputView(
 text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
@@ -289,8 +287,7 @@ as bool,hasCandidateSource: null == hasCandidateSource ? _self.hasCandidateSourc
 as bool,candidates: null == candidates ? _self._candidates : candidates // ignore: cast_nullable_to_non_nullable
 as List<InputCandidate>,candidatesOpen: null == candidatesOpen ? _self.candidatesOpen : candidatesOpen // ignore: cast_nullable_to_non_nullable
 as bool,highlighted: null == highlighted ? _self.highlighted : highlighted // ignore: cast_nullable_to_non_nullable
-as int,allowFreeText: null == allowFreeText ? _self.allowFreeText : allowFreeText // ignore: cast_nullable_to_non_nullable
-as bool,emptyLabel: freezed == emptyLabel ? _self.emptyLabel : emptyLabel // ignore: cast_nullable_to_non_nullable
+as int,emptyLabel: freezed == emptyLabel ? _self.emptyLabel : emptyLabel // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

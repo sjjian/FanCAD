@@ -13,8 +13,6 @@ class DynamicInput {
   double? lockedAngle;
   DynamicInputField focusedField = DynamicInputField.distance;
 
-  bool get hasLock => lockedDistance != null || lockedAngle != null;
-
   void reset() {
     lockedDistance = null;
     lockedAngle = null;

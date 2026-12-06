@@ -53,29 +53,6 @@ class InputSession {
     });
   }
 
-  /// Re-validates the typed text for the Enter button and the inline error.
-  ///
-  /// The list opens on the first edit; a command's own validator still decides
-  /// whether the highlighted row is an acceptable answer.
-  void updateText(String text) {
-    final entry = _entry;
-    if (entry == null) {
-      state.reset();
-      return;
-    }
-    state.updateQuery(text);
-  }
-
-  /// Mirrors text the field already shows, such as a prefill, without opening
-  /// the candidate list.
-  void syncText(String text) {
-    if (_entry == null) {
-      state.reset();
-      return;
-    }
-    state.syncText(text);
-  }
-
   static bool _canAccept(PendingEntry entry, String text) {
     if (text.trim().isEmpty && entry.allowFinish) return true;
     return entry.accept(text) != null;

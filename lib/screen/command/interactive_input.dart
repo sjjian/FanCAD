@@ -56,15 +56,6 @@ class InteractiveCommandInput extends CommandInput {
 
   SelectionStep? get selectionStep => _selectionStep;
 
-  /// Live text, error and Enter visibility for the command hub.
-  CommandPromptState get promptState => _session.state;
-
-  /// Re-validates the field's text for the current prompt.
-  void updateText(String text) => _session.updateText(text);
-
-  /// Mirrors a prefill into the prompt without opening candidates.
-  void syncText(String text) => _session.syncText(text);
-
   bool _cancelled = false;
 
   /// The last point the user supplied, which relative coordinate entry and

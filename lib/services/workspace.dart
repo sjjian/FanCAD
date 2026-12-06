@@ -262,7 +262,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// layer picker before an edit dialog.
   CommandPromptState? _transientPromptState;
   String? _transientPromptTab;
-  int _nextTransientPromptId = 0;
 
   /// Prompt operations for [tabId], from the command or a transient form.
   CommandPromptState? promptControlsFor(String tabId) =>
@@ -1311,9 +1310,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     final id = tab.session.id;
     if (promptControlsFor(id) != null) return null;
 
-    final state = CommandPromptState(
-      inputId: '$id#transient${_nextTransientPromptId++}',
-    );
+    final state = CommandPromptState();
     final entry = PendingEntry(
       message: message,
       kind: CommandPromptKind.text,

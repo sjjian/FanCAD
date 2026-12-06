@@ -14,10 +14,7 @@ import 'command_state.dart';
 /// It is pure Dart so the command run can own it directly. Hosts subscribe with
 /// [addListener] and render [view]; they never mutate the fields themselves.
 class CommandPromptState {
-  CommandPromptState({required this.inputId});
-
-  /// Identity of this prompt, unique per command session.
-  final String inputId;
+  CommandPromptState();
 
   final List<void Function()> _listeners = [];
 
@@ -267,7 +264,6 @@ class CommandPromptState {
       candidates: candidates,
       candidatesOpen: candidatesOpen,
       highlighted: highlighted,
-      allowFreeText: source?.allowFreeText ?? true,
       emptyLabel: source == null || source.source().isNotEmpty
           ? null
           : source.emptyLabel,

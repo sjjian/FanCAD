@@ -84,8 +84,6 @@ class PendingEntry {
   /// Existing names this prompt can offer as candidates, if any.
   final InputCandidates? candidates;
 
-  bool get isDone => completer.isCompleted;
-
   void supply(Object? value) {
     if (completer.isCompleted) return;
     completer.complete(value);
@@ -198,10 +196,6 @@ class CommandLineNotifier extends _$CommandLineNotifier {
       ),
     );
   }
-
-  /// The prompt to display: whatever a running command last asked for, or the
-  /// idle prompt.
-  String get promptText => pending?.message ?? _store.status;
 
   bool get isAwaitingInput => pending != null;
 

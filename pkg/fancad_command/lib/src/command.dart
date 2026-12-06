@@ -98,13 +98,6 @@ class CommandResult {
   bool get isCancelled => status == CommandStatus.cancelled;
   bool get isFailed => status == CommandStatus.failed;
 
-  CommandResult withTransaction(CommittedTransaction? value) => CommandResult(
-    status: status,
-    message: message,
-    data: data,
-    transaction: value,
-  );
-
   Map<String, Object?> toJson() => _$CommandResultToJson(this);
 
   @override

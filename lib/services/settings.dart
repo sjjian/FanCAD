@@ -81,13 +81,6 @@ class AssistantAccountsNotifier extends _$AssistantAccountsNotifier {
     _writeActive((profile) => profile.copyWith(apiKey: next));
   }
 
-  void setApiKeyRef(String value) {
-    final next = value.trim();
-    if (next.isEmpty || next == state.apiKeyRef) return;
-    state = state.copyWith(apiKeyRef: next);
-    _assistant.saveAccounts(state);
-  }
-
   void setProfileLabel(String value) {
     if (value == state.activeProfile.label) return;
     _writeActive((profile) => profile.copyWith(label: value));

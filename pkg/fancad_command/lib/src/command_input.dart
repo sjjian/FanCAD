@@ -117,7 +117,6 @@ class PointOrKeyword {
   final String? keyword;
 
   bool get isPoint => point != null;
-  bool get isKeyword => keyword != null;
 }
 
 /// One value a command needs, whether it comes from a caller or a prompt.

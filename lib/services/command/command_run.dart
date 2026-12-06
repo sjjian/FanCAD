@@ -58,7 +58,6 @@ class CommandRun {
 
   CommandInput? _input;
   CommandPromptState? _prompt;
-  int _nextPromptId = 0;
   String? _lastCommandId;
   bool _disposed = false;
 
@@ -82,7 +81,7 @@ class CommandRun {
   CommandPromptState get promptState {
     final existing = _prompt;
     if (existing != null) return existing;
-    final prompt = CommandPromptState(inputId: '$tabId#${_nextPromptId++}');
+    final prompt = CommandPromptState();
     _prompt = prompt;
     return prompt;
   }

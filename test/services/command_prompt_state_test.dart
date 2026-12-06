@@ -12,7 +12,7 @@ void main() {
   );
 
   CommandPromptState prompt() {
-    final state = CommandPromptState(inputId: 'test');
+    final state = CommandPromptState();
     addTearDown(state.dispose);
     return state;
   }

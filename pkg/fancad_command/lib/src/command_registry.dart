@@ -41,8 +41,6 @@ class CommandInvocation {
   @JsonKey(includeToJson: false)
   Duration? duration;
 
-  bool get isRunning => result == null;
-
   Map<String, Object?> toJson() => {
     ..._$CommandInvocationToJson(this),
     if (result != null) 'status': result!.status.name,

@@ -167,8 +167,6 @@ class ShxFontDiscovery {
   }
 
   /// Public probe for a selected folder.
-  static Future<bool> hasShx(String path) => _hasShx(path);
-
   /// Accepts a folder or the install root above it.
   ///
   /// Users usually browse to `GstarCAD 2024` rather than its `Fonts` child.

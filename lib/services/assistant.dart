@@ -168,14 +168,6 @@ class AssistantNotifier extends _$AssistantNotifier {
   /// reach this — that was the black-mask decline.
   void rejectPending() => _settlePending(false);
 
-  void answerQuestion(SessionAskOption option) {
-    submitQuestion([option], '');
-  }
-
-  void answerQuestionCustom(String text) {
-    submitQuestion(const [], text);
-  }
-
   void submitQuestion(List<SessionAskOption> selected, String custom) {
     final result = encodeAskAnswer(selected: selected, custom: custom);
     if (result == null) return;

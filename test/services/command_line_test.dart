@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CommandPromptState promptState() {
-  final state = CommandPromptState(inputId: 'test');
+  final state = CommandPromptState();
   addTearDown(state.dispose);
   return state;
 }
@@ -230,7 +230,7 @@ void main() {
         line.writeError('bad');
         line.writeSuccess('ok');
         line.setStatus('LINE');
-        expect(line.promptText, 'LINE');
+        expect(line.state.status, 'LINE');
         expect(line.state.lines.map((item) => item.level), [
           HistoryLevel.error,
           HistoryLevel.success,
