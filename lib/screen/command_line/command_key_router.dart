@@ -7,7 +7,8 @@ import '../../services/workspace.dart';
 ///
 /// The command hub handles typing, history and candidates while its field has
 /// focus. This router covers the canvas, where there is no field: Enter accepts
-/// a waiting step, and Space is never an accept key.
+/// a waiting step, Backspace drops the last point of a continuous step, and
+/// Space is never an accept key.
 class CommandKeyRouter {
   const CommandKeyRouter(this.workspace);
 
@@ -19,6 +20,12 @@ class CommandKeyRouter {
       case LogicalKeyboardKey.enter:
       case LogicalKeyboardKey.numpadEnter:
         return workspace.acceptActivePrompt()
+            ? KeyEventResult.handled
+            : KeyEventResult.ignored;
+      case LogicalKeyboardKey.backspace:
+        // LINE, PLINE, SPLINE and LEADER offer Undo; dropping a point is the
+        // canvas way to undo it. Steps without Undo leave the key alone.
+        return workspace.undoPoint()
             ? KeyEventResult.handled
             : KeyEventResult.ignored;
       case LogicalKeyboardKey.space:

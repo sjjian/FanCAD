@@ -1287,6 +1287,28 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     return false;
   }
 
+  /// Drops the last point of a continuous point step.
+  ///
+  /// LINE, PLINE, SPLINE and LEADER list Undo while they collect points;
+  /// Backspace is the quick way to reach it once the key no longer edits text.
+  /// Returns whether an Undo keyword was waiting, so the key router can leave
+  /// keys alone on steps that have nothing to drop.
+  bool undoPoint() {
+    final entry = commandLine.pending;
+    if (entry == null) return false;
+    String? undo;
+    for (final keyword in entry.keywords) {
+      if (keyword.toLowerCase() == 'undo') {
+        undo = keyword;
+        break;
+      }
+    }
+    if (undo == null) return false;
+    final remaining = commandLine.submit(undo);
+    if (remaining != null) submitCommandLine(remaining);
+    return true;
+  }
+
   /// Runs a command non-interactively from a supplied argument map.
   ///
   /// This is the path extensions and AI tool calls take: identical command

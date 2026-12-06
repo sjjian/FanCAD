@@ -1130,6 +1130,30 @@ void main() {
     expect(app.workspace.collectedPointCount, 0);
   });
 
+  test('undoPoint drops the last collected point and nothing else', () async {
+    final app = Headless();
+    expect(app.workspace.undoPoint(), isFalse);
+
+    final running = app.workspace.run('draw.line');
+    await Future<void>.delayed(Duration.zero);
+    app.workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    await Future<void>.delayed(Duration.zero);
+    app.workspace.supplyInteractive({
+      'point': [10, 0],
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(app.workspace.collectedPointCount, 2);
+
+    expect(app.workspace.undoPoint(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(app.workspace.collectedPointCount, 1);
+
+    app.workspace.cancelActive();
+    await running;
+  });
+
   test('hover highlights join the pending overlay list and clear on exit', () {
     final ws = workspace();
     ws.newDocument();

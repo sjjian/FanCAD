@@ -948,6 +948,16 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
           return KeyEventResult.handled;
       }
     }
+    // A continuous point step offers Undo. An empty field is not being typed
+    // into, so Backspace drops the last point; any text keeps it an edit, and
+    // an open candidate list keeps the key to itself.
+    if (candidates?.candidatesOpen != true &&
+        event.logicalKey == LogicalKeyboardKey.backspace &&
+        _input.text.isEmpty &&
+        !_input.value.composing.isValid &&
+        widget.workspace.undoPoint()) {
+      return KeyEventResult.handled;
+    }
     final suggestOpen = _suggest?.isOpen == true;
     if (suggestOpen) {
       switch (event.logicalKey) {

@@ -474,6 +474,36 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('Backspace in a continuous point step drops the last point', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final pending = workspace.run('draw.line');
+    await tester.pump();
+    workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    await tester.pump();
+    workspace.supplyInteractive({
+      'point': [10, 0],
+    });
+    await tester.pump();
+    expect(workspace.collectedPointCount, 2);
+
+    await tester.tap(_commandField);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+
+    expect(workspace.collectedPointCount, 1);
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    workspace.cancelActive();
+    await pending;
+    await tester.pump();
+  });
+
   testWidgets('typing a verb shows command matches aligned with the HUD', (
     tester,
   ) async {
