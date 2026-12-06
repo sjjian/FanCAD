@@ -5,13 +5,11 @@ class IntegerInputSpec extends InputSpec<int> {
   const IntegerInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.integer,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.integer, ParamType.number},
     super.defaultValue,
     this.min,
     this.max,
@@ -36,10 +34,40 @@ class IntegerInputSpec extends InputSpec<int> {
        );
 
   @override
+  String get wireName => 'integer';
+
+  @override
   final num? min;
 
   @override
   final num? max;
+
   @override
-  Map<String, Object?> get _schemaFields => {'type': 'integer'};
+  InputValidation<int> unwrap(InputValue value) {
+    if (value is! NumberValue) {
+      return InputValidation.reject('Expected a whole number');
+    }
+    final number = value.value;
+    if (number is! int && number.roundToDouble() != number.toDouble()) {
+      return InputValidation.reject('Expected a whole number');
+    }
+    return _checkRange(number.toInt(), min, max);
+  }
+
+  @override
+  InputValue? parseText(String raw) {
+    final parsed = int.tryParse(raw.trim());
+    return parsed == null ? null : InputValue.number(parsed);
+  }
+
+  @override
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is IntegerInputSpec || declared is NumberInputSpec;
+
+  @override
+  Map<String, Object?> get _schemaFields => {
+    'type': 'integer',
+    if (min != null) 'minimum': min,
+    if (max != null) 'maximum': max,
+  };
 }

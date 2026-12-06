@@ -21,11 +21,7 @@ class EditChangeLayerCommand extends FanCadCommand {
   @override
   List<CommandParam> get params => const [
     SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
-    TextInputSpec(
-      name: 'layer',
-      type: ParamType.layer,
-      description: 'Target layer name',
-    ),
+    TextInputSpec(name: 'layer', description: 'Target layer name'),
   ];
 
   @override

@@ -220,7 +220,7 @@ void main() {
  */
 ''');
     expect(noted.params.map((param) => param.name), ['center', 'count']);
-    expect(noted.params.first.type, ParamType.point);
+    expect(noted.params.first.wireName, 'point');
     expect(noted.params.first.required, isTrue);
     expect(noted.params.last.defaultValue, 3);
     expect(noted.params.last.required, isFalse);

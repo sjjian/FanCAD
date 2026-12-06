@@ -5,13 +5,11 @@ class WindowInputSpec extends InputSpec<Bounds2> {
   const WindowInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.points,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.point},
     super.defaultValue,
     this.preview,
   });
@@ -24,6 +22,28 @@ class WindowInputSpec extends InputSpec<Bounds2> {
   }) : this(name: name, presentation: _prompt(message), preview: preview);
 
   final PreviewBuilder? preview;
+
+  @override
+  String get wireName => 'window';
+
+  @override
+  InputValidation<Bounds2> unwrap(InputValue value) {
+    if (value is! PointsValue || value.points.length != 2) {
+      return InputValidation.reject('Expected two corners');
+    }
+    return InputValidation.accept(
+      Bounds2.fromCorners(value.points.first, value.points.last),
+    );
+  }
+
+  @override
+  InputValue? parseText(String raw) {
+    final points = CommandArgs.parsePoints(raw);
+    return points.length == 2 ? InputValue.points(points) : null;
+  }
+
+  @override
+  bool accepts(InputSpec<Object?> declared) => declared is PointInputSpec;
 
   @override
   Map<String, Object?> get _schemaFields => {

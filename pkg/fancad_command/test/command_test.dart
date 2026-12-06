@@ -165,10 +165,7 @@ void main() {
         0,
       );
       expect(
-        const TextInputSpec(
-          name: 'layer',
-          type: ParamType.layer,
-        ).effectivePrompt,
+        const TextInputSpec(name: 'layer').effectivePrompt,
         'Specify layer:',
       );
       expect(
@@ -180,10 +177,7 @@ void main() {
         'array',
       );
       expect(
-        const TextInputSpec(
-          name: 'cell',
-          type: ParamType.block,
-        ).toJsonSchema()['type'],
+        const TextInputSpec(name: 'cell').toJsonSchema()['type'],
         'string',
       );
       expect(
@@ -553,7 +547,7 @@ void main() {
         description: 'Draw a segment',
         params: const [
           PointInputSpec(name: 'start'),
-          TextInputSpec(name: 'layer', type: ParamType.layer, required: false),
+          TextInputSpec(name: 'layer', required: false),
         ],
         handler: (_) async => const CommandResult.ok(),
       );

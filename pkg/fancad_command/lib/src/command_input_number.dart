@@ -5,13 +5,11 @@ class NumberInputSpec extends InputSpec<double> {
   const NumberInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.number,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.number, ParamType.distance},
     super.defaultValue,
     this.min,
     this.max,
@@ -36,10 +34,31 @@ class NumberInputSpec extends InputSpec<double> {
        );
 
   @override
+  String get wireName => 'number';
+
+  @override
   final num? min;
 
   @override
   final num? max;
+
+  @override
+  InputValidation<double> unwrap(InputValue value) {
+    if (value is! NumberValue) {
+      return InputValidation.reject('Expected a number');
+    }
+    return _checkRange(value.value.toDouble(), min, max);
+  }
+
+  @override
+  InputValue? parseText(String raw) {
+    final parsed = double.tryParse(raw.trim());
+    return parsed == null ? null : InputValue.number(parsed);
+  }
+
+  @override
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is NumberInputSpec || declared is DistanceInputSpec;
 
   @override
   Map<String, Object?> get _schemaFields => {
@@ -47,4 +66,14 @@ class NumberInputSpec extends InputSpec<double> {
     if (min != null) 'minimum': min,
     if (max != null) 'maximum': max,
   };
+}
+
+InputValidation<T> _checkRange<T extends num>(T value, num? min, num? max) {
+  if (min != null && value < min) {
+    return InputValidation.reject('Must be at least $min');
+  }
+  if (max != null && value > max) {
+    return InputValidation.reject('Must be at most $max');
+  }
+  return InputValidation.accept(value);
 }

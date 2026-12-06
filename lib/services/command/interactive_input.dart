@@ -116,20 +116,20 @@ class InteractiveCommandInput extends CommandInput {
     tools.finishTool();
   }
 
-  /// The next declared parameter of one of [types] that has not been used yet.
-  CommandParam? _nextParam(Set<ParamType> types) {
+  /// The next declared parameter this prompt can answer, if unused.
+  CommandParam? _nextParam(InputSpec<Object?> prompt) {
     for (final param in _params) {
       final name = param.name;
       if (name == null || args.isConsumed(name)) continue;
-      if (!types.contains(param.type)) continue;
+      if (!prompt.accepts(param)) continue;
       return param;
     }
     return null;
   }
 
-  /// A pre-supplied value for the next matching parameter, or null.
-  Object? _preSupplied(Set<ParamType> types) {
-    final param = _nextParam(types);
+  /// A pre-supplied value for the next accepted parameter, or null.
+  Object? _preSupplied(InputSpec<Object?> prompt) {
+    final param = _nextParam(prompt);
     if (param == null) return null;
     final name = param.name!;
     args.consume(name);
@@ -192,7 +192,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<Vec2?> _point(PointInputSpec spec) async {
-    final supplied = CommandArgs.parsePoint(_preSupplied({ParamType.point}));
+    final supplied = CommandArgs.parsePoint(_preSupplied(spec));
     if (supplied != null) {
       lastPoint = supplied;
       return supplied;
@@ -235,7 +235,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<PointOrKeyword?> _pointOrKeyword(PointOrKeywordInputSpec spec) async {
-    final supplied = CommandArgs.parsePoint(_preSupplied({ParamType.point}));
+    final supplied = CommandArgs.parsePoint(_preSupplied(spec));
     if (supplied != null) {
       lastPoint = supplied;
       return PointOrKeyword.point(supplied);
@@ -309,9 +309,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<double> _distance(DistanceInputSpec spec) async {
-    final supplied = _asDouble(
-      _preSupplied({ParamType.distance, ParamType.number}),
-    );
+    final supplied = _asDouble(_preSupplied(spec));
     if (supplied != null) return supplied;
 
     final anchor = spec.basePoint ?? lastPoint;
@@ -357,10 +355,8 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<double> _angle(AngleInputSpec spec) async {
-    final supplied = _asDouble(
-      _preSupplied({ParamType.angle, ParamType.number}),
-    );
-    // ParamType.angle is degrees on the wire, radians internally.
+    final supplied = _asDouble(_preSupplied(spec));
+    // The declared angle is degrees; geometry uses radians.
     if (supplied != null) return supplied * math.pi / 180;
 
     final anchor = spec.basePoint ?? lastPoint;
@@ -399,9 +395,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<double> _number(NumberInputSpec spec) async {
-    final supplied = _asDouble(
-      _preSupplied({ParamType.number, ParamType.distance}),
-    );
+    final supplied = _asDouble(_preSupplied(spec));
     if (supplied != null) return supplied;
     final defaultValue = spec.defaultValue;
     final label = defaultValue == null
@@ -427,9 +421,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<int> _integer(IntegerInputSpec spec) async {
-    final supplied = _asDouble(
-      _preSupplied({ParamType.integer, ParamType.number}),
-    );
+    final supplied = _asDouble(_preSupplied(spec));
     if (supplied != null) return supplied.round();
     final defaultValue = spec.defaultValue;
     final label = defaultValue == null
@@ -453,12 +445,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<String> _text(TextInputSpec spec) async {
-    final supplied = _preSupplied({
-      ParamType.text,
-      ParamType.layer,
-      ParamType.block,
-      ParamType.choice,
-    });
+    final supplied = _preSupplied(spec);
     if (supplied != null && supplied.toString().isNotEmpty) {
       return supplied.toString();
     }
@@ -497,7 +484,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<String> _keyword(KeywordInputSpec spec) async {
-    final supplied = _preSupplied({ParamType.choice, ParamType.text});
+    final supplied = _preSupplied(spec);
     if (supplied != null) {
       final matched = matchInputKeyword(supplied.toString(), spec.options);
       if (matched != null) return matched;
@@ -540,7 +527,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<bool> _confirm(ConfirmInputSpec spec) async {
-    final supplied = _preSupplied({ParamType.boolean});
+    final supplied = _preSupplied(spec);
     if (supplied != null) {
       final parsed = CommandArgs({'v': supplied}).boolean('v');
       if (parsed != null) return parsed;
@@ -573,7 +560,7 @@ class InteractiveCommandInput extends CommandInput {
   }
 
   Future<List<int>> _selection(SelectionInputSpec spec) async {
-    final param = _nextParam({ParamType.selection, ParamType.entity});
+    final param = _nextParam(spec);
     if (param != null) {
       final name = param.name!;
       args.consume(name);

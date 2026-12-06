@@ -563,7 +563,7 @@ class ExtensionInvokeCommand extends FanCadCommand {
 
 Map<String, Object?> _paramJson(CommandParam param) => {
   'name': param.name,
-  'type': param.type.name,
+  'type': param.wireName,
   'prompt': param.effectivePrompt,
   'required': param.required,
   if (param.defaultValue != null) 'default': param.defaultValue,

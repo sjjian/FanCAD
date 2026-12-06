@@ -5,17 +5,11 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
   const PointOrKeywordInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.point,
     super.description,
     super.required,
     super.emptyPolicy = InputEmptyPolicy.finish,
     super.presentation,
     super.validator,
-    super.paramTypes = const {
-      ParamType.point,
-      ParamType.choice,
-      ParamType.text,
-    },
     super.defaultValue,
     this.basePoint,
     this.keywords = const [],
@@ -44,6 +38,34 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
   final List<String> keywords;
   final PreviewBuilder? preview;
   final List<Vec2> markers;
+
+  @override
+  String get wireName => 'point';
+
+  @override
+  InputValidation<PointOrKeyword> unwrap(InputValue value) => switch (value) {
+    PointValue(:final x, :final y) => InputValidation.accept(
+      PointOrKeyword.point(Vec2(x, y)),
+    ),
+    TextValue(:final value) => InputValidation.accept(
+      PointOrKeyword.keyword(value),
+    ),
+    _ => InputValidation.reject('Expected a point or a keyword'),
+  };
+
+  @override
+  InputValue? parseText(String raw) {
+    final point = CommandArgs.parsePoint(raw);
+    if (point != null) return InputValue.point(point.x, point.y);
+    final keyword = matchInputKeyword(raw, keywords);
+    return keyword == null ? null : InputValue.text(keyword);
+  }
+
+  @override
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is PointInputSpec ||
+      declared is KeywordInputSpec ||
+      declared is TextInputSpec;
 
   @override
   Map<String, Object?> get _schemaFields => {

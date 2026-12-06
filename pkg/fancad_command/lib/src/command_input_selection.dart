@@ -5,13 +5,11 @@ class SelectionInputSpec extends InputSpec<List<int>> {
   const SelectionInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.selection,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.selection, ParamType.entity},
     super.defaultValue,
     this.mode = SelectionMode.multiple,
     this.minCount = 1,
@@ -54,6 +52,34 @@ class SelectionInputSpec extends InputSpec<List<int>> {
   /// A preselection that already contains one object still waits for Enter;
   /// only a selection change after the step starts auto-accepts.
   final bool autoAcceptSingleOnChange;
+
+  @override
+  String get wireName => 'selection';
+
+  @override
+  InputValidation<List<int>> unwrap(InputValue value) {
+    if (value is! SelectionValue) {
+      return InputValidation.reject('Expected a list of entity ids');
+    }
+    final ids = value.ids;
+    if (mode == SelectionMode.single && ids.length != 1) {
+      return InputValidation.reject('Expected exactly one entity id');
+    }
+    if (ids.length < minCount) {
+      return InputValidation.reject('Expected at least $minCount entity id(s)');
+    }
+    return InputValidation.accept(ids);
+  }
+
+  @override
+  InputValue? parseText(String raw) {
+    final ids = CommandArgs({'ids': raw}).ids('ids');
+    return ids == null ? null : InputValue.selection(ids);
+  }
+
+  @override
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is SelectionInputSpec || declared is EntityInputSpec;
 
   @override
   Map<String, Object?> get _schemaFields => {

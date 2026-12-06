@@ -8,15 +8,33 @@ class JsonInputSpec extends InputSpec<Object?> {
   const JsonInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.json,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.json},
     super.defaultValue,
   });
+
+  @override
+  String get wireName => 'json';
+
+  @override
+  InputValidation<Object?> unwrap(InputValue value) => switch (value) {
+    JsonValue(:final value) => InputValidation.accept(value),
+    _ => InputValidation.reject('Expected a JSON value'),
+  };
+
+  @override
+  InputValue? parseText(String raw) {
+    if (raw.trim().isEmpty) return null;
+    try {
+      return InputValue.json(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
   @override
   Map<String, Object?> get _schemaFields => {'type': 'object'};
 }

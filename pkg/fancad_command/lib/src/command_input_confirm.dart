@@ -5,13 +5,11 @@ class ConfirmInputSpec extends InputSpec<bool> {
   const ConfirmInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.boolean,
     super.description,
     super.required,
     super.emptyPolicy = InputEmptyPolicy.acceptDefault,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.boolean},
     super.defaultValue = false,
   });
 
@@ -29,6 +27,22 @@ class ConfirmInputSpec extends InputSpec<bool> {
          ),
          defaultValue: defaultValue,
        );
+
+  @override
+  String get wireName => 'boolean';
+
+  @override
+  InputValidation<bool> unwrap(InputValue value) => switch (value) {
+    BooleanValue(:final value) => InputValidation.accept(value),
+    _ => InputValidation.reject('Expected yes or no'),
+  };
+
+  @override
+  InputValue? parseText(String raw) {
+    final parsed = CommandArgs({'v': raw}).boolean('v');
+    return parsed == null ? null : InputValue.boolean(parsed);
+  }
+
   @override
   Map<String, Object?> get _schemaFields => {'type': 'boolean'};
 }

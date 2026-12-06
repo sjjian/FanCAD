@@ -5,13 +5,11 @@ class EntityInputSpec extends InputSpec<int> {
   const EntityInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.entity,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.entity},
     super.defaultValue,
     this.filter,
   });
@@ -24,6 +22,22 @@ class EntityInputSpec extends InputSpec<int> {
   }) : this(name: name, presentation: _prompt(message), filter: filter);
 
   final SelectionFilter? filter;
+
+  @override
+  String get wireName => 'entity';
+
+  @override
+  InputValidation<int> unwrap(InputValue value) => switch (value) {
+    EntityValue(:final id) => InputValidation.accept(id),
+    _ => InputValidation.reject('Expected one entity id'),
+  };
+
+  @override
+  InputValue? parseText(String raw) {
+    final id = int.tryParse(raw.trim());
+    return id == null ? null : InputValue.entity(id);
+  }
+
   @override
   Map<String, Object?> get _schemaFields => {'type': 'integer'};
 }

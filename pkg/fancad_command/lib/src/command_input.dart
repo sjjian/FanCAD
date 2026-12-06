@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:fancad_core/fancad_core.dart';
 import 'package:meta/meta.dart';
 
+import 'value/input_value.dart';
+
 part 'command_input_point.dart';
 part 'command_input_point_or_keyword.dart';
 part 'command_input_point_run.dart';
@@ -19,56 +21,6 @@ part 'command_input_entity.dart';
 part 'command_input_window.dart';
 part 'command_input_json.dart';
 part 'command_input_headless.dart';
-
-/// The type of a command parameter.
-///
-/// The same declaration drives three consumers: the interactive command line
-/// (which prompt to show), the plugin bridge (how to decode a JSON value), and
-/// the AI tool schema (what JSON Schema to advertise). Keeping one enum means a
-/// command author cannot accidentally support one entry point but not another.
-enum ParamType {
-  /// Free text.
-  text,
-
-  /// A real number.
-  number,
-
-  /// A whole number.
-  integer,
-
-  /// True or false, prompted as a Yes/No keyword.
-  boolean,
-
-  /// A 2D model-space coordinate, picked with the crosshair.
-  point,
-
-  /// A length, picked as two points or typed.
-  distance,
-
-  /// An angle in degrees on the wire, radians internally.
-  angle,
-
-  /// A single entity, picked by clicking.
-  entity,
-
-  /// A set of entities, picked by window or by clicking.
-  selection,
-
-  /// A layer name, offered as a dropdown.
-  layer,
-
-  /// A block name.
-  block,
-
-  /// One of the choices declared by a keyword input.
-  choice,
-
-  /// An arbitrary JSON object, for plugin-defined payloads.
-  json,
-
-  /// A list of 2D vertices, advertised as `[[x, y], ...]`.
-  points,
-}
 
 /// Builds the standard presentation for one prompt.
 ///
@@ -157,13 +109,11 @@ sealed class InputSpec<T> {
   const InputSpec({
     this.name,
     this.prompt,
-    required this.type,
     this.description = '',
     this.required = true,
     this.emptyPolicy = InputEmptyPolicy.invalid,
     this.presentation,
     this.validator,
-    this.paramTypes = const {},
     this.defaultValue,
   });
 
@@ -176,8 +126,11 @@ sealed class InputSpec<T> {
   /// wording; extension headers use the same text for both.
   final String? prompt;
 
-  /// Wire type advertised to scripts, AI and MCP.
-  final ParamType type;
+  /// Wire name used by help, the extension DSL and logs.
+  ///
+  /// Nothing in the runtime dispatches on this string. The concrete spec class
+  /// is the type; the name only keeps the external vocabulary stable.
+  String get wireName;
 
   /// Stable explanation used by help and schemas.
   final String description;
@@ -200,9 +153,6 @@ sealed class InputSpec<T> {
   /// Text, number or name validation. Selection and pointer steps validate
   /// through their own state.
   final InputValidator<T>? validator;
-
-  /// Parameter types a non-interactive caller may use when [name] is absent.
-  final Set<ParamType> paramTypes;
 
   /// Default shown at the prompt and used by a schema call.
   final T? defaultValue;
@@ -227,145 +177,24 @@ sealed class InputSpec<T> {
   /// Upper bound for a numeric type.
   num? get max => null;
 
-  /// Builds the right spec for a type that is only known at runtime.
+  /// Decodes one shared [InputValue] into this parameter's Dart value.
   ///
-  /// Extension headers, plugin bridges and tool adapters read a `ParamType` from
-  /// text or JSON. The factory lives on the sealed family so every host gets the
-  /// same construction rules instead of repeating the switch.
-  static InputSpec<Object?> fromType(
-    ParamType type, {
-    String? name,
-    String? prompt,
-    String description = '',
-    bool required = true,
-    Object? defaultValue,
-    List<String> options = const [],
-    num? min,
-    num? max,
-  }) {
-    switch (type) {
-      case ParamType.text:
-      case ParamType.layer:
-      case ParamType.block:
-        return TextInputSpec(
-          name: name,
-          prompt: prompt,
-          type: type,
-          description: description,
-          required: required,
-          defaultValue: defaultValue?.toString(),
-        );
-      case ParamType.choice:
-        if (options.isEmpty) {
-          // An extension header has no syntax for listing options, so a bare
-          // choice is a free-text prompt rather than an unanswerable menu.
-          return TextInputSpec(
-            name: name,
-            prompt: prompt,
-            type: type,
-            description: description,
-            required: required,
-            defaultValue: defaultValue?.toString(),
-          );
-        }
-        return KeywordInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          options: options,
-          defaultOption: defaultValue?.toString(),
-        );
-      case ParamType.boolean:
-        return ConfirmInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is bool ? defaultValue : null,
-        );
-      case ParamType.point:
-        return PointInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is Vec2 ? defaultValue : null,
-        );
-      case ParamType.entity:
-        return EntityInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is num ? defaultValue.toInt() : null,
-        );
-      case ParamType.selection:
-        return SelectionInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is List<int> ? defaultValue : null,
-        );
-      case ParamType.number:
-        return NumberInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
-          min: min,
-          max: max,
-        );
-      case ParamType.integer:
-        return IntegerInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is num ? defaultValue.toInt() : null,
-          min: min,
-          max: max,
-        );
-      case ParamType.distance:
-        return DistanceInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
-          min: min,
-          max: max,
-        );
-      case ParamType.angle:
-        return AngleInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
-          min: min,
-          max: max,
-        );
-      case ParamType.points:
-        return PointRunInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue is List<Vec2> ? defaultValue : null,
-        );
-      case ParamType.json:
-        return JsonInputSpec(
-          name: name,
-          prompt: prompt,
-          description: description,
-          required: required,
-          defaultValue: defaultValue,
-        );
-    }
-  }
+  /// This is where units, ranges and cardinality are applied, so every entry
+  /// point (script, AI, MCP, crosshair) resolves the same value the same way.
+  InputValidation<T> unwrap(InputValue value);
+
+  /// Parses one command-line token into the shared value model.
+  ///
+  /// Command-line tokens are the only text without a `kind`; the spec knows
+  /// what its own token means. Returns null when the token is not a value of
+  /// this type, so a host can re-prompt instead of guessing.
+  InputValue? parseText(String raw);
+
+  /// Whether [declared] can answer this prompt when the prompt has no name.
+  ///
+  /// This is the value-level compatibility once carried by `paramTypes`.
+  bool accepts(InputSpec<Object?> declared) =>
+      declared.runtimeType == runtimeType;
 
   /// Applies [validator] to a resolved [value], returning null when rejected.
   ///
@@ -433,12 +262,12 @@ sealed class InputSpec<T> {
 
   @override
   String toString() =>
-      '${name ?? runtimeType}: ${type.name}${required ? '' : '?'}';
+      '${name ?? runtimeType}: $wireName${required ? '' : '?'}';
 
   /// The parameter row used by descriptor JSON.
   Map<String, Object?> toParamJson() => {
     'name': name,
-    'type': type.name,
+    'type': wireName,
     'required': required,
     if (description.isNotEmpty) 'description': description,
     if (schemaOptions.isNotEmpty) 'options': schemaOptions,

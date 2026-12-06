@@ -1,17 +1,18 @@
 part of 'command_input.dart';
 
 /// Waits for an angle, entered in degrees on the command line.
+///
+/// The value stays in degrees on this side of the boundary. A command that
+/// needs radians converts once, when it builds geometry.
 class AngleInputSpec extends InputSpec<double> {
   const AngleInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.angle,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.angle, ParamType.number},
     super.defaultValue,
     this.basePoint,
     this.preview,
@@ -40,14 +41,38 @@ class AngleInputSpec extends InputSpec<double> {
   final List<Vec2> markers;
 
   @override
+  String get wireName => 'angle';
+
+  @override
   final num? min;
 
   @override
   final num? max;
 
   @override
+  InputValidation<double> unwrap(InputValue value) {
+    if (value is! NumberValue) {
+      return InputValidation.reject('Expected an angle');
+    }
+    return _checkRange(value.value.toDouble(), min, max);
+  }
+
+  @override
+  InputValue? parseText(String raw) {
+    var text = raw.trim();
+    if (text.startsWith('<')) text = text.substring(1).trim();
+    final degrees = double.tryParse(text);
+    return degrees == null ? null : InputValue.number(degrees);
+  }
+
+  @override
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is AngleInputSpec || declared is NumberInputSpec;
+
+  @override
   Map<String, Object?> get _schemaFields => {
     'type': 'number',
+    'description': '$_schemaDescription (degrees)',
     if (min != null) 'minimum': min,
     if (max != null) 'maximum': max,
   };

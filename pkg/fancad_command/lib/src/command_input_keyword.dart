@@ -5,25 +5,21 @@ class KeywordInputSpec extends InputSpec<String> {
   const KeywordInputSpec({
     String? name,
     String? prompt,
-    ParamType type = ParamType.choice,
     String description = '',
     bool required = true,
     InputEmptyPolicy emptyPolicy = InputEmptyPolicy.invalid,
     InputPresentation? presentation,
     InputValidator<String>? validator,
-    Set<ParamType> paramTypes = const {ParamType.choice, ParamType.text},
     required this.options,
     String? defaultOption,
   }) : super(
          name: name,
          prompt: prompt,
-         type: type,
          description: description,
          required: required,
          emptyPolicy: emptyPolicy,
          presentation: presentation,
          validator: validator,
-         paramTypes: paramTypes,
          defaultValue: defaultOption,
        );
 
@@ -52,11 +48,32 @@ class KeywordInputSpec extends InputSpec<String> {
   String? get defaultOption => defaultValue;
 
   @override
+  String get wireName => 'choice';
+
+  @override
   List<String> get schemaOptions => options;
+
+  @override
+  InputValidation<String> unwrap(InputValue value) {
+    if (value is! TextValue) {
+      return InputValidation.reject('Expected one of ${options.join(', ')}');
+    }
+    final matched = matchInputKeyword(value.value, options);
+    return matched == null
+        ? InputValidation.reject('Expected one of ${options.join(', ')}')
+        : InputValidation.accept(matched);
+  }
+
+  @override
+  InputValue? parseText(String raw) => InputValue.text(raw);
+
+  @override
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is KeywordInputSpec || declared is TextInputSpec;
 
   @override
   Map<String, Object?> get _schemaFields => {
     'type': 'string',
-    if (type == ParamType.choice) 'enum': schemaOptions,
+    if (schemaOptions.isNotEmpty) 'enum': schemaOptions,
   };
 }

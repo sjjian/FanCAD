@@ -20,7 +20,7 @@ class LayerToggleLockCommand extends FanCadCommand {
       'cannot be modified.';
   @override
   List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', type: ParamType.layer),
+    TextInputSpec(name: 'name', description: 'Layer name'),
     ConfirmInputSpec(
       name: 'locked',
       description: 'Omit to toggle',

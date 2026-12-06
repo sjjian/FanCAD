@@ -48,12 +48,12 @@ class _ArgsCommandInput extends CommandInput {
   @override
   void cancel() => _cancelled = true;
 
-  /// The next unconsumed parameter of one of [types], or null.
-  CommandParam? _nextParam(Set<ParamType> types) {
+  /// The next unconsumed parameter this prompt can answer, or null.
+  CommandParam? _nextParam(InputSpec<Object?> prompt) {
     for (final param in _params) {
       final name = param.name;
       if (name == null || args.isConsumed(name)) continue;
-      if (!types.contains(param.type)) continue;
+      if (!prompt.accepts(param)) continue;
       return param;
     }
     return null;
@@ -69,8 +69,8 @@ class _ArgsCommandInput extends CommandInput {
     return value;
   }
 
-  Object? _take(Set<ParamType> types) {
-    final param = _nextParam(types);
+  Object? _take(InputSpec<Object?> prompt) {
+    final param = _nextParam(prompt);
     if (param == null) return null;
     final name = param.name!;
     args.consume(name);
@@ -78,8 +78,7 @@ class _ArgsCommandInput extends CommandInput {
     return value ?? param.defaultValue;
   }
 
-  Object? _takeFor(InputSpec<Object?> spec) =>
-      _takeNamed(spec) ?? _take(spec.paramTypes);
+  Object? _takeFor(InputSpec<Object?> spec) => _takeNamed(spec) ?? _take(spec);
 
   Never _missing(String message) =>
       throw CommandCancelled('No value supplied for prompt: "$message"');
@@ -120,7 +119,7 @@ class _ArgsCommandInput extends CommandInput {
         if (matched != null) return PointOrKeyword.keyword(matched) as T?;
         _missing(action);
       }
-      final pointParam = _nextParam({ParamType.point});
+      final pointParam = _nextParam(const PointInputSpec());
       if (pointParam != null) {
         final name = pointParam.name!;
         args.consume(name);
@@ -140,7 +139,7 @@ class _ArgsCommandInput extends CommandInput {
         // through to the null below.
         _missing(action);
       }
-      final choice = _take({ParamType.choice, ParamType.text});
+      final choice = _take(pointKeywordSpec);
       if (choice != null) {
         final matched = matchInputKeyword(
           choice.toString(),
@@ -175,7 +174,7 @@ class _ArgsCommandInput extends CommandInput {
       final angleSpec = spec as AngleInputSpec;
       final degrees = _asDouble(_takeFor(spec)) ?? angleSpec.defaultValue;
       if (degrees == null) _missing(action);
-      // ParamType.angle is degrees on the wire, radians internally.
+      // The declared angle is degrees; geometry uses radians.
       final parsed = angleSpec.validate(degrees);
       return (parsed * math.pi / 180) as T?;
     }
@@ -229,7 +228,7 @@ class _ArgsCommandInput extends CommandInput {
 
     if (spec is SelectionInputSpec) {
       final selectionSpec = spec as SelectionInputSpec;
-      final param = _nextParam(selectionSpec.paramTypes);
+      final param = _nextParam(selectionSpec);
       if (param != null) {
         final name = param.name!;
         args.consume(name);
@@ -245,7 +244,7 @@ class _ArgsCommandInput extends CommandInput {
 
     if (spec is WindowInputSpec) {
       final first = CommandArgs.parsePoint(_takeFor(spec));
-      final second = CommandArgs.parsePoint(_take({ParamType.point}));
+      final second = CommandArgs.parsePoint(_take(spec));
       if (first == null || second == null) _missing(action);
       return Bounds2.fromCorners(first, second) as T?;
     }

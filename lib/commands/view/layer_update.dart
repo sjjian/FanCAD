@@ -26,8 +26,12 @@ class LayerUpdateCommand extends FanCadCommand {
       'layer, including block definitions.';
   @override
   List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', type: ParamType.layer),
-    TextInputSpec(name: 'newName', required: false),
+    TextInputSpec(name: 'name', description: 'Layer name'),
+    TextInputSpec(
+      name: 'newName',
+      description: 'New layer name',
+      required: false,
+    ),
     TextInputSpec(
       name: 'color',
       description: 'ACI index or #rrggbb',

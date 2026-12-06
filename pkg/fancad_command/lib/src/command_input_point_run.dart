@@ -8,13 +8,11 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
   const PointRunInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.points,
     super.description,
     super.required,
     super.emptyPolicy = InputEmptyPolicy.finish,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.point},
     super.defaultValue,
     this.basePoint,
     this.preview,
@@ -28,6 +26,35 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
   final List<Vec2> markers;
   final int minPoints;
   final int? maxPoints;
+
+  @override
+  String get wireName => 'points';
+
+  @override
+  InputValidation<List<Vec2>> unwrap(InputValue value) {
+    if (value is! PointsValue) {
+      return InputValidation.reject('Expected a list of points');
+    }
+    final points = value.points;
+    if (points.length < minPoints) {
+      return InputValidation.reject('Expected at least $minPoints point(s)');
+    }
+    final max = maxPoints;
+    if (max != null && points.length > max) {
+      return InputValidation.reject('Expected at most $max point(s)');
+    }
+    return InputValidation.accept(points);
+  }
+
+  @override
+  InputValue? parseText(String raw) {
+    if (raw.trim().isEmpty) return null;
+    final points = CommandArgs.parsePoints(raw);
+    return points.isEmpty ? null : InputValue.points(points);
+  }
+
+  @override
+  bool accepts(InputSpec<Object?> declared) => declared is PointInputSpec;
 
   @override
   Map<String, Object?> get _schemaFields => {

@@ -24,7 +24,7 @@ class LayerDeleteCommand extends FanCadCommand {
       'deleted.';
   @override
   List<CommandParam> get params => const [
-    TextInputSpec(name: 'name', type: ParamType.layer),
+    TextInputSpec(name: 'name', description: 'Layer name'),
   ];
 
   @override

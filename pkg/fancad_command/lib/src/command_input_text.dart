@@ -5,18 +5,11 @@ class TextInputSpec extends InputSpec<String> {
   const TextInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.text,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {
-      ParamType.text,
-      ParamType.layer,
-      ParamType.block,
-      ParamType.choice,
-    },
     super.defaultValue,
     this.nameMode = InputNameMode.free,
     this.candidates,
@@ -44,6 +37,24 @@ class TextInputSpec extends InputSpec<String> {
 
   final InputNameMode nameMode;
   final InputCandidates? candidates;
+
+  @override
+  String get wireName => 'text';
+
+  @override
+  InputValidation<String> unwrap(InputValue value) => switch (value) {
+    TextValue(:final value) => InputValidation.accept(value),
+    _ => InputValidation.reject('Expected text'),
+  };
+
+  @override
+  InputValue? parseText(String raw) => InputValue.text(raw);
+
+  /// A text prompt also accepts a declared choice, which is still a string.
+  @override
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is TextInputSpec || declared is KeywordInputSpec;
+
   @override
   Map<String, Object?> get _schemaFields => {'type': 'string'};
 }

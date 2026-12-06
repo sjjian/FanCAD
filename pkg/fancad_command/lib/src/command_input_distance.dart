@@ -5,13 +5,11 @@ class DistanceInputSpec extends InputSpec<double> {
   const DistanceInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.distance,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.distance, ParamType.number},
     super.defaultValue,
     this.basePoint,
     this.preview,
@@ -40,10 +38,31 @@ class DistanceInputSpec extends InputSpec<double> {
   final List<Vec2> markers;
 
   @override
+  String get wireName => 'distance';
+
+  @override
   final num? min;
 
   @override
   final num? max;
+
+  @override
+  InputValidation<double> unwrap(InputValue value) {
+    if (value is! NumberValue) {
+      return InputValidation.reject('Expected a distance');
+    }
+    return _checkRange(value.value.toDouble(), min, max);
+  }
+
+  @override
+  InputValue? parseText(String raw) {
+    final parsed = double.tryParse(raw.trim());
+    return parsed == null ? null : InputValue.number(parsed);
+  }
+
+  @override
+  bool accepts(InputSpec<Object?> declared) =>
+      declared is DistanceInputSpec || declared is NumberInputSpec;
 
   @override
   Map<String, Object?> get _schemaFields => {

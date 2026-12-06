@@ -1,24 +1,22 @@
 part of 'command_input.dart';
 
-/// Waits for one point.
+/// Waits for a point, picked with the crosshair or typed.
 class PointInputSpec extends InputSpec<Vec2> {
   const PointInputSpec({
     super.name,
     super.prompt,
-    super.type = ParamType.point,
     super.description,
     super.required,
     super.emptyPolicy,
     super.presentation,
     super.validator,
-    super.paramTypes = const {ParamType.point},
     super.defaultValue,
     this.basePoint,
     this.preview,
     this.markers = const [],
   });
 
-  /// One crosshair prompt for [message].
+  /// One point prompt for [message].
   PointInputSpec.prompt(
     String message, {
     String? name,
@@ -40,11 +38,25 @@ class PointInputSpec extends InputSpec<Vec2> {
   final List<Vec2> markers;
 
   @override
+  String get wireName => 'point';
+
+  @override
+  InputValidation<Vec2> unwrap(InputValue value) => switch (value) {
+    PointValue(:final x, :final y) => InputValidation.accept(Vec2(x, y)),
+    _ => InputValidation.reject('Expected a point'),
+  };
+
+  @override
+  InputValue? parseText(String raw) {
+    final point = CommandArgs.parsePoint(raw);
+    return point == null ? null : InputValue.point(point.x, point.y);
+  }
+
+  @override
   Map<String, Object?> get _schemaFields => {
     'type': 'array',
     'items': {'type': 'number'},
     'minItems': 2,
     'maxItems': 2,
-    'description': '$_schemaDescription as [x, y] in drawing units',
   };
 }

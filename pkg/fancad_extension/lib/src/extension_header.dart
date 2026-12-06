@@ -83,7 +83,7 @@ final _paramLine = RegExp(r'^param\s+\S+\s*:', caseSensitive: false);
 /// `param center: point 圆心`, `param count: integer = 3 圈数` or
 /// `param label: text = "Hello world" 文字`.
 ///
-/// The name is an identifier, the type is a [ParamType] name, and a default
+/// The name is an identifier, the type selects the spec class, and a default
 /// makes the parameter optional. A text default with spaces is quoted.
 CommandParam _paramSpec(String line) {
   final match = RegExp(
@@ -95,20 +95,10 @@ CommandParam _paramSpec(String line) {
     throw FormatException('"$name" is not a parameter name');
   }
   final rawType = match.group(2)!;
-  final type = _paramType(rawType);
-  if (type == null) {
-    throw FormatException(
-      rawType.isEmpty
-          ? 'the type is missing'
-          : '"$rawType" is not a type. Use one of '
-                '${ParamType.values.map((type) => type.name).join(', ')}',
-    );
-  }
   var rest = match.group(3)!.trim();
-  Object? fallback;
+  String? token;
   if (rest.startsWith('=')) {
     rest = rest.substring(1).trimLeft();
-    final String token;
     final quote = rest.isEmpty ? '' : rest[0];
     if (quote == '"' || quote == "'") {
       final close = rest.indexOf(quote, 1);
@@ -120,52 +110,175 @@ CommandParam _paramSpec(String line) {
       token = gap < 0 ? rest : rest.substring(0, gap);
       rest = gap < 0 ? '' : rest.substring(gap).trimLeft();
     }
-    fallback = _paramDefault(type, token);
-    if (fallback == null) {
-      throw FormatException('"$token" is not a default for ${type.name}');
-    }
   }
-  return InputSpec.fromType(
-    type,
+  return _specForType(
+    rawType,
     name: name,
     prompt: rest.isEmpty ? null : rest,
     description: rest,
-    required: fallback == null,
-    defaultValue: fallback,
+    required: token == null,
+    token: token,
   );
 }
 
-ParamType? _paramType(String raw) {
-  for (final type in ParamType.values) {
-    if (type.name.toLowerCase() == raw.toLowerCase()) return type;
+/// Builds the spec for one DSL type token.
+///
+/// This is the only place that knows the extension vocabulary; every concrete
+/// spec stays free of parsing and of the other types.
+CommandParam _specForType(
+  String rawType, {
+  required String name,
+  required String? prompt,
+  required String description,
+  required bool required,
+  required String? token,
+}) {
+  const knownTypes =
+      'text, number, integer, boolean, point, distance, angle, entity, '
+      'selection, layer, block, choice, json, points, window';
+  switch (rawType.toLowerCase()) {
+    case 'text':
+    case 'layer':
+    case 'block':
+      return TextInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(const TextInputSpec(), token),
+      );
+    case 'choice':
+      // An extension header has no syntax for listing options, so a choice is
+      // a free-text prompt rather than an unanswerable menu.
+      return TextInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(const TextInputSpec(), token),
+      );
+    case 'number':
+      final spec = const NumberInputSpec();
+      return NumberInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    case 'integer':
+      final spec = const IntegerInputSpec();
+      return IntegerInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    case 'boolean':
+      final spec = const ConfirmInputSpec();
+      return ConfirmInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token) ?? false,
+      );
+    case 'point':
+      final spec = const PointInputSpec();
+      return PointInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    case 'distance':
+      final spec = const DistanceInputSpec();
+      return DistanceInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    case 'angle':
+      final spec = const AngleInputSpec();
+      return AngleInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    case 'entity':
+      final spec = const EntityInputSpec();
+      return EntityInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    case 'selection':
+      final spec = const SelectionInputSpec();
+      return SelectionInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    case 'json':
+      final spec = const JsonInputSpec();
+      return JsonInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default<Object?>(spec, token),
+      );
+    case 'points':
+      final spec = const PointRunInputSpec();
+      return PointRunInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    case 'window':
+      final spec = const WindowInputSpec();
+      return WindowInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: _default(spec, token),
+      );
+    default:
+      throw FormatException(
+        rawType.isEmpty
+            ? 'the type is missing'
+            : '"$rawType" is not a type. Use one of $knownTypes',
+      );
   }
-  return null;
 }
 
-Object? _paramDefault(ParamType type, String token) {
-  switch (type) {
-    case ParamType.integer:
-    case ParamType.entity:
-      return int.tryParse(token);
-    case ParamType.number:
-    case ParamType.distance:
-    case ParamType.angle:
-      return num.tryParse(token);
-    case ParamType.boolean:
-      if (token.toLowerCase() == 'true') return true;
-      if (token.toLowerCase() == 'false') return false;
-      return null;
-    case ParamType.text:
-    case ParamType.layer:
-    case ParamType.block:
-    case ParamType.choice:
-      return token;
-    case ParamType.point:
-    case ParamType.selection:
-    case ParamType.json:
-    case ParamType.points:
-      return null;
+/// Parses one default token with the spec that will own it.
+T? _default<T>(InputSpec<T> spec, String? token) {
+  if (token == null) return null;
+  final value = spec.parseText(token);
+  if (value == null) {
+    throw FormatException('"$token" is not a ${spec.wireName} default');
   }
+  final decoded = spec.unwrap(value);
+  if (!decoded.canAccept) {
+    throw FormatException(
+      decoded.error ?? '"$token" is not a ${spec.wireName} default',
+    );
+  }
+  return decoded.value;
 }
 
 String? _leadingComment(String source) {

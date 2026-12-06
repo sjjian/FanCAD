@@ -13,3 +13,4 @@ export 'src/command_input.dart';
 export 'src/command_registry.dart';
 export 'src/command_services.dart' hide RenderStatsSource;
 export 'src/disposable.dart';
+export 'src/value/input_value.dart';

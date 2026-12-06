@@ -26,7 +26,6 @@ class QueryEntitiesCommand extends FanCadCommand {
   List<CommandParam> get params => const [
     TextInputSpec(
       name: 'layer',
-      type: ParamType.layer,
       description: 'Restrict to one layer',
       required: false,
     ),
