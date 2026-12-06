@@ -179,6 +179,14 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
     if (_focusInPanelFilter()) return true;
     final workspace = ref.read(workspaceNotifierProvider.notifier);
+    // Candidate lists close first. The field gets the same press later and
+    // must not cancel the command behind a list it has never seen open.
+    final activeId = workspace.active?.session.id;
+    final input = activeId == null ? null : workspace.inputStateFor(activeId);
+    if (input?.candidatesOpen == true) {
+      input!.closeCandidates(forEscape: true);
+      return true;
+    }
     final tab = workspace.active;
     if (tab != null &&
         !tab.isStartPage &&

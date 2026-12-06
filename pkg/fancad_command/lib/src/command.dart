@@ -329,6 +329,13 @@ abstract class CommandServices {
   /// A headless host ignores the call.
   void openExport({String? format, String? scope}) {}
 
+  /// Opens the attribute editor for one insert after it was placed.
+  ///
+  /// INSERT uses this to put the reference on the drawing with its defaults
+  /// first, then ask for values, matching the insert button on the blocks
+  /// panel. Headless hosts ignore the call.
+  void requestAttributeEdit(int entityId) {}
+
   static const CommandServices none = _NullServices();
 }
 
@@ -350,6 +357,9 @@ abstract interface class RenderStatsSource {
 
 class _NullServices implements CommandServices {
   const _NullServices();
+
+  @override
+  void requestAttributeEdit(int entityId) {}
 
   @override
   void notify(String message, {bool isError = false}) {}
@@ -499,13 +509,22 @@ class CommandContext {
     String name,
     String prompt, {
     String? defaultValue,
+    InputNameMode nameMode = InputNameMode.free,
+    InputCandidates? candidates,
+    InputValidator<String>? validator,
   }) async {
     final provided = args.text(name);
     if (provided != null && provided.isNotEmpty) {
       args.consume(name);
       return provided;
     }
-    return input.text(prompt, defaultValue: defaultValue);
+    return input.text(
+      prompt,
+      defaultValue: defaultValue,
+      nameMode: nameMode,
+      candidates: candidates,
+      validator: validator,
+    );
   }
 
   /// Resolves an entity set: explicit ids, then (interactively) the current

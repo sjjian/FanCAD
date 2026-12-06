@@ -31,7 +31,8 @@ class InputSession {
   Future<Object?> request(PendingEntry entry) {
     _entry = entry;
     entry.state = state;
-    state.begin(canAccept: _canAccept(entry, ''));
+    state.begin(canAccept: _canAccept(entry, ''), candidates: entry.candidates);
+    state.bindAcceptance((text) => _canAccept(entry, text));
     return commandLine.request(entry, tabId: tabId).whenComplete(() {
       if (!identical(_entry, entry)) return;
       _entry = null;
@@ -40,13 +41,16 @@ class InputSession {
   }
 
   /// Re-validates the typed text for the Enter button and the inline error.
+  ///
+  /// The list opens on the first edit; a command's own validator still decides
+  /// whether the highlighted row is an acceptable answer.
   void updateText(String text) {
     final entry = _entry;
     if (entry == null) {
       state.reset();
       return;
     }
-    state.setText(text, canAccept: _canAccept(entry, text));
+    state.updateQuery(text);
   }
 
   static bool _canAccept(PendingEntry entry, String text) {

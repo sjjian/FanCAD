@@ -1,6 +1,8 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
+import '../command_base.dart';
+
 List<BlockRecord> xrefsFromContext(CommandContext context) {
   final requested = context.args.text('name')?.trim() ?? '';
   if (requested.isNotEmpty) {
@@ -22,6 +24,27 @@ List<BlockRecord> xrefsFromContext(CommandContext context) {
       if (block.isXref) block,
   ];
   return all.length == 1 ? all : const [];
+}
+
+/// Like [xrefsFromContext], but asks for one by name when the drawing has
+/// several and none is selected.
+Future<List<BlockRecord>> xrefsForPrompt(CommandContext context) async {
+  final direct = xrefsFromContext(context);
+  if (direct.isNotEmpty) return direct;
+  if (!context.input.isInteractive) return const [];
+  final any = context.document.blocks.values.any((block) => block.isXref);
+  if (!any) return const [];
+  final requested = (await context.resolveText(
+    'name',
+    context.commandPrompt('XREF', context.l10n.prompt_select_xref),
+    nameMode: InputNameMode.existing,
+    candidates: xrefCandidates(context),
+    validator: (raw) => xrefNamed(context.document, raw) == null
+        ? InputValidation.reject(context.l10n.xref_missing(raw))
+        : InputValidation.accept(raw),
+  )).trim();
+  final block = xrefNamed(context.document, requested);
+  return block == null ? const [] : [block];
 }
 
 BlockRecord? xrefNamed(CadDocument document, String name) {

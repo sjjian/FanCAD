@@ -59,6 +59,11 @@ class EditInsertCommand extends FanCadCommand {
     final requested = (await context.resolveText(
       'name',
       context.commandPrompt('INSERT', context.l10n.prompt_enter_block_name),
+      nameMode: InputNameMode.existing,
+      candidates: blockCandidates(context),
+      validator: (raw) => insertableBlock(context.document, raw) == null
+          ? InputValidation.reject(context.l10n.block_missing(raw))
+          : InputValidation.accept(raw),
     )).trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('INSERT needs a block name.');
@@ -94,7 +99,13 @@ class EditInsertCommand extends FanCadCommand {
       return const CommandResult.cancelled();
     }
     final layer = EntityProps(layer: context.document.currentLayer);
-    final attributes = await attributeValues(context, block.name);
+    // Place with the definition defaults, then open the attribute editor for
+    // a single reference. This is the same order the insert button uses.
+    final attributes = await attributeValues(
+      context,
+      block.name,
+      promptMissing: false,
+    );
     final created = [
       for (final at in points)
         InsertEntity(
@@ -114,6 +125,14 @@ class EditInsertCommand extends FanCadCommand {
       return const CommandResult.failed('Nothing was inserted.');
     }
     context.selection.replace(committed.change.added);
+    final added = committed.change.added;
+    if (context.input.isInteractive &&
+        added.length == 1 &&
+        context.document
+            .attdefsOf(block.name)
+            .any((definition) => definition.asksOnInsert)) {
+      context.services.requestAttributeEdit(added.single);
+    }
     return CommandResult(
       status: CommandStatus.ok,
       message:

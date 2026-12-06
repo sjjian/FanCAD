@@ -13,6 +13,7 @@ import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../services/command_line.dart';
 import '../../services/workspace.dart';
+import '../command_line/command_candidates.dart';
 import '../command_line/command_line.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
@@ -140,6 +141,20 @@ class _HudDockState extends State<_HudDock> {
     super.dispose();
   }
 
+  /// Accepts a candidate through the same pending line as a typed Enter.
+  void _pickCandidate(String value) {
+    final hadPending = widget.workspace.commandLine.isAwaitingInput;
+    final remaining = widget.workspace.commandLine.submit(value);
+    if (hadPending && widget.workspace.commandLine.isAwaitingInput) {
+      _input.text = value;
+      return;
+    }
+    _input.clear();
+    if (remaining != null) {
+      unawaited(widget.workspace.submitCommandLine(remaining));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -155,6 +170,7 @@ class _HudDockState extends State<_HudDock> {
             unawaited(runCommandFromGui(context, widget.workspace, descriptor));
           },
         ),
+        CommandCandidates(workspace: widget.workspace, onPick: _pickCandidate),
         _HudCard(
           child: Column(
             mainAxisSize: MainAxisSize.min,

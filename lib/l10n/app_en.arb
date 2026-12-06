@@ -860,6 +860,23 @@
   "@selection_guide": {
     "description": "guide HUD line during an object selection step"
   },
+  "candidate_current": "current",
+  "@candidate_current": {
+    "description": "marks the current value in an existing-name candidate list"
+  },
+  "candidate_no_match": "No matches",
+  "@candidate_no_match": {
+    "description": "shown inside an open candidate list with no rows"
+  },
+  "candidate_no_match_for": "No match for “{query}”.",
+  "@candidate_no_match_for": {
+    "description": "inline error when an existing name is not in the list",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "nothing_selected": "Nothing selected",
   "@nothing_selected": {
     "description": "nothing selected"
@@ -3903,6 +3920,10 @@
   "@prompt_enter_block_name": {
     "description": "prompt enter block name"
   },
+  "prompt_select_xref": "Select external reference:",
+  "@prompt_select_xref": {
+    "description": "prompt select external reference"
+  },
   "prompt_enter_text": "Enter the text:",
   "@prompt_enter_text": {
     "description": "prompt enter text"
@@ -4922,6 +4943,37 @@
   "block_name_reserved": "Block names that start with * are reserved.",
   "@block_name_reserved": {
     "description": "block editor reserved prefix"
+  },
+  "block_name_required": "A block needs a name.",
+  "@block_name_required": {
+    "description": "empty block name"
+  },
+  "block_missing": "There is no block named “{name}”.",
+  "@block_missing": {
+    "description": "unknown block name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "layer_missing": "There is no layer named “{name}”.",
+  "@layer_missing": {
+    "description": "unknown layer name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xref_missing": "There is no external reference named “{name}”.",
+  "@xref_missing": {
+    "description": "unknown external reference name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "block_already_exists": "A block named “{name}” already exists.",
   "@block_already_exists": {

@@ -860,6 +860,23 @@
   "@selection_guide": {
     "description": "guide HUD line during an object selection step"
   },
+  "candidate_current": "当前",
+  "@candidate_current": {
+    "description": "marks the current value in an existing-name candidate list"
+  },
+  "candidate_no_match": "没有匹配项",
+  "@candidate_no_match": {
+    "description": "shown inside an open candidate list with no rows"
+  },
+  "candidate_no_match_for": "没有匹配“{query}”的项。",
+  "@candidate_no_match_for": {
+    "description": "inline error when an existing name is not in the list",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "nothing_selected": "未选择对象",
   "@nothing_selected": {
     "description": "nothing selected"
@@ -3883,6 +3900,10 @@
   "@prompt_enter_block_name": {
     "description": "prompt enter block name"
   },
+  "prompt_select_xref": "选择外部参照:",
+  "@prompt_select_xref": {
+    "description": "prompt select external reference"
+  },
   "prompt_enter_text": "输入文字:",
   "@prompt_enter_text": {
     "description": "prompt enter text"
@@ -4902,6 +4923,37 @@
   "block_name_reserved": "以 * 开头的块名是保留名称。",
   "@block_name_reserved": {
     "description": "block editor reserved prefix"
+  },
+  "block_name_required": "块需要名称。",
+  "@block_name_required": {
+    "description": "empty block name"
+  },
+  "block_missing": "没有名为“{name}”的块。",
+  "@block_missing": {
+    "description": "unknown block name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "layer_missing": "没有名为“{name}”的图层。",
+  "@layer_missing": {
+    "description": "unknown layer name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xref_missing": "没有名为“{name}”的外部参照。",
+  "@xref_missing": {
+    "description": "unknown external reference name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "block_already_exists": "块“{name}”已存在。",
   "@block_already_exists": {

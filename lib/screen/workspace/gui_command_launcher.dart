@@ -3,6 +3,7 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';
 
+import '../../commands/command_base.dart';
 import '../../commands/file/dialog.dart';
 import '../../l10n/l10n.dart';
 import '../../services/workspace.dart';
@@ -120,18 +121,6 @@ Future<bool> _launchHandledCommand(
       );
       return true;
 
-    case 'edit.block':
-      final ids = tab.selection.ids.toList();
-      if (ids.isEmpty) return false;
-      final args = await showBlockEditor(
-        context,
-        document: document,
-        selection: ids,
-      );
-      if (args == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: {...args, 'ids': ids});
-      return true;
-
     case 'layer.new':
       final args = await showLayerEditor(context, document: document);
       if (args == null || !context.mounted) return true;
@@ -139,7 +128,11 @@ Future<bool> _launchHandledCommand(
       return true;
 
     case 'layer.update':
-      final layerName = await _chooseLayer(context, document, title);
+      final layerName = await workspace.promptExistingName(
+        message: l10n.prompt_enter_layer_name,
+        candidates: layerCandidatesFor(document, tab.selection.ids, l10n),
+        rejectMessage: (raw) => l10n.candidate_no_match_for(raw),
+      );
       if (layerName == null || !context.mounted) return true;
       final layer = document.layer(layerName);
       if (layer == null) return true;
@@ -210,12 +203,6 @@ Future<bool> _launchHandledCommand(
       );
       return true;
 
-    case 'edit.insert':
-      final block = await _chooseBlock(context, document, title);
-      if (block == null || !context.mounted) return true;
-      await insertBlockFromGui(context, workspace, block);
-      return true;
-
     case 'block.new':
       final values = await showBlockCreateDialog(context, document: document);
       if (values == null || !context.mounted) return true;
@@ -226,11 +213,15 @@ Future<bool> _launchHandledCommand(
       return true;
 
     case 'block.update':
-      final block = await _chooseBlock(
-        context,
-        document,
-        title,
-        includeXref: false,
+      final block = await workspace.promptExistingName(
+        message: l10n.prompt_enter_block_name,
+        candidates: blockCandidatesFor(
+          document,
+          tab.selection.ids,
+          l10n,
+          includeXref: false,
+        ),
+        rejectMessage: (raw) => l10n.candidate_no_match_for(raw),
       );
       if (block == null || !context.mounted) return true;
       final current = document.blocks[block];
@@ -248,12 +239,6 @@ Future<bool> _launchHandledCommand(
       }
       if (args.length == 1) return true;
       await workspace.run(descriptor.id, args: args);
-      return true;
-
-    case 'block.edit':
-      final block = await _chooseBlock(context, document, title);
-      if (block == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: {'name': block});
       return true;
 
     case 'layout.new':
@@ -371,10 +356,9 @@ Future<bool> _launchHandledCommand(
     case 'layer.toggleLock':
     case 'layer.isolate':
     case 'layer.delete':
-      final layer = await _chooseLayer(context, document, title);
-      if (layer == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: {'name': layer});
-      return true;
+      // These ask for a layer through the hub candidate list, so the launcher
+      // must not open a picker of its own.
+      return false;
 
     case 'xref.attach':
       final path = await openFileDialog();

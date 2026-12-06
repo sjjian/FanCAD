@@ -602,6 +602,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selection_guide => 'Click or drag to select; Enter continues';
 
   @override
+  String get candidate_current => 'current';
+
+  @override
+  String get candidate_no_match => 'No matches';
+
+  @override
+  String candidate_no_match_for(String query) {
+    return 'No match for “$query”.';
+  }
+
+  @override
   String get nothing_selected => 'Nothing selected';
 
   @override
@@ -2944,6 +2955,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prompt_enter_block_name => 'Enter block name:';
 
   @override
+  String get prompt_select_xref => 'Select external reference:';
+
+  @override
   String get prompt_enter_text => 'Enter the text:';
 
   @override
@@ -3695,6 +3709,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get block_name_reserved =>
       'Block names that start with * are reserved.';
+
+  @override
+  String get block_name_required => 'A block needs a name.';
+
+  @override
+  String block_missing(String name) {
+    return 'There is no block named “$name”.';
+  }
+
+  @override
+  String layer_missing(String name) {
+    return 'There is no layer named “$name”.';
+  }
+
+  @override
+  String xref_missing(String name) {
+    return 'There is no external reference named “$name”.';
+  }
 
   @override
   String block_already_exists(String name) {

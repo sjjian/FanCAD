@@ -36,7 +36,7 @@ class XrefDetachCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final targets = xrefsFromContext(context);
+    final targets = await xrefsForPrompt(context);
     if (targets.isEmpty) {
       return const CommandResult.failed('No xref was selected.');
     }

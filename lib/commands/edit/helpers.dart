@@ -9,8 +9,9 @@ List<Vec2> editPointList(Object? value) => CommandArgs.parsePoints(value);
 
 Future<Map<String, String>> attributeValues(
   CommandContext context,
-  String blockName,
-) async {
+  String blockName, {
+  bool promptMissing = true,
+}) async {
   final attributes = <String, String>{};
   for (final def in context.document.attdefsOf(blockName)) {
     if (!def.asksOnInsert) {
@@ -22,7 +23,7 @@ Future<Map<String, String>> attributeValues(
       attributes[def.tag] = provided;
       continue;
     }
-    if (!context.input.isInteractive) {
+    if (!context.input.isInteractive || !promptMissing) {
       if (def.defaultValue.isNotEmpty) attributes[def.tag] = def.defaultValue;
       continue;
     }

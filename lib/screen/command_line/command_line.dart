@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
+import '../../services/command/input_state.dart';
 import '../../services/command_line.dart';
 import '../../services/providers.dart';
 import '../../services/workspace.dart';
@@ -621,6 +622,11 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
 
   CommandLineNotifier get _model => widget.workspace.commandLine;
 
+  InputState? get _promptInput {
+    final id = ref.read(workspaceNotifierProvider).activeSessionId;
+    return id == null ? null : widget.workspace.inputStateFor(id);
+  }
+
   bool get _searching => _signal?.open == true;
 
   @override
@@ -630,6 +636,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     // The canvas focuses this node, not the wrapping Focus widget, so Escape
     // has to be handled on the node that actually owns focus.
     widget.focusNode.onKeyEvent = _onKey;
+    widget.focusNode.addListener(_onFocusChange);
     _input.addListener(_onInput);
     _retarget(ref.read(workspaceNotifierProvider).activeSessionId);
   }
@@ -639,7 +646,9 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.focusNode != widget.focusNode) {
       oldWidget.focusNode.onKeyEvent = null;
+      oldWidget.focusNode.removeListener(_onFocusChange);
       widget.focusNode.onKeyEvent = _onKey;
+      widget.focusNode.addListener(_onFocusChange);
     }
     if (widget.input == null && _ownedInput == null) {
       _ownedInput = TextEditingController();
@@ -653,6 +662,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   @override
   void dispose() {
     widget.focusNode.onKeyEvent = null;
+    widget.focusNode.removeListener(_onFocusChange);
     _signal?.removeListener(_onSearch);
     _input.removeListener(_onInput);
     _ownedInput?.dispose();
@@ -714,6 +724,17 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     setState(() {});
   }
 
+  void _onFocusChange() {
+    if (widget.focusNode.hasFocus) {
+      _promptInput?.forgetEscapeConsumed();
+      return;
+    }
+    final state = _promptInput;
+    if (state?.candidatesOpen != true) return;
+    state!.closeCandidates();
+    if (mounted) setState(() {});
+  }
+
   void _onInput() {
     final signal = _signal;
     if (signal != null && signal.open) {
@@ -723,9 +744,15 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     }
     final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
     if (!mounted || activeId == null) return;
-    final state = widget.workspace.commandRuntime.inputStateFor(activeId);
+    final state = widget.workspace.inputStateFor(activeId);
     if (state == null) return;
     widget.workspace.updateInputText(_input.text);
+    // Candidate prompts rebuild with every edit: opening, filtering or
+    // highlighting the list is part of the visible answer.
+    if (state.hasCandidateSource) {
+      setState(() {});
+      return;
+    }
     if (state.canAccept == _shownCanAccept && state.error == _shownError) {
       return;
     }
@@ -874,6 +901,13 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (event.logicalKey != LogicalKeyboardKey.escape) {
+      _promptInput?.forgetEscapeConsumed();
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        _promptInput?.takeEscapeConsumed() == true) {
+      return KeyEventResult.handled;
+    }
     // The window binds this chord to the drawing paste. Handling it on the
     // focused field inserts the clipboard before that shortcut runs.
     if (_isPlainPaste(event) && _fieldWantsTextPaste()) {
@@ -881,6 +915,37 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       return KeyEventResult.handled;
     }
     if (_searching) return _onSearchKey(event);
+    final candidates = _promptInput;
+    if (candidates?.candidatesOpen == true) {
+      switch (event.logicalKey) {
+        case LogicalKeyboardKey.arrowUp:
+          candidates!.moveCandidate(-1);
+          setState(() {});
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.arrowDown:
+          candidates!.moveCandidate(1);
+          setState(() {});
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.enter:
+        case LogicalKeyboardKey.numpadEnter:
+          if (event is KeyDownEvent) {
+            _submit(candidates!.highlightedCandidate?.value ?? _input.text);
+          }
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.tab:
+          final picked = candidates!.highlightedCandidate;
+          if (event is KeyDownEvent && picked != null) {
+            _setText(picked.value);
+          }
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.escape:
+          if (event is KeyDownEvent) {
+            candidates!.closeCandidates();
+            setState(() {});
+          }
+          return KeyEventResult.handled;
+      }
+    }
     final suggestOpen = _suggest?.isOpen == true;
     if (suggestOpen) {
       switch (event.logicalKey) {
@@ -910,6 +975,11 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         _setText(recalled);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowDown:
+        if (candidates?.hasCandidateSource == true) {
+          candidates!.openCandidates();
+          setState(() {});
+          return KeyEventResult.handled;
+        }
         final recalled = _model.recallNext();
         if (recalled == null) return KeyEventResult.ignored;
         _setText(recalled);
@@ -964,7 +1034,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         : widget.workspace.commandRuntime.selectionStepFor(activeId);
     final inputState = activeId == null
         ? null
-        : widget.workspace.commandRuntime.inputStateFor(activeId);
+        : widget.workspace.inputStateFor(activeId);
     final prompt = promptState.$1;
     final searching = _searching;
     final canAccept =
@@ -999,11 +1069,15 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       selectionCount: searching ? null : selectionStep?.count,
       minSelection: selectionStep?.minCount ?? 1,
       canAccept: canAccept,
-      onKeyEvent: _onKey,
       onSubmitted: _onSubmitted,
-      onAccept: () => _submit(_input.text),
+      onAccept: () {
+        final state = _promptInput;
+        final value = state?.candidatesOpen == true
+            ? state!.highlightedCandidate?.value ?? _input.text
+            : _input.text;
+        _submit(value);
+      },
       onCancel: _cancelPrompt,
-      onEscape: _onEscape,
       onToggleMode: _toggleMode,
       trailing: searching ? _textMatchControls(context.tokens) : null,
     );
@@ -1012,6 +1086,11 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   void _onSubmitted(String raw) {
     if (_searching) {
       _suggest?.confirm();
+      return;
+    }
+    final state = _promptInput;
+    if (state?.candidatesOpen == true) {
+      _submit(state!.highlightedCandidate?.value ?? raw);
       return;
     }
     if (_suggest?.isOpen == true) {

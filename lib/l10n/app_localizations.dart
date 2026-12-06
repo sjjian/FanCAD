@@ -1148,6 +1148,24 @@ abstract class AppLocalizations {
   /// **'Click or drag to select; Enter continues'**
   String get selection_guide;
 
+  /// marks the current value in an existing-name candidate list
+  ///
+  /// In en, this message translates to:
+  /// **'current'**
+  String get candidate_current;
+
+  /// shown inside an open candidate list with no rows
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get candidate_no_match;
+
+  /// inline error when an existing name is not in the list
+  ///
+  /// In en, this message translates to:
+  /// **'No match for “{query}”.'**
+  String candidate_no_match_for(String query);
+
   /// nothing selected
   ///
   /// In en, this message translates to:
@@ -5304,6 +5322,12 @@ abstract class AppLocalizations {
   /// **'Enter block name:'**
   String get prompt_enter_block_name;
 
+  /// prompt select external reference
+  ///
+  /// In en, this message translates to:
+  /// **'Select external reference:'**
+  String get prompt_select_xref;
+
   /// prompt enter text
   ///
   /// In en, this message translates to:
@@ -6629,6 +6653,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Block names that start with * are reserved.'**
   String get block_name_reserved;
+
+  /// empty block name
+  ///
+  /// In en, this message translates to:
+  /// **'A block needs a name.'**
+  String get block_name_required;
+
+  /// unknown block name
+  ///
+  /// In en, this message translates to:
+  /// **'There is no block named “{name}”.'**
+  String block_missing(String name);
+
+  /// unknown layer name
+  ///
+  /// In en, this message translates to:
+  /// **'There is no layer named “{name}”.'**
+  String layer_missing(String name);
+
+  /// unknown external reference name
+  ///
+  /// In en, this message translates to:
+  /// **'There is no external reference named “{name}”.'**
+  String xref_missing(String name);
 
   /// duplicate block name
   ///

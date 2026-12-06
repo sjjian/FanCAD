@@ -593,6 +593,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selection_guide => '点击或拖框选择，Enter 继续';
 
   @override
+  String get candidate_current => '当前';
+
+  @override
+  String get candidate_no_match => '没有匹配项';
+
+  @override
+  String candidate_no_match_for(String query) {
+    return '没有匹配“$query”的项。';
+  }
+
+  @override
   String get nothing_selected => '未选择对象';
 
   @override
@@ -2844,6 +2855,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get prompt_enter_block_name => '输入块名:';
 
   @override
+  String get prompt_select_xref => '选择外部参照:';
+
+  @override
   String get prompt_enter_text => '输入文字:';
 
   @override
@@ -3554,6 +3568,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get block_name_reserved => '以 * 开头的块名是保留名称。';
+
+  @override
+  String get block_name_required => '块需要名称。';
+
+  @override
+  String block_missing(String name) {
+    return '没有名为“$name”的块。';
+  }
+
+  @override
+  String layer_missing(String name) {
+    return '没有名为“$name”的图层。';
+  }
+
+  @override
+  String xref_missing(String name) {
+    return '没有名为“$name”的外部参照。';
+  }
 
   @override
   String block_already_exists(String name) {

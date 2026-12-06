@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
@@ -25,11 +24,9 @@ class CommandHub extends StatelessWidget {
     required this.selectionCount,
     required this.minSelection,
     required this.canAccept,
-    required this.onKeyEvent,
     required this.onSubmitted,
     required this.onAccept,
     required this.onCancel,
-    required this.onEscape,
     required this.onToggleMode,
     this.trailing,
   });
@@ -53,11 +50,9 @@ class CommandHub extends StatelessWidget {
   final int minSelection;
   final bool canAccept;
 
-  final KeyEventResult Function(FocusNode node, KeyEvent event) onKeyEvent;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onAccept;
   final VoidCallback onCancel;
-  final VoidCallback onEscape;
   final VoidCallback onToggleMode;
 
   /// Search match controls, shown only while the field is searching text.
@@ -98,25 +93,18 @@ class CommandHub extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.escape):
-                          onEscape,
-                    },
-                    child: Focus(
-                      canRequestFocus: false,
-                      skipTraversal: true,
-                      onKeyEvent: onKeyEvent,
-                      child: FanCadTextField(
-                        controller: input,
-                        focusNode: focusNode,
-                        hintText: searching
-                            ? l10n.hint_search_text
-                            : awaiting
-                            ? placeholder
-                            : l10n.hint_type_command,
-                        onSubmitted: onSubmitted,
-                      ),
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    child: FanCadTextField(
+                      controller: input,
+                      focusNode: focusNode,
+                      hintText: searching
+                          ? l10n.hint_search_text
+                          : awaiting
+                          ? placeholder
+                          : l10n.hint_type_command,
+                      onSubmitted: onSubmitted,
                     ),
                   ),
                 ),

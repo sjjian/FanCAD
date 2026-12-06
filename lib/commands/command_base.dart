@@ -1,4 +1,7 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
+
+import '../l10n/l10n.dart';
 
 export '../l10n/l10n.dart';
 
@@ -54,4 +57,143 @@ abstract class FanCadCommand {
     },
     handler: run,
   );
+}
+
+/// Existing block names for a command prompt.
+///
+/// The current value comes from the objects the user already selected: when
+/// every selected insert points at the same block, that name is marked
+/// `current`. It is a hint, not an answer, so the step still waits for Enter.
+InputCandidates blockCandidates(
+  CommandContext context, {
+  bool includeXref = true,
+}) => blockCandidatesFor(
+  context.document,
+  context.selection.ids,
+  context.l10n,
+  includeXref: includeXref,
+);
+
+InputCandidates blockCandidatesFor(
+  CadDocument document,
+  Iterable<int> selection,
+  AppLocalizations l10n, {
+  bool includeXref = true,
+}) => InputCandidates(
+  source: () {
+    final current = _selectedBlockName(document, selection);
+    final blocks =
+        document.insertableBlocks
+            .where((block) => includeXref || !block.isXref)
+            .toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
+    return [
+      for (final block in blocks)
+        InputCandidate(
+          value: block.name,
+          label: block.name,
+          detail: block.isXref ? l10n.block_xref : null,
+          current: block.name == current,
+        ),
+    ];
+  },
+);
+
+/// Existing layer names, with the layer shared by the selection marked.
+InputCandidates layerCandidates(CommandContext context) =>
+    layerCandidatesFor(context.document, context.selection.ids, context.l10n);
+
+InputCandidates layerCandidatesFor(
+  CadDocument document,
+  Iterable<int> selection,
+  AppLocalizations l10n,
+) => InputCandidates(
+  source: () {
+    final current = _currentLayerName(document, selection);
+    final layers = document.layers.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return [
+      for (final layer in layers)
+        InputCandidate(
+          value: layer.name,
+          label: layer.name,
+          detail: layer.name == document.currentLayer
+              ? l10n.current_layer_row_hint
+              : null,
+          current: layer.name == current,
+        ),
+    ];
+  },
+);
+
+/// Existing external references, with a selected one marked.
+InputCandidates xrefCandidates(CommandContext context) =>
+    xrefCandidatesFor(context.document, context.selection.ids);
+
+InputCandidates xrefCandidatesFor(
+  CadDocument document,
+  Iterable<int> selection,
+) => InputCandidates(
+  source: () {
+    final current = _selectedXrefName(document, selection);
+    final blocks = [
+      for (final block in document.blocks.values)
+        if (block.isXref) block,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return [
+      for (final block in blocks)
+        InputCandidate(
+          value: block.name,
+          label: block.name,
+          current: block.name == current,
+        ),
+    ];
+  },
+);
+
+String? _selectedBlockName(CadDocument document, Iterable<int> selection) {
+  String? name;
+  for (final id in selection) {
+    final entity = document.entity(id);
+    if (entity is! InsertEntity) continue;
+    final block = entity.blockName;
+    if (name == null) {
+      name = block;
+    } else if (name.toUpperCase() != block.toUpperCase()) {
+      return null;
+    }
+  }
+  return name;
+}
+
+String? _selectedXrefName(CadDocument document, Iterable<int> selection) {
+  String? name;
+  for (final id in selection) {
+    final entity = document.entity(id);
+    if (entity is! InsertEntity) continue;
+    final block = document.blocks[entity.blockName];
+    if (block == null || !block.isXref) continue;
+    if (name == null) {
+      name = block.name;
+    } else if (name.toUpperCase() != block.name.toUpperCase()) {
+      return null;
+    }
+  }
+  return name;
+}
+
+String _currentLayerName(CadDocument document, Iterable<int> selection) {
+  String? name;
+  for (final id in selection) {
+    final entity = document.entity(id);
+    if (entity == null) continue;
+    if (name == null) {
+      name = entity.props.layer;
+    } else if (name != entity.props.layer) {
+      return document.currentLayer;
+    }
+  }
+  return name ?? document.currentLayer;
 }

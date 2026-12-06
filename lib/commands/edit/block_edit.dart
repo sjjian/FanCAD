@@ -158,6 +158,11 @@ class BlockEditCommand extends FanCadCommand {
     final requested = (await context.resolveText(
       'name',
       context.commandPrompt('BEDIT', context.l10n.prompt_enter_block_name),
+      nameMode: InputNameMode.existing,
+      candidates: blockCandidates(context, includeXref: false),
+      validator: (raw) => insertableBlock(context.document, raw) == null
+          ? InputValidation.reject(context.l10n.block_missing(raw))
+          : InputValidation.accept(raw),
     )).trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('BEDIT needs a block name.');

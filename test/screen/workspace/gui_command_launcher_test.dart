@@ -77,6 +77,144 @@ void main() {
     expect(tab.document.editedBlockName, 'FRAME');
   });
 
+  testWidgets('Insert asks for a block through the candidate list', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document
+      ..putBlock(const BlockRecord(name: 'PART'))
+      ..putBlock(const BlockRecord(name: 'PANEL'));
+
+    await _runCommandLine(tester, 'INSERT');
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(find.byKey(const Key('command-candidates')), findsNothing);
+
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'PAR');
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidates')), findsOneWidget);
+    final part = find.byKey(const Key('command-candidate-PART'));
+    expect(part, findsOneWidget);
+    expect(find.byKey(const Key('command-candidate-PANEL')), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(workspace.state.runningCommand, 'edit.insert');
+    expect(workspace.commandLine.state.prompt?.message, contains('point'));
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
+  testWidgets('Down opens candidates, Tab completes, Escape closes first', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putBlock(const BlockRecord(name: 'PART'));
+
+    await _runCommandLine(tester, 'INSERT');
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(field);
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    final state = workspace.commandRuntime.inputStateFor(
+      workspace.state.activeSessionId!,
+    );
+    expect(state?.candidatesOpen, isTrue);
+    expect(find.byKey(const Key('command-candidates')), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidates')), findsNothing);
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    await tester.enterText(field, 'PAR');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(field).controller?.text,
+      'PART',
+      reason: 'Tab fills the field without advancing',
+    );
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
+  testWidgets('a layer command picks a name from the candidate list', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putLayer(const LayerDef(name: 'WALLS'));
+
+    await _runCommandLine(tester, 'clayer');
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'WAL');
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidate-WALLS')), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(tab.document.currentLayer, 'WALLS');
+    expect(workspace.commandLine.isAwaitingInput, isFalse);
+  });
+
+  testWidgets('Block with a selection starts the command, not a form', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    tab.selection.replace([line.id]);
+    await tester.pump();
+
+    await _runCommandLine(tester, 'B');
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(find.byKey(const Key('block-editor-save')), findsNothing);
+    expect(find.byKey(const Key('command-selection-count')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('command-prompt-accept')));
+    await tester.pump();
+    expect(workspace.commandLine.state.prompt?.message, contains('block name'));
+
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'PART');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(workspace.commandLine.state.prompt?.message, contains('base'));
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
   testWidgets('Quick Select runs from a filter and layer choice', (
     tester,
   ) async {
@@ -122,8 +260,14 @@ void main() {
 
     await _openGuiCommand(tester, container, 'block.update');
 
-    expect(find.byKey(const Key('command-block-PART')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('command-block-PART')));
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'PART');
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidate-PART')), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('block-info-dialog')), findsOneWidget);
@@ -135,6 +279,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.document.blocks['PART']!.description, 'New text');
+  });
+
+  testWidgets('Layer Info picks a layer by candidate, then opens the form', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    tab.document.putLayer(const LayerDef(name: 'WALLS'));
+    await tester.pump();
+
+    await _openGuiCommand(tester, container, 'layer.update');
+
+    final field = find.descendant(
+      of: find.byKey(const Key('canvas-command-dock')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, 'WAL');
+    await tester.pump();
+    expect(find.byKey(const Key('command-candidate-WALLS')), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('layer-editor-name')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('layer-editor-cancel')));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Rectangular Array collects its numbers in a form', (

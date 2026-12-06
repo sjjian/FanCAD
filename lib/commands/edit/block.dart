@@ -44,6 +44,22 @@ class EditBlockCommand extends FanCadCommand {
     final name = (await context.resolveText(
       'name',
       context.commandPrompt('BLOCK', context.l10n.prompt_enter_block_name),
+      nameMode: InputNameMode.newName,
+      validator: (raw) {
+        final value = raw.trim();
+        if (value.isEmpty) {
+          return InputValidation.reject(context.l10n.block_name_required);
+        }
+        if (value.startsWith('*')) {
+          return InputValidation.reject(context.l10n.block_name_reserved);
+        }
+        final taken = context.document.blocks.keys.any(
+          (existing) => existing.toUpperCase() == value.toUpperCase(),
+        );
+        return taken
+            ? InputValidation.reject(context.l10n.block_already_exists(value))
+            : InputValidation.accept(value);
+      },
     )).trim();
     if (name.isEmpty) {
       return const CommandResult.failed('A block needs a name.');

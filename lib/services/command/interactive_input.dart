@@ -7,6 +7,7 @@ import 'package:fancad_render/fancad_render.dart';
 
 import '../../models/command_line.dart';
 import '../command_line.dart';
+import 'candidate_match.dart';
 import 'input_session.dart';
 import 'input_state.dart';
 import 'selection_step.dart';
@@ -449,14 +450,21 @@ class InteractiveCommandInput extends CommandInputBase {
     final label = defaultValue == null || defaultValue.isEmpty
         ? spec.presentation.action
         : '${spec.presentation.action} <$defaultValue>';
+    final candidates = spec.candidates;
     final value = await _request(
       PendingEntry(
         message: label,
         kind: CommandPromptKind.text,
         completer: Completer<Object?>(),
         allowEmpty: defaultValue != null,
+        candidates: candidates,
+        rejectMessage: (raw) {
+          if (candidates == null || candidates.allowFreeText) return null;
+          return 'No match for "$raw".';
+        },
         accept: (raw) {
-          final parsed = raw.isEmpty ? defaultValue : raw;
+          final matched = matchInputCandidate(candidates, raw);
+          final parsed = matched?.value ?? (raw.isEmpty ? defaultValue : raw);
           return validateOrNull(spec, parsed);
         },
       ),

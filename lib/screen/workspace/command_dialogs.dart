@@ -311,23 +311,8 @@ Future<void> insertBlockFromGui(
   final tab = workspace.activeDrawing;
   if (tab == null) return;
   final document = tab.document;
-  final result = await workspace.run(
+  await workspace.run(
     'edit.insert',
     args: {'name': blockName, ...insertAttributeDefaults(document, blockName)},
   );
-  if (!result.isOk || !context.mounted) return;
-  final ids = [
-    for (final id in (result.data?['ids'] as List?) ?? const [])
-      if (id is int) id,
-  ];
-  // A Multiple run leaves every reference with the definition defaults; one
-  // window per click would stack forms. Double-click a reference to fill it.
-  if (ids.length != 1) return;
-  final prompted = document
-      .attdefsOf(blockName)
-      .any((definition) => definition.asksOnInsert);
-  if (!prompted || workspace.activeDrawing?.session.id != tab.session.id) {
-    return;
-  }
-  workspace.requestAttributeEdit(ids.single);
 }

@@ -20,8 +20,10 @@ import '../models/workspace.dart';
 import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
+import 'command/candidate_match.dart';
 import 'command/command_runtime.dart';
 import 'command/command_session.dart';
+import 'command/input_state.dart';
 import 'command/interactive_input.dart';
 import 'command_catalog.dart';
 import 'command_line.dart';
@@ -238,6 +240,16 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// Command sessions of every open drawing tab.
   late final CommandRuntime commandRuntime = CommandRuntime(this);
 
+  /// A prompt a form opened outside a command session, such as the block or
+  /// layer picker before an edit dialog.
+  InputState? _transientPromptState;
+  String? _transientPromptTab;
+
+  /// Live input state for [tabId], from a command or a transient form prompt.
+  InputState? inputStateFor(String tabId) =>
+      commandRuntime.inputStateFor(tabId) ??
+      (_transientPromptTab == tabId ? _transientPromptState : null);
+
   Timer? _flashTimer;
 
   List<DocumentTab> get tabs => List.unmodifiable([
@@ -301,6 +313,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   Stream<int> get attributeEditRequests => _attributeEditRequests.stream;
 
   /// Opens the attribute editor for [entityId] on the active drawing.
+  @override
   void requestAttributeEdit(int entityId) {
     if (_attributeEditRequests.isClosed) return;
     _attributeEditRequests.add(entityId);
@@ -1136,7 +1149,66 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   void updateInputText(String text) {
     final id = _store.activeSessionId;
     if (id == null) return;
-    commandRuntime.inputFor(id)?.updateText(text);
+    final input = commandRuntime.inputFor(id);
+    if (input != null) {
+      input.updateText(text);
+      return;
+    }
+    if (_transientPromptTab == id) _transientPromptState?.updateQuery(text);
+  }
+
+  /// Asks for an existing name from the hub outside a running command.
+  ///
+  /// Form commands use this for their first step: the block or layer picker
+  /// is the same candidate input a command would use, and the form opens only
+  /// after the name is accepted. Returns null on cancel or when another prompt
+  /// already owns the tab.
+  Future<String?> promptExistingName({
+    required String message,
+    required InputCandidates candidates,
+    String? Function(String raw)? rejectMessage,
+  }) async {
+    final tab = active;
+    if (tab == null || tab.isStartPage || tab.isOpeningShell) return null;
+    final id = tab.session.id;
+    if (inputStateFor(id) != null) return null;
+
+    final state = InputState();
+    final entry = PendingEntry(
+      message: message,
+      kind: CommandPromptKind.text,
+      completer: Completer<Object?>(),
+      candidates: candidates,
+      rejectMessage: (raw) =>
+          matchInputCandidate(candidates, raw) == null &&
+              !candidates.allowFreeText
+          ? (rejectMessage?.call(raw) ?? 'No match for "$raw".')
+          : null,
+      accept: (raw) {
+        final matched = matchInputCandidate(candidates, raw);
+        if (matched != null) return matched.value;
+        final text = raw.trim();
+        if (candidates.allowFreeText && text.isNotEmpty) return text;
+        return null;
+      },
+    )..state = state;
+    state
+      ..begin(candidates: candidates)
+      ..bindAcceptance((text) => entry.accept(text) != null);
+    _transientPromptState = state;
+    _transientPromptTab = id;
+    try {
+      final value = await commandLine.request(entry, tabId: id);
+      return value is String ? value : null;
+    } on CommandCancelled {
+      return null;
+    } finally {
+      if (identical(_transientPromptState, state)) {
+        _transientPromptState = null;
+        _transientPromptTab = null;
+      }
+      state.reset();
+    }
   }
 
   /// Accepts the current prompt without touching the keyboard.

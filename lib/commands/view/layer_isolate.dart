@@ -1,6 +1,7 @@
 import 'package:fancad_command/fancad_command.dart';
 
 import '../command_base.dart';
+import 'layer_helpers.dart';
 
 const _layers = 'Layers';
 
@@ -24,8 +25,8 @@ class LayerIsolateCommand extends FanCadCommand {
 
   @override
   Future<CommandResult> run(CommandContext context) async {
-    final name = await context.resolveText(
-      'name',
+    final name = await resolveLayerName(
+      context,
       context.l10n.prompt_enter_layer_to_isolate,
     );
     if (context.document.layer(name) == null) {

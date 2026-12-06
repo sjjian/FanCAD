@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -30,6 +31,7 @@ class PendingEntry {
     bool allowEmpty = false,
     bool allowFinish = false,
     CommandPromptKind kind = CommandPromptKind.point,
+    this.candidates,
   }) : prompt = CommandPromptModel(
          message: message,
          keywords: keywords,
@@ -69,6 +71,9 @@ class PendingEntry {
   ///
   /// The command hub reads it for the Enter button and the inline error.
   InputState? state;
+
+  /// Existing names this prompt can offer as candidates, if any.
+  final InputCandidates? candidates;
 
   bool get isDone => completer.isCompleted;
 
