@@ -1114,7 +1114,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isTrue);
-    final prompt = workspace.commandLine.state.prompt?.message;
+    final prompt = workspace.commandLine.activePrompt?.message;
     expect(prompt, isNotNull);
 
     workspace.activateTab(second);
@@ -1125,7 +1125,7 @@ void main() {
     workspace.activateTab(first);
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isTrue);
-    expect(workspace.commandLine.state.prompt?.message, prompt);
+    expect(workspace.commandLine.activePrompt?.message, prompt);
 
     workspace.commandLine.cancelPending();
     await tester.pump();

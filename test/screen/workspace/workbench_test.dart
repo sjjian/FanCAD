@@ -1374,7 +1374,10 @@ void main() {
 
     expect(result.isOk, isTrue);
     expect(tab.document.entities.single, isA<LineEntity>());
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('a continuous point prompt offers Finish above the canvas', (
@@ -1404,7 +1407,10 @@ void main() {
 
     expect(result.isOk, isTrue, reason: result.message);
     expect(tab.document.entities, hasLength(2));
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('a selection prompt accepts picks without pressing Enter', (
@@ -1421,7 +1427,7 @@ void main() {
     final pending = workspace.run('edit.erase');
     await tester.pump();
     expect(
-      container.read(commandLineNotifierProvider).prompt?.kind,
+      container.read(commandLineNotifierProvider.notifier).activePrompt?.kind,
       CommandPromptKind.selection,
     );
     expect(
@@ -2046,7 +2052,10 @@ void main() {
     final document = workspace.active!.document;
     expect(document.blocks.containsKey('WIDGET'), isFalse);
     expect(document.blocks['PART']!.description, 'Part block');
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('a layout edit asks for the new name in the editor', (
@@ -2078,7 +2087,10 @@ void main() {
     final names = workspace.active!.document.layouts.map((item) => item.name);
     expect(names, isNot(contains('Layout1')));
     expect(names, contains('SHEET'));
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 }
 

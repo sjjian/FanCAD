@@ -1,5 +1,11 @@
 import 'package:fancad_command/host.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../models/command_line.dart';
+import '../command_line.dart';
+import '../workspace.dart';
+import 'command_runtime.dart';
 
 part 'prompt_view.g.dart';
 
@@ -22,4 +28,32 @@ class PromptView extends _$PromptView {
     ref.onDispose(() => prompt.removeListener(onChanged));
     return (input: prompt.view, prompt: prompt.prompt);
   }
+}
+
+/// The prompt waiting on the command line, derived from its pending request.
+///
+/// Production prompts also live in a prompt state. This covers direct
+/// command-line requests, such as a test or a scripted host, without storing a
+/// second copy of the prompt.
+@riverpod
+CommandPromptModel? pendingPrompt(Ref ref) {
+  // The pending request bumps its epoch when it starts and finishes, so the
+  // host rebuilds without storing the prompt itself in the model.
+  ref.watch(commandLineNotifierProvider.select((state) => state.promptEpoch));
+  return ref.read(commandLineNotifierProvider.notifier).activePrompt;
+}
+
+/// Whether [tabId] is waiting for an answer right now.
+///
+/// Command prompts publish through the controller. Form prompts have no
+/// command, so the pending request is the reactive signal that makes this
+/// provider recompute when the form prompt opens, closes or is replaced.
+@riverpod
+bool promptAwaiting(Ref ref, String tabId) {
+  final command = ref.watch(commandViewProvider(tabId));
+  if (command is CommandRunning && command.prompt != null) return true;
+  ref.watch(pendingPromptProvider);
+  final workspace = ref.read(workspaceNotifierProvider.notifier);
+  return workspace.commandLine.isAwaitingInput ||
+      workspace.promptControlsFor(tabId)?.prompt != null;
 }

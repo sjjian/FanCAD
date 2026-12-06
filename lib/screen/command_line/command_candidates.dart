@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../services/command/command_runtime.dart';
 import '../../services/command/prompt_view.dart';
-import '../../services/command_line.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 
@@ -66,10 +65,12 @@ class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
   Widget build(BuildContext context) {
     // A new prompt changes the active session's state object, so rebuild with
     // the prompt rather than only when the field text changes.
-    ref.watch(commandLineNotifierProvider.select((model) => model.prompt));
     final activeId = ref.watch(
       workspaceNotifierProvider.select((state) => state.activeSessionId),
     );
+    // Form prompts have no command state; the pending request rebuilds this
+    // list when a prompt opens or closes.
+    ref.watch(pendingPromptProvider);
     // The field's width decides the list's width, and a window resize is the
     // only thing that changes it without an input event.
     MediaQuery.sizeOf(context);

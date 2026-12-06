@@ -27,7 +27,7 @@ final commandLineHistoryLimitOverrideProvider = Provider<int?>.internal(
 // ignore: unused_element
 typedef CommandLineHistoryLimitOverrideRef = ProviderRef<int?>;
 String _$commandLineNotifierHash() =>
-    r'125dec9f00b043f07701e10fd46a3d52d4328e87';
+    r'458beb4c1677fa720ed15d15eac8b507a59f24e7';
 
 /// The state behind the command line and command history.
 ///

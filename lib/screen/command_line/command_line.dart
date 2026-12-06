@@ -184,7 +184,9 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _searchText(tab);
       return;
     }
-    final awaiting = ref.read(commandLineNotifierProvider).prompt != null;
+    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
+    final awaiting =
+        activeId != null && ref.read(promptAwaitingProvider(activeId));
     final query = widget.input.text;
     if (awaiting || query.trim().isEmpty || textSearchCommand(query) != null) {
       _clear();
@@ -350,12 +352,9 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _bind(widget.workspace.active);
       _search();
     });
-    ref.listen(commandLineNotifierProvider.select((s) => s.prompt != null), (
-      _,
-      _,
-    ) {
-      _schedule();
-    });
+    if (sessionId != null) {
+      ref.listen(promptAwaitingProvider(sessionId), (_, _) => _schedule());
+    }
     if (sessionId != null) {
       ref.listen(
         documentTabNotifierProvider(sessionId).select((s) => s.contentEpoch),
@@ -1026,12 +1025,12 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       if (next == null) return;
       _onModelChanged();
     });
-    final promptState = ref.watch(
-      commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
-    );
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    // Form prompts have no command state; the pending request is what rebuilds
+    // the hub when one opens or closes.
+    final pendingPrompt = ref.watch(pendingPromptProvider);
     final commandState = activeId == null
         ? const CommandState.idle()
         : ref.watch(commandViewProvider(activeId));
@@ -1057,26 +1056,27 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final controllerSelection = commandState is CommandRunning
         ? commandState.selection
         : null;
-    final prompt = promptState.$1;
     final controlsPrompt = controls?.prompt;
     final promptMessage =
-        controllerPrompt?.message ?? controlsPrompt?.message ?? prompt?.message;
+        controllerPrompt?.message ??
+        controlsPrompt?.message ??
+        pendingPrompt?.message;
     final promptKeywords =
         controllerPrompt?.keywords ??
         controlsPrompt?.keywords ??
-        prompt?.keywords ??
+        pendingPrompt?.keywords ??
         const <String>[];
     final promptKind =
-        controllerPrompt?.kind ?? controlsPrompt?.kind ?? prompt?.kind;
+        controllerPrompt?.kind ?? controlsPrompt?.kind ?? pendingPrompt?.kind;
     final promptAllowFinish =
         controllerPrompt?.allowFinish ??
         controlsPrompt?.allowFinish ??
-        prompt?.allowFinish ??
+        pendingPrompt?.allowFinish ??
         false;
     final promptAllowEmpty =
         controllerPrompt?.allowEmpty ??
         controlsPrompt?.allowEmpty ??
-        prompt?.allowEmpty ??
+        pendingPrompt?.allowEmpty ??
         false;
     final searching = _searching;
     final hint = promptKind == null

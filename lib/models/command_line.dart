@@ -47,7 +47,6 @@ abstract class CommandPaneModel with _$CommandPaneModel {
 abstract class CommandLineModel with _$CommandLineModel {
   const factory CommandLineModel({
     @Default([]) List<HistoryLineModel> lines,
-    CommandPromptModel? prompt,
     @Default('') String status,
 
     /// Text a log click wants the command line to show, without submitting it.
@@ -56,6 +55,13 @@ abstract class CommandLineModel with _$CommandLineModel {
     /// Previously entered command text, for up-arrow recall.
     @Default([]) List<String> entered,
     @Default(CommandPaneModel()) CommandPaneModel pane,
+
+    /// Bumped when a pending request starts or ends.
+    ///
+    /// The command hub reads the prompt from the controller or the form's
+    /// prompt state; this is only the reactive signal for "is anything
+    /// waiting?".
+    @Default(0) int promptEpoch,
   }) = _CommandLineModel;
 }
 

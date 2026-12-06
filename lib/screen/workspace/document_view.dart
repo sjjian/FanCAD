@@ -15,6 +15,7 @@ import '../../l10n/l10n.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
 import '../../services/command/command_runtime.dart';
+import '../../services/command/prompt_view.dart';
 import '../../services/command_line.dart';
 import '../../services/shx_fonts.dart';
 import '../../services/workspace.dart';
@@ -1438,12 +1439,15 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final assistantBusy = ref.watch(
       workspaceNotifierProvider.select((s) => s.assistantBusy),
     );
-    final promptState = ref.watch(
-      commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
+    final commandLineStatus = ref.watch(
+      commandLineNotifierProvider.select((s) => s.status),
     );
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    // Form prompts have no command state; the pending request rebuilds this HUD
+    // when one opens or closes.
+    final pendingPrompt = ref.watch(pendingPromptProvider);
     final commandState = activeId == null
         ? const CommandState.idle()
         : ref.watch(commandViewProvider(activeId));
@@ -1460,7 +1464,6 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final pickingBbox = ref.watch(
       assistantNotifierProvider.select((state) => state.pickingBbox),
     );
-    final promptModel = promptState.$1;
     final controls = activeId == null
         ? null
         : workspace.promptControlsFor(activeId);
@@ -1474,13 +1477,13 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final promptMessage =
         controllerPrompt?.message ??
         controlsPrompt?.message ??
-        promptModel?.message;
+        pendingPrompt?.message;
     final promptKind =
-        controllerPrompt?.kind ?? controlsPrompt?.kind ?? promptModel?.kind;
+        controllerPrompt?.kind ?? controlsPrompt?.kind ?? pendingPrompt?.kind;
     final promptKeywords =
         controllerPrompt?.keywords ??
         controlsPrompt?.keywords ??
-        promptModel?.keywords ??
+        pendingPrompt?.keywords ??
         const <String>[];
     if (activeId != null) {
       // The object count in a selection step follows the live selection.
@@ -1496,7 +1499,7 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
         return _bboxPrompt(context);
       }
       if (running != null || promptMessage != null) {
-        final basePrompt = promptMessage ?? promptState.$2;
+        final basePrompt = promptMessage ?? commandLineStatus;
         if (basePrompt.isNotEmpty) {
           final title = running == null
               ? null
@@ -1538,7 +1541,7 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
 
     // The command just finished. Its result is the newest thing the user did,
     // so it outranks the persistent warning and the export status.
-    if (running == null && promptModel == null) {
+    if (running == null && promptMessage == null) {
       final result = _result;
       if (result != null) return _outcome(context, result);
     }
@@ -1567,7 +1570,7 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
       lockedLayers: sortedLockedLayers,
     );
     if (warning != null) return warning;
-    if (running == null && promptModel == null && export != null) {
+    if (running == null && promptMessage == null && export != null) {
       return _exportStatus(context, workspace, export);
     }
     return const SizedBox.shrink();
@@ -1868,17 +1871,17 @@ class _DynamicInputPrompt extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final promptState = ref.watch(
-      commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
+    final status = ref.watch(
+      commandLineNotifierProvider.select((s) => s.status),
     );
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    final pendingPrompt = ref.watch(pendingPromptProvider);
     final controls = activeId == null
         ? null
         : workspace.promptControlsFor(activeId);
-    final message = controls?.prompt?.message ?? promptState.$1?.message ?? '';
-    final status = promptState.$2;
+    final message = controls?.prompt?.message ?? pendingPrompt?.message ?? '';
     final toolPrompt = tools.activeTool?.promptText ?? '';
     final prompt = message.isNotEmpty
         ? message
@@ -1908,9 +1911,11 @@ class _MaybeEmptyHint extends ConsumerWidget {
     final assistantBusy = ref.watch(
       workspaceNotifierProvider.select((s) => s.assistantBusy),
     );
-    final awaiting = ref.watch(
-      commandLineNotifierProvider.select((s) => s.prompt != null),
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    final awaiting =
+        activeId != null && ref.watch(promptAwaitingProvider(activeId));
     if (tab.document.entityCount != 0 || assistantBusy || awaiting) {
       return const SizedBox.shrink();
     }

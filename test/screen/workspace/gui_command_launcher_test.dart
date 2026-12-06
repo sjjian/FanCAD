@@ -58,7 +58,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.document.insUnits, InsUnits.millimeters);
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('New Block asks for a name from the command line', (
@@ -107,7 +110,7 @@ void main() {
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isTrue);
     expect(runningCommandOf(workspace), 'edit.insert');
-    expect(workspace.commandLine.state.prompt?.message, contains('point'));
+    expect(workspace.commandLine.activePrompt?.message, contains('point'));
 
     workspace.commandLine.cancelPending();
     await tester.pump();
@@ -396,7 +399,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('command-prompt-accept')));
     await tester.pump();
-    expect(workspace.commandLine.state.prompt?.message, contains('block name'));
+    expect(workspace.commandLine.activePrompt?.message, contains('block name'));
 
     final field = find.descendant(
       of: find.byKey(const Key('canvas-command-dock')),
@@ -405,7 +408,7 @@ void main() {
     await tester.enterText(field, 'PART');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    expect(workspace.commandLine.state.prompt?.message, contains('base'));
+    expect(workspace.commandLine.activePrompt?.message, contains('base'));
 
     workspace.commandLine.cancelPending();
     await tester.pump();
@@ -427,7 +430,7 @@ void main() {
     await _runCommandLine(tester, 'B');
     await tester.tap(find.byKey(const Key('command-prompt-accept')));
     await tester.pump();
-    expect(workspace.commandLine.state.prompt?.message, contains('block name'));
+    expect(workspace.commandLine.activePrompt?.message, contains('block name'));
 
     final field = find.descendant(
       of: find.byKey(const Key('canvas-command-dock')),
@@ -439,7 +442,7 @@ void main() {
     await tester.pump();
 
     // The command's own validator explains the rejection; Enter stays hidden.
-    expect(workspace.commandLine.state.prompt?.message, contains('block name'));
+    expect(workspace.commandLine.activePrompt?.message, contains('block name'));
     expect(
       tester.widget<Text>(find.byKey(const Key('command-input-error'))).data,
       contains('already exists'),
@@ -544,7 +547,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.selection.ids, {onA.id});
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('Block Info edits a description from the command launcher', (
@@ -648,7 +654,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.document.entities.length, 4);
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('Rectangular Array without a selection asks for objects first', (
@@ -706,7 +715,10 @@ void main() {
     final layout = workspace.active!.document.activeLayout;
     expect(layout.paperWidth, 420);
     expect(layout.paperHeight, 297);
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('the New Layer command collects a name and colour', (
@@ -729,7 +741,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.document.layer('RED')?.color, const CadColor.indexed(42));
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('Justify Text picks an alignment from a menu', (tester) async {
@@ -749,7 +764,10 @@ void main() {
     final edited = tab.document.entity(text.id)! as TextEntity;
     expect(edited.hAlign, TextHAlign.center);
     expect(edited.vAlign, TextVAlign.middle);
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('Justify Text without a selection asks for objects first', (
@@ -795,7 +813,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.document.textStyles['Standard']!.height, 5);
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('the dimension style command edits fields in a form', (
@@ -815,7 +836,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.document.dimStyles['Standard']!.arrowSize, 4);
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('block insert previews, places once, then asks for attributes', (
@@ -852,7 +876,10 @@ void main() {
     // The old flow collected attributes before there was anything to place.
     expect(find.byKey(const Key('attribute-editor-dialog')), findsNothing);
     expect(
-      container.read(commandLineNotifierProvider).prompt?.message,
+      container
+          .read(commandLineNotifierProvider.notifier)
+          .activePrompt
+          ?.message,
       contains('insertion point'),
     );
 
@@ -878,7 +905,10 @@ void main() {
       'JS.123',
     );
     expect(find.byKey(const Key('attribute-editor-card')), findsNothing);
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 
   testWidgets('block insert Multiple keeps placing until Escape', (
@@ -917,6 +947,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.document.entities.whereType<InsertEntity>(), hasLength(2));
-    expect(container.read(commandLineNotifierProvider).prompt, isNull);
+    expect(
+      container.read(commandLineNotifierProvider.notifier).activePrompt,
+      isNull,
+    );
   });
 }

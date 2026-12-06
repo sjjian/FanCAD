@@ -87,11 +87,11 @@ void main() {
           )
           .ignore();
       expect(line.pending?.message, 'A point:');
-      expect(line.state.prompt?.message, 'A point:');
+      expect(line.activePrompt?.message, 'A point:');
 
       line.setActiveTab('b');
       expect(line.pending, isNull);
-      expect(line.state.prompt, isNull);
+      expect(line.activePrompt, isNull);
       expect(line.submit('B1'), 'B1');
       expect(line.state.entered, ['B1']);
 

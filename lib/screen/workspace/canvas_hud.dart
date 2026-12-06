@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../services/command/command_runtime.dart';
-import '../../services/command_line.dart';
+import '../../services/command/prompt_view.dart';
 import '../../services/workspace.dart';
 import '../command_line/command_candidates.dart';
 import '../command_line/command_line.dart';
@@ -561,9 +561,11 @@ class _CoordinateReadoutState extends ConsumerState<_CoordinateReadout> {
 
   @override
   Widget build(BuildContext context) {
-    final awaiting = ref.watch(
-      commandLineNotifierProvider.select((s) => s.prompt != null),
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    final awaiting =
+        activeId != null && ref.watch(promptAwaitingProvider(activeId));
     final tab = widget.workspace.active;
     if (tab == null) {
       return _chrome(context, cursor: null, awaiting: awaiting);

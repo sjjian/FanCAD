@@ -165,6 +165,16 @@ class CommandLineNotifier extends _$CommandLineNotifier {
 
   PendingEntry? get pending => _pendingByTab[_activeKey];
 
+  /// The prompt waiting on the active tab, if any.
+  ///
+  /// Derived from the pending request; the command hub reads the real prompt
+  /// from the command controller or the form's prompt state.
+  CommandPromptModel? get activePrompt => pending?.prompt;
+
+  void _bumpPromptEpoch() {
+    _setStore(_store.copyWith(promptEpoch: _store.promptEpoch + 1));
+  }
+
   /// The prompt belonging to [tabId], or the active prompt when null.
   PendingEntry? pendingFor(String? tabId) => _pendingByTab[tabId ?? _activeKey];
 
@@ -175,7 +185,6 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     final key = tabId ?? '';
     _setStore(
       _store.copyWith(
-        prompt: _pendingByTab[key]?.prompt,
         status: _statusByTab[key] ?? '',
         offeredInput: null,
         entered: List<String>.from(_enteredByTab[key] ?? const []),
@@ -239,15 +248,11 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     _pendingByTab[key]?.cancel('Superseded by a new prompt');
     _pendingByTab[key] = entry;
     write(entry.message, level: HistoryLevel.prompt);
-    if (key == _activeKey) {
-      _setStore(_store.copyWith(prompt: entry.prompt));
-    }
+    _bumpPromptEpoch();
     return entry.completer.future.whenComplete(() {
       if (_pendingByTab[key] == entry) {
         _pendingByTab.remove(key);
-        if (key == _activeKey) {
-          _setStore(_store.copyWith(prompt: null));
-        }
+        _bumpPromptEpoch();
       }
     });
   }
@@ -262,9 +267,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     if (entry == null) return;
     entry.cancel(reason);
     write('*Cancel*', level: HistoryLevel.warning);
-    if (tabId == _activeKey) {
-      _setStore(_store.copyWith(prompt: null));
-    }
+    _bumpPromptEpoch();
   }
 
   /// Cancels [entry] only when it is still the tab's outstanding prompt.
@@ -281,9 +284,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     }
     if (owner != null) {
       _pendingByTab.remove(owner);
-      if (owner == _activeKey) {
-        _setStore(_store.copyWith(prompt: null));
-      }
+      _bumpPromptEpoch();
     }
     entry.cancel(reason);
   }
@@ -295,9 +296,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     if (entry == null || !entry.allowFinish) return false;
     _pendingByTab.remove(key);
     entry.finish();
-    if (key == _activeKey) {
-      _setStore(_store.copyWith(prompt: null));
-    }
+    _bumpPromptEpoch();
     return true;
   }
 
@@ -308,9 +307,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     final entry = _pendingByTab.remove(key);
     if (entry == null) return false;
     entry.supply(value);
-    if (key == _activeKey) {
-      _setStore(_store.copyWith(prompt: null));
-    }
+    _bumpPromptEpoch();
     return true;
   }
 
@@ -342,7 +339,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
       _pendingByTab.remove(key);
       entry.state?.reset();
       entry.finish();
-      _setStore(_store.copyWith(prompt: null));
+      _bumpPromptEpoch();
       return null;
     }
 
@@ -355,7 +352,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
       _pendingByTab.remove(key);
       entry.state?.reset();
       entry.finish();
-      _setStore(_store.copyWith(prompt: null));
+      _bumpPromptEpoch();
       return null;
     }
 
@@ -369,7 +366,7 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     entry.state?.reset();
     write('  $text');
     entry.supply(resolved);
-    _setStore(_store.copyWith(prompt: null));
+    _bumpPromptEpoch();
     return null;
   }
 
