@@ -384,6 +384,33 @@ void main() {
     expect(gridLabel.right, closeTo(icon.right, 1));
   });
 
+  testWidgets('the mode icon lights up while a command waits for input', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final mode = find.byKey(const Key('canvas-hud-mode'));
+    Color? modeColor() => tester
+        .widget<Icon>(find.descendant(of: mode, matching: find.byType(Icon)))
+        .color;
+
+    expect(modeColor(), tester.element(mode).tokens.textMuted);
+
+    final pending = workspace.commandLine.request(
+      PendingEntry(
+        message: 'Specify center point:',
+        completer: Completer<Object?>(),
+        accept: (raw) => raw,
+      ),
+    );
+    unawaited(pending.catchError((Object _) => null));
+    await tester.pump();
+    expect(modeColor(), tester.element(mode).tokens.accent);
+
+    workspace.commandLine.cancelPending();
+    await tester.pump();
+  });
+
   testWidgets(
     'a long prompt stays inside a narrow command dock without its options',
     (tester) async {

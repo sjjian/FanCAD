@@ -82,7 +82,9 @@ class CommandHub extends StatelessWidget {
               child: Icon(
                 searching ? Icons.search : Icons.terminal_outlined,
                 size: FanCadTokens.iconMedium,
-                color: tokens.textMuted,
+                // A command owns the field: light the mode icon so the bar
+                // reads as busy rather than merely idle.
+                color: awaiting || running ? tokens.accent : tokens.textMuted,
               ),
             ),
           ),
