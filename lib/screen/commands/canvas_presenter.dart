@@ -9,8 +9,10 @@ import '../../models/command_session.dart';
 import '../../services/command/command_runs.dart';
 import '../../services/command/command_session.dart';
 import '../../services/workspace.dart';
+import 'declared_inputs.dart';
+import 'mode.dart';
 import 'operation.dart';
-import 'registry.dart';
+import 'point_run.dart';
 
 /// Drives the canvas tool for the active tab's command input.
 ///
@@ -40,6 +42,7 @@ class _CommandCanvasPresenterState
   CommandSession? _operationSession;
   DocumentTab? _operationTab;
   String? _commandId;
+  String? _mode;
 
   CommandSession? get _session =>
       ref.read(commandRunsProvider).sessionIfAny(widget.tabId);
@@ -67,6 +70,7 @@ class _CommandCanvasPresenterState
     _operationSession = null;
     _operationTab = null;
     _commandId = null;
+    _mode = null;
   }
 
   void _sync(CommandSessionModel state) {
@@ -90,12 +94,18 @@ class _CommandCanvasPresenterState
       clipboard: ref.read(workspaceNotifierProvider.notifier).clipboard,
     );
 
-    if (!identical(_operationSession, session) || _commandId != commandId) {
+    final mode = usesPointRun(state) ? 'points:${state.current!.name}' : 'step';
+    if (!identical(_operationSession, session) ||
+        _commandId != commandId ||
+        _mode != mode) {
       _stop();
       _operationSession = session;
       _operationTab = tab;
       _commandId = commandId;
-      final operation = createCanvasOperation(commandId);
+      _mode = mode;
+      final operation = usesPointRun(state)
+          ? PointRunOperation()
+          : DeclaredInputsOperation();
       _operation = operation;
       if (operation is CommandTextSink) {
         tab.commandTextSink = operation as CommandTextSink;

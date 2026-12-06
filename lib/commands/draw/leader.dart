@@ -19,6 +19,7 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.points,
       name: 'points',
+      interactive: true,
       required: false,
       description: 'Array of [x, y] vertices, first is the arrow tip',
     ),

@@ -21,12 +21,14 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.point,
       name: 'inside',
+      interactive: true,
       required: false,
       description: 'A point inside the area',
     ),
     InputDecl(
       kind: InputKind.selection,
       name: 'ids',
+      interactive: true,
       required: false,
       description: 'Closed boundaries to convert, or the curves to search',
     ),

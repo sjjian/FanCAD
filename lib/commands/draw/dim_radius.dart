@@ -10,6 +10,7 @@ const _radiusInputs = [
   InputDecl(
     kind: InputKind.entity,
     name: 'target',
+    interactive: true,
     required: false,
     description: 'Circle or arc to dimension',
   ),
@@ -117,7 +118,7 @@ class DrawDimDiameterCommand extends Command {
 ) {
   final targetId = run.value<int>('target');
   if (targetId == null) {
-    return (entity: null, error: null);
+    return (entity: null, error: '$label dimension needs a circle or an arc.');
   }
   final target = session.document.entity(targetId);
   if (target == null || (target is! CircleEntity && target is! ArcEntity)) {

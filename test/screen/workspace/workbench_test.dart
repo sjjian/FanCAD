@@ -1551,6 +1551,69 @@ void main() {
     expect(_hasActiveInput(container), isFalse);
   });
 
+  testWidgets('LEADER collects a point run through the hub', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+
+    final pending = workspace.run('draw.leader');
+    await tester.pump();
+    await tester.pump();
+
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    for (final text in ['0,0', '10,5', 'finish']) {
+      await tester.enterText(field, text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+    final result = await pending;
+    await tester.pump();
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entities.single, isA<LeaderEntity>());
+    expect(_hasActiveInput(container), isFalse);
+  });
+
+  testWidgets('the blocks panel insert asks for the insertion point', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(
+      tester,
+      document: true,
+      prepare: (container) {
+        container
+            .read(workspaceNotifierProvider.notifier)
+            .active!
+            .document
+            .addEntity(
+              const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+              blockName: 'WIDGET',
+            );
+      },
+    );
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+
+    await tester.tap(find.byKey(const Key('activity-blocks')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('block-insert-WIDGET')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(runningCommandOf(workspace), 'edit.insert');
+
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    await tester.enterText(field, '2,3');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+
+    final insert = tab.document.entities.whereType<InsertEntity>().single;
+    expect(insert.position, const Vec2(2, 3));
+  });
+
   testWidgets('a selection prompt accepts picks without pressing Enter', (
     tester,
   ) async {

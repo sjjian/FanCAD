@@ -1423,7 +1423,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     final session = commandRuns.sessionIfAny(tab.session.id);
     final current = session?.current;
     if (session == null || current == null) return false;
-    if (current.kind == InputKind.selection) {
+    if (current.kind == InputKind.selection ||
+        current.kind == InputKind.entity) {
       unawaited(session.add(''));
       return true;
     }

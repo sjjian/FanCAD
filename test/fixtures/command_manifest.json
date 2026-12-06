@@ -258,12 +258,14 @@
         {
           "kind": "entity",
           "name": "first",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "entity",
           "name": "second",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "distance",
@@ -408,17 +410,20 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "first",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "second",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -443,32 +448,38 @@
         {
           "kind": "entity",
           "name": "arc",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "entity",
           "name": "firstLine",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "entity",
           "name": "secondLine",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "vertex",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "first",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "second",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -493,12 +504,14 @@
         {
           "kind": "entity",
           "name": "base",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "next",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "points",
@@ -523,12 +536,14 @@
         {
           "kind": "entity",
           "name": "base",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "next",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "points",
@@ -548,7 +563,8 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -574,17 +590,20 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "first",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "second",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -609,7 +628,8 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -634,7 +654,8 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "integer",
@@ -706,12 +727,14 @@
         {
           "kind": "point",
           "name": "inside",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "selection",
           "name": "ids",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "text",
@@ -742,7 +765,8 @@
         {
           "kind": "points",
           "name": "points",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "text",
@@ -783,7 +807,8 @@
         {
           "kind": "points",
           "name": "vertices",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "confirm",
@@ -803,7 +828,8 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "distance",
@@ -813,7 +839,8 @@
         {
           "kind": "point",
           "name": "pick",
-          "required": false
+          "required": false,
+          "interactive": true
         }
       ]
     },
@@ -920,7 +947,8 @@
         {
           "kind": "points",
           "name": "points",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "confirm",
@@ -982,12 +1010,14 @@
         {
           "kind": "point",
           "name": "inside",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "selection",
           "name": "ids",
-          "required": false
+          "required": false,
+          "interactive": true
         }
       ]
     },
@@ -1007,7 +1037,8 @@
         {
           "kind": "points",
           "name": "points",
-          "required": false
+          "required": false,
+          "interactive": true
         }
       ]
     },
@@ -1323,7 +1354,8 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -1333,7 +1365,8 @@
         {
           "kind": "point",
           "name": "second",
-          "required": false
+          "required": false,
+          "interactive": true
         }
       ]
     },
@@ -1363,12 +1396,14 @@
         {
           "kind": "entity",
           "name": "first",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "entity",
           "name": "second",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -1640,12 +1675,14 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "pick",
-          "required": false
+          "required": false,
+          "interactive": true
         }
       ]
     },
@@ -1670,12 +1707,14 @@
         {
           "kind": "entity",
           "name": "first",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "entity",
           "name": "second",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
@@ -1735,7 +1774,8 @@
         {
           "kind": "point",
           "name": "at",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "points",
@@ -1825,17 +1865,20 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "pick",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "distance",
           "name": "total",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "distance",
@@ -2358,12 +2401,14 @@
         {
           "kind": "entity",
           "name": "target",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "pick",
-          "required": false
+          "required": false,
+          "interactive": true
         }
       ]
     },

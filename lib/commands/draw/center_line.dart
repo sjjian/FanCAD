@@ -19,12 +19,14 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.entity,
       name: 'first',
+      interactive: true,
       required: false,
       description: 'First line, circle or arc',
     ),
     InputDecl(
       kind: InputKind.entity,
       name: 'second',
+      interactive: true,
       required: false,
       description: 'Second line, circle or arc',
     ),

@@ -72,6 +72,10 @@ class CommandSession {
   final void Function(CommandSessionModel state)? onChanged;
 
   final Map<String, Object?> _values = {};
+
+  /// Optional interactive inputs the person declined, so the session does not
+  /// ask for the same one again on the next step.
+  final Set<String> _skipped = {};
   Completer<CommandResult>? _done;
   CommandSessionModel _state;
   bool _disposed = false;
@@ -101,12 +105,15 @@ class CommandSession {
     }
 
     if (raw is String && raw.trim().isEmpty) {
-      if (step.kind == InputKind.selection) {
+      if (step.kind == InputKind.selection || step.kind == InputKind.entity) {
         final ids = session.selection.ids.toList();
         if (ids.isEmpty) {
-          return const AddRejected(InputError.invalidSelection);
+          if (step.required) return AddRejected(_errorFor(step.kind));
+          return skip();
         }
-        return _accept(step, ids);
+        // A selection step takes the whole set; an entity step takes the most
+        // recently picked object, which is what a single click adds.
+        return _accept(step, step.kind == InputKind.entity ? ids.last : ids);
       }
       if (step.required) return AddRejected(_errorFor(step.kind));
       return skip();
@@ -134,6 +141,7 @@ class CommandSession {
         continue;
       }
       _values[decl.name] = value;
+      _skipped.remove(decl.name);
     }
     return _advance();
   }
@@ -146,6 +154,7 @@ class CommandSession {
     }
     if (current.required) return AddRejected(_errorFor(current.kind));
     _values.remove(current.name);
+    _skipped.add(current.name);
     return _advance();
   }
 
@@ -153,6 +162,7 @@ class CommandSession {
   void cancel([String reason = 'Cancelled']) {
     if (_disposed) return;
     _values.clear();
+    _skipped.clear();
     _publish(phase: CommandSessionPhase.idle);
     final done = _done;
     _done = null;
@@ -172,6 +182,7 @@ class CommandSession {
 
   Future<AddResult> _accept(InputDecl step, Object? value) {
     _values[step.name] = value;
+    _skipped.remove(step.name);
     return _advance();
   }
 
@@ -237,6 +248,7 @@ class CommandSession {
   InputDecl? _nextInput() {
     for (final input in definition.inputs) {
       if (_values.containsKey(input.name)) continue;
+      if (_skipped.contains(input.name)) continue;
       if (input.required) return input;
       if (interactive && input.interactive) return input;
     }
@@ -271,6 +283,7 @@ class CommandSession {
     if (_disposed) return;
     _disposed = true;
     _values.clear();
+    _skipped.clear();
     final done = _done;
     if (_state.phase != CommandSessionPhase.executing) {
       _done = null;

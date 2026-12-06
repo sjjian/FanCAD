@@ -20,6 +20,7 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.entity,
       name: 'target',
+      interactive: true,
       required: false,
       description: 'The line, polyline, arc or circle to break',
     ),
@@ -31,6 +32,7 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.point,
       name: 'second',
+      interactive: true,
       required: false,
       description: 'Second break point; omit to split at the first',
     ),

@@ -26,6 +26,7 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.point,
       name: 'at',
+      interactive: true,
       required: false,
       description: 'Insertion point',
     ),

@@ -50,6 +50,9 @@
    - 命令需要的每个值都写进 `CommandSpec.inputs`。
    - 交互过程中产生、但不属于声明参数的值，提升为正式参数，不再保留“额外值”通道。
    - 删除 `handOff`。`interactive` 只作为“这个可选参数需要 UI 主动询问”的提示保留；它不是流程状态，非用户调用直接忽略。
+   - 可选但命令离开它就做不了事的几何输入（插入点、目标实体、边界点、裁剪边）必须标 `interactive: true`；否则 session 会跳过它并让命令在空参数下执行。
+   - `InputKind.entity` 是单选：点击对象后按 Enter 接受最近一次拾取；可选实体步骤在空选择上按 Enter 表示跳过。
+   - `InputKind.selection` 接受整个选择集；可选选择步骤在空选择上按 Enter 表示跳过。
 
 7. **`Workspace.invoke(CommandCall)` 是唯一执行入口。**
    - UI 的 session 在参数齐了以后，最终也调用 `invoke`。
@@ -170,10 +173,10 @@ class ViewZoomInCommand extends Command {
 ### 6.1 预览归命令，采集归 screen
 
 - 预览写在 `CommandDefinition.preview` 里，和执行同一个文件、同一套 `EditOperations`，避免“预览和结果不一致”。
-- `DeclaredInputsOperation` 对 point / distance / window / selection 直接调用命令的 preview；对 angle / number / text / confirm 这类命令行输入，用 `PreviewHoldTool` 让预览在输入期间继续显示。
-- `lib/screen/commands/` 只保留“声明表达不了的流程”：目前是 LINE / POLYLINE / SPLINE 的多点循环（`draw/shared/point_run.dart`）。
-- `registry.dart` 只登记这些流程型命令；其余命令全部回退到 `DeclaredInputsOperation`，不需要 screen 文件。
-- 新增命令默认自动获得画布交互；只有需要循环收集、局部撤销或一次性提交多个值时，才加一个 operation。
+- `DeclaredInputsOperation` 对 point / distance / window / selection / entity 直接调用命令的 preview；对 angle / number / text / confirm 这类命令行输入，用 `PreviewHoldTool` 让预览在输入期间继续显示。
+- 任意命令只要把 `points` 标为 `interactive: true`，就自动获得循环拾取（`lib/screen/commands/point_run.dart`），不需要按命令 id 登记。LINE、POLYLINE、SPLINE、LEADER 共用它。
+- presenter 只按当前声明切换 `DeclaredInputsOperation` 和 `PointRunOperation`；没有 `commandId -> operation` 注册表，也不需要为普通命令建 screen 文件。
+- 新增命令默认自动获得画布交互；只有需要声明表达不了的局部撤销或一次性提交多个非 points 值时，才加一个 operation。
 - 复杂的、重写事件循环的 adapter 仍控制在每命令最多 1 个。
 
 ## 7. app 侧删除/重写清单
@@ -218,7 +221,7 @@ class ViewZoomInCommand extends Command {
 - UI 关闭/取消不会留下 services 里的悬挂会话。
 - 命令缺参数时，行为由调用方决定，而不是由命令层隐式等待。
 - 普通命令 1 个业务文件 + 测试；复杂命令最多 1 个 UI adapter。
-- 预览属于命令（`CommandDefinition.preview`），`lib/screen/commands` 只登记流程型命令，其余走 `DeclaredInputsOperation`。
+- 预览属于命令（`CommandDefinition.preview`）；screen 只按当前声明切换 `DeclaredInputsOperation` 和通用的 `PointRunOperation`，没有命令 id 白名单。
 
 ## 10. 已确认的决定
 

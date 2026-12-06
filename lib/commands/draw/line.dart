@@ -30,6 +30,7 @@ const _spec = CommandSpec(
       kind: InputKind.points,
       name: 'vertices',
       required: false,
+      interactive: true,
       description: 'Full vertex run collected by the canvas adapter',
     ),
     InputDecl(

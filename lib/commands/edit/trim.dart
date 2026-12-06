@@ -24,12 +24,14 @@ const _trimSpec = CommandSpec(
     InputDecl(
       kind: InputKind.entity,
       name: 'target',
+      interactive: true,
       required: false,
       description: 'The line, polyline or arc to trim',
     ),
     InputDecl(
       kind: InputKind.point,
       name: 'pick',
+      interactive: true,
       required: false,
       description: 'A point on the piece to remove',
     ),
@@ -54,12 +56,14 @@ const _extendSpec = CommandSpec(
     InputDecl(
       kind: InputKind.entity,
       name: 'target',
+      interactive: true,
       required: false,
       description: 'The line, polyline or arc to extend',
     ),
     InputDecl(
       kind: InputKind.point,
       name: 'pick',
+      interactive: true,
       required: false,
       description: 'A point nearer the end to move',
     ),

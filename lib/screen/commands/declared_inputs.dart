@@ -41,6 +41,7 @@ class DeclaredInputsOperation implements CanvasOperation {
       case InputKind.window:
         _syncWindow(context, current);
       case InputKind.selection:
+      case InputKind.entity:
         _syncSelection(context, current);
       default:
         _syncHold(context, state, current, commandId);

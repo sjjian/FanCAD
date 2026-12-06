@@ -2,22 +2,21 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
-import '../../../../models/command_input.dart';
-import '../../../../models/command_session.dart';
-import '../../operation.dart';
+import '../../models/command_input.dart';
+import '../../models/command_session.dart';
+import 'operation.dart';
 
-/// Collects a point run before one submit.
+/// Collects an interactive `points` declaration before one submit.
 ///
-/// The adapter owns the local vertices and the canvas tool. The command
-/// session stays on the first declared input until [finish] hands it every
-/// declared value at once.
+/// The command session stays on that declaration until [finish] hands it the
+/// whole run. Any command that marks its `points` input interactive gets this
+/// loop, so LINE, POLYLINE, SPLINE, LEADER and later COPY destinations all
+/// share one collector.
 class PointRunOperation implements CanvasOperation, CommandTextSink {
-  PointRunOperation({this.minClosePoints = 2});
-
-  /// Fewest points that can be closed into a shape.
-  final int minClosePoints;
+  PointRunOperation();
 
   late final CanvasContext _context;
+  late final InputDecl _decl;
   late final List<InputDecl> _spec;
 
   final List<Vec2> _points = [];
@@ -26,20 +25,32 @@ class PointRunOperation implements CanvasOperation, CommandTextSink {
   bool _started = false;
   bool _done = false;
 
-  bool get _canClose =>
-      _spec.any((input) => input.name == 'closed') &&
-      _points.length >= minClosePoints;
+  bool get _hasClose => _spec.any((input) => input.name == 'closed');
+
+  /// A line needs three points before closing makes a shape; a polyline can
+  /// close with two.
+  int get _minClosePoints =>
+      _spec.any((input) => input.name == 'start') ? 3 : 2;
+
+  bool get _canClose => _hasClose && _points.length >= _minClosePoints;
 
   @override
   void sync(CanvasContext context, CommandSessionModel state) {
     if (_started || _done) return;
+    final decl = state.current;
+    if (decl == null || decl.kind != InputKind.points) return;
     _started = true;
     _context = context;
+    _decl = decl;
     _spec = context.session.definition.inputs;
-    _points.addAll([
-      ?state.values?.value<Vec2>('start'),
-      ?state.values?.value<Vec2>('end'),
-    ]);
+    if (decl.name == 'vertices') {
+      // LINE already picked its start and end; the vertex run continues from
+      // them. Other points declarations start empty.
+      _points.addAll([
+        ?state.values?.value<Vec2>('start'),
+        ?state.values?.value<Vec2>('end'),
+      ]);
+    }
     _startTool();
   }
 
@@ -111,7 +122,7 @@ class PointRunOperation implements CanvasOperation, CommandTextSink {
     }
     if (lower == 'close' || lower == _context.l10n.close.toLowerCase()) {
       if (!_canClose) {
-        return 'Close needs at least $minClosePoints points.';
+        return 'Close needs at least $_minClosePoints points.';
       }
       _submit(closed: true);
       return null;
@@ -161,21 +172,9 @@ class PointRunOperation implements CanvasOperation, CommandTextSink {
     _done = true;
     _generation++;
     _cancelTool();
-    final points = List<Vec2>.unmodifiable(_points);
-    final values = <String, Object?>{};
-    var index = 0;
-    for (final input in _spec) {
-      if (input.kind != InputKind.point) continue;
-      values[input.name] = index == 0 ? points.first : points.last;
-      index++;
-    }
-    final pointsKey = _spec.any((input) => input.name == 'vertices')
-        ? 'vertices'
-        : 'points';
     _context.session.submit({
-      ...values,
-      pointsKey: points,
-      if (_spec.any((input) => input.name == 'closed')) 'closed': closed,
+      _decl.name: List<Vec2>.unmodifiable(_points),
+      if (_hasClose) 'closed': closed,
     });
   }
 

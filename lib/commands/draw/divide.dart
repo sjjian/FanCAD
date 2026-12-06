@@ -20,6 +20,7 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.entity,
       name: 'target',
+      interactive: true,
       required: false,
       description: 'The object to divide',
     ),

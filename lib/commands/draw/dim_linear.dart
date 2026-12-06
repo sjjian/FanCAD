@@ -10,18 +10,21 @@ const _dimInputs = [
   InputDecl(
     kind: InputKind.entity,
     name: 'target',
+    interactive: true,
     required: false,
     description: 'Line whose endpoints become the two origins',
   ),
   InputDecl(
     kind: InputKind.point,
     name: 'first',
+    interactive: true,
     required: false,
     description: 'First extension-line origin',
   ),
   InputDecl(
     kind: InputKind.point,
     name: 'second',
+    interactive: true,
     required: false,
     description: 'Second extension-line origin',
   ),

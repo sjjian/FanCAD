@@ -918,6 +918,105 @@ void main() {
     expect(app.document.entityCount, 1);
   });
 
+  test('an entity step takes the most recent pick', () async {
+    final app = Headless();
+    final id = await app.drawLine(0, 0, 10, 0);
+    app.workspace.active!.selection.replace([id]);
+
+    final running = app.workspace.run('draw.divide');
+    await Future<void>.delayed(Duration.zero);
+    expect(runningCommandOf(app.workspace), 'draw.divide');
+    expect(_activeInput(app.workspace)?.kind, InputKind.entity);
+
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'segments');
+
+    final supplied = app.workspace.supplyInteractive({'number': 2});
+    expect(supplied['status'], 'ok');
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(app.document.entities.whereType<PointEntity>(), isNotEmpty);
+  });
+
+  test('insert asks for the insertion point', () async {
+    final app = Headless();
+    app.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+      blockName: 'WIDGET',
+    );
+
+    final running = app.workspace.run('edit.insert', args: {'name': 'WIDGET'});
+    await Future<void>.delayed(Duration.zero);
+    expect(runningCommandOf(app.workspace), 'edit.insert');
+    expect(_activeInput(app.workspace)?.name, 'at');
+
+    final supplied = app.workspace.supplyInteractive({
+      'point': [2, 3],
+    });
+    expect(supplied['status'], 'ok');
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    final insert = app.document.entities.whereType<InsertEntity>().single;
+    expect(insert.position, const Vec2(2, 3));
+  });
+
+  test('hatch asks for the boundary point', () async {
+    final app = Headless();
+    await app.run('draw.rectangle', {
+      'corner1': [0, 0],
+      'corner2': [10, 10],
+    });
+
+    final running = app.workspace.run('draw.hatch');
+    await Future<void>.delayed(Duration.zero);
+    expect(runningCommandOf(app.workspace), 'draw.hatch');
+    expect(_activeInput(app.workspace)?.name, 'inside');
+
+    final supplied = app.workspace.supplyInteractive({
+      'point': [5, 5],
+    });
+    expect(supplied['status'], 'ok');
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'ids');
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(app.document.entities.whereType<HatchEntity>(), isNotEmpty);
+  });
+
+  test('trim collects cutting edges, target and pick', () async {
+    final app = Headless();
+    final edge = await app.drawLine(-5, 0, 5, 0);
+    final target = await app.drawLine(0, -5, 0, 5);
+
+    app.workspace.active!.selection.replace([edge]);
+    final running = app.workspace.run('edit.trim');
+    await Future<void>.delayed(Duration.zero);
+    expect(_activeInput(app.workspace)?.name, 'edges');
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+
+    app.workspace.active!.selection.replace([target]);
+    expect(_activeInput(app.workspace)?.name, 'target');
+    expect(app.workspace.acceptActiveInput(), isTrue);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(_activeInput(app.workspace)?.name, 'pick');
+    app.workspace.supplyInteractive({
+      'point': [0, 2],
+    });
+    final result = await running;
+
+    expect(result.isOk, isTrue, reason: result.message);
+    final trimmed = app.document.entity(target)! as LineEntity;
+    expect(trimmed.end.y, closeTo(0, 1e-9));
+    expect(app.document.entities.whereType<LineEntity>().length, 2);
+  });
+
   test('an AI circle missing the centre fails instead of waiting', () async {
     final app = Headless();
     final result = await app.workspace.runHeadless(

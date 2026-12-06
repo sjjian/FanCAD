@@ -19,18 +19,21 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.entity,
       name: 'target',
+      interactive: true,
       required: false,
       description: 'The line, polyline or arc to lengthen',
     ),
     InputDecl(
       kind: InputKind.point,
       name: 'pick',
+      interactive: true,
       required: false,
       description: 'A point nearer the end that should move',
     ),
     InputDecl(
       kind: InputKind.distance,
       name: 'total',
+      interactive: true,
       required: false,
       description: 'Finished length',
     ),

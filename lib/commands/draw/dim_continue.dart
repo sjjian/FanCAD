@@ -19,12 +19,14 @@ const _spec = CommandSpec(
     InputDecl(
       kind: InputKind.entity,
       name: 'base',
+      interactive: true,
       required: false,
       description: 'Linear or aligned dimension to continue',
     ),
     InputDecl(
       kind: InputKind.point,
       name: 'next',
+      interactive: true,
       required: false,
       description: 'Next extension-line origin',
     ),
@@ -50,12 +52,14 @@ const _baselineSpec = CommandSpec(
     InputDecl(
       kind: InputKind.entity,
       name: 'base',
+      interactive: true,
       required: false,
       description: 'Linear or aligned dimension to stack from',
     ),
     InputDecl(
       kind: InputKind.point,
       name: 'next',
+      interactive: true,
       required: false,
       description: 'Next extension-line origin',
     ),
