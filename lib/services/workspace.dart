@@ -1637,12 +1637,15 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   /// Whether a successful result earns the transient card above the canvas.
   ///
   /// Selection commands and undo/redo are left out because their effect is
-  /// already on screen. Their message still goes to history, so nothing is
-  /// lost; only the card is skipped.
+  /// already on screen, and `edit.block` because it opens the new definition
+  /// in the block editor, which says what was created better than a line of
+  /// text. Their message still goes to history, so nothing is lost; only the
+  /// card is skipped.
   static bool _announcesOutcome(CommandDescriptor descriptor) =>
       !descriptor.id.startsWith('select.') &&
       descriptor.id != 'edit.undo' &&
-      descriptor.id != 'edit.redo';
+      descriptor.id != 'edit.redo' &&
+      descriptor.id != 'edit.block';
 
   void _showOutcome(String sessionId, String message, {required bool isError}) {
     if (_commandOutcomes.isClosed) return;

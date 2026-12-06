@@ -456,6 +456,55 @@ ObjectEditor? objectEditorFor(
   return null;
 }
 
+/// Opens [name] in the block editor, normalising its base point first.
+///
+/// AutoCAD's block editor treats the base point as `(0,0)`. FanCAD stores the
+/// same definition with an absolute base point, so entering the editor shifts
+/// the definition and every member by the inverse of that point. References
+/// stay where they were because the insert transform and the members moved
+/// together.
+///
+/// Returns false when [name] is not a block the editor can open.
+bool openBlockEditor(CommandContext context, String name) {
+  final entering = context.document.editedBlockName == null;
+  context.selection.clear();
+  final normalized = _normalizeBlockBasePoint(context.document, name);
+  final edited = context.document.setEditedBlock(name);
+  if (normalized || edited) context.view.invalidate();
+  if (!edited) return false;
+  if (entering) {
+    // A layout switch can leave a camera from an earlier edit. Replace it
+    // with the view on screen now, which is the one close should restore.
+    context.view.dropHeldView();
+    context.view.holdView();
+  }
+  context.view.zoomTo(null);
+  return true;
+}
+
+/// Moves a block definition's insertion base point to the origin for editing.
+///
+/// This is a canonicalization, not a user edit: the transaction is committed
+/// for its dimension/`*D` handling but never pushed to history.
+bool _normalizeBlockBasePoint(CadDocument document, String name) {
+  final block = document.blocks[name];
+  if (block == null ||
+      block.isLayoutBlock ||
+      block.isAnonymous ||
+      block.isXref) {
+    return false;
+  }
+  final base = block.basePoint;
+  if (base.x == 0 && base.y == 0) return false;
+  final shift = Mat3.translation(-base.x, -base.y);
+  final transaction = Transaction(document, enforceLayerLocks: false);
+  transaction.transformAll(block.entityIds, shift);
+  transaction.putBlock(block.copyWith(basePoint: Vec2.zero()));
+  transaction.commit();
+  document.invalidateCaches();
+  return true;
+}
+
 BlockRecord? insertableBlock(CadDocument document, String name) {
   final key = name.toUpperCase();
   for (final block in document.insertableBlocks) {

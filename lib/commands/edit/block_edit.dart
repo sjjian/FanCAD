@@ -62,7 +62,7 @@ class BlockNewCommand extends FanCadCommand {
     if (committed == null) {
       return const CommandResult.failed('The block was not created.');
     }
-    if (context.input.isInteractive && !_openBlockEditor(context, name)) {
+    if (context.input.isInteractive && !openBlockEditor(context, name)) {
       return CommandResult.failed('Block "$name" cannot be edited.');
     }
     return CommandResult(
@@ -82,52 +82,6 @@ class BlockNewCommand extends FanCadCommand {
       if (!taken) return candidate;
     }
   }
-}
-
-/// Moves a block definition's insertion base point to the origin for editing.
-///
-/// AutoCAD's block editor treats the base point as `(0,0)`. FanCAD stores the
-/// same definition with an absolute base point, so entering the editor shifts
-/// the definition and every member by the inverse of that point. References
-/// stay where they were because the insert transform and the members moved
-/// together.
-///
-/// This is a canonicalization, not a user edit: the transaction is committed
-/// for its dimension/`*D` handling but never pushed to history.
-bool _normalizeBlockBasePoint(CadDocument document, String name) {
-  final block = document.blocks[name];
-  if (block == null ||
-      block.isLayoutBlock ||
-      block.isAnonymous ||
-      block.isXref) {
-    return false;
-  }
-  final base = block.basePoint;
-  if (base.x == 0 && base.y == 0) return false;
-  final shift = Mat3.translation(-base.x, -base.y);
-  final transaction = Transaction(document, enforceLayerLocks: false);
-  transaction.transformAll(block.entityIds, shift);
-  transaction.putBlock(block.copyWith(basePoint: Vec2.zero()));
-  transaction.commit();
-  document.invalidateCaches();
-  return true;
-}
-
-bool _openBlockEditor(CommandContext context, String name) {
-  final entering = context.document.editedBlockName == null;
-  context.selection.clear();
-  final normalized = _normalizeBlockBasePoint(context.document, name);
-  final edited = context.document.setEditedBlock(name);
-  if (normalized || edited) context.view.invalidate();
-  if (!edited) return false;
-  if (entering) {
-    // A layout switch can leave a camera from an earlier edit. Replace it
-    // with the view on screen now, which is the one close should restore.
-    context.view.dropHeldView();
-    context.view.holdView();
-  }
-  context.view.zoomTo(null);
-  return true;
 }
 
 class BlockEditCommand extends FanCadCommand {
@@ -176,7 +130,7 @@ class BlockEditCommand extends FanCadCommand {
         message: 'Already editing block "${block.name}".',
       );
     }
-    if (!_openBlockEditor(context, block.name)) {
+    if (!openBlockEditor(context, block.name)) {
       return CommandResult.failed('Block "${block.name}" cannot be edited.');
     }
     return CommandResult(

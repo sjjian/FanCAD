@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command_base.dart';
+import 'helpers.dart';
 
 const _category = 'Modify';
 
@@ -133,6 +134,11 @@ class EditBlockCommand extends FanCadCommand {
     // act on. Keeping the insert selected would leave the whole block dashed
     // with grips until the next click on the canvas.
     context.selection.clear();
+    // Open the new definition instead: seeing the block on its own is a better
+    // confirmation than a line of text, and that is where edits continue.
+    // Headless callers (MCP, extensions, a fully-specified AI call) keep the
+    // insert on screen and leave the editor closed.
+    if (context.input.isInteractive) openBlockEditor(context, name);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Block "$name": ${members.length} object(s) defined.',

@@ -469,6 +469,31 @@ void main() {
     );
 
     final result = await workspace.run(
+      'edit.erase',
+      args: {
+        'ids': [line.id],
+      },
+    );
+    expect(result.isOk, isTrue, reason: result.message);
+    await tester.pump();
+
+    expect(find.byKey(const Key('canvas-command-result')), findsOneWidget);
+    expect(find.textContaining('Erased'), findsWidgets);
+
+    // The result is a short-lived guide line, not a permanent banner.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const Key('canvas-command-result')), findsNothing);
+  });
+
+  testWidgets('Block opens the new definition for editing', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+
+    final result = await workspace.run(
       'edit.block',
       args: {
         'ids': [line.id],
@@ -479,12 +504,14 @@ void main() {
     expect(result.isOk, isTrue, reason: result.message);
     await tester.pump();
 
-    expect(find.byKey(const Key('canvas-command-result')), findsOneWidget);
-    expect(find.textContaining('PART'), findsWidgets);
-
-    // The result is a short-lived guide line, not a permanent banner.
-    await tester.pump(const Duration(seconds: 4));
+    // The editor says what was created better than a line of text, so the
+    // canvas mode banner replaces the result card.
+    expect(tab.document.editedBlockName, 'PART');
+    expect(find.byKey(const Key('canvas-block-edit')), findsOneWidget);
     expect(find.byKey(const Key('canvas-command-result')), findsNothing);
+
+    await workspace.run('block.close');
+    await tester.pump();
   });
 
   testWidgets('selection changes and undo raise no result line', (
@@ -518,23 +545,13 @@ void main() {
     final container = await pumpWorkbench(tester, document: true);
     final workspace = container.read(workspaceNotifierProvider.notifier);
     final tab = workspace.active!;
-    final line = tab.document.addEntity(
-      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
-    );
     tab.session.edit('Hide', (tx) {
       tx.putLayer(const LayerDef(name: '0', visible: false));
     });
     await tester.pump();
     expect(find.byKey(const Key('canvas-layers-off')), findsOneWidget);
 
-    final result = await workspace.run(
-      'edit.block',
-      args: {
-        'ids': [line.id],
-        'name': 'PART',
-        'base': [0, 0],
-      },
-    );
+    final result = await workspace.run('layer.new', args: {'name': 'NOTES'});
     expect(result.isOk, isTrue, reason: result.message);
     await tester.pump();
 

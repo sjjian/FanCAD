@@ -955,6 +955,8 @@ void main() {
       // The command ends on the base point pick: the insert must not stay
       // selected, or the block draws dashed with grips until the next click.
       expect(workspace.active!.session.selection.isEmpty, isTrue);
+      // Headless callers have no editor to open, so the insert stays on screen.
+      expect(document.editedBlockName, isNull);
     });
 
     test('block refuses a name that already exists', () async {
