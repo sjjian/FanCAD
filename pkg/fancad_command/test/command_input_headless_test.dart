@@ -50,7 +50,7 @@ void main() {
       ),
     ],
     (c) {
-      final input = CommandInput.fromArgs(
+      final input = HeadlessCommandInput(
         args: CommandArgs.empty(),
         params: c.params,
       );
@@ -69,7 +69,7 @@ void main() {
   });
 
   test('a missing optional point cannot invent a coordinate', () async {
-    final input = CommandInput.fromArgs(
+    final input = HeadlessCommandInput(
       args: CommandArgs.empty(),
       params: const <CommandParam>[PointInputSpec(name: 'at')],
     );
@@ -79,7 +79,7 @@ void main() {
   test(
     'ask resolves the same declared value as a convenience method',
     () async {
-      final input = CommandInput.fromArgs(
+      final input = HeadlessCommandInput(
         args: CommandArgs({'n': 7}),
         params: const <CommandParam>[NumberInputSpec(name: 'n')],
       );
@@ -88,7 +88,7 @@ void main() {
   );
 
   test('ask keeps an optional point optional', () async {
-    final input = CommandInput.fromArgs(
+    final input = HeadlessCommandInput(
       args: CommandArgs.empty(),
       params: const <CommandParam>[PointInputSpec(name: 'at')],
     );
@@ -106,7 +106,7 @@ void main() {
   test(
     'a missing confirm uses the default rather than inventing yes',
     () async {
-      final input = CommandInput.fromArgs(
+      final input = HeadlessCommandInput(
         args: CommandArgs.empty(),
         params: const <CommandParam>[ConfirmInputSpec(name: 'ok')],
       );
@@ -118,7 +118,7 @@ void main() {
   test(
     'a missing number uses the default rather than inventing a value',
     () async {
-      final input = CommandInput.fromArgs(
+      final input = HeadlessCommandInput(
         args: CommandArgs.empty(),
         params: const <CommandParam>[
           NumberInputSpec(name: 'n', defaultValue: 4),
@@ -129,7 +129,7 @@ void main() {
   );
 
   test('a cancelled input cannot invent a point pick', () async {
-    final input = CommandInput.fromArgs(
+    final input = HeadlessCommandInput(
       args: CommandArgs.empty(),
       params: const <CommandParam>[PointInputSpec(name: 'at')],
     )..cancel();
@@ -142,7 +142,7 @@ void main() {
   });
 
   test('ask collects a declared run of points', () async {
-    final input = CommandInput.fromArgs(
+    final input = HeadlessCommandInput(
       args: CommandArgs({
         'a': [0, 0],
         'b': [10, 5],
@@ -163,7 +163,7 @@ void main() {
   });
 
   test('ask refuses a point run shorter than its minimum', () async {
-    final input = CommandInput.fromArgs(
+    final input = HeadlessCommandInput(
       args: CommandArgs({
         'a': [0, 0],
       }),
@@ -176,7 +176,7 @@ void main() {
   });
 
   test('ask enforces a validator before the command sees a value', () async {
-    final input = CommandInput.fromArgs(
+    final input = HeadlessCommandInput(
       args: CommandArgs({'name': 'PART'}),
       params: const <CommandParam>[TextInputSpec(name: 'name')],
     );
@@ -200,7 +200,7 @@ void main() {
   });
 
   test('ask accepts a value rewritten by a validator', () async {
-    final input = CommandInput.fromArgs(
+    final input = HeadlessCommandInput(
       args: CommandArgs({'name': 'part'}),
       params: const <CommandParam>[TextInputSpec(name: 'name')],
     );

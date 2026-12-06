@@ -373,7 +373,7 @@ void main() {
       CommandContext contextOf(CommandDescriptor descriptor) => CommandContext(
         session: session,
         args: CommandArgs.empty(),
-        input: CommandInput.fromArgs(
+        input: HeadlessCommandInput(
           args: CommandArgs.empty(),
           params: const [],
         ),
@@ -426,7 +426,7 @@ void main() {
     test(
       'answers prompts from the argument map in declaration order',
       () async {
-        final input = CommandInput.fromArgs(
+        final input = HeadlessCommandInput(
           args: CommandArgs({
             'start': [0, 0],
             'end': {'x': 4, 'y': 0},
@@ -473,7 +473,7 @@ void main() {
     );
 
     test('window uses two points and cancel stops a later prompt', () async {
-      final input = CommandInput.fromArgs(
+      final input = HeadlessCommandInput(
         args: CommandArgs({
           'a': [0, 0],
           'b': [4, 2],
@@ -487,7 +487,7 @@ void main() {
       input.cancel();
       expect(input.isCancelled, isTrue);
       expect(
-        () => CommandInput.fromArgs(
+        () => HeadlessCommandInput(
           args: CommandArgs.empty(),
           params: const [PointInputSpec(name: 'at')],
         ).point('at'),
@@ -496,7 +496,7 @@ void main() {
     });
 
     test('pointOrKeyword returns a point, a keyword, or null', () async {
-      final input = CommandInput.fromArgs(
+      final input = HeadlessCommandInput(
         args: CommandArgs({
           'start': [0, 0],
           'end': [4, 0],
@@ -527,7 +527,7 @@ void main() {
     test(
       'a declared point param with no value is a cancelled prompt',
       () async {
-        final input = CommandInput.fromArgs(
+        final input = HeadlessCommandInput(
           args: CommandArgs({
             'start': [0, 0],
           }),
@@ -563,7 +563,7 @@ void main() {
           'name': 'X',
           'ids': [9],
         }),
-        input: CommandInput.fromArgs(
+        input: HeadlessCommandInput(
           args: CommandArgs.empty(),
           params: const [],
         ),
@@ -576,7 +576,7 @@ void main() {
         CommandContext(
           session: session,
           args: CommandArgs.empty(),
-          input: CommandInput.fromArgs(
+          input: HeadlessCommandInput(
             args: CommandArgs.empty(),
             params: const [],
           ),

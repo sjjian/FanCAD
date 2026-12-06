@@ -1,4 +1,7 @@
-part of 'command_input.dart';
+import 'package:fancad_core/fancad_core.dart';
+
+import 'command_input.dart';
+import 'value/input_value.dart';
 
 /// A non-interactive [CommandInput] that answers every prompt from a supplied
 /// argument map.
@@ -9,8 +12,8 @@ part of 'command_input.dart';
 /// parameter of a matching type. A command that asks for two points in sequence
 /// is therefore satisfied by `{'start': [0,0], 'end': [10,10]}` without knowing
 /// anything about the caller.
-class _ArgsCommandInput extends CommandInput {
-  _ArgsCommandInput({
+class HeadlessCommandInput extends CommandInput {
+  HeadlessCommandInput({
     required this.args,
     required List<CommandParam> params,
     SelectionSet? selection,
@@ -33,15 +36,12 @@ class _ArgsCommandInput extends CommandInput {
   Vec2? _lastPick;
 
   @override
-  @override
   bool get isInteractive => false;
 
   /// An unanswered prompt is an error, not a canvas pick.
   @override
-  @override
   bool get canHandOff => false;
 
-  @override
   @override
   bool get isCancelled => _cancelled;
 

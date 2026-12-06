@@ -20,7 +20,6 @@ part 'command_input_entity.dart';
 part 'command_input_window.dart';
 part 'command_input_json.dart';
 part 'command_input_decode.dart';
-part 'command_input_headless.dart';
 
 /// Builds the JSON Schema for one tagged [InputValue] variant.
 ///
@@ -736,17 +735,6 @@ abstract class CommandInput {
     final resolved = await ask(spec);
     return resolved == null ? null : spec.encode(resolved);
   }
-
-  /// Answers prompts from an up-front argument map.
-  ///
-  /// This is the non-interactive host used by scripts, AI calls and tests. The
-  /// implementation stays private; callers only see [CommandInput].
-  factory CommandInput.fromArgs({
-    required CommandArgs args,
-    required List<CommandParam> params,
-    SelectionSet? selection,
-    void Function(String message)? log,
-  }) = _ArgsCommandInput;
 
   /// Abandons the run. Hosts that cannot cancel do nothing.
   void cancel() {}
