@@ -17,11 +17,10 @@ class LayerToggleVisibleCommand extends FanCadCommand {
   @override
   String get description => 'Turns a layer on or off.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.layer),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', type: ParamType.layer),
+    ConfirmInputSpec(
       name: 'visible',
-      type: ParamType.boolean,
       description: 'Omit to toggle',
       required: false,
     ),

@@ -21,7 +21,9 @@ class EditToPolylineCommand extends FanCadCommand {
       'Turns selected lines into two-vertex polylines so they can be '
       'closed, opened or reversed as a chain.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {

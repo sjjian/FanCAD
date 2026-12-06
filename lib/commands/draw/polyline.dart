@@ -24,16 +24,14 @@ class DrawPolylineCommand extends FanCadCommand {
       'Draws a connected sequence of segments as one polyline entity. Pass a '
       'points array to create it non-interactively.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    PointRunInputSpec(
       name: 'points',
-      type: ParamType.points,
       description: 'Array of [x, y] vertices',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'closed',
-      type: ParamType.boolean,
       description: 'Whether to close the polyline back to its first vertex',
       required: false,
       defaultValue: false,

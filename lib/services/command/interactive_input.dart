@@ -25,7 +25,7 @@ class InteractiveCommandInput extends CommandInputBase {
     required this.tools,
     required this.commandLine,
     required this.args,
-    required List<ParamSpec> params,
+    required List<CommandParam> params,
   }) : _params = params;
 
   /// Drawing tab this input belongs to. Prompts are stored per tab so another
@@ -39,7 +39,7 @@ class InteractiveCommandInput extends CommandInputBase {
   /// `line 0,0 10,10` form. A prompt whose value is already known is not shown.
   final CommandArgs args;
 
-  final List<ParamSpec> _params;
+  final List<CommandParam> _params;
 
   /// The per-tab prompt and pointer/keyboard race for this command.
   late final InputSession _session = InputSession(
@@ -118,9 +118,10 @@ class InteractiveCommandInput extends CommandInputBase {
   }
 
   /// The next declared parameter of one of [types] that has not been used yet.
-  ParamSpec? _nextParam(Set<ParamType> types) {
+  CommandParam? _nextParam(Set<ParamType> types) {
     for (final param in _params) {
-      if (args.isConsumed(param.name)) continue;
+      final name = param.name;
+      if (name == null || args.isConsumed(name)) continue;
       if (!types.contains(param.type)) continue;
       return param;
     }
@@ -131,8 +132,9 @@ class InteractiveCommandInput extends CommandInputBase {
   Object? _preSupplied(Set<ParamType> types) {
     final param = _nextParam(types);
     if (param == null) return null;
-    args.consume(param.name);
-    return args[param.name] ?? param.defaultValue;
+    final name = param.name!;
+    args.consume(name);
+    return args[name] ?? param.defaultValue;
   }
 
   Future<Object?> _request(PendingEntry entry) => _session.request(entry);
@@ -176,8 +178,16 @@ class InteractiveCommandInput extends CommandInputBase {
     if (spec is SelectionInputSpec) {
       return await _selection(spec as SelectionInputSpec) as T?;
     }
+    if (spec is EntityInputSpec) {
+      return await _entity(spec as EntityInputSpec) as T?;
+    }
     if (spec is WindowInputSpec) {
       return await _window(spec as WindowInputSpec) as T?;
+    }
+    if (spec is JsonInputSpec) {
+      // JSON values are supplied by scripts and plugins; there is no prompt
+      // that could collect one without inventing an encoding.
+      throw UnsupportedError('JSON input is not interactive');
     }
     throw UnsupportedError('Unsupported input spec: ${spec.runtimeType}');
   }
@@ -191,7 +201,7 @@ class InteractiveCommandInput extends CommandInputBase {
 
     final anchor = spec.basePoint ?? lastPoint;
     final tool = PointPromptTool(
-      message: spec.presentation.action,
+      message: spec.effectivePresentation.action,
       anchor: anchor,
       preview: spec.preview ?? _preview,
       markers: spec.markers.isEmpty ? _markers : spec.markers,
@@ -203,7 +213,7 @@ class InteractiveCommandInput extends CommandInputBase {
     final finish = allowFinish ? commandLine.l10n.finish : null;
     final typed = _request(
       PendingEntry(
-        message: spec.presentation.action,
+        message: spec.effectivePresentation.action,
         allowFinish: allowFinish,
         keywords: finish == null ? const [] : [finish],
         finishKeywords: finish == null ? const [] : [finish],
@@ -235,8 +245,8 @@ class InteractiveCommandInput extends CommandInputBase {
     final anchor = spec.basePoint ?? lastPoint;
     final keywords = spec.keywords;
     final label = keywords.isEmpty
-        ? spec.presentation.action
-        : '${spec.presentation.action} [${keywords.join('/')}]';
+        ? spec.effectivePresentation.action
+        : '${spec.effectivePresentation.action} [${keywords.join('/')}]';
     final tool = PointPromptTool(
       message: label,
       anchor: anchor,
@@ -285,7 +295,7 @@ class InteractiveCommandInput extends CommandInputBase {
     while (maxPoints == null || points.length < maxPoints) {
       final next = await _point(
         PointInputSpec(
-          presentation: spec.presentation,
+          presentation: spec.effectivePresentation,
           basePoint: points.isEmpty ? spec.basePoint ?? lastPoint : points.last,
           preview: spec.preview,
           markers: [...spec.markers, ...points],
@@ -309,14 +319,14 @@ class InteractiveCommandInput extends CommandInputBase {
     // A distance can be typed as a number or picked as a second point, which is
     // how a draughtsman actually specifies a radius or an offset.
     final tool = PointPromptTool(
-      message: spec.presentation.action,
+      message: spec.effectivePresentation.action,
       anchor: anchor,
       preview: spec.preview ?? _preview,
       markers: spec.markers.isEmpty ? _markers : spec.markers,
     );
     final typed = _request(
       PendingEntry(
-        message: spec.presentation.action,
+        message: spec.effectivePresentation.action,
         kind: CommandPromptKind.measure,
         completer: Completer<Object?>(),
         accept: (raw) {
@@ -356,14 +366,14 @@ class InteractiveCommandInput extends CommandInputBase {
 
     final anchor = spec.basePoint ?? lastPoint;
     final tool = PointPromptTool(
-      message: spec.presentation.action,
+      message: spec.effectivePresentation.action,
       anchor: anchor,
       preview: spec.preview ?? _preview,
       markers: spec.markers.isEmpty ? _markers : spec.markers,
     );
     final typed = _request(
       PendingEntry(
-        message: spec.presentation.action,
+        message: spec.effectivePresentation.action,
         kind: CommandPromptKind.measure,
         completer: Completer<Object?>(),
         accept: (raw) {
@@ -396,8 +406,8 @@ class InteractiveCommandInput extends CommandInputBase {
     if (supplied != null) return supplied;
     final defaultValue = spec.defaultValue;
     final label = defaultValue == null
-        ? spec.presentation.action
-        : '${spec.presentation.action} <${_format(defaultValue)}>';
+        ? spec.effectivePresentation.action
+        : '${spec.effectivePresentation.action} <${_format(defaultValue)}>';
     final value = await _request(
       PendingEntry(
         message: label,
@@ -424,8 +434,8 @@ class InteractiveCommandInput extends CommandInputBase {
     if (supplied != null) return supplied.round();
     final defaultValue = spec.defaultValue;
     final label = defaultValue == null
-        ? spec.presentation.action
-        : '${spec.presentation.action} <$defaultValue>';
+        ? spec.effectivePresentation.action
+        : '${spec.effectivePresentation.action} <$defaultValue>';
     final value = await _request(
       PendingEntry(
         message: label,
@@ -455,8 +465,8 @@ class InteractiveCommandInput extends CommandInputBase {
     }
     final defaultValue = spec.defaultValue;
     final label = defaultValue == null || defaultValue.isEmpty
-        ? spec.presentation.action
-        : '${spec.presentation.action} <$defaultValue>';
+        ? spec.effectivePresentation.action
+        : '${spec.effectivePresentation.action} <$defaultValue>';
     final candidates = spec.candidates;
     final value = await _request(
       PendingEntry(
@@ -498,8 +508,8 @@ class InteractiveCommandInput extends CommandInputBase {
     }
     final defaultOption = spec.defaultOption;
     final label = defaultOption == null
-        ? '${spec.presentation.action} [${spec.options.join('/')}]'
-        : '${spec.presentation.action} [${spec.options.join('/')}] '
+        ? '${spec.effectivePresentation.action} [${spec.options.join('/')}]'
+        : '${spec.effectivePresentation.action} [${spec.options.join('/')}] '
               '<$defaultOption>';
     PreviewHoldTool? hold;
     if (_preview != null || _markers.isNotEmpty) {
@@ -542,21 +552,36 @@ class InteractiveCommandInput extends CommandInputBase {
     final answer = await _keyword(
       KeywordInputSpec(
         presentation: InputPresentation(
-          action: spec.presentation.action,
-          placeholder: spec.presentation.placeholder,
+          action: spec.effectivePresentation.action,
+          placeholder: spec.effectivePresentation.placeholder,
         ),
         options: const ['Yes', 'No'],
-        defaultOption: spec.defaultValue ? 'Yes' : 'No',
+        defaultOption: (spec.defaultValue ?? false) ? 'Yes' : 'No',
       ),
     );
     return answer == 'Yes';
   }
 
+  Future<int> _entity(EntityInputSpec spec) async {
+    final ids = await _selection(
+      SelectionInputSpec(
+        name: spec.name,
+        presentation: spec.effectivePresentation,
+        mode: SelectionMode.single,
+        minCount: 1,
+        filter: spec.filter,
+      ),
+    );
+    if (ids.isEmpty) throw const CommandCancelled();
+    return ids.first;
+  }
+
   Future<List<int>> _selection(SelectionInputSpec spec) async {
     final param = _nextParam({ParamType.selection, ParamType.entity});
     if (param != null) {
-      args.consume(param.name);
-      final ids = args.ids(param.name);
+      final name = param.name!;
+      args.consume(name);
+      final ids = args.ids(name);
       // Explicit ids are caller intent; the filter only narrows interactive
       // picks and a canvas selection, not ids supplied by a script or AI.
       if (ids != null && ids.isNotEmpty) return ids;
@@ -579,7 +604,7 @@ class InteractiveCommandInput extends CommandInputBase {
     // gone, as is Space-to-accept.
     final typed = _request(
       PendingEntry(
-        message: spec.presentation.action,
+        message: spec.effectivePresentation.action,
         kind: CommandPromptKind.selection,
         allowEmpty: true,
         completer: Completer<Object?>(),
@@ -624,7 +649,7 @@ class InteractiveCommandInput extends CommandInputBase {
   }
 
   Future<Bounds2> _window(WindowInputSpec spec) async {
-    final tool = WindowPromptTool(message: spec.presentation.action);
+    final tool = WindowPromptTool(message: spec.effectivePresentation.action);
     tools.push(tool);
     return tool.result;
   }

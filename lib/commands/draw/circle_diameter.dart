@@ -20,9 +20,12 @@ class DrawCircle2pCommand extends FanCadCommand {
       'Draws a circle whose diameter is the segment between two '
       'points.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('first', description: 'One end of the diameter'),
-    ParamSpec.point('second', description: 'The other end of the diameter'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'first', description: 'One end of the diameter'),
+    PointInputSpec(
+      name: 'second',
+      description: 'The other end of the diameter',
+    ),
   ];
 
   @override

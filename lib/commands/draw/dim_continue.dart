@@ -25,22 +25,19 @@ class DrawDimContinueCommand extends FanCadCommand {
       'second origin, on the same dimension line. Chain several next '
       'points to walk a row of features.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'base',
-      type: ParamType.entity,
       description: 'Linear or aligned dimension to continue',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'next',
-      type: ParamType.point,
       description: 'Next extension-line origin',
       required: false,
     ),
-    ParamSpec(
+    PointRunInputSpec(
       name: 'points',
-      type: ParamType.points,
       description: 'Array of next [x, y] origins to chain',
       required: false,
     ),
@@ -140,28 +137,24 @@ class DrawDimBaselineCommand extends FanCadCommand {
       'origin, on a dimension line stepped outward. Chain several next '
       'points to stack overall lengths.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'base',
-      type: ParamType.entity,
       description: 'Linear or aligned dimension to stack from',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'next',
-      type: ParamType.point,
       description: 'Next extension-line origin',
       required: false,
     ),
-    ParamSpec(
+    PointRunInputSpec(
       name: 'points',
-      type: ParamType.points,
       description: 'Array of next [x, y] origins to chain',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'spacing',
-      type: ParamType.distance,
       description: 'Offset between successive dimension lines',
       required: false,
       defaultValue: 8,

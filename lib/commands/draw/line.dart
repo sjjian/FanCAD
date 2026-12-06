@@ -24,9 +24,9 @@ class DrawLineCommand extends FanCadCommand {
       'Draws one or more connected straight line segments. Supply start and '
       'end to draw a single segment non-interactively.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('start', description: 'Start of the first segment'),
-    ParamSpec.point('end', description: 'End of the first segment'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'start', description: 'Start of the first segment'),
+    PointInputSpec(name: 'end', description: 'End of the first segment'),
   ];
 
   @override

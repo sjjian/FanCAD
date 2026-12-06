@@ -24,10 +24,10 @@ class DrawArcCommand extends FanCadCommand {
       'Draws a circular arc through three points: start, a point on the arc, '
       'and end.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('start', description: 'Start of the arc'),
-    ParamSpec.point('via', description: 'A point the arc passes through'),
-    ParamSpec.point('end', description: 'End of the arc'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'start', description: 'Start of the arc'),
+    PointInputSpec(name: 'via', description: 'A point the arc passes through'),
+    PointInputSpec(name: 'end', description: 'End of the arc'),
   ];
 
   @override

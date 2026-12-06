@@ -20,7 +20,7 @@ class HostTool {
   final LlmTool definition;
   final Future<Map<String, Object?>> Function(Map<String, Object?> args)
   execute;
-  final List<ParamSpec> params;
+  final List<CommandParam> params;
   final CommandRisk risk;
   final String groupTitle;
 }
@@ -28,28 +28,24 @@ class HostTool {
 /// Catalog id for [sessionSupplyTool].
 const sessionSupplyId = 'session.supply';
 
-const _supplyParams = [
-  ParamSpec(
+const _supplyParams = <CommandParam>[
+  PointInputSpec(
     name: 'point',
-    type: ParamType.point,
     required: false,
     description: 'A point to feed the in-flight command.',
   ),
-  ParamSpec(
+  NumberInputSpec(
     name: 'number',
-    type: ParamType.number,
     required: false,
     description: 'A number, distance or radius.',
   ),
-  ParamSpec(
+  TextInputSpec(
     name: 'keyword',
-    type: ParamType.text,
     required: false,
     description: 'A keyword such as Close or Undo.',
   ),
-  ParamSpec(
+  SelectionInputSpec(
     name: 'ids',
-    type: ParamType.selection,
     required: false,
     description: 'Entity ids for a selection prompt.',
   ),

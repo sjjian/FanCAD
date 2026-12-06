@@ -25,25 +25,22 @@ class EditPolarArrayCommand extends FanCadCommand {
       'of 360° spaces items around the full circle; a smaller fill spaces '
       'them from the original through that angle, inclusive.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec.point('center', description: 'Centre of the array'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(name: 'center', description: 'Centre of the array'),
+    IntegerInputSpec(
       name: 'count',
-      type: ParamType.integer,
       description: 'Number of items, including the original',
       min: 2,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'fillAngle',
-      type: ParamType.angle,
       description: 'Angle to fill, in degrees, default 360',
       required: false,
       defaultValue: 360,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'rotateItems',
-      type: ParamType.boolean,
       description: 'Rotate each copy as it is placed',
       required: false,
       defaultValue: true,

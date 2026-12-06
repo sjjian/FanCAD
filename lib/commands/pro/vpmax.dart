@@ -21,16 +21,14 @@ class LayoutVpmaxCommand extends FanCadCommand {
       'Opens model space framed to a paper viewport so the model can '
       'be edited through that window. VPMIN returns to the sheet.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    IntegerInputSpec(
       name: 'index',
-      type: ParamType.integer,
       description: 'Viewport index on the current layout, from 0',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'point',
-      type: ParamType.point,
       description: 'A point on the viewport to maximize',
       required: false,
     ),

@@ -23,7 +23,9 @@ class QueryListCommand extends FanCadCommand {
   String get description =>
       'Reports the full properties of the selected objects.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {

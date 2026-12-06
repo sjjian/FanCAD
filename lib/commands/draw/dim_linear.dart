@@ -25,26 +25,26 @@ class DrawDimLinearCommand extends FanCadCommand {
       'chooses the axis: above or below the origins measures width; left '
       'or right measures height. A line can stand in for the two origins.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'Line whose endpoints become the two origins',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'first',
-      type: ParamType.point,
       description: 'First extension-line origin',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'second',
-      type: ParamType.point,
       description: 'Second extension-line origin',
       required: false,
     ),
-    ParamSpec.point('dimLine', description: 'A point on the dimension line'),
+    PointInputSpec(
+      name: 'dimLine',
+      description: 'A point on the dimension line',
+    ),
     dimStyleParam,
   ];
 
@@ -109,26 +109,26 @@ class DrawDimAlignedCommand extends FanCadCommand {
       'true distance, not the horizontal or vertical component. A line '
       'can stand in for the two origins.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'Line whose endpoints become the two origins',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'first',
-      type: ParamType.point,
       description: 'First extension-line origin',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'second',
-      type: ParamType.point,
       description: 'Second extension-line origin',
       required: false,
     ),
-    ParamSpec.point('dimLine', description: 'A point on the dimension line'),
+    PointInputSpec(
+      name: 'dimLine',
+      description: 'A point on the dimension line',
+    ),
     dimStyleParam,
   ];
 

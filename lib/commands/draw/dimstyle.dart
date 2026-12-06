@@ -23,64 +23,54 @@ class AnnotDimstyleCommand extends FanCadCommand {
       'places from the named style. Omit the name to list styles or to '
       'edit the current one.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       description: 'Style to create or edit. Omit to list or edit current.',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'textHeight',
-      type: ParamType.distance,
       description: 'DIMTXT, text height in drawing units',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'arrowSize',
-      type: ParamType.distance,
       description: 'DIMASZ, arrowhead size',
       required: false,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'decimalPlaces',
-      type: ParamType.integer,
       description: 'DIMDEC, 0–8',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'scale',
-      type: ParamType.distance,
       description: 'DIMSCALE, overall scale',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'extensionOffset',
-      type: ParamType.distance,
       description: 'DIMEXO, gap from the origin to the extension line',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'extensionExtend',
-      type: ParamType.distance,
       description: 'DIMEXE, extension past the dimension line',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'textGap',
-      type: ParamType.distance,
       description: 'DIMGAP, stored for later text placement',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'textStyle',
-      type: ParamType.text,
       description: 'DIMTXSTY, text style name',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'current',
-      type: ParamType.boolean,
       description: 'Make this the current dimension style',
       required: false,
     ),

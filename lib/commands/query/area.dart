@@ -22,7 +22,9 @@ class QueryAreaCommand extends FanCadCommand {
   String get description =>
       'Reports the area and perimeter of the selected closed objects.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {

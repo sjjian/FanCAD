@@ -24,46 +24,39 @@ class AnnotTextstyleCommand extends FanCadCommand {
       'fixed height, width factor and oblique from the named style. Omit '
       'the name to list styles or to edit the current one.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       description: 'Style to create or edit. Omit to list or edit current.',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'font',
-      type: ParamType.text,
       description: 'SHX or TTF font family recorded in the drawing',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'bigFont',
-      type: ParamType.text,
       description: 'Secondary font for CJK glyphs in SHX styles',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'height',
-      type: ParamType.distance,
       description: 'Fixed height, or 0 when each object supplies height',
       required: false,
     ),
-    ParamSpec(
+    NumberInputSpec(
       name: 'widthFactor',
-      type: ParamType.number,
       description: 'Character width factor. Must be positive.',
       required: false,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'oblique',
-      type: ParamType.angle,
       description: 'Oblique angle in degrees',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'current',
-      type: ParamType.boolean,
       description: 'Make this the current text style',
       required: false,
     ),

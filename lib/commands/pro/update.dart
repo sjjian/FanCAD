@@ -25,24 +25,23 @@ class LayoutUpdateCommand extends FanCadCommand {
       'Renames a paper layout, changes its sheet size or plot placement, or '
       'switches the active layout. Model can be activated but not resized.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       description: 'Layout to edit. Defaults to the current paper tab.',
       required: false,
     ),
-    ParamSpec(name: 'newName', type: ParamType.text, required: false),
-    ParamSpec(name: 'width', type: ParamType.distance, required: false),
-    ParamSpec(name: 'height', type: ParamType.distance, required: false),
-    ParamSpec(name: 'rotation', type: ParamType.angle, required: false),
-    ParamSpec(name: 'corner1', type: ParamType.point, required: false),
-    ParamSpec(name: 'corner2', type: ParamType.point, required: false),
-    ParamSpec(name: 'window', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'scale', type: ParamType.distance, required: false),
-    ParamSpec(name: 'fit', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'offset', type: ParamType.point, required: false),
-    ParamSpec(name: 'makeActive', type: ParamType.boolean, required: false),
+    TextInputSpec(name: 'newName', required: false),
+    DistanceInputSpec(name: 'width', required: false),
+    DistanceInputSpec(name: 'height', required: false),
+    AngleInputSpec(name: 'rotation', required: false),
+    PointInputSpec(name: 'corner1', required: false),
+    PointInputSpec(name: 'corner2', required: false),
+    ConfirmInputSpec(name: 'window', required: false),
+    DistanceInputSpec(name: 'scale', required: false),
+    ConfirmInputSpec(name: 'fit', required: false),
+    PointInputSpec(name: 'offset', required: false),
+    ConfirmInputSpec(name: 'makeActive', required: false),
   ];
 
   @override

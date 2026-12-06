@@ -23,12 +23,11 @@ class EditScaleCommand extends FanCadCommand {
   String get description =>
       'Scales the selected objects uniformly about a base point.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec.point('base', description: 'Fixed point of the scaling'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(name: 'base', description: 'Fixed point of the scaling'),
+    NumberInputSpec(
       name: 'factor',
-      type: ParamType.number,
       description: 'Scale factor; 2 doubles the size, 0.5 halves it',
       min: 1e-9,
     ),

@@ -21,27 +21,23 @@ class LayoutVplayerCommand extends FanCadCommand {
       'Freezes or thaws layers in one paper viewport. Other windows and '
       'model space keep their own visibility. Omit freeze to freeze.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'layers',
-      type: ParamType.text,
       description: 'Layer name, or a comma-separated list',
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'freeze',
-      type: ParamType.boolean,
       description: 'true freezes, false thaws. Defaults to freeze',
       required: false,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'index',
-      type: ParamType.integer,
       description: 'Viewport index on the current layout, from 0',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'point',
-      type: ParamType.point,
       description: 'A point on the viewport to edit',
       required: false,
     ),

@@ -1,9 +1,8 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-const ParamSpec dimStyleParam = ParamSpec(
+const CommandParam dimStyleParam = TextInputSpec(
   name: 'style',
-  type: ParamType.text,
   description: 'Dimension style. Defaults to the current DIMSTYLE.',
   required: false,
 );
@@ -13,9 +12,8 @@ String dimStyleName(CommandContext context) {
   return name.isEmpty ? context.document.currentDimStyle : name;
 }
 
-const ParamSpec textStyleParam = ParamSpec(
+const CommandParam textStyleParam = TextInputSpec(
   name: 'style',
-  type: ParamType.text,
   description: 'Text style. Defaults to the current TEXTSTYLE.',
   required: false,
 );

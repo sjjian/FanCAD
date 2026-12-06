@@ -16,11 +16,10 @@ abstract class _RegionBooleanCommand extends FanCadCommand {
   String get category => _category;
 
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    ConfirmInputSpec(
       name: 'keepSources',
-      type: ParamType.boolean,
       description: 'Keep the input regions instead of deleting them',
       required: false,
     ),

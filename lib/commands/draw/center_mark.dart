@@ -25,18 +25,16 @@ class DrawCenterMarkCommand extends FanCadCommand {
       'sits on the centre; optional extensions continue past the '
       'circumference, the usual shop-drawing DIMCENTER.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids', description: 'Circles or arcs to mark'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Circles or arcs to mark'),
+    DistanceInputSpec(
       name: 'size',
-      type: ParamType.distance,
       description: 'Half-length of the centre cross',
       required: false,
       defaultValue: 2.5,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'extend',
-      type: ParamType.boolean,
       description: 'Draw extension lines past the circumference',
       required: false,
       defaultValue: true,

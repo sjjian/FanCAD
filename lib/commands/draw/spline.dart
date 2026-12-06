@@ -23,16 +23,14 @@ class DrawSplineCommand extends FanCadCommand {
       'the clicks and only guarantees the ends. Fit mode interpolates every '
       'point. Pass a points array to create it non-interactively.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'method',
-      type: ParamType.text,
       description: 'Control or Fit',
       required: false,
     ),
-    ParamSpec(
+    PointRunInputSpec(
       name: 'points',
-      type: ParamType.points,
       description: 'Array of [x, y] points',
       required: false,
     ),

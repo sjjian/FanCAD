@@ -22,13 +22,9 @@ class DrawCircleCommand extends FanCadCommand {
   @override
   String get description => 'Draws a circle from a centre point and a radius.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('center', description: 'Centre of the circle'),
-    ParamSpec(
-      name: 'radius',
-      type: ParamType.distance,
-      description: 'Radius in drawing units',
-    ),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'center', description: 'Centre of the circle'),
+    DistanceInputSpec(name: 'radius', description: 'Radius in drawing units'),
   ];
 
   @override

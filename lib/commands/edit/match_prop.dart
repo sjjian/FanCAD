@@ -21,14 +21,13 @@ class EditMatchPropCommand extends FanCadCommand {
       'properties from a source object onto the destination objects. '
       'Visibility is left alone so isolate and hide stay intact.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'source',
-      type: ParamType.entity,
       description: 'Object whose properties are copied',
     ),
-    ParamSpec.selection(
-      'ids',
+    SelectionInputSpec(
+      name: 'ids',
       description: 'Objects that receive the properties',
     ),
   ];

@@ -25,14 +25,13 @@ class EditTrimCommand extends FanCadCommand {
       'removed. A closed polyline opens; a bulge is cut on the arc, not '
       'the chord.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('edges', description: 'Cutting edges'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'edges', description: 'Cutting edges'),
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'The line, polyline or arc to trim',
     ),
-    ParamSpec.point('pick', description: 'A point on the piece to remove'),
+    PointInputSpec(name: 'pick', description: 'A point on the piece to remove'),
   ];
 
   @override
@@ -57,14 +56,13 @@ class EditExtendCommand extends FanCadCommand {
       'selected boundary edges. A bulge grows along its circle. The pick '
       'chooses which end moves.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('edges', description: 'Boundary edges'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'edges', description: 'Boundary edges'),
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'The line, polyline or arc to extend',
     ),
-    ParamSpec.point('pick', description: 'A point nearer the end to move'),
+    PointInputSpec(name: 'pick', description: 'A point nearer the end to move'),
   ];
 
   @override

@@ -19,9 +19,9 @@ class ViewZoomWindowCommand extends FanCadCommand {
   @override
   String get description => 'Zooms to a rectangle you specify.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('corner1', description: 'First corner'),
-    ParamSpec.point('corner2', description: 'Opposite corner'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'corner1', description: 'First corner'),
+    PointInputSpec(name: 'corner2', description: 'Opposite corner'),
   ];
 
   @override

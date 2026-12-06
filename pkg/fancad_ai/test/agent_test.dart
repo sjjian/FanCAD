@@ -45,8 +45,8 @@ void main() {
         title: 'Line',
         description: 'Draws a line.',
         params: const [
-          ParamSpec(name: 'start', type: ParamType.point),
-          ParamSpec(name: 'end', type: ParamType.point),
+          PointInputSpec(name: 'start'),
+          PointInputSpec(name: 'end'),
         ],
         handler: (context) async {
           ran.add('draw.line');
@@ -462,8 +462,8 @@ void main() {
           id: 'draw.line',
           title: 'Line',
           params: const [
-            ParamSpec(name: 'start', type: ParamType.point),
-            ParamSpec(name: 'end', type: ParamType.point),
+            PointInputSpec(name: 'start'),
+            PointInputSpec(name: 'end'),
           ],
           handler: (context) async {
             context.edit('LINE', (transaction) {

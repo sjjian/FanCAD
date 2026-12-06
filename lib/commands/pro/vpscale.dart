@@ -23,28 +23,24 @@ class LayoutVpscaleCommand extends FanCadCommand {
       'Sets the scale of a paper viewport (model units per paper unit). '
       'Pass fit=true to frame the model again. A locked viewport is refused.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    DistanceInputSpec(
       name: 'scale',
-      type: ParamType.distance,
       description: 'Model units per paper unit',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'fit',
-      type: ParamType.boolean,
       description: 'Frame the model in the window',
       required: false,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'index',
-      type: ParamType.integer,
       description: 'Viewport index on the current layout, from 0',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'point',
-      type: ParamType.point,
       description: 'A point on the viewport to scale',
       required: false,
     ),

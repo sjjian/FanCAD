@@ -24,10 +24,13 @@ class EditCopyCommand extends FanCadCommand {
       'Copies the selected objects to one or more locations. Each second '
       'point is another copy from the same base; Escape finishes.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec.point('from', description: 'Base point'),
-    ParamSpec.point('to', description: 'First destination of the base point'),
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(name: 'from', description: 'Base point'),
+    PointInputSpec(
+      name: 'to',
+      description: 'First destination of the base point',
+    ),
   ];
 
   @override

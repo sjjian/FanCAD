@@ -36,29 +36,25 @@ class PrintExportCommand extends FanCadCommand {
       'and layers. The file extension picks the format when format is omitted. '
       'corner1 and corner2 set a one-shot window and override scope.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'path',
-      type: ParamType.text,
       description:
           'Destination path. Omit it in the app to open the export pane.',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'layout',
-      type: ParamType.text,
       description: 'Tab to plot. Defaults to the current layout.',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'corner1',
-      type: ParamType.point,
       description: 'First corner of a one-shot plot window',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'corner2',
-      type: ParamType.point,
       description: 'Opposite corner of a one-shot plot window',
       required: false,
     ),
@@ -146,19 +142,17 @@ String exportedPlotMessage(CommandContext context, String path) =>
     context.l10n.exported_file(p.basename(path));
 
 /// Optional filters shared by every export command.
-const List<ParamSpec> plotFilterParams = [
-  ParamSpec(
+const List<CommandParam> plotFilterParams = [
+  KeywordInputSpec(
     name: 'format',
-    type: ParamType.choice,
     description:
         'svg, pdf, png, or jpg. When omitted, a path uses its extension, '
         'otherwise svg. Opening the pane keeps the drawing\'s last choice.',
     required: false,
     options: ['svg', 'pdf', 'png', 'jpg'],
   ),
-  ParamSpec(
+  KeywordInputSpec(
     name: 'scope',
-    type: ParamType.choice,
     description:
         'extents, view, window, or selection. corner1 and corner2 override this. '
         'view is the area visible between the side panes. '
@@ -167,9 +161,8 @@ const List<ParamSpec> plotFilterParams = [
     required: false,
     options: ['extents', 'view', 'window', 'selection'],
   ),
-  ParamSpec(
+  TextInputSpec(
     name: 'layers',
-    type: ParamType.text,
     description:
         'Layer names to include, comma-separated or a list. '
         'Omit to plot every printable layer.',

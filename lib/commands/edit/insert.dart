@@ -25,29 +25,22 @@ class EditInsertCommand extends FanCadCommand {
       'uniform; rotation is in degrees. Choose Multiple to keep placing, or '
       'pass a points array to stamp the same block at several locations.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
-      name: 'name',
-      type: ParamType.text,
-      description: 'Block to insert',
-    ),
-    ParamSpec.point('at', description: 'Insertion point'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', description: 'Block to insert'),
+    PointInputSpec(name: 'at', description: 'Insertion point'),
+    PointRunInputSpec(
       name: 'points',
-      type: ParamType.points,
       description: 'Array of additional [x, y] insertion points',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'scale',
-      type: ParamType.distance,
       description: 'Uniform scale factor',
       required: false,
       defaultValue: 1,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'rotation',
-      type: ParamType.angle,
       description: 'Rotation in degrees',
       required: false,
       defaultValue: 0,

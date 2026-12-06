@@ -25,29 +25,25 @@ class DrawLeaderCommand extends FanCadCommand {
       'Optional annotation text sits on a horizontal landing at the last '
       'point, the same way AutoCAD LEADER places a callout.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    PointRunInputSpec(
       name: 'points',
-      type: ParamType.points,
       description: 'Array of [x, y] vertices, first is the arrow tip',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'text',
-      type: ParamType.text,
       description: 'Annotation placed at the landing; empty is the leader only',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'height',
-      type: ParamType.distance,
       description: 'Annotation height in drawing units',
       required: false,
       defaultValue: 2.5,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'arrow',
-      type: ParamType.boolean,
       description: 'Whether the first vertex draws an arrowhead',
       required: false,
       defaultValue: true,

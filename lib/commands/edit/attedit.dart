@@ -21,26 +21,23 @@ class EditAtteditCommand extends FanCadCommand {
       'Changes the values on a block reference. Constant tags stay as '
       'the definition wrote them.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
     // `value` stays the first text parameter. A prompt takes the next unused
     // text argument, so a supplied `tag` would otherwise become the new value
     // and the command line would never ask.
-    ParamSpec(
+    TextInputSpec(
       name: 'value',
-      type: ParamType.text,
       description: 'New value for that tag',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'tag',
-      type: ParamType.text,
       description: 'Attribute tag to change',
       required: false,
     ),
-    ParamSpec(
+    JsonInputSpec(
       name: 'values',
-      type: ParamType.json,
       description: 'Tag to new value, applied in one undo',
       required: false,
     ),

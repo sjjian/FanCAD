@@ -22,11 +22,10 @@ class EditChangeLineweightCommand extends FanCadCommand {
       'value (0.25), hundredths (25), ByLayer, ByBlock, Default or '
       'hairline.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'weight',
-      type: ParamType.text,
       description: 'Millimetres, hundredths, ByLayer, ByBlock or hairline',
     ),
   ];

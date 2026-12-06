@@ -23,23 +23,20 @@ class EditHatchCommand extends FanCadCommand {
       'Changes the pattern, scale or angle of selected hatches. Omit a '
       'field to leave it. Angle is in degrees.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'pattern',
-      type: ParamType.text,
       description: 'Pattern name, or SOLID',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'scale',
-      type: ParamType.distance,
       description: 'Pattern scale',
       required: false,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'angle',
-      type: ParamType.angle,
       description: 'Pattern rotation in degrees',
       required: false,
     ),

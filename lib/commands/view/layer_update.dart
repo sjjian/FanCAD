@@ -25,23 +25,22 @@ class LayerUpdateCommand extends FanCadCommand {
       'lock, transparency or plot flag. Renaming moves every object on the '
       'layer, including block definitions.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.layer),
-    ParamSpec(name: 'newName', type: ParamType.text, required: false),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', type: ParamType.layer),
+    TextInputSpec(name: 'newName', required: false),
+    TextInputSpec(
       name: 'color',
-      type: ParamType.text,
       description: 'ACI index or #rrggbb',
       required: false,
     ),
-    ParamSpec(name: 'lineType', type: ParamType.text, required: false),
-    ParamSpec(name: 'lineWeight', type: ParamType.text, required: false),
-    ParamSpec(name: 'plottable', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'transparency', type: ParamType.integer, required: false),
-    ParamSpec(name: 'visible', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'frozen', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'locked', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'makeCurrent', type: ParamType.boolean, required: false),
+    TextInputSpec(name: 'lineType', required: false),
+    TextInputSpec(name: 'lineWeight', required: false),
+    ConfirmInputSpec(name: 'plottable', required: false),
+    IntegerInputSpec(name: 'transparency', required: false),
+    ConfirmInputSpec(name: 'visible', required: false),
+    ConfirmInputSpec(name: 'frozen', required: false),
+    ConfirmInputSpec(name: 'locked', required: false),
+    ConfirmInputSpec(name: 'makeCurrent', required: false),
   ];
 
   @override

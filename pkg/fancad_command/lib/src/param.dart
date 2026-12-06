@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:fancad_core/fancad_core.dart';
-import 'package:meta/meta.dart';
 
 /// The type of a command parameter.
 ///
@@ -43,7 +42,7 @@ enum ParamType {
   /// A block name.
   block,
 
-  /// One of [ParamSpec.options].
+  /// One of the choices declared by a keyword input.
   choice,
 
   /// An arbitrary JSON object, for plugin-defined payloads.
@@ -51,113 +50,6 @@ enum ParamType {
 
   /// A list of 2D vertices, advertised as `[[x, y], ...]`.
   points,
-}
-
-/// A single command parameter declaration.
-@immutable
-class ParamSpec {
-  const ParamSpec({
-    required this.name,
-    required this.type,
-    this.description = '',
-    this.required = true,
-    this.defaultValue,
-    this.options = const [],
-    this.prompt,
-    this.min,
-    this.max,
-  });
-
-  const ParamSpec.point(this.name, {this.description = '', this.prompt})
-    : type = ParamType.point,
-      required = true,
-      defaultValue = null,
-      options = const [],
-      min = null,
-      max = null;
-
-  const ParamSpec.selection(
-    this.name, {
-    this.description = 'Entities to operate on',
-    this.prompt,
-  }) : type = ParamType.selection,
-       required = true,
-       defaultValue = null,
-       options = const [],
-       min = null,
-       max = null;
-
-  final String name;
-  final ParamType type;
-  final String description;
-  final bool required;
-  final Object? defaultValue;
-
-  /// Allowed values for [ParamType.choice].
-  final List<String> options;
-
-  /// The command-line prompt. Defaults to a sentence derived from [name].
-  final String? prompt;
-
-  final num? min;
-  final num? max;
-
-  String get effectivePrompt => prompt ?? 'Specify $name:';
-
-  /// The JSON Schema fragment advertised to the language model.
-  Map<String, Object?> toJsonSchema() {
-    final schema = <String, Object?>{
-      'description': description.isEmpty ? name : description,
-    };
-    switch (type) {
-      case ParamType.text:
-      case ParamType.layer:
-      case ParamType.block:
-        schema['type'] = 'string';
-      case ParamType.number:
-      case ParamType.distance:
-      case ParamType.angle:
-        schema['type'] = 'number';
-        if (min != null) schema['minimum'] = min;
-        if (max != null) schema['maximum'] = max;
-      case ParamType.integer:
-      case ParamType.entity:
-        schema['type'] = 'integer';
-      case ParamType.boolean:
-        schema['type'] = 'boolean';
-      case ParamType.point:
-        schema['type'] = 'array';
-        schema['items'] = {'type': 'number'};
-        schema['minItems'] = 2;
-        schema['maxItems'] = 2;
-        schema['description'] =
-            '${schema['description']} as [x, y] in drawing units';
-      case ParamType.selection:
-        schema['type'] = 'array';
-        schema['items'] = {'type': 'integer'};
-        schema['description'] = '${schema['description']} (entity ids)';
-      case ParamType.choice:
-        schema['type'] = 'string';
-        schema['enum'] = options;
-      case ParamType.json:
-        schema['type'] = 'object';
-      case ParamType.points:
-        schema['type'] = 'array';
-        schema['minItems'] = 2;
-        schema['items'] = {
-          'type': 'array',
-          'items': {'type': 'number'},
-          'minItems': 2,
-          'maxItems': 2,
-        };
-        schema['description'] =
-            '${schema['description']} as [[x, y], [x, y], ...]';
-    }
-    return schema;
-  }
-
-  @override
-  String toString() => '$name: ${type.name}${required ? '' : '?'}';
 }
 
 /// A resolved argument map with typed accessors.

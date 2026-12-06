@@ -139,65 +139,59 @@ void main() {
     });
   });
 
-  group('ParamSpec', () {
+  group('InputSpec', () {
     test('JSON schema matches the parameter kind', () {
-      expect(const ParamSpec.point('at').toJsonSchema()['type'], 'array');
-      expect(const ParamSpec.selection('ids').toJsonSchema()['type'], 'array');
+      expect(const PointInputSpec(name: 'at').toJsonSchema()['type'], 'array');
       expect(
-        const ParamSpec(
+        const SelectionInputSpec(
+          name: 'ids',
+          description: 'Entities to operate on',
+        ).toJsonSchema()['type'],
+        'array',
+      );
+      expect(
+        const KeywordInputSpec(
           name: 'kind',
-          type: ParamType.choice,
           options: ['A', 'B'],
         ).toJsonSchema()['enum'],
         ['A', 'B'],
       );
       expect(
-        const ParamSpec(
+        const NumberInputSpec(
           name: 'n',
-          type: ParamType.number,
           min: 0,
           max: 10,
         ).toJsonSchema()['minimum'],
         0,
       );
       expect(
-        const ParamSpec(name: 'layer', type: ParamType.layer).effectivePrompt,
+        const TextInputSpec(
+          name: 'layer',
+          type: ParamType.layer,
+        ).effectivePrompt,
         'Specify layer:',
       );
       expect(
-        const ParamSpec(
-          name: 'payload',
-          type: ParamType.json,
-        ).toJsonSchema()['type'],
+        const JsonInputSpec(name: 'payload').toJsonSchema()['type'],
         'object',
       );
       expect(
-        const ParamSpec(
-          name: 'points',
-          type: ParamType.points,
-        ).toJsonSchema()['type'],
+        const PointRunInputSpec(name: 'points').toJsonSchema()['type'],
         'array',
       );
       expect(
-        const ParamSpec(
+        const TextInputSpec(
           name: 'cell',
           type: ParamType.block,
         ).toJsonSchema()['type'],
         'string',
       );
       expect(
-        const ParamSpec(
-          name: 'id',
-          type: ParamType.entity,
-        ).toJsonSchema()['type'],
+        const EntityInputSpec(name: 'id').toJsonSchema()['type'],
         'integer',
       );
       expect(
-        const ParamSpec(
-          name: 'opt',
-          type: ParamType.text,
-          required: false,
-        ).toString(),
+        const TextInputSpec(name: 'opt', required: false).toString(),
         contains('?'),
       );
     });
@@ -218,7 +212,7 @@ void main() {
       required String id,
       String title = '',
       List<String> aliases = const [],
-      List<ParamSpec> params = const [],
+      List<CommandParam> params = const [],
       String category = 'Draw',
       String extensionId = '',
       AiExposure ai = AiExposure.tool,
@@ -281,8 +275,8 @@ void main() {
             id: 'draw.line',
             aliases: ['line'],
             params: [
-              const ParamSpec.point('start'),
-              const ParamSpec.point('end'),
+              const PointInputSpec(name: 'start'),
+              const PointInputSpec(name: 'end'),
             ],
           ),
         );
@@ -393,20 +387,19 @@ void main() {
             'ids': [1, 2],
           }),
           params: const [
-            ParamSpec.point('start'),
-            ParamSpec.point('end'),
-            ParamSpec(name: 'len', type: ParamType.distance),
-            ParamSpec(name: 'rot', type: ParamType.angle),
-            ParamSpec(name: 'n', type: ParamType.number),
-            ParamSpec(name: 'i', type: ParamType.integer),
-            ParamSpec(name: 'name', type: ParamType.text),
-            ParamSpec(
-              name: 'mode',
-              type: ParamType.choice,
-              options: ['center', 'end'],
+            PointInputSpec(name: 'start'),
+            PointInputSpec(name: 'end'),
+            DistanceInputSpec(name: 'len'),
+            AngleInputSpec(name: 'rot'),
+            NumberInputSpec(name: 'n'),
+            IntegerInputSpec(name: 'i'),
+            TextInputSpec(name: 'name'),
+            KeywordInputSpec(name: 'mode', options: ['center', 'end']),
+            ConfirmInputSpec(name: 'ok'),
+            SelectionInputSpec(
+              name: 'ids',
+              description: 'Entities to operate on',
             ),
-            ParamSpec(name: 'ok', type: ParamType.boolean),
-            ParamSpec.selection('ids'),
           ],
         );
 
@@ -432,7 +425,10 @@ void main() {
           'a': [0, 0],
           'b': [4, 2],
         }),
-        params: const [ParamSpec.point('a'), ParamSpec.point('b')],
+        params: const [
+          PointInputSpec(name: 'a'),
+          PointInputSpec(name: 'b'),
+        ],
       );
       expect(await input.window('w'), const Bounds2(0, 0, 4, 2));
       input.cancel();
@@ -440,7 +436,7 @@ void main() {
       expect(
         () => ArgsCommandInput(
           args: CommandArgs.empty(),
-          params: const [ParamSpec.point('at')],
+          params: const [PointInputSpec(name: 'at')],
         ).point('at'),
         throwsA(isA<CommandCancelled>()),
       );
@@ -454,9 +450,9 @@ void main() {
           'action': 'u',
         }),
         params: const [
-          ParamSpec.point('start'),
-          ParamSpec.point('end'),
-          ParamSpec(name: 'action', type: ParamType.text),
+          PointInputSpec(name: 'start'),
+          PointInputSpec(name: 'end'),
+          TextInputSpec(name: 'action'),
         ],
       );
       final first = await input.pointOrKeyword('first');
@@ -482,7 +478,10 @@ void main() {
           args: CommandArgs({
             'start': [0, 0],
           }),
-          params: const [ParamSpec.point('start'), ParamSpec.point('end')],
+          params: const [
+            PointInputSpec(name: 'start'),
+            PointInputSpec(name: 'end'),
+          ],
         );
         expect((await input.pointOrKeyword('start'))!.point, const Vec2.zero());
         await expectLater(
@@ -535,8 +534,8 @@ void main() {
         title: 'Line',
         description: 'Draw a segment',
         params: const [
-          ParamSpec.point('start'),
-          ParamSpec(name: 'layer', type: ParamType.layer, required: false),
+          PointInputSpec(name: 'start'),
+          TextInputSpec(name: 'layer', type: ParamType.layer, required: false),
         ],
         handler: (_) async => const CommandResult.ok(),
       );

@@ -22,11 +22,10 @@ class EditJustifyTextCommand extends FanCadCommand {
       'insertion point so the letters stay where they are. Align and Fit '
       'are not offered; they need a second point.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'justify',
-      type: ParamType.text,
       description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
     ),
   ];

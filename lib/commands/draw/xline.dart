@@ -23,10 +23,10 @@ class DrawXlineCommand extends FanCadCommand {
       'direction. The second point only sets the angle; both sides extend '
       'without end.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('origin', description: 'A point on the line'),
-    ParamSpec.point(
-      'through',
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'origin', description: 'A point on the line'),
+    PointInputSpec(
+      name: 'through',
       description: 'A second point that sets the direction',
     ),
   ];

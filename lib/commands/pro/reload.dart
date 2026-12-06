@@ -25,10 +25,9 @@ class XrefReloadCommand extends FanCadCommand {
       'Omit the name to reload the selected xref, or the only xref in '
       'the drawing.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       required: false,
       description: 'Xref block to reload. Defaults to the selection.',
     ),

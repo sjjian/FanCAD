@@ -26,9 +26,9 @@ class PasteClipCommand extends FanCadCommand implements CommandKeybindings {
       'Pastes clipboard objects at an insertion point. The stored base '
       'point lands on that click.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point(
-      'to',
+  List<CommandParam> get params => const [
+    PointInputSpec(
+      name: 'to',
       description: 'Insertion point for the clipboard base',
     ),
   ];
@@ -58,8 +58,11 @@ class PasteBlockCommand extends FanCadCommand implements CommandKeybindings {
       'Pastes clipboard objects as one anonymous block reference. The '
       'stored base point lands on the insertion point you pick.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('to', description: 'Insertion point for the new block'),
+  List<CommandParam> get params => const [
+    PointInputSpec(
+      name: 'to',
+      description: 'Insertion point for the new block',
+    ),
   ];
 
   @override

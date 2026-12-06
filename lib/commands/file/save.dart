@@ -76,10 +76,9 @@ class FileSaveAsCommand extends FanCadCommand implements CommandKeybindings {
   String get description =>
       'Saves the drawing this command is targeting to a new file.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'path',
-      type: ParamType.text,
       description: 'Destination path',
       required: false,
     ),

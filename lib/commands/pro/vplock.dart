@@ -21,22 +21,19 @@ class LayoutVplockCommand extends FanCadCommand {
       'Locks or unlocks a paper viewport so VPSCALE cannot change the '
       'view. Omit locked to toggle. The window frame can still move.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    ConfirmInputSpec(
       name: 'locked',
-      type: ParamType.boolean,
       description: 'Omit to toggle',
       required: false,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'index',
-      type: ParamType.integer,
       description: 'Viewport index on the current layout, from 0',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'point',
-      type: ParamType.point,
       description: 'A point on the viewport to lock',
       required: false,
     ),

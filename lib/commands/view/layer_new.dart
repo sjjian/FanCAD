@@ -19,23 +19,22 @@ class LayerNewCommand extends FanCadCommand {
       'Creates a layer with the given properties and, by default, makes it '
       'current.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.text),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name'),
+    TextInputSpec(
       name: 'color',
-      type: ParamType.text,
       description: 'ACI index or #rrggbb',
       required: false,
       defaultValue: '7',
     ),
-    ParamSpec(name: 'lineType', type: ParamType.text, required: false),
-    ParamSpec(name: 'lineWeight', type: ParamType.text, required: false),
-    ParamSpec(name: 'plottable', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'transparency', type: ParamType.integer, required: false),
-    ParamSpec(name: 'visible', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'frozen', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'locked', type: ParamType.boolean, required: false),
-    ParamSpec(name: 'makeCurrent', type: ParamType.boolean, required: false),
+    TextInputSpec(name: 'lineType', required: false),
+    TextInputSpec(name: 'lineWeight', required: false),
+    ConfirmInputSpec(name: 'plottable', required: false),
+    IntegerInputSpec(name: 'transparency', required: false),
+    ConfirmInputSpec(name: 'visible', required: false),
+    ConfirmInputSpec(name: 'frozen', required: false),
+    ConfirmInputSpec(name: 'locked', required: false),
+    ConfirmInputSpec(name: 'makeCurrent', required: false),
   ];
 
   @override

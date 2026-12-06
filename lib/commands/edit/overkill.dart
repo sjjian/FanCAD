@@ -27,10 +27,9 @@ class EditOverkillCommand extends FanCadCommand {
       'stretched to the union. Omitted ids means the whole current space, '
       'so a leftover selection cannot hide the rest of the duplicates.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(
       name: 'ids',
-      type: ParamType.selection,
       required: false,
       description: 'Objects to inspect; omitted uses the current space',
     ),

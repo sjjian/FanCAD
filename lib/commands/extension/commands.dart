@@ -224,7 +224,7 @@ class ExtensionEntry {
   final String name;
   final String? description;
   final String? usage;
-  final List<ParamSpec> params;
+  final List<CommandParam> params;
   final String? error;
   final bool enabled;
 }
@@ -309,9 +309,7 @@ class ExtensionsReadCommand extends FanCadCommand {
   @override
   CommandRisk get risk => CommandRisk.readOnly;
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.text),
-  ];
+  List<CommandParam> get params => const [TextInputSpec(name: 'name')];
 
   @override
   Future<CommandResult> run(CommandContext context) async {
@@ -360,9 +358,9 @@ class ExtensionsWriteCommand extends FanCadCommand {
   @override
   AiExposure get aiExposure => AiExposure.approvalRequired;
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.text),
-    ParamSpec(name: 'content', type: ParamType.text),
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name'),
+    TextInputSpec(name: 'content'),
   ];
 
   @override
@@ -410,9 +408,7 @@ class ExtensionsDeleteCommand extends FanCadCommand {
   @override
   AiExposure get aiExposure => AiExposure.approvalRequired;
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.text),
-  ];
+  List<CommandParam> get params => const [TextInputSpec(name: 'name')];
 
   @override
   Future<CommandResult> run(CommandContext context) async {
@@ -463,10 +459,9 @@ class ExtensionsRunCommand extends FanCadCommand {
   @override
   AiExposure get aiExposure => AiExposure.hostOnly;
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'source',
-      type: ParamType.text,
       description: 'JavaScript to run without saving. It has no parameters.',
     ),
   ];
@@ -513,7 +508,7 @@ class ExtensionInvokeCommand extends FanCadCommand {
   @override
   List<String> get aliases => alias == null ? const [] : [alias!];
   @override
-  List<ParamSpec> get params => entry.params;
+  List<CommandParam> get params => entry.params;
   @override
   CommandRisk get risk => CommandRisk.destructive;
   @override
@@ -532,7 +527,8 @@ class ExtensionInvokeCommand extends FanCadCommand {
       final missing = [
         for (final param in params)
           if (param.required &&
-              !context.args.has(param.name) &&
+              param.name != null &&
+              !context.args.has(param.name!) &&
               param.defaultValue == null)
             param.name,
       ];
@@ -542,7 +538,7 @@ class ExtensionInvokeCommand extends FanCadCommand {
     }
     final values = <String, Object?>{};
     for (final param in params) {
-      values[param.name] = await _ask(context, param);
+      values[param.name!] = await _ask(context, param);
     }
     final result = await extensions.runSource(
       source,
@@ -564,7 +560,7 @@ class ExtensionInvokeCommand extends FanCadCommand {
   }
 }
 
-Map<String, Object?> _paramJson(ParamSpec param) => {
+Map<String, Object?> _paramJson(CommandParam param) => {
   'name': param.name,
   'type': param.type.name,
   'prompt': param.effectivePrompt,
@@ -576,7 +572,7 @@ Map<String, Object?> _paramJson(ParamSpec param) => {
 ///
 /// Calling the input in that order is what lets a value already in [args]
 /// skip the prompt: the input consumes the next parameter of the matching type.
-Future<Object?> _ask(CommandContext context, ParamSpec param) async {
+Future<Object?> _ask(CommandContext context, CommandParam param) async {
   final prompt = param.effectivePrompt;
   switch (param.type) {
     case ParamType.point:
@@ -638,6 +634,6 @@ Future<Object?> _ask(CommandContext context, ParamSpec param) async {
       );
     case ParamType.json:
     case ParamType.points:
-      return context.args[param.name];
+      return param.name == null ? null : context.args[param.name!];
   }
 }

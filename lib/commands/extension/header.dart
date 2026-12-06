@@ -12,7 +12,7 @@ class ExtensionNote {
 
   final String? description;
   final String? usage;
-  final List<ParamSpec> params;
+  final List<CommandParam> params;
 
   /// Why a `param` line could not be read. The extension does not run until it
   /// is fixed, since its parameters would not be the ones the author wrote.
@@ -39,7 +39,7 @@ ExtensionNote extensionNote(String source) {
   String? description;
   String? usage;
   String? current;
-  final params = <ParamSpec>[];
+  final params = <CommandParam>[];
   final problems = <String>[];
   for (final raw in header.split('\n')) {
     final line = raw.trim();
@@ -85,7 +85,7 @@ final _paramLine = RegExp(r'^param\s+\S+\s*:', caseSensitive: false);
 ///
 /// The name is an identifier, the type is a [ParamType] name, and a default
 /// makes the parameter optional. A text default with spaces is quoted.
-ParamSpec _paramSpec(String line) {
+CommandParam _paramSpec(String line) {
   final match = RegExp(
     r'^param\s+(\S+?)\s*:\s*(\S*)\s*(.*)$',
     caseSensitive: false,
@@ -125,11 +125,11 @@ ParamSpec _paramSpec(String line) {
       throw FormatException('"$token" is not a default for ${type.name}');
     }
   }
-  return ParamSpec(
+  return inputSpecForType(
+    type,
     name: name,
-    type: type,
-    description: rest,
     prompt: rest.isEmpty ? null : rest,
+    description: rest,
     required: fallback == null,
     defaultValue: fallback,
   );

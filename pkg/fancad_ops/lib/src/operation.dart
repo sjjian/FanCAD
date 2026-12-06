@@ -28,7 +28,7 @@ class Operation {
 
   final String title;
   final String description;
-  final List<ParamSpec> params;
+  final List<CommandParam> params;
   final List<String> aliases;
   final CommandRisk risk;
 
@@ -46,11 +46,12 @@ class Operation {
   Map<String, Object?> schema() => {
     'type': 'object',
     'properties': {
-      for (final param in params) param.name: param.toJsonSchema(),
+      for (final param in params)
+        if (param.name case final name?) name: param.toJsonSchema(),
     },
     'required': [
       for (final param in params)
-        if (param.required) param.name,
+        if (param.required) ?param.name,
     ],
   };
 
@@ -70,13 +71,14 @@ class Operation {
     'risk': risk.name,
     'params': [
       for (final param in params)
-        {
-          'name': param.name,
-          'type': param.type.name,
-          'required': param.required,
-          if (param.description.isNotEmpty) 'description': param.description,
-          if (param.options.isNotEmpty) 'options': param.options,
-        },
+        if (param.name != null)
+          {
+            'name': param.name,
+            'type': param.type.name,
+            'required': param.required,
+            if (param.description.isNotEmpty) 'description': param.description,
+            if (param.schemaOptions.isNotEmpty) 'options': param.schemaOptions,
+          },
     ],
   };
 }

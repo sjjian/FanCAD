@@ -21,10 +21,10 @@ class DrawCircle3pCommand extends FanCadCommand {
   String get description =>
       'Draws the unique circle that passes through three specified points.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('first', description: 'First point on the circle'),
-    ParamSpec.point('second', description: 'Second point on the circle'),
-    ParamSpec.point('third', description: 'Third point on the circle'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'first', description: 'First point on the circle'),
+    PointInputSpec(name: 'second', description: 'Second point on the circle'),
+    PointInputSpec(name: 'third', description: 'Third point on the circle'),
   ];
 
   @override

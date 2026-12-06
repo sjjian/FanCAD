@@ -26,31 +26,24 @@ class DrawTextCommand extends FanCadCommand {
       'Places a single line of text. Style defaults to the current '
       'TEXTSTYLE. Justify is Left, Center, Right or a corner code such as TL.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
-      name: 'content',
-      type: ParamType.text,
-      description: 'The text to place',
-    ),
-    ParamSpec.point('at', description: 'Insertion point'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'content', description: 'The text to place'),
+    PointInputSpec(name: 'at', description: 'Insertion point'),
+    DistanceInputSpec(
       name: 'height',
-      type: ParamType.distance,
       description: 'Cap height in drawing units',
       required: false,
       defaultValue: 2.5,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'rotation',
-      type: ParamType.angle,
       description: 'Rotation in degrees',
       required: false,
       defaultValue: 0,
     ),
     textStyleParam,
-    ParamSpec(
+    TextInputSpec(
       name: 'justify',
-      type: ParamType.text,
       description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
       required: false,
     ),

@@ -26,9 +26,12 @@ class CopyBaseCommand extends FanCadCommand implements CommandKeybindings {
       'Copies the selected objects to the clipboard with a base point you '
       'pick, so PASTECLIP can land that point on the insertion.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('from', description: 'Base point stored on the clipboard'),
-    ParamSpec.selection('ids'),
+  List<CommandParam> get params => const [
+    PointInputSpec(
+      name: 'from',
+      description: 'Base point stored on the clipboard',
+    ),
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
   ];
 
   @override

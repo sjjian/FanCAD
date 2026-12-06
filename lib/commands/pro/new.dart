@@ -23,28 +23,24 @@ class LayoutNewCommand extends FanCadCommand {
       'to A4 landscape; pass width and height in millimetres to override, or '
       'makeActive=false to keep the current layout open.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       description: 'Tab name. Omit to use Layout1, Layout2, …',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'width',
-      type: ParamType.distance,
       description: 'Sheet width in millimetres',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'height',
-      type: ParamType.distance,
       description: 'Sheet height in millimetres',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'makeActive',
-      type: ParamType.boolean,
       description: 'Open the new layout. Defaults to true.',
       required: false,
     ),

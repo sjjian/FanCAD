@@ -29,40 +29,35 @@ class SelectQueryCommand extends FanCadCommand {
       'linetype, lineweight and block name. Filters are ANDed. At least one '
       'filter is required; use select.all to select everything.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'layer',
       type: ParamType.layer,
       description: 'Restrict to one layer',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'kind',
-      type: ParamType.text,
       description: 'Restrict to one entity kind, for example line or circle',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'color',
-      type: ParamType.text,
       description: 'ACI index, #rrggbb, ByLayer or ByBlock',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'linetype',
-      type: ParamType.text,
       description: 'Linetype name, ByLayer or ByBlock',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'lineweight',
-      type: ParamType.text,
       description: 'Millimetres, hundredths, ByLayer, ByBlock or hairline',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'block',
-      type: ParamType.text,
       description: 'Restrict insert references to one block name',
       required: false,
     ),

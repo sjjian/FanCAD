@@ -20,17 +20,15 @@ class XrefAttachCommand extends FanCadCommand {
       'model space. Reload by attaching the same path again; existing '
       'inserts keep their position.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'path', type: ParamType.text),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'path'),
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       required: false,
       description: 'Block name. Defaults to the file stem.',
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'at',
-      type: ParamType.point,
       required: false,
       description: 'Insertion point. Defaults to the origin.',
     ),

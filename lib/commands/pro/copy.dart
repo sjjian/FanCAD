@@ -22,16 +22,14 @@ class LayoutCopyCommand extends FanCadCommand {
       'Duplicates a paper layout: sheet size, viewports, and the '
       'entities on that sheet. Model cannot be copied.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       description: 'Tab to copy. Defaults to the current paper layout.',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'to',
-      type: ParamType.text,
       description: 'Name of the new tab. Defaults to the next LayoutN.',
       required: false,
     ),

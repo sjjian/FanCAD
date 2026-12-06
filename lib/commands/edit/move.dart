@@ -22,10 +22,10 @@ class EditMoveCommand extends FanCadCommand {
   @override
   String get description => 'Moves the selected objects by a displacement.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec.point('from', description: 'Base point'),
-    ParamSpec.point('to', description: 'Destination of the base point'),
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(name: 'from', description: 'Base point'),
+    PointInputSpec(name: 'to', description: 'Destination of the base point'),
   ];
 
   @override

@@ -24,17 +24,15 @@ class EditBreakCommand extends FanCadCommand {
       'second pick back to the first. Omit the second point to only split '
       '(arcs and open chains).';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'The line, polyline, arc or circle to break',
       required: false,
     ),
-    ParamSpec.point('first', description: 'First break point'),
-    ParamSpec(
+    PointInputSpec(name: 'first', description: 'First break point'),
+    PointInputSpec(
       name: 'second',
-      type: ParamType.point,
       description: 'Second break point; omit to split at the first',
       required: false,
     ),

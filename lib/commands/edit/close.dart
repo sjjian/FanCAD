@@ -21,7 +21,9 @@ class EditCloseCommand extends FanCadCommand {
       'Closes the selected open polylines by connecting the last vertex '
       'back to the first. Already-closed polylines are left alone.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {

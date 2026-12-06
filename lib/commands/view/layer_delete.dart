@@ -23,8 +23,8 @@ class LayerDeleteCommand extends FanCadCommand {
       'Deletes a layer and everything on it. The layer named 0 cannot be '
       'deleted.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.layer),
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', type: ParamType.layer),
   ];
 
   @override

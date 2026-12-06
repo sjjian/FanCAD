@@ -23,11 +23,10 @@ class EditChangeLinetypeCommand extends FanCadCommand {
       'are added to the drawing if they are not there yet. ByLayer and '
       'ByBlock inherit instead.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'linetype',
-      type: ParamType.text,
       description: 'Linetype name, ByLayer or ByBlock',
     ),
   ];

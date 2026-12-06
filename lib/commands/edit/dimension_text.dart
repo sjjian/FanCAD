@@ -22,11 +22,10 @@ class EditDimensionTextCommand extends FanCadCommand {
       'measured value; <> stands for that value; a single space hides '
       'the text.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'text',
-      type: ParamType.text,
       description: 'Override text, empty for measured, space to hide',
       required: false,
     ),

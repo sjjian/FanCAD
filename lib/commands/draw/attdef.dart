@@ -24,24 +24,17 @@ class DrawAttdefCommand extends FanCadCommand {
       'Places an attribute definition. Include it in a BLOCK so INSERT '
       'and ATTEDIT can fill the tag — title blocks and schedules.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'tag', type: ParamType.text, description: 'Attribute tag'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'tag', description: 'Attribute tag'),
+    TextInputSpec(
       name: 'prompt',
-      type: ParamType.text,
       description: 'Prompt shown on INSERT',
       required: false,
     ),
-    ParamSpec(
-      name: 'value',
-      type: ParamType.text,
-      description: 'Default value',
-      required: false,
-    ),
-    ParamSpec.point('at', description: 'Insertion point'),
-    ParamSpec(
+    TextInputSpec(name: 'value', description: 'Default value', required: false),
+    PointInputSpec(name: 'at', description: 'Insertion point'),
+    DistanceInputSpec(
       name: 'height',
-      type: ParamType.distance,
       description: 'Cap height in drawing units',
       required: false,
       defaultValue: 2.5,

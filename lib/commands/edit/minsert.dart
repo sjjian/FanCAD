@@ -24,45 +24,32 @@ class EditMinsertCommand extends FanCadCommand {
       'Places a rectangular array of a named block as one insert. The '
       'copies stay one object, so moving the insert moves the whole grid.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
-      name: 'name',
-      type: ParamType.text,
-      description: 'Block to array',
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', description: 'Block to array'),
+    PointInputSpec(
+      name: 'at',
+      description: 'Insertion point of the first cell',
     ),
-    ParamSpec.point('at', description: 'Insertion point of the first cell'),
-    ParamSpec(
-      name: 'columns',
-      type: ParamType.integer,
-      description: 'Number of columns',
-    ),
-    ParamSpec(
-      name: 'rows',
-      type: ParamType.integer,
-      description: 'Number of rows',
-    ),
-    ParamSpec(
+    IntegerInputSpec(name: 'columns', description: 'Number of columns'),
+    IntegerInputSpec(name: 'rows', description: 'Number of rows'),
+    DistanceInputSpec(
       name: 'columnSpacing',
-      type: ParamType.distance,
       description: 'Distance between columns',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'rowSpacing',
-      type: ParamType.distance,
       description: 'Distance between rows',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'scale',
-      type: ParamType.distance,
       description: 'Uniform scale factor',
       required: false,
       defaultValue: 1,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'rotation',
-      type: ParamType.angle,
       description: 'Rotation in degrees',
       required: false,
       defaultValue: 0,

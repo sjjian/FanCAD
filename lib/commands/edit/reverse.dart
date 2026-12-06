@@ -22,7 +22,9 @@ class EditReverseCommand extends FanCadCommand {
       'shape stays the same; start and end swap, which matters for linetypes '
       'and for commands that follow a chain.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {

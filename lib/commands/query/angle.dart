@@ -25,10 +25,10 @@ class QueryAngleCommand extends FanCadCommand {
       'Measures the angle at a vertex between two rays. The first point is '
       'the vertex; the next two define the sides.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('vertex', description: 'Vertex of the angle'),
-    ParamSpec.point('first', description: 'A point on the first ray'),
-    ParamSpec.point('second', description: 'A point on the second ray'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'vertex', description: 'Vertex of the angle'),
+    PointInputSpec(name: 'first', description: 'A point on the first ray'),
+    PointInputSpec(name: 'second', description: 'A point on the second ray'),
   ];
 
   @override

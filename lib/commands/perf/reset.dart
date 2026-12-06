@@ -29,10 +29,9 @@ class PerfResetCommand extends FanCadCommand {
       'false, drops the retained display list so the next perf.session '
       'measures a cold build. Does not modify the drawing.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    ConfirmInputSpec(
       name: 'regen',
-      type: ParamType.boolean,
       description: 'Also rebuild the display list (default true)',
       required: false,
       defaultValue: true,

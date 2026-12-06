@@ -19,9 +19,9 @@ class EditChangeLayerCommand extends FanCadCommand {
   String get description =>
       'Moves the selected objects onto a different layer.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'layer',
       type: ParamType.layer,
       description: 'Target layer name',

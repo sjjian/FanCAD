@@ -23,7 +23,9 @@ class ViewIsolateObjectsCommand extends FanCadCommand
       'Hides every object in the current space except the selection, so the '
       'rest of the drawing is out of the way without being deleted.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {
@@ -70,7 +72,9 @@ class ViewHideObjectsCommand extends FanCadCommand
   @override
   String get description => 'Hides the selected objects without deleting them.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {

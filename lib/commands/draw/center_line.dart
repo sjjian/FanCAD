@@ -25,22 +25,19 @@ class DrawCenterLineCommand extends FanCadCommand {
       'centres of two circles or arcs. The line spans both objects and '
       'extends a little past each end.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'first',
-      type: ParamType.entity,
       description: 'First line, circle or arc',
       required: false,
     ),
-    ParamSpec(
+    EntityInputSpec(
       name: 'second',
-      type: ParamType.entity,
       description: 'Second line, circle or arc',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'extension',
-      type: ParamType.distance,
       description: 'How far the centreline overshoots each end',
       required: false,
       defaultValue: 2.5,

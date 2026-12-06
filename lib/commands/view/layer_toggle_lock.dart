@@ -19,11 +19,10 @@ class LayerToggleLockCommand extends FanCadCommand {
       'Locks or unlocks a layer. Objects on a locked layer stay visible but '
       'cannot be modified.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.layer),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', type: ParamType.layer),
+    ConfirmInputSpec(
       name: 'locked',
-      type: ParamType.boolean,
       description: 'Omit to toggle',
       required: false,
     ),

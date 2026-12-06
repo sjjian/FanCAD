@@ -20,13 +20,18 @@ class EditMirrorCommand extends FanCadCommand {
   @override
   String get description => 'Mirrors the selected objects across a line.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec.point('first', description: 'First point of the mirror line'),
-    ParamSpec.point('second', description: 'Second point of the mirror line'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(
+      name: 'first',
+      description: 'First point of the mirror line',
+    ),
+    PointInputSpec(
+      name: 'second',
+      description: 'Second point of the mirror line',
+    ),
+    ConfirmInputSpec(
       name: 'keepOriginal',
-      type: ParamType.boolean,
       description: 'Keep the source objects as well as the mirrored copies',
       required: false,
       defaultValue: true,

@@ -393,10 +393,12 @@ class CommandRegistry {
     }
     var index = 0;
     for (final param in descriptor.params) {
+      final name = param.name;
+      if (name == null) continue;
       if (index >= positional.length) break;
-      if (args.containsKey(param.name)) continue;
+      if (args.containsKey(name)) continue;
       // A point consumes one `x,y` token; everything else consumes one token.
-      args[param.name] = positional[index++];
+      args[name] = positional[index++];
     }
     return ParsedCommandLine(
       raw: trimmed,

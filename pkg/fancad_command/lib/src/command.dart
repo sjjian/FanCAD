@@ -143,10 +143,13 @@ abstract class CommandInput {
   Future<T?> ask<T>(InputSpec<T> spec);
 
   /// Picks a point. [basePoint] draws a rubber band from that anchor.
-  Future<Vec2> point(String message, {Vec2? basePoint});
+  ///
+  /// [name] ties the prompt to a declared parameter so a scripted caller can
+  /// answer it by name; ad-hoc prompts leave it null.
+  Future<Vec2> point(String message, {Vec2? basePoint, String? name});
 
   /// Picks a point, returning null instead of throwing when cancelled.
-  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint});
+  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint, String? name});
 
   /// Picks a point or one of [keywords] at the same prompt.
   ///
@@ -157,6 +160,7 @@ abstract class CommandInput {
     String message, {
     Vec2? basePoint,
     List<String> keywords = const [],
+    String? name,
   });
 
   /// The last point the user picked, including a selection click.
@@ -166,14 +170,14 @@ abstract class CommandInput {
   Vec2? get lastPick;
 
   /// A length, entered numerically or by picking a second point.
-  Future<double> distance(String message, {Vec2? basePoint});
+  Future<double> distance(String message, {Vec2? basePoint, String? name});
 
   /// An angle in radians.
-  Future<double> angle(String message, {Vec2? basePoint});
+  Future<double> angle(String message, {Vec2? basePoint, String? name});
 
-  Future<double> number(String message, {double? defaultValue});
+  Future<double> number(String message, {double? defaultValue, String? name});
 
-  Future<int> integer(String message, {int? defaultValue});
+  Future<int> integer(String message, {int? defaultValue, String? name});
 
   Future<String> text(
     String message, {
@@ -181,6 +185,7 @@ abstract class CommandInput {
     InputNameMode nameMode = InputNameMode.free,
     InputCandidates? candidates,
     InputValidator<String>? validator,
+    String? name,
   });
 
   /// One of [options]. Values are matched case-insensitively by prefix, the
@@ -189,9 +194,17 @@ abstract class CommandInput {
     String message,
     List<String> options, {
     String? defaultOption,
+    String? name,
   });
 
-  Future<bool> confirm(String message, {bool defaultValue = false});
+  Future<bool> confirm(
+    String message, {
+    bool defaultValue = false,
+    String? name,
+  });
+
+  /// Picks one entity and returns its id.
+  Future<int> entity(String message, {SelectionFilter? filter, String? name});
 
   /// Picks entities. Returns the current selection when the caller already has
   /// one and [useExistingSelection] is set.
@@ -199,10 +212,11 @@ abstract class CommandInput {
     String message, {
     bool useExistingSelection = true,
     bool single = false,
+    String? name,
   });
 
   /// Picks a rectangular window in model space.
-  Future<Bounds2> window(String message);
+  Future<Bounds2> window(String message, {String? name});
 
   /// Writes a line to the command history pane.
   void write(String message);
@@ -487,7 +501,7 @@ class CommandContext {
       args.consume(name);
       return provided;
     }
-    return input.point(prompt, basePoint: basePoint);
+    return input.point(prompt, basePoint: basePoint, name: name);
   }
 
   Future<double> resolveNumber(
@@ -500,7 +514,7 @@ class CommandContext {
       args.consume(name);
       return provided;
     }
-    return input.number(prompt, defaultValue: defaultValue);
+    return input.number(prompt, defaultValue: defaultValue, name: name);
   }
 
   Future<String> resolveText(
@@ -522,6 +536,7 @@ class CommandContext {
       nameMode: nameMode,
       candidates: candidates,
       validator: validator,
+      name: name,
     );
   }
 
@@ -545,7 +560,22 @@ class CommandContext {
       prompt,
       useExistingSelection: input.isInteractive,
       single: single,
+      name: name,
     );
+  }
+
+  /// Resolves one entity id: an explicit argument, then a single pick.
+  Future<int> resolveEntity(
+    String name,
+    String prompt, {
+    SelectionFilter? filter,
+  }) async {
+    final provided = args.integer(name);
+    if (provided != null) {
+      args.consume(name);
+      return provided;
+    }
+    return input.entity(prompt, filter: filter, name: name);
   }
 }
 
@@ -616,7 +646,7 @@ class CommandDescriptor {
   final String description;
 
   @JsonKey(toJson: _paramsToJson)
-  final List<ParamSpec> params;
+  final List<CommandParam> params;
 
   /// Command-line abbreviations, mirroring AutoCAD's aliases such as `L` for
   /// line or `CO` for copy.
@@ -670,14 +700,19 @@ class CommandDescriptor {
   String get toolName => id.replaceAll('.', '_').replaceAll('-', '_');
 
   /// The JSON Schema for this command's parameters.
+  ///
+  /// Ad-hoc prompts are never part of a descriptor, so every entry here has a
+  /// name; the null check keeps a misdeclared spec out of the schema instead of
+  /// emitting a `null` property.
   Map<String, Object?> toolSchema() => {
     'type': 'object',
     'properties': {
-      for (final param in params) param.name: param.toJsonSchema(),
+      for (final param in params)
+        if (param.name case final name?) name: param.toJsonSchema(),
     },
     'required': [
       for (final param in params)
-        if (param.required) param.name,
+        if (param.required) ?param.name,
     ],
   };
 
@@ -694,15 +729,9 @@ class CommandDescriptor {
   String toString() => 'CommandDescriptor($id)';
 }
 
-List<Map<String, Object?>> _paramsToJson(List<ParamSpec> params) => [
+List<Map<String, Object?>> _paramsToJson(List<CommandParam> params) => [
   for (final param in params)
-    {
-      'name': param.name,
-      'type': param.type.name,
-      'required': param.required,
-      if (param.description.isNotEmpty) 'description': param.description,
-      if (param.options.isNotEmpty) 'options': param.options,
-    },
+    if (param.name != null) param.toParamJson(),
 ];
 
 List<String>? _omitEmptyStringList(List<String> values) =>

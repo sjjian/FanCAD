@@ -24,12 +24,14 @@ class LayoutMviewCommand extends FanCadCommand {
       'space. The model is framed in the rectangle unless a scale is '
       'supplied.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('corner1', description: 'First corner on the sheet'),
-    ParamSpec.point('corner2', description: 'Opposite corner on the sheet'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'corner1', description: 'First corner on the sheet'),
+    PointInputSpec(
+      name: 'corner2',
+      description: 'Opposite corner on the sheet',
+    ),
+    DistanceInputSpec(
       name: 'scale',
-      type: ParamType.distance,
       description: 'Model units per paper unit. Omit to fit the model.',
       required: false,
     ),

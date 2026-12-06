@@ -23,25 +23,22 @@ class EditAlignCommand extends FanCadCommand {
       'point. A second pair rotates to match the two directions; an '
       'optional scale matches the two lengths.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec.point('source1', description: 'First source point'),
-    ParamSpec.point('dest1', description: 'First destination point'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(name: 'source1', description: 'First source point'),
+    PointInputSpec(name: 'dest1', description: 'First destination point'),
+    PointInputSpec(
       name: 'source2',
-      type: ParamType.point,
       required: false,
       description: 'Second source point',
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'dest2',
-      type: ParamType.point,
       required: false,
       description: 'Second destination point',
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'scale',
-      type: ParamType.boolean,
       required: false,
       defaultValue: false,
       description: 'Scale so the two segments end up the same length',

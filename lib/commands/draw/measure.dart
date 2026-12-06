@@ -24,22 +24,19 @@ class DrawMeasureCommand extends FanCadCommand {
       'starts at the pick. Endpoints are not marked. A bulge is followed '
       'as its arc, not the chord.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'The object to measure',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'spacing',
-      type: ParamType.distance,
       description: 'Distance between markers',
       min: 1e-9,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'pick',
-      type: ParamType.point,
       description: 'A point nearer the end to start from',
       required: false,
     ),

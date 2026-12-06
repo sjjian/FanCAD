@@ -22,7 +22,9 @@ class EditJoinCommand extends FanCadCommand {
       'into a single polyline. A piece is reversed when that is how it '
       'touches the chain; a loop whose ends meet is stored closed.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {

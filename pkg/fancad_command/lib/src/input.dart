@@ -3,13 +3,6 @@ import 'package:meta/meta.dart';
 
 import 'param.dart';
 
-/// The declarations behind command input: what a step wants, how it is shown,
-/// which names it offers and how a value is validated.
-///
-/// This file holds definitions only. [CommandInput] lives in `command.dart`,
-/// and the prompt implementations live in their own files, so a host can add
-/// one without touching the protocol.
-
 /// How an empty answer is treated.
 enum InputEmptyPolicy {
   /// Required: an empty Enter reports an error and stays in the input.
@@ -66,39 +59,177 @@ class PointOrKeyword {
   bool get isKeyword => keyword != null;
 }
 
-/// One input a command needs from the user.
+/// One value a command needs, whether it comes from a caller or a prompt.
 ///
-/// This is a parameter requirement, not a UI prompt. It says what value the
-/// command wants, how to validate it, and what the guide HUD should show.
-/// [InputSession] turns it into an actual interaction.
+/// A named spec is a public parameter: it appears in `CommandDescriptor.params`,
+/// the AI and MCP schema, and the command line's positional binding. A spec
+/// without a name is one runtime prompt, such as a repeated vertex or a
+/// confirmation, and is never part of the parameter list.
+///
+/// The same declaration drives both sides because the only real difference is
+/// where the value comes from: a caller answers by name, a person answers at
+/// the prompt. Keeping them one type stops a command from advertising one
+/// shape to the model and asking another at the crosshair.
 @immutable
 sealed class InputSpec<T> {
   const InputSpec({
-    required this.presentation,
-    this.paramTypes = const {},
+    this.name,
+    this.prompt,
+    required this.type,
+    this.description = '',
+    this.required = true,
     this.emptyPolicy = InputEmptyPolicy.invalid,
+    this.presentation,
     this.validator,
+    this.paramTypes = const {},
+    this.defaultValue,
   });
 
-  final InputPresentation presentation;
+  /// Public parameter name, or null for a prompt that is not a parameter.
+  final String? name;
 
-  /// Parameter types used by non-interactive input to find the next argument.
-  final Set<ParamType> paramTypes;
+  /// Prompt used when [presentation] is absent.
+  ///
+  /// Declarations keep [description] for the schema and this for the human
+  /// wording; extension headers use the same text for both.
+  final String? prompt;
 
+  /// Wire type advertised to scripts, AI and MCP.
+  final ParamType type;
+
+  /// Stable explanation used by help and schemas.
+  final String description;
+
+  /// Whether a caller must supply this value.
+  ///
+  /// Interactive emptiness is [emptyPolicy]. The two usually agree, but an
+  /// extension may advertise an optional parameter while still prompting for
+  /// it, so they stay separate.
+  final bool required;
+
+  /// How an empty answer is treated at the prompt.
   final InputEmptyPolicy emptyPolicy;
+
+  /// Stable display for the guide HUD.
+  ///
+  /// A named declaration may omit it; the runtime prompt always sets it.
+  final InputPresentation? presentation;
 
   /// Text, number or name validation. Selection and pointer steps validate
   /// through their own state.
   final InputValidator<T>? validator;
+
+  /// Parameter types a non-interactive caller may use when [name] is absent.
+  final Set<ParamType> paramTypes;
+
+  /// Default shown at the prompt and used by a schema call.
+  final T? defaultValue;
+
+  /// Prompt and placeholder for a declaration without [presentation].
+  String get _fallbackPrompt => prompt ?? 'Specify ${name ?? 'value'}:';
+
+  /// What the guide HUD shows for this step.
+  InputPresentation get effectivePresentation =>
+      presentation ??
+      InputPresentation(action: _fallbackPrompt, placeholder: _fallbackPrompt);
+
+  /// One-line prompt for help and the extension bridge.
+  String get effectivePrompt => presentation?.action ?? _fallbackPrompt;
+
+  /// Enum values advertised for a choice, or empty for every other type.
+  List<String> get schemaOptions => const [];
+
+  /// Lower bound for a numeric type.
+  num? get min => null;
+
+  /// Upper bound for a numeric type.
+  num? get max => null;
+
+  /// The JSON Schema fragment advertised to the language model.
+  Map<String, Object?> toJsonSchema() {
+    final schema = <String, Object?>{
+      'description': description.isEmpty ? (name ?? 'value') : description,
+    };
+    switch (type) {
+      case ParamType.text:
+      case ParamType.layer:
+      case ParamType.block:
+        schema['type'] = 'string';
+      case ParamType.number:
+      case ParamType.distance:
+      case ParamType.angle:
+        schema['type'] = 'number';
+        if (min != null) schema['minimum'] = min;
+        if (max != null) schema['maximum'] = max;
+      case ParamType.integer:
+      case ParamType.entity:
+        schema['type'] = 'integer';
+      case ParamType.boolean:
+        schema['type'] = 'boolean';
+      case ParamType.point:
+        schema['type'] = 'array';
+        schema['items'] = {'type': 'number'};
+        schema['minItems'] = 2;
+        schema['maxItems'] = 2;
+        schema['description'] =
+            '${schema['description']} as [x, y] in drawing units';
+      case ParamType.selection:
+        schema['type'] = 'array';
+        schema['items'] = {'type': 'integer'};
+        schema['description'] = '${schema['description']} (entity ids)';
+      case ParamType.choice:
+        schema['type'] = 'string';
+        schema['enum'] = schemaOptions;
+      case ParamType.json:
+        schema['type'] = 'object';
+      case ParamType.points:
+        schema['type'] = 'array';
+        schema['minItems'] = 2;
+        schema['items'] = {
+          'type': 'array',
+          'items': {'type': 'number'},
+          'minItems': 2,
+          'maxItems': 2,
+        };
+        schema['description'] =
+            '${schema['description']} as [[x, y], [x, y], ...]';
+    }
+    return schema;
+  }
+
+  @override
+  String toString() =>
+      '${name ?? runtimeType}: ${type.name}${required ? '' : '?'}';
+
+  /// The parameter row used by descriptor JSON.
+  Map<String, Object?> toParamJson() => {
+    'name': name,
+    'type': type.name,
+    'required': required,
+    if (description.isNotEmpty) 'description': description,
+    if (schemaOptions.isNotEmpty) 'options': schemaOptions,
+  };
 }
+
+/// One parameter of a command.
+///
+/// Named specs are read-only here; `ask` takes the precise subclass so the
+/// value type stays checked.
+typedef CommandParam = InputSpec<Object?>;
 
 /// Waits for one point.
 class PointInputSpec extends InputSpec<Vec2> {
   const PointInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.point},
+    super.name,
+    super.prompt,
+    super.type = ParamType.point,
+    super.description,
+    super.required,
     super.emptyPolicy,
+    super.presentation,
     super.validator,
+    super.paramTypes = const {ParamType.point},
+    super.defaultValue,
     this.basePoint,
     this.preview,
     this.markers = const [],
@@ -112,14 +243,20 @@ class PointInputSpec extends InputSpec<Vec2> {
 /// Waits for one point or one of [keywords].
 class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
   const PointOrKeywordInputSpec({
-    required super.presentation,
+    super.name,
+    super.prompt,
+    super.type = ParamType.point,
+    super.description,
+    super.required,
+    super.emptyPolicy = InputEmptyPolicy.finish,
+    super.presentation,
+    super.validator,
     super.paramTypes = const {
       ParamType.point,
       ParamType.choice,
       ParamType.text,
     },
-    super.emptyPolicy = InputEmptyPolicy.finish,
-    super.validator,
+    super.defaultValue,
     this.basePoint,
     this.keywords = const [],
     this.preview,
@@ -138,10 +275,16 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
 /// command can ask for the whole run instead of writing its own point loop.
 class PointRunInputSpec extends InputSpec<List<Vec2>> {
   const PointRunInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.point},
+    super.name,
+    super.prompt,
+    super.type = ParamType.points,
+    super.description,
+    super.required,
     super.emptyPolicy = InputEmptyPolicy.finish,
+    super.presentation,
     super.validator,
+    super.paramTypes = const {ParamType.point},
+    super.defaultValue,
     this.basePoint,
     this.preview,
     this.markers = const [],
@@ -159,89 +302,135 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
 /// Waits for a length, entered as a number or picked as two points.
 class DistanceInputSpec extends InputSpec<double> {
   const DistanceInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.distance, ParamType.number},
+    super.name,
+    super.prompt,
+    super.type = ParamType.distance,
+    super.description,
+    super.required,
     super.emptyPolicy,
+    super.presentation,
     super.validator,
+    super.paramTypes = const {ParamType.distance, ParamType.number},
+    super.defaultValue,
     this.basePoint,
     this.preview,
     this.markers = const [],
+    this.min,
+    this.max,
   });
 
   final Vec2? basePoint;
   final PreviewBuilder? preview;
   final List<Vec2> markers;
+
+  @override
+  final num? min;
+
+  @override
+  final num? max;
 }
 
 /// Waits for an angle, entered in degrees on the command line.
 class AngleInputSpec extends InputSpec<double> {
   const AngleInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.angle, ParamType.number},
+    super.name,
+    super.prompt,
+    super.type = ParamType.angle,
+    super.description,
+    super.required,
     super.emptyPolicy,
+    super.presentation,
     super.validator,
+    super.paramTypes = const {ParamType.angle, ParamType.number},
+    super.defaultValue,
     this.basePoint,
     this.preview,
     this.markers = const [],
+    this.min,
+    this.max,
   });
 
   final Vec2? basePoint;
   final PreviewBuilder? preview;
   final List<Vec2> markers;
+
+  @override
+  final num? min;
+
+  @override
+  final num? max;
 }
 
 /// Waits for a real number.
 class NumberInputSpec extends InputSpec<double> {
   const NumberInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.number, ParamType.distance},
+    super.name,
+    super.prompt,
+    super.type = ParamType.number,
+    super.description,
+    super.required,
     super.emptyPolicy,
+    super.presentation,
     super.validator,
-    this.defaultValue,
+    super.paramTypes = const {ParamType.number, ParamType.distance},
+    super.defaultValue,
     this.min,
     this.max,
   });
 
-  final double? defaultValue;
-  final double? min;
-  final double? max;
+  @override
+  final num? min;
+
+  @override
+  final num? max;
 }
 
 /// Waits for a whole number.
 class IntegerInputSpec extends InputSpec<int> {
   const IntegerInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.integer, ParamType.number},
+    super.name,
+    super.prompt,
+    super.type = ParamType.integer,
+    super.description,
+    super.required,
     super.emptyPolicy,
+    super.presentation,
     super.validator,
-    this.defaultValue,
+    super.paramTypes = const {ParamType.integer, ParamType.number},
+    super.defaultValue,
     this.min,
     this.max,
   });
 
-  final int? defaultValue;
-  final int? min;
-  final int? max;
+  @override
+  final num? min;
+
+  @override
+  final num? max;
 }
 
 /// Waits for text.
 class TextInputSpec extends InputSpec<String> {
   const TextInputSpec({
-    required super.presentation,
+    super.name,
+    super.prompt,
+    super.type = ParamType.text,
+    super.description,
+    super.required,
+    super.emptyPolicy,
+    super.presentation,
+    super.validator,
     super.paramTypes = const {
       ParamType.text,
       ParamType.layer,
       ParamType.block,
       ParamType.choice,
     },
-    super.emptyPolicy,
-    super.validator,
-    this.defaultValue,
+    super.defaultValue,
     this.nameMode = InputNameMode.free,
     this.candidates,
   });
 
-  final String? defaultValue;
   final InputNameMode nameMode;
   final InputCandidates? candidates;
 }
@@ -249,29 +438,52 @@ class TextInputSpec extends InputSpec<String> {
 /// Waits for one of [options].
 class KeywordInputSpec extends InputSpec<String> {
   const KeywordInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.choice, ParamType.text},
-    super.emptyPolicy,
-    super.validator,
+    String? name,
+    String? prompt,
+    ParamType type = ParamType.choice,
+    String description = '',
+    bool required = true,
+    InputEmptyPolicy emptyPolicy = InputEmptyPolicy.invalid,
+    InputPresentation? presentation,
+    InputValidator<String>? validator,
+    Set<ParamType> paramTypes = const {ParamType.choice, ParamType.text},
     required this.options,
-    this.defaultOption,
-  });
+    String? defaultOption,
+  }) : super(
+         name: name,
+         prompt: prompt,
+         type: type,
+         description: description,
+         required: required,
+         emptyPolicy: emptyPolicy,
+         presentation: presentation,
+         validator: validator,
+         paramTypes: paramTypes,
+         defaultValue: defaultOption,
+       );
 
   final List<String> options;
-  final String? defaultOption;
+
+  String? get defaultOption => defaultValue;
+
+  @override
+  List<String> get schemaOptions => options;
 }
 
 /// Waits for a yes/no answer.
 class ConfirmInputSpec extends InputSpec<bool> {
   const ConfirmInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.boolean},
+    super.name,
+    super.prompt,
+    super.type = ParamType.boolean,
+    super.description,
+    super.required,
     super.emptyPolicy = InputEmptyPolicy.acceptDefault,
+    super.presentation,
     super.validator,
-    this.defaultValue = false,
+    super.paramTypes = const {ParamType.boolean},
+    super.defaultValue = false,
   });
-
-  final bool defaultValue;
 }
 
 /// Declarative filter for a selection step.
@@ -301,10 +513,16 @@ class SelectionFilter {
 /// Waits for one or more selected entities.
 class SelectionInputSpec extends InputSpec<List<int>> {
   const SelectionInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.selection, ParamType.entity},
+    super.name,
+    super.prompt,
+    super.type = ParamType.selection,
+    super.description,
+    super.required,
     super.emptyPolicy,
+    super.presentation,
     super.validator,
+    super.paramTypes = const {ParamType.selection, ParamType.entity},
+    super.defaultValue,
     this.mode = SelectionMode.multiple,
     this.minCount = 1,
     this.initial = SelectionInitial.keep,
@@ -332,17 +550,189 @@ class SelectionInputSpec extends InputSpec<List<int>> {
   final bool autoAcceptSingleOnChange;
 }
 
+/// Waits for one entity id.
+class EntityInputSpec extends InputSpec<int> {
+  const EntityInputSpec({
+    super.name,
+    super.prompt,
+    super.type = ParamType.entity,
+    super.description,
+    super.required,
+    super.emptyPolicy,
+    super.presentation,
+    super.validator,
+    super.paramTypes = const {ParamType.entity},
+    super.defaultValue,
+    this.filter,
+  });
+
+  final SelectionFilter? filter;
+}
+
 /// Waits for a rectangular window.
 class WindowInputSpec extends InputSpec<Bounds2> {
   const WindowInputSpec({
-    required super.presentation,
-    super.paramTypes = const {ParamType.point},
+    super.name,
+    super.prompt,
+    super.type = ParamType.points,
+    super.description,
+    super.required,
     super.emptyPolicy,
+    super.presentation,
     super.validator,
+    super.paramTypes = const {ParamType.point},
+    super.defaultValue,
     this.preview,
   });
 
   final PreviewBuilder? preview;
+}
+
+/// Carries a structured JSON value for plugins.
+///
+/// This type is schema-only: callers supply it as a parameter, and an
+/// interactive run never has a text prompt for it.
+class JsonInputSpec extends InputSpec<Object?> {
+  const JsonInputSpec({
+    super.name,
+    super.prompt,
+    super.type = ParamType.json,
+    super.description,
+    super.required,
+    super.emptyPolicy,
+    super.presentation,
+    super.validator,
+    super.paramTypes = const {ParamType.json},
+    super.defaultValue,
+  });
+}
+
+/// Builds the right spec for a type that is only known at runtime.
+///
+/// Extension headers, plugin bridges and tool adapters read a `ParamType` from
+/// text or JSON; this keeps that one switch in the protocol package instead of
+/// repeating it in every host.
+InputSpec<Object?> inputSpecForType(
+  ParamType type, {
+  String? name,
+  String? prompt,
+  String description = '',
+  bool required = true,
+  Object? defaultValue,
+  List<String> options = const [],
+  num? min,
+  num? max,
+}) {
+  switch (type) {
+    case ParamType.text:
+    case ParamType.layer:
+    case ParamType.block:
+      return TextInputSpec(
+        name: name,
+        prompt: prompt,
+        type: type,
+        description: description,
+        required: required,
+        defaultValue: defaultValue?.toString(),
+      );
+    case ParamType.choice:
+      return KeywordInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        options: options,
+        defaultOption: defaultValue?.toString(),
+      );
+    case ParamType.boolean:
+      return ConfirmInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is bool ? defaultValue : null,
+      );
+    case ParamType.point:
+      return PointInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is Vec2 ? defaultValue : null,
+      );
+    case ParamType.entity:
+      return EntityInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is num ? defaultValue.toInt() : null,
+      );
+    case ParamType.selection:
+      return SelectionInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is List<int> ? defaultValue : null,
+      );
+    case ParamType.number:
+      return NumberInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
+        min: min,
+        max: max,
+      );
+    case ParamType.integer:
+      return IntegerInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is num ? defaultValue.toInt() : null,
+        min: min,
+        max: max,
+      );
+    case ParamType.distance:
+      return DistanceInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
+        min: min,
+        max: max,
+      );
+    case ParamType.angle:
+      return AngleInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is num ? defaultValue.toDouble() : null,
+        min: min,
+        max: max,
+      );
+    case ParamType.points:
+      return PointRunInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue is List<Vec2> ? defaultValue : null,
+      );
+    case ParamType.json:
+      return JsonInputSpec(
+        name: name,
+        prompt: prompt,
+        description: description,
+        required: required,
+        defaultValue: defaultValue,
+      );
+  }
 }
 
 /// One option offered by an input, such as a keyword or a small enumeration.

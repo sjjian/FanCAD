@@ -25,48 +25,37 @@ class EditChamferCommand extends FanCadCommand {
       'distances are measured from the corner back along each segment; omit '
       'the second to use the same length on both.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    DistanceInputSpec(
       name: 'dist1',
-      type: ParamType.distance,
       description: 'Distance along the first line',
       required: false,
       min: 0,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'all',
-      type: ParamType.boolean,
       description: 'Bevel every straight vertex of a polyline',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'dist2',
-      type: ParamType.distance,
       description: 'Distance along the second line; defaults to dist1',
       required: false,
       min: 0,
     ),
-    ParamSpec(
-      name: 'first',
-      type: ParamType.entity,
-      description: 'First line',
-      required: false,
-    ),
-    ParamSpec(
+    EntityInputSpec(name: 'first', description: 'First line', required: false),
+    EntityInputSpec(
       name: 'second',
-      type: ParamType.entity,
       description: 'Second line',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'pick1',
-      type: ParamType.point,
       description: 'Point on the first line that marks the side to keep',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'pick2',
-      type: ParamType.point,
       description: 'Point on the second line that marks the side to keep',
       required: false,
     ),

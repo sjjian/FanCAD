@@ -39,23 +39,16 @@ class EditApplyCommand extends FanCadCommand {
       'one undo entry. Each add is {op, kind, geometry, props}. Use this '
       'when several objects must undo together.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    JsonInputSpec(
       name: 'operations',
-      type: ParamType.json,
       description:
           'Array of operations: add, erase, transform, or props. '
           'An add names kind line, polyline, circle, arc, point or text.',
     ),
-    ParamSpec(
-      name: 'label',
-      type: ParamType.text,
-      description: 'Undo label',
-      required: false,
-    ),
-    ParamSpec(
+    TextInputSpec(name: 'label', description: 'Undo label', required: false),
+    ConfirmInputSpec(
       name: 'replace',
-      type: ParamType.boolean,
       description: 'Erase every entity before applying the operations',
       required: false,
     ),

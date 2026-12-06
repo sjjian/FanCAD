@@ -25,20 +25,14 @@ class DrawDonutCommand extends FanCadCommand {
       'inside diameter is a filled disk. The result is a closed wide '
       'polyline, which is how DWG stores a donut.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    DistanceInputSpec(
       name: 'inside',
-      type: ParamType.distance,
       description: 'Inside diameter; 0 for a filled disk',
       min: 0,
     ),
-    ParamSpec(
-      name: 'outside',
-      type: ParamType.distance,
-      description: 'Outside diameter',
-      min: 0,
-    ),
-    ParamSpec.point('center', description: 'Centre of the donut'),
+    DistanceInputSpec(name: 'outside', description: 'Outside diameter', min: 0),
+    PointInputSpec(name: 'center', description: 'Centre of the donut'),
   ];
 
   @override

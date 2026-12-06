@@ -24,16 +24,15 @@ class EditOffsetCommand extends FanCadCommand {
       'Creates parallel copies of lines, arcs, circles, polylines and regions '
       'at a fixed distance.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    DistanceInputSpec(
       name: 'distance',
-      type: ParamType.distance,
       description: 'Offset distance',
       min: 1e-9,
     ),
-    ParamSpec.selection('ids'),
-    ParamSpec.point(
-      'side',
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(
+      name: 'side',
       description: 'A point on the side to offset towards',
     ),
   ];

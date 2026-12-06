@@ -19,8 +19,8 @@ void main() {
           description: 'Draws a segment.',
           aliases: const ['L'],
           params: const [
-            ParamSpec(name: 'start', type: ParamType.point),
-            ParamSpec(name: 'end', type: ParamType.point),
+            PointInputSpec(name: 'start'),
+            PointInputSpec(name: 'end'),
           ],
           handler: (_) async => const CommandResult.ok(message: 'drew'),
         ),
@@ -40,7 +40,7 @@ void main() {
           title: 'Open',
           category: 'File',
           aiExposure: AiExposure.hidden,
-          params: const [ParamSpec(name: 'path', type: ParamType.text)],
+          params: const [TextInputSpec(name: 'path')],
           handler: (_) async => const CommandResult.ok(),
         ),
       )
@@ -70,7 +70,7 @@ void main() {
           groupTitle: 'Session',
           title: 'Supply',
           description: 'Feed the running command.',
-          params: const [ParamSpec(name: 'point', type: ParamType.point)],
+          params: const [PointInputSpec(name: 'point')],
           risk: CommandRisk.readOnly,
           execute: (args, {tab}) async => {
             'status': 'ok',
@@ -176,13 +176,7 @@ void main() {
             id: 'draw.polyline',
             title: 'Polyline',
             description: 'Draws a connected sequence of segments.',
-            params: const [
-              ParamSpec(
-                name: 'points',
-                type: ParamType.points,
-                required: false,
-              ),
-            ],
+            params: const [PointRunInputSpec(name: 'points', required: false)],
             handler: (_) async => const CommandResult.ok(),
           ),
           (id, args, {tab}) async => const CommandResult.cancelled(),

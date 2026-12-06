@@ -27,7 +27,9 @@ class CopyClipCommand extends FanCadCommand {
       'the selection is the paste base. Paste in this drawing or another '
       'tab with PASTECLIP.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) =>
@@ -59,7 +61,9 @@ class CutClipCommand extends FanCadCommand implements CommandKeybindings {
       'the drawing. Objects on a locked layer stay; the clipboard still '
       'holds a copy.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) =>

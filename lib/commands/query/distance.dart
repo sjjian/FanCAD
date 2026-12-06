@@ -24,9 +24,9 @@ class QueryDistanceCommand extends FanCadCommand {
   String get description =>
       'Measures the distance and angle between two points.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('from'),
-    ParamSpec.point('to'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'from'),
+    PointInputSpec(name: 'to'),
   ];
 
   @override

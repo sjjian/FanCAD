@@ -23,10 +23,9 @@ class LayoutDeleteCommand extends FanCadCommand {
       'Removes a paper-space layout tab and the entities on that sheet. '
       'Model cannot be deleted. Omit the name to delete the current tab.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       description: 'Tab to delete. Defaults to the current paper layout.',
       required: false,
     ),

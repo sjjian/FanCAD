@@ -28,44 +28,41 @@ class DrawDimAngularCommand extends FanCadCommand {
       'last pick sits on the dimension arc and chooses which sector is '
       'labelled. Three points still work when a vertex is supplied.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'arc',
-      type: ParamType.entity,
       description: 'Arc whose sweep is dimensioned',
       required: false,
     ),
-    ParamSpec(
+    EntityInputSpec(
       name: 'firstLine',
-      type: ParamType.entity,
       description: 'First line of the angle',
       required: false,
     ),
-    ParamSpec(
+    EntityInputSpec(
       name: 'secondLine',
-      type: ParamType.entity,
       description: 'Second line of the angle',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'vertex',
-      type: ParamType.point,
       description: 'Vertex of the angle',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'first',
-      type: ParamType.point,
       description: 'A point on the first ray',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'second',
-      type: ParamType.point,
       description: 'A point on the second ray',
       required: false,
     ),
-    ParamSpec.point('dimLine', description: 'A point on the dimension arc'),
+    PointInputSpec(
+      name: 'dimLine',
+      description: 'A point on the dimension arc',
+    ),
     dimStyleParam,
   ];
 

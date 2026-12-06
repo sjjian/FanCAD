@@ -21,10 +21,9 @@ class FileOpenRecentCommand extends FanCadCommand {
   @override
   String get description => 'Reopens a recently used file.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'path',
-      type: ParamType.text,
       description: 'One of the recent paths',
       required: false,
     ),

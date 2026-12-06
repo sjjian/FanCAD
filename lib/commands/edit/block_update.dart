@@ -23,17 +23,15 @@ class BlockUpdateCommand extends FanCadCommand {
       'reference and keeps its attributes. Xrefs and layout blocks are '
       'read-only. Omit a parameter to leave it unchanged.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.text, description: 'Current name'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', description: 'Current name'),
+    TextInputSpec(
       name: 'newName',
-      type: ParamType.text,
       description: 'New name; omit to keep the current one',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'description',
-      type: ParamType.text,
       description: 'New description; empty clears it',
       required: false,
     ),

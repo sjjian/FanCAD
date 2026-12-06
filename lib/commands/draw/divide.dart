@@ -24,16 +24,14 @@ class DrawDivideCommand extends FanCadCommand {
       'a circle or closed polyline places a marker at every interval. '
       'A bulge is followed as its arc, not the chord.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'The object to divide',
       required: false,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'segments',
-      type: ParamType.integer,
       description: 'Number of equal segments, at least 2',
       min: 2,
     ),

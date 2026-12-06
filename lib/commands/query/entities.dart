@@ -23,28 +23,25 @@ class QueryEntitiesCommand extends FanCadCommand {
       'properties. Use layer, kind and a bounding window to narrow a large '
       'drawing to the part you care about.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'layer',
       type: ParamType.layer,
       description: 'Restrict to one layer',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'kind',
-      type: ParamType.text,
       description: 'Restrict to one entity type, for example line or circle',
       required: false,
     ),
-    ParamSpec(
+    JsonInputSpec(
       name: 'window',
-      type: ParamType.json,
       description: 'Bounding box as [minX, minY, maxX, maxY]',
       required: false,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'limit',
-      type: ParamType.integer,
       description: 'Maximum number of results',
       required: false,
       defaultValue: 200,

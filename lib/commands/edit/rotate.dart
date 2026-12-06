@@ -26,12 +26,11 @@ class EditRotateCommand extends FanCadCommand {
       'Rotates the selected objects about a base point. The angle is in '
       'degrees, counter-clockwise.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec.point('base', description: 'Centre of rotation'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(name: 'base', description: 'Centre of rotation'),
+    AngleInputSpec(
       name: 'angle',
-      type: ParamType.angle,
       description: 'Rotation in degrees, counter-clockwise',
     ),
   ];

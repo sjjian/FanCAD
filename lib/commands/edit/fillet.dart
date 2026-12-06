@@ -25,41 +25,31 @@ class EditFilletCommand extends FanCadCommand {
       'every straight corner of a polyline or region. A radius of zero trims '
       'or extends two lines to a sharp corner.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    DistanceInputSpec(
       name: 'radius',
-      type: ParamType.distance,
       description: 'Fillet radius; 0 for a sharp corner',
       required: false,
       min: 0,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'all',
-      type: ParamType.boolean,
       description: 'Round every straight vertex of a polyline',
       required: false,
     ),
-    ParamSpec(
-      name: 'first',
-      type: ParamType.entity,
-      description: 'First line',
-      required: false,
-    ),
-    ParamSpec(
+    EntityInputSpec(name: 'first', description: 'First line', required: false),
+    EntityInputSpec(
       name: 'second',
-      type: ParamType.entity,
       description: 'Second line',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'pick1',
-      type: ParamType.point,
       description: 'Point on the first line that marks the side to keep',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'pick2',
-      type: ParamType.point,
       description: 'Point on the second line that marks the side to keep',
       required: false,
     ),

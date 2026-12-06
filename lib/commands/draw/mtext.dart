@@ -26,44 +26,38 @@ class DrawMtextCommand extends FanCadCommand {
       'Places multiline text. Newlines become \\P. Width 0 does not wrap. '
       'Justify is TL…BR or attachment 1–9 (1 is top-left).';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'content',
-      type: ParamType.text,
       description: 'The text to place. Use \\P or a newline for a break.',
     ),
-    ParamSpec.point('at', description: 'Attachment point'),
-    ParamSpec(
+    PointInputSpec(name: 'at', description: 'Attachment point'),
+    DistanceInputSpec(
       name: 'height',
-      type: ParamType.distance,
       description: 'Cap height in drawing units',
       required: false,
       defaultValue: 2.5,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'width',
-      type: ParamType.distance,
       description: 'Wrapping width. 0 means no wrap.',
       required: false,
       defaultValue: 0,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'rotation',
-      type: ParamType.angle,
       description: 'Rotation in degrees',
       required: false,
       defaultValue: 0,
     ),
     textStyleParam,
-    ParamSpec(
+    TextInputSpec(
       name: 'justify',
-      type: ParamType.text,
       description: 'TL, TC, TR, ML, MC, MR, BL, BC, BR',
       required: false,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'attachment',
-      type: ParamType.integer,
       description: 'Attachment point 1–9',
       required: false,
     ),

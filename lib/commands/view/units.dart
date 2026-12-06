@@ -22,10 +22,9 @@ class ViewUnitsCommand extends FanCadCommand {
       'Coordinates stay in these units; the value is what importers and '
       'queries use to convert.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'units',
-      type: ParamType.text,
       description: 'Unit name or DXF code: mm, cm, m, in, ft, 4, …',
       required: false,
     ),

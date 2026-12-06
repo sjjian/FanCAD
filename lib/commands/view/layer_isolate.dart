@@ -19,8 +19,8 @@ class LayerIsolateCommand extends FanCadCommand {
   @override
   String get description => 'Turns off every layer except the named one.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.layer),
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', type: ParamType.layer),
   ];
 
   @override

@@ -20,8 +20,8 @@ class DrawPointCommand extends FanCadCommand {
   @override
   String get description => 'Places a point marker.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('at', description: 'Where to place it'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'at', description: 'Where to place it'),
   ];
 
   @override

@@ -23,9 +23,9 @@ class DrawRectangleCommand extends FanCadCommand {
   String get description =>
       'Draws an axis-aligned rectangle as a closed polyline.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('corner1', description: 'First corner'),
-    ParamSpec.point('corner2', description: 'Opposite corner'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'corner1', description: 'First corner'),
+    PointInputSpec(name: 'corner2', description: 'Opposite corner'),
   ];
 
   @override

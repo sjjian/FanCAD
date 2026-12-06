@@ -21,22 +21,19 @@ class FileActivateCommand extends FanCadCommand {
       'Brings an open drawing to the front. Pass id from file.list, or a '
       'unique path or title.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'id',
-      type: ParamType.text,
       required: false,
       description: 'Session id from file.list',
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'path',
-      type: ParamType.text,
       required: false,
       description: 'File path of an open drawing',
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'title',
-      type: ParamType.text,
       required: false,
       description: 'Tab title; must be unique',
     ),

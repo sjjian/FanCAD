@@ -24,14 +24,13 @@ class DrawDimRadiusCommand extends FanCadCommand {
       'Places a radius dimension on a circle or arc. The second pick is '
       'the arrow tip; the text is the radius, prefixed with R.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'Circle or arc to dimension',
       required: false,
     ),
-    ParamSpec.point('dimLine', description: 'Arrow tip and text location'),
+    PointInputSpec(name: 'dimLine', description: 'Arrow tip and text location'),
     dimStyleParam,
   ];
 
@@ -100,14 +99,13 @@ class DrawDimDiameterCommand extends FanCadCommand {
       'Places a diameter dimension on a circle or arc. The second pick is '
       'the arrow tip; the text is the diameter, prefixed with Ø.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'Circle or arc to dimension',
       required: false,
     ),
-    ParamSpec.point('dimLine', description: 'Arrow tip and text location'),
+    PointInputSpec(name: 'dimLine', description: 'Arrow tip and text location'),
     dimStyleParam,
   ];
 

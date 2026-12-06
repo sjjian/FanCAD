@@ -29,10 +29,9 @@ class WorkbenchPreferencesCommand extends FanCadCommand
   @override
   String get description => 'Opens the application settings dialog.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'tab',
-      type: ParamType.text,
       description:
           'Settings page: general, assistant, models, fonts, mcp or about',
       required: false,

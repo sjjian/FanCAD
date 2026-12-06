@@ -28,10 +28,9 @@ class FileOpenCommand extends FanCadCommand implements CommandKeybindings {
   @override
   String get description => 'Opens a DWG or DXF file.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'path',
-      type: ParamType.text,
       description: 'Absolute path to the file',
       required: false,
     ),

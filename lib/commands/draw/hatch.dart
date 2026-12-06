@@ -24,36 +24,31 @@ class DrawHatchCommand extends FanCadCommand {
       'Fills the area around an internal point, or around selected '
       'closed boundaries. Four lines that meet still count as a boundary.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    PointInputSpec(
       name: 'inside',
-      type: ParamType.point,
       description: 'A point inside the area to fill',
       required: false,
     ),
-    ParamSpec(
+    SelectionInputSpec(
       name: 'ids',
-      type: ParamType.selection,
       description: 'Closed boundaries to fill, or the curves to search',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'pattern',
-      type: ParamType.text,
       description: 'Pattern name, or SOLID for a solid fill',
       required: false,
       defaultValue: 'SOLID',
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'scale',
-      type: ParamType.distance,
       description: 'Pattern scale',
       required: false,
       defaultValue: 1,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'angle',
-      type: ParamType.angle,
       description: 'Pattern rotation in degrees',
       required: false,
       defaultValue: 0,

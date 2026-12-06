@@ -24,17 +24,16 @@ class EditStretchCommand extends FanCadCommand {
       'Moves vertices inside a crossing window and leaves the rest '
       'anchored. Objects wholly captured by the window move as a body.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point(
-      'corner1',
+  List<CommandParam> get params => const [
+    PointInputSpec(
+      name: 'corner1',
       description: 'First corner of the stretch window',
     ),
-    ParamSpec.point('corner2', description: 'Opposite corner'),
-    ParamSpec.point('from', description: 'Base point of the displacement'),
-    ParamSpec.point('to', description: 'Second point of the displacement'),
-    ParamSpec(
+    PointInputSpec(name: 'corner2', description: 'Opposite corner'),
+    PointInputSpec(name: 'from', description: 'Base point of the displacement'),
+    PointInputSpec(name: 'to', description: 'Second point of the displacement'),
+    SelectionInputSpec(
       name: 'ids',
-      type: ParamType.selection,
       required: false,
       description: 'Objects to stretch; omitted uses whatever the window hits',
     ),

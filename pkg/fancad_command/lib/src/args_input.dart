@@ -11,21 +11,22 @@ import 'param.dart';
 /// argument map.
 ///
 /// This is what lets an AI tool call or a plugin script drive commands that
-/// were written for the crosshair. Prompts are matched to arguments in
-/// declaration order, so a command that asks for two points in sequence is
-/// satisfied by `{'start': [0,0], 'end': [10,10]}` without the command knowing
+/// were written for the crosshair. A prompt tied to a declared parameter is
+/// answered by name first; an ad-hoc prompt falls back to the next unconsumed
+/// parameter of a matching type. A command that asks for two points in sequence
+/// is therefore satisfied by `{'start': [0,0], 'end': [10,10]}` without knowing
 /// anything about the caller.
 class ArgsCommandInput extends CommandInputBase {
   ArgsCommandInput({
     required this.args,
-    required List<ParamSpec> params,
+    required List<CommandParam> params,
     SelectionSet? selection,
     this.log,
   }) : _params = params,
        _selection = selection;
 
   final CommandArgs args;
-  final List<ParamSpec> _params;
+  final List<CommandParam> _params;
   final SelectionSet? _selection;
 
   /// Receives everything the command would have printed to the command line.
@@ -50,22 +51,37 @@ class ArgsCommandInput extends CommandInputBase {
   void cancel() => _cancelled = true;
 
   /// The next unconsumed parameter of one of [types], or null.
-  ParamSpec? _nextParam(Set<ParamType> types) {
+  CommandParam? _nextParam(Set<ParamType> types) {
     for (final param in _params) {
-      if (args.isConsumed(param.name)) continue;
+      final name = param.name;
+      if (name == null || args.isConsumed(name)) continue;
       if (!types.contains(param.type)) continue;
       return param;
     }
     return null;
   }
 
+  /// The value for a named prompt, before falling back to declaration order.
+  Object? _takeNamed(InputSpec<Object?> spec) {
+    final name = spec.name;
+    if (name == null || args.isConsumed(name)) return null;
+    final value = args[name];
+    if (value == null) return null;
+    args.consume(name);
+    return value;
+  }
+
   Object? _take(Set<ParamType> types) {
     final param = _nextParam(types);
     if (param == null) return null;
-    args.consume(param.name);
-    final value = args[param.name];
+    final name = param.name!;
+    args.consume(name);
+    final value = args[name];
     return value ?? param.defaultValue;
   }
+
+  Object? _takeFor(InputSpec<Object?> spec) =>
+      _takeNamed(spec) ?? _take(spec.paramTypes);
 
   Never _missing(String message) =>
       throw CommandCancelled('No value supplied for prompt: "$message"');
@@ -75,10 +91,10 @@ class ArgsCommandInput extends CommandInputBase {
 
   @override
   Future<T?> ask<T>(InputSpec<T> spec) async {
-    final action = spec.presentation.action;
+    final action = spec.effectivePresentation.action;
 
     if (spec is PointInputSpec) {
-      final parsed = CommandArgs.parsePoint(_take(spec.paramTypes));
+      final parsed = CommandArgs.parsePoint(_takeFor(spec));
       if (parsed == null) {
         if (spec.emptyPolicy == InputEmptyPolicy.finish ||
             spec.emptyPolicy == InputEmptyPolicy.acceptNull) {
@@ -92,24 +108,37 @@ class ArgsCommandInput extends CommandInputBase {
 
     if (spec is PointOrKeywordInputSpec) {
       final pointKeywordSpec = spec as PointOrKeywordInputSpec;
+      final supplied = _takeNamed(pointKeywordSpec);
+      if (supplied != null) {
+        final parsed = CommandArgs.parsePoint(supplied);
+        if (parsed != null) {
+          _lastPick = parsed;
+          return PointOrKeyword.point(parsed) as T?;
+        }
+        final matched = matchKeyword(
+          supplied.toString(),
+          pointKeywordSpec.keywords,
+        );
+        if (matched != null) return PointOrKeyword.keyword(matched) as T?;
+        _missing(action);
+      }
       final pointParam = _nextParam({ParamType.point});
       if (pointParam != null) {
-        args.consume(pointParam.name);
-        final value = args[pointParam.name] ?? pointParam.defaultValue;
+        final name = pointParam.name!;
+        args.consume(name);
+        final value = args[name] ?? pointParam.defaultValue;
         final parsed = CommandArgs.parsePoint(value);
         if (parsed != null) {
           _lastPick = parsed;
           return PointOrKeyword.point(parsed) as T?;
         }
-        final raw = value?.toString();
-        if (raw != null) {
-          final matched = matchKeyword(raw, pointKeywordSpec.keywords);
-          if (matched != null) {
-            return PointOrKeyword.keyword(matched) as T?;
-          }
-        }
+        final matched = matchKeyword(
+          value?.toString() ?? '',
+          pointKeywordSpec.keywords,
+        );
+        if (matched != null) return PointOrKeyword.keyword(matched) as T?;
         // A declared point param with no value is a missing required prompt,
-        // not "the caller is done". Extra vertices have no ParamSpec and fall
+        // not "the caller is done". Extra vertices have no parameter and fall
         // through to the null below.
         _missing(action);
       }
@@ -128,7 +157,7 @@ class ArgsCommandInput extends CommandInputBase {
       final runSpec = spec as PointRunInputSpec;
       final points = <Vec2>[];
       while (runSpec.maxPoints == null || points.length < runSpec.maxPoints!) {
-        final parsed = CommandArgs.parsePoint(_take(runSpec.paramTypes));
+        final parsed = CommandArgs.parsePoint(_takeFor(spec));
         if (parsed == null) break;
         points.add(parsed);
         _lastPick = parsed;
@@ -139,70 +168,74 @@ class ArgsCommandInput extends CommandInputBase {
 
     if (spec is DistanceInputSpec) {
       final distanceSpec = spec as DistanceInputSpec;
-      final parsed = _asDouble(_take(distanceSpec.paramTypes));
+      final parsed = _asDouble(_takeFor(spec)) ?? distanceSpec.defaultValue;
       if (parsed == null) _missing(action);
-      return validateValue(distanceSpec, parsed) as T?;
+      return validateValue(spec, parsed) as T?;
     }
 
     if (spec is AngleInputSpec) {
       final angleSpec = spec as AngleInputSpec;
-      final degrees = _asDouble(_take(angleSpec.paramTypes));
+      final degrees = _asDouble(_takeFor(spec)) ?? angleSpec.defaultValue;
       if (degrees == null) _missing(action);
       // ParamType.angle is degrees on the wire, radians internally.
-      final parsed = validateValue(angleSpec, degrees);
+      final parsed = validateValue<double>(angleSpec, degrees);
       return (parsed * math.pi / 180) as T?;
     }
 
     if (spec is NumberInputSpec) {
       final numberSpec = spec as NumberInputSpec;
-      final parsed =
-          _asDouble(_take(numberSpec.paramTypes)) ?? numberSpec.defaultValue;
+      final parsed = _asDouble(_takeFor(spec)) ?? numberSpec.defaultValue;
       if (parsed == null) _missing(action);
-      return validateValue(numberSpec, parsed) as T?;
+      return validateValue(spec, parsed) as T?;
     }
 
     if (spec is IntegerInputSpec) {
       final integerSpec = spec as IntegerInputSpec;
       final parsed =
-          _asDouble(_take(integerSpec.paramTypes))?.round() ??
-          integerSpec.defaultValue;
+          _asDouble(_takeFor(spec))?.round() ?? integerSpec.defaultValue;
       if (parsed == null) _missing(action);
-      return validateValue(integerSpec, parsed) as T?;
+      return validateValue(spec, parsed) as T?;
     }
 
     if (spec is TextInputSpec) {
       final textSpec = spec as TextInputSpec;
-      final parsed =
-          _take(textSpec.paramTypes)?.toString() ?? textSpec.defaultValue;
+      final parsed = _takeFor(spec)?.toString() ?? textSpec.defaultValue;
       if (parsed == null) _missing(action);
-      return validateValue(textSpec, parsed) as T?;
+      return validateValue(spec, parsed) as T?;
     }
 
     if (spec is KeywordInputSpec) {
       final keywordSpec = spec as KeywordInputSpec;
-      final raw =
-          _take(keywordSpec.paramTypes)?.toString() ??
-          keywordSpec.defaultOption;
+      final raw = _takeFor(spec)?.toString() ?? keywordSpec.defaultOption;
       if (raw == null) _missing(action);
       final matched = matchKeyword(raw, keywordSpec.options) ?? raw;
-      return validateValue(keywordSpec, matched) as T?;
+      return validateValue(spec, matched) as T?;
     }
 
     if (spec is ConfirmInputSpec) {
       final confirmSpec = spec as ConfirmInputSpec;
-      final value = _take(confirmSpec.paramTypes);
-      if (value == null) return confirmSpec.defaultValue as T?;
+      final value = _takeFor(spec);
+      if (value == null) return (confirmSpec.defaultValue ?? false) as T?;
       return (CommandArgs({'v': value}).boolean('v') ??
-              confirmSpec.defaultValue)
+              confirmSpec.defaultValue ??
+              false)
           as T?;
+    }
+
+    if (spec is EntityInputSpec) {
+      final value = _takeFor(spec);
+      final id = value is num ? value.toInt() : int.tryParse('$value');
+      if (id == null) _missing(action);
+      return id as T?;
     }
 
     if (spec is SelectionInputSpec) {
       final selectionSpec = spec as SelectionInputSpec;
       final param = _nextParam(selectionSpec.paramTypes);
       if (param != null) {
-        args.consume(param.name);
-        final ids = args.ids(param.name);
+        final name = param.name!;
+        args.consume(name);
+        final ids = args.ids(name);
         if (ids != null && ids.isNotEmpty) return ids as T?;
       }
       if (selectionSpec.useExistingSelection) {
@@ -213,10 +246,17 @@ class ArgsCommandInput extends CommandInputBase {
     }
 
     if (spec is WindowInputSpec) {
-      final first = CommandArgs.parsePoint(_take(spec.paramTypes));
-      final second = CommandArgs.parsePoint(_take(spec.paramTypes));
+      final first = CommandArgs.parsePoint(_takeFor(spec));
+      final second = CommandArgs.parsePoint(_take({ParamType.point}));
       if (first == null || second == null) _missing(action);
       return Bounds2.fromCorners(first, second) as T?;
+    }
+
+    if (spec is JsonInputSpec) {
+      final jsonSpec = spec as JsonInputSpec;
+      final value = _takeFor(spec);
+      if (value == null && jsonSpec.required) _missing(action);
+      return value as T?;
     }
 
     throw UnsupportedError('Unsupported input spec: ${spec.runtimeType}');

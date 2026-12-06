@@ -20,28 +20,24 @@ class EditArrayCommand extends FanCadCommand {
   String get description =>
       'Creates a rectangular grid of copies of the selected objects.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    IntegerInputSpec(
       name: 'columns',
-      type: ParamType.integer,
       description: 'Number of columns, including the original',
       min: 1,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'rows',
-      type: ParamType.integer,
       description: 'Number of rows, including the original',
       min: 1,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'columnSpacing',
-      type: ParamType.distance,
       description: 'Distance between columns along X',
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'rowSpacing',
-      type: ParamType.distance,
       description: 'Distance between rows along Y',
     ),
   ];

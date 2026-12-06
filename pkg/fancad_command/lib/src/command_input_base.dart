@@ -50,14 +50,15 @@ abstract class CommandInputBase implements CommandInput {
     final result = validator(value is String ? value : '$value');
     if (result.canAccept && result.value != null) return result.value as T;
     throw CommandCancelled(
-      result.error ?? 'Invalid value for ${spec.presentation.action}',
+      result.error ?? 'Invalid value for ${spec.effectivePresentation.action}',
     );
   }
 
   @override
-  Future<Vec2> point(String message, {Vec2? basePoint}) async {
+  Future<Vec2> point(String message, {Vec2? basePoint, String? name}) async {
     final value = await ask(
       PointInputSpec(
+        name: name,
         presentation: _presentation(message),
         basePoint: basePoint,
       ),
@@ -67,21 +68,25 @@ abstract class CommandInputBase implements CommandInput {
   }
 
   @override
-  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint}) => ask(
-    PointInputSpec(
-      presentation: _presentation(message),
-      basePoint: basePoint,
-      emptyPolicy: InputEmptyPolicy.finish,
-    ),
-  );
+  Future<Vec2?> pointOrNull(String message, {Vec2? basePoint, String? name}) =>
+      ask(
+        PointInputSpec(
+          name: name,
+          presentation: _presentation(message),
+          basePoint: basePoint,
+          emptyPolicy: InputEmptyPolicy.finish,
+        ),
+      );
 
   @override
   Future<PointOrKeyword?> pointOrKeyword(
     String message, {
     Vec2? basePoint,
     List<String> keywords = const [],
+    String? name,
   }) => ask(
     PointOrKeywordInputSpec(
+      name: name,
       presentation: _presentation(message, keywords: keywords),
       basePoint: basePoint,
       keywords: keywords,
@@ -89,9 +94,14 @@ abstract class CommandInputBase implements CommandInput {
   );
 
   @override
-  Future<double> distance(String message, {Vec2? basePoint}) async {
+  Future<double> distance(
+    String message, {
+    Vec2? basePoint,
+    String? name,
+  }) async {
     final value = await ask(
       DistanceInputSpec(
+        name: name,
         presentation: _presentation(message),
         basePoint: basePoint,
       ),
@@ -101,9 +111,10 @@ abstract class CommandInputBase implements CommandInput {
   }
 
   @override
-  Future<double> angle(String message, {Vec2? basePoint}) async {
+  Future<double> angle(String message, {Vec2? basePoint, String? name}) async {
     final value = await ask(
       AngleInputSpec(
+        name: name,
         presentation: _presentation(message),
         basePoint: basePoint,
       ),
@@ -113,9 +124,14 @@ abstract class CommandInputBase implements CommandInput {
   }
 
   @override
-  Future<double> number(String message, {double? defaultValue}) async {
+  Future<double> number(
+    String message, {
+    double? defaultValue,
+    String? name,
+  }) async {
     final value = await ask(
       NumberInputSpec(
+        name: name,
         presentation: _presentation(
           message,
           defaultLabel: defaultValue?.toString(),
@@ -131,9 +147,10 @@ abstract class CommandInputBase implements CommandInput {
   }
 
   @override
-  Future<int> integer(String message, {int? defaultValue}) async {
+  Future<int> integer(String message, {int? defaultValue, String? name}) async {
     final value = await ask(
       IntegerInputSpec(
+        name: name,
         presentation: _presentation(
           message,
           defaultLabel: defaultValue?.toString(),
@@ -155,9 +172,11 @@ abstract class CommandInputBase implements CommandInput {
     InputNameMode nameMode = InputNameMode.free,
     InputCandidates? candidates,
     InputValidator<String>? validator,
+    String? name,
   }) async {
     final value = await ask(
       TextInputSpec(
+        name: name,
         presentation: _presentation(message, defaultLabel: defaultValue),
         defaultValue: defaultValue,
         nameMode: nameMode,
@@ -177,9 +196,11 @@ abstract class CommandInputBase implements CommandInput {
     String message,
     List<String> options, {
     String? defaultOption,
+    String? name,
   }) async {
     final value = await ask(
       KeywordInputSpec(
+        name: name,
         presentation: _presentation(
           message,
           keywords: options,
@@ -197,9 +218,14 @@ abstract class CommandInputBase implements CommandInput {
   }
 
   @override
-  Future<bool> confirm(String message, {bool defaultValue = false}) async {
+  Future<bool> confirm(
+    String message, {
+    bool defaultValue = false,
+    String? name,
+  }) async {
     final value = await ask(
       ConfirmInputSpec(
+        name: name,
         presentation: _presentation(
           message,
           keywords: const ['Yes', 'No'],
@@ -212,13 +238,32 @@ abstract class CommandInputBase implements CommandInput {
   }
 
   @override
+  Future<int> entity(
+    String message, {
+    SelectionFilter? filter,
+    String? name,
+  }) async {
+    final value = await ask(
+      EntityInputSpec(
+        name: name,
+        presentation: _presentation(message),
+        filter: filter,
+      ),
+    );
+    if (value == null) throw const CommandCancelled();
+    return value;
+  }
+
+  @override
   Future<List<int>> selection(
     String message, {
     bool useExistingSelection = true,
     bool single = false,
+    String? name,
   }) async {
     final value = await ask(
       SelectionInputSpec(
+        name: name,
         presentation: _presentation(message),
         mode: single ? SelectionMode.single : SelectionMode.multiple,
         initial: useExistingSelection
@@ -232,9 +277,9 @@ abstract class CommandInputBase implements CommandInput {
   }
 
   @override
-  Future<Bounds2> window(String message) async {
+  Future<Bounds2> window(String message, {String? name}) async {
     final value = await ask(
-      WindowInputSpec(presentation: _presentation(message)),
+      WindowInputSpec(name: name, presentation: _presentation(message)),
     );
     if (value == null) throw const CommandCancelled();
     return value;

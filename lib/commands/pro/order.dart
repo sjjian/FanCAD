@@ -22,28 +22,24 @@ class LayoutOrderCommand extends FanCadCommand {
       'index is the destination among paper tabs (0 = first paper). '
       'Or pass before / after another tab name.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       description: 'Tab to move. Defaults to the current paper layout.',
       required: false,
     ),
-    ParamSpec(
+    IntegerInputSpec(
       name: 'index',
-      type: ParamType.integer,
       description: 'Destination among paper tabs, from 0',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'before',
-      type: ParamType.text,
       description: 'Insert before this tab',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'after',
-      type: ParamType.text,
       description: 'Insert after this tab',
       required: false,
     ),

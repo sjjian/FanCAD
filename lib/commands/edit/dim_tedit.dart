@@ -22,9 +22,12 @@ class EditDimTeditCommand extends FanCadCommand {
       'dimension the dimension line follows without flipping width and '
       'height; aligned, radial and angular dimensions keep their type.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec.point('at', description: 'New location for the dimension text'),
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    PointInputSpec(
+      name: 'at',
+      description: 'New location for the dimension text',
+    ),
   ];
 
   @override

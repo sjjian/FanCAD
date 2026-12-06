@@ -30,16 +30,14 @@ class DrawRegionCommand extends FanCadCommand {
       'boundaries.';
 
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    PointInputSpec(
       name: 'inside',
-      type: ParamType.point,
       description: 'A point inside the area',
       required: false,
     ),
-    ParamSpec(
+    SelectionInputSpec(
       name: 'ids',
-      type: ParamType.selection,
       description: 'Closed boundaries to convert, or the curves to search',
       required: false,
     ),

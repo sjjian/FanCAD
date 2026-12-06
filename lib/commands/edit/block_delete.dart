@@ -25,8 +25,8 @@ class BlockDeleteCommand extends FanCadCommand {
       'including references nested in other block definitions. Xrefs use '
       'DETACH instead.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.text, description: 'Block name'),
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', description: 'Block name'),
   ];
 
   @override

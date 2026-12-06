@@ -25,89 +25,71 @@ class EditAttdefCommand extends FanCadCommand {
       'attribute definitions in one undo. Instance values stay on each block '
       'reference.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
-      name: 'tag',
-      type: ParamType.text,
-      description: 'Attribute tag',
-      required: false,
-    ),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(name: 'tag', description: 'Attribute tag', required: false),
+    TextInputSpec(
       name: 'prompt',
-      type: ParamType.text,
       description: 'Prompt shown on INSERT',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'default',
-      type: ParamType.text,
       description: 'Default value shown by the definition',
       required: false,
     ),
-    ParamSpec(
+    NumberInputSpec(
       name: 'height',
-      type: ParamType.number,
       description: 'Cap height in drawing units',
       required: false,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'rotation',
-      type: ParamType.angle,
       description: 'Rotation in degrees, counter-clockwise',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'style',
-      type: ParamType.text,
       description: 'Text style name',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'justify',
-      type: ParamType.text,
       description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
       required: false,
     ),
-    ParamSpec(
+    NumberInputSpec(
       name: 'widthFactor',
-      type: ParamType.number,
       description: 'TEXT width factor. Must be positive.',
       required: false,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'oblique',
-      type: ParamType.angle,
       description: 'TEXT oblique angle in degrees',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'color',
-      type: ParamType.text,
       description: 'ACI index, #rrggbb, ByLayer or ByBlock',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'invisible',
-      type: ParamType.boolean,
       description: 'Hide the attribute value on the drawing',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'constant',
-      type: ParamType.boolean,
       description: 'Do not prompt for this attribute on INSERT',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'verify',
-      type: ParamType.boolean,
       description: 'Ask for confirmation on INSERT',
       required: false,
     ),
-    ParamSpec(
+    ConfirmInputSpec(
       name: 'preset',
-      type: ParamType.boolean,
       description: 'Use the default without prompting on INSERT',
       required: false,
     ),

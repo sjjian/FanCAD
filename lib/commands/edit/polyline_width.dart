@@ -22,11 +22,10 @@ class EditPolylineWidthCommand extends FanCadCommand {
       'a donut is the same field, so this is how a wide stroke is edited '
       'after it is drawn.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    DistanceInputSpec(
       name: 'width',
-      type: ParamType.distance,
       description: 'Constant width of the stroke',
       min: 0,
     ),

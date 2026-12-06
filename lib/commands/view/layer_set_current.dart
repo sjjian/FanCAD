@@ -19,8 +19,8 @@ class LayerSetCurrentCommand extends FanCadCommand {
   @override
   String get description => 'Chooses the layer new objects are created on.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.layer),
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', type: ParamType.layer),
   ];
 
   @override

@@ -12,8 +12,8 @@ void main() {
         title: 'Line',
         description: 'Draws a segment.',
         params: const [
-          ParamSpec(name: 'start', type: ParamType.point),
-          ParamSpec(name: 'end', type: ParamType.point),
+          PointInputSpec(name: 'start'),
+          PointInputSpec(name: 'end'),
         ],
         handler: (_) async => const CommandResult.ok(),
       ),
@@ -91,9 +91,7 @@ void main() {
       id: 'draw.polyline',
       title: 'Polyline',
       description: 'Draws a connected sequence of segments.',
-      params: const [
-        ParamSpec(name: 'points', type: ParamType.points, required: false),
-      ],
+      params: const [PointRunInputSpec(name: 'points', required: false)],
       handler: (_) async => const CommandResult.ok(),
     );
 

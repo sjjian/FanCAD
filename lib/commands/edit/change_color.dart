@@ -19,11 +19,10 @@ class EditChangeColorCommand extends FanCadCommand {
       'Sets the colour of the selected objects. Accepts an AutoCAD Color '
       'Index (1-255), a #rrggbb value, or ByLayer.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'color',
-      type: ParamType.text,
       description: 'ACI index, #rrggbb, ByLayer or ByBlock',
     ),
   ];

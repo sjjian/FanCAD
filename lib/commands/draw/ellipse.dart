@@ -24,12 +24,11 @@ class DrawEllipseCommand extends FanCadCommand {
       'Draws an ellipse from a centre, one axis endpoint, and the distance '
       'to the other axis.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('center', description: 'Centre of the ellipse'),
-    ParamSpec.point('axisEnd', description: 'End of the first axis'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'center', description: 'Centre of the ellipse'),
+    PointInputSpec(name: 'axisEnd', description: 'End of the first axis'),
+    DistanceInputSpec(
       name: 'otherRadius',
-      type: ParamType.distance,
       description: 'Distance from the centre to the other axis',
     ),
   ];

@@ -23,32 +23,21 @@ class DrawCircleTtrCommand extends FanCadCommand {
       'or arcs. The pick on each object chooses the side (and, for a '
       'circle, external versus internal tangent).';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
-      name: 'first',
-      type: ParamType.entity,
-      description: 'First tangent object',
-    ),
-    ParamSpec(
-      name: 'second',
-      type: ParamType.entity,
-      description: 'Second tangent object',
-    ),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(name: 'first', description: 'First tangent object'),
+    EntityInputSpec(name: 'second', description: 'Second tangent object'),
+    DistanceInputSpec(
       name: 'radius',
-      type: ParamType.distance,
       description: 'Radius of the new circle',
       min: 1e-9,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'pick1',
-      type: ParamType.point,
       required: false,
       description: 'Point that marks the side of the first object',
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'pick2',
-      type: ParamType.point,
       required: false,
       description: 'Point that marks the side of the second object',
     ),

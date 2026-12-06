@@ -7,38 +7,45 @@ void main() {
     [
       (
         name: 'a missing keyword cannot invent an option',
-        params: const [ParamSpec(name: 'mode', type: ParamType.choice)],
+        params: const <CommandParam>[
+          KeywordInputSpec(name: 'mode', options: ['center', 'end']),
+        ],
         invoke: (ArgsCommandInput input) =>
             input.keyword('mode', ['center', 'end']),
       ),
       (
         name: 'a missing number cannot invent a value',
-        params: const [ParamSpec(name: 'n', type: ParamType.number)],
+        params: const <CommandParam>[NumberInputSpec(name: 'n')],
         invoke: (ArgsCommandInput input) => input.number('n'),
       ),
       (
         name: 'a missing integer cannot invent a value',
-        params: const [ParamSpec(name: 'i', type: ParamType.integer)],
+        params: const <CommandParam>[IntegerInputSpec(name: 'i')],
         invoke: (ArgsCommandInput input) => input.integer('i'),
       ),
       (
         name: 'a missing text cannot invent a value',
-        params: const [ParamSpec(name: 'name', type: ParamType.text)],
+        params: const <CommandParam>[TextInputSpec(name: 'name')],
         invoke: (ArgsCommandInput input) => input.text('name'),
       ),
       (
         name: 'a missing distance cannot invent a measure',
-        params: const [ParamSpec(name: 'len', type: ParamType.distance)],
+        params: const <CommandParam>[DistanceInputSpec(name: 'len')],
         invoke: (ArgsCommandInput input) => input.distance('len'),
       ),
       (
         name: 'a missing angle cannot invent a measure',
-        params: const [ParamSpec(name: 'rot', type: ParamType.angle)],
+        params: const <CommandParam>[AngleInputSpec(name: 'rot')],
         invoke: (ArgsCommandInput input) => input.angle('rot'),
       ),
       (
         name: 'an empty selection cannot invent a pick',
-        params: const [ParamSpec.selection('ids')],
+        params: const <CommandParam>[
+          SelectionInputSpec(
+            name: 'ids',
+            description: 'Entities to operate on',
+          ),
+        ],
         invoke: (ArgsCommandInput input) => input.selection('Select objects:'),
       ),
     ],
@@ -64,7 +71,7 @@ void main() {
   test('a missing optional point cannot invent a coordinate', () async {
     final input = ArgsCommandInput(
       args: CommandArgs.empty(),
-      params: const [ParamSpec.point('at')],
+      params: const <CommandParam>[PointInputSpec(name: 'at')],
     );
     expect(await input.pointOrNull('Specify point:'), isNull);
   });
@@ -74,7 +81,7 @@ void main() {
     () async {
       final input = ArgsCommandInput(
         args: CommandArgs({'n': 7}),
-        params: const [ParamSpec(name: 'n', type: ParamType.number)],
+        params: const <CommandParam>[NumberInputSpec(name: 'n')],
       );
       expect(
         await input.ask(
@@ -90,7 +97,7 @@ void main() {
   test('ask keeps an optional point optional', () async {
     final input = ArgsCommandInput(
       args: CommandArgs.empty(),
-      params: const [ParamSpec.point('at')],
+      params: const <CommandParam>[PointInputSpec(name: 'at')],
     );
     expect(
       await input.ask(
@@ -108,7 +115,7 @@ void main() {
     () async {
       final input = ArgsCommandInput(
         args: CommandArgs.empty(),
-        params: const [ParamSpec(name: 'ok', type: ParamType.boolean)],
+        params: const <CommandParam>[ConfirmInputSpec(name: 'ok')],
       );
       expect(await input.confirm('ok?'), isFalse);
       expect(input.isCancelled, isFalse);
@@ -120,8 +127,8 @@ void main() {
     () async {
       final input = ArgsCommandInput(
         args: CommandArgs.empty(),
-        params: const [
-          ParamSpec(name: 'n', type: ParamType.number, defaultValue: 4),
+        params: const <CommandParam>[
+          NumberInputSpec(name: 'n', defaultValue: 4),
         ],
       );
       expect(await input.number('n', defaultValue: 4), 4);
@@ -131,7 +138,7 @@ void main() {
   test('a cancelled input cannot invent a point pick', () async {
     final input = ArgsCommandInput(
       args: CommandArgs.empty(),
-      params: const [ParamSpec.point('at')],
+      params: const <CommandParam>[PointInputSpec(name: 'at')],
     )..cancel();
     expect(input.isCancelled, isTrue);
     expect(input.isInteractive, isFalse);
@@ -147,10 +154,10 @@ void main() {
         'a': [0, 0],
         'b': [10, 5],
       }),
-      params: const [
-        ParamSpec.point('a'),
-        ParamSpec.point('b'),
-        ParamSpec.point('c'),
+      params: const <CommandParam>[
+        PointInputSpec(name: 'a'),
+        PointInputSpec(name: 'b'),
+        PointInputSpec(name: 'c'),
       ],
     );
     final points = await input.ask(
@@ -173,7 +180,7 @@ void main() {
       args: CommandArgs({
         'a': [0, 0],
       }),
-      params: const [ParamSpec.point('a')],
+      params: const <CommandParam>[PointInputSpec(name: 'a')],
     );
     expect(
       () => input.ask(
@@ -192,7 +199,7 @@ void main() {
   test('ask enforces a validator before the command sees a value', () async {
     final input = ArgsCommandInput(
       args: CommandArgs({'name': 'PART'}),
-      params: const [ParamSpec(name: 'name', type: ParamType.text)],
+      params: const <CommandParam>[TextInputSpec(name: 'name')],
     );
     expect(
       () => input.ask(
@@ -219,7 +226,7 @@ void main() {
   test('ask accepts a value rewritten by a validator', () async {
     final input = ArgsCommandInput(
       args: CommandArgs({'name': 'part'}),
-      params: const [ParamSpec(name: 'name', type: ParamType.text)],
+      params: const <CommandParam>[TextInputSpec(name: 'name')],
     );
     final value = await input.ask(
       TextInputSpec(

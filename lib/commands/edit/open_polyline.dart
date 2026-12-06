@@ -21,7 +21,9 @@ class EditOpenCommand extends FanCadCommand {
       'Opens the selected closed polylines by dropping the closing segment. '
       'The vertices stay; only the loop is broken.';
   @override
-  List<ParamSpec> get params => const [ParamSpec.selection('ids')];
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+  ];
 
   @override
   Future<CommandResult> run(CommandContext context) async {

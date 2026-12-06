@@ -20,18 +20,16 @@ class DrawPolygonCommand extends FanCadCommand {
   @override
   String get description => 'Draws a regular polygon inscribed in a circle.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    IntegerInputSpec(
       name: 'sides',
-      type: ParamType.integer,
       description: 'Number of sides, at least 3',
       min: 3,
       max: 1024,
     ),
-    ParamSpec.point('center', description: 'Centre of the polygon'),
-    ParamSpec(
+    PointInputSpec(name: 'center', description: 'Centre of the polygon'),
+    DistanceInputSpec(
       name: 'radius',
-      type: ParamType.distance,
       description: 'Distance from the centre to each vertex',
     ),
   ];

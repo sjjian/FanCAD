@@ -23,11 +23,10 @@ class EditTextContentCommand extends FanCadCommand {
       'attributes or leaders. On a dimension, empty restores the measured '
       'value and <> stands for that value, same as DIMEDIT.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'text',
-      type: ParamType.text,
       description: 'New content, or dimension override',
       required: false,
     ),

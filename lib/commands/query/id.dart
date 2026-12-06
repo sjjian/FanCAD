@@ -22,8 +22,8 @@ class QueryIdCommand extends FanCadCommand {
       'Reports the X and Y coordinates of a point. Use this when you need '
       'a location, not a distance between two locations.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('at', description: 'The point to identify'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'at', description: 'The point to identify'),
   ];
 
   @override

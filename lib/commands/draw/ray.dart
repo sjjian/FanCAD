@@ -22,9 +22,12 @@ class DrawRayCommand extends FanCadCommand {
       'Draws a semi-infinite ray from a start point through a second point. '
       'Unlike XLINE, it has a beginning.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.point('origin', description: 'Start of the ray'),
-    ParamSpec.point('through', description: 'A point the ray passes through'),
+  List<CommandParam> get params => const [
+    PointInputSpec(name: 'origin', description: 'Start of the ray'),
+    PointInputSpec(
+      name: 'through',
+      description: 'A point the ray passes through',
+    ),
   ];
 
   @override

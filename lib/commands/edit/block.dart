@@ -22,13 +22,12 @@ class EditBlockCommand extends FanCadCommand {
       'with one insert at the base point, so the drawing looks the same '
       'and the definition can be inserted again.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(name: 'name', type: ParamType.text, description: 'Block name'),
-    ParamSpec.point('base', description: 'Insertion base point'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(name: 'name', description: 'Block name'),
+    PointInputSpec(name: 'base', description: 'Insertion base point'),
+    TextInputSpec(
       name: 'description',
-      type: ParamType.text,
       description: 'Optional description shown in the blocks panel',
       required: false,
     ),

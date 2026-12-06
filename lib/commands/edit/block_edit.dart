@@ -23,16 +23,14 @@ class BlockNewCommand extends FanCadCommand {
       'Creates an empty block definition. Interactive callers open it in the '
       'block editor; headless callers create the definition only.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    TextInputSpec(
       name: 'name',
-      type: ParamType.text,
       description: 'Optional block name; BlockN when omitted',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'description',
-      type: ParamType.text,
       description: 'Optional description shown in the blocks panel',
       required: false,
     ),
@@ -149,8 +147,8 @@ class BlockEditCommand extends FanCadCommand {
       'belong to that block, and existing inserts show the update. Layout '
       'blocks and anonymous blocks cannot be opened.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(name: 'name', type: ParamType.text, description: 'Block name'),
+  List<CommandParam> get params => const [
+    TextInputSpec(name: 'name', description: 'Block name'),
   ];
 
   @override

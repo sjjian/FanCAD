@@ -23,29 +23,25 @@ class EditLengthenCommand extends FanCadCommand {
       'total length, or a signed delta to add to the current length. An '
       'arc cannot be closed into a full circle.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec(
+  List<CommandParam> get params => const [
+    EntityInputSpec(
       name: 'target',
-      type: ParamType.entity,
       description: 'The line, polyline or arc to lengthen',
       required: false,
     ),
-    ParamSpec(
+    PointInputSpec(
       name: 'pick',
-      type: ParamType.point,
       description: 'A point nearer the end that should move',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'total',
-      type: ParamType.distance,
       description: 'Finished length',
       required: false,
       min: 1e-9,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'delta',
-      type: ParamType.distance,
       description: 'Length to add; negative shortens',
       required: false,
     ),

@@ -27,7 +27,7 @@ abstract class FanCadCommand {
   String get category;
   String get description => '';
   List<String> get aliases => const [];
-  List<ParamSpec> get params => const [];
+  List<CommandParam> get params => const [];
   CommandRisk get risk => CommandRisk.edit;
 
   /// Risk for one call. Override when an argument makes the call worse than

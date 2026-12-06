@@ -26,66 +26,56 @@ class EditTextObjectCommand extends FanCadCommand {
       'attributes or leaders in one undo. Dimension text height is a '
       'dimstyle property and is ignored.';
   @override
-  List<ParamSpec> get params => const [
-    ParamSpec.selection('ids'),
-    ParamSpec(
+  List<CommandParam> get params => const [
+    SelectionInputSpec(name: 'ids', description: 'Entities to operate on'),
+    TextInputSpec(
       name: 'text',
-      type: ParamType.text,
       description: 'New content, or dimension override',
       required: false,
     ),
-    ParamSpec(
+    NumberInputSpec(
       name: 'height',
-      type: ParamType.number,
       description: 'Cap height in drawing units',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'color',
-      type: ParamType.text,
       description: 'ACI index, #rrggbb, ByLayer or ByBlock',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'justify',
-      type: ParamType.text,
       description: 'Left, Center, Right, TL, TC, TR, ML, MC, MR, BL, BC, BR',
       required: false,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'rotation',
-      type: ParamType.angle,
       description:
           'Rotation in degrees, counter-clockwise, about the insertion',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'style',
-      type: ParamType.text,
       description: 'Text style name',
       required: false,
     ),
-    ParamSpec(
+    DistanceInputSpec(
       name: 'width',
-      type: ParamType.distance,
       description: 'MTEXT wrapping width. 0 means no wrap.',
       required: false,
     ),
-    ParamSpec(
+    NumberInputSpec(
       name: 'widthFactor',
-      type: ParamType.number,
       description: 'TEXT width factor. Must be positive.',
       required: false,
     ),
-    ParamSpec(
+    AngleInputSpec(
       name: 'oblique',
-      type: ParamType.angle,
       description: 'TEXT oblique angle in degrees',
       required: false,
     ),
-    ParamSpec(
+    TextInputSpec(
       name: 'prompt',
-      type: ParamType.text,
       description:
           'Property to ask for: height, rotation, style, width, '
           'widthFactor, oblique or justify',
