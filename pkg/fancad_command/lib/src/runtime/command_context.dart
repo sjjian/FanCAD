@@ -1,4 +1,6 @@
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import '../spec/command_run.dart';
+import '../spec/command_step.dart';
+import '../spec/input_decl.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import 'command_services.dart';

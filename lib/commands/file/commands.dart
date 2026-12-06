@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import 'activate.dart';
@@ -57,15 +57,15 @@ class FileCommands {
   /// Override for tests. Production leaves this null and uses [saveFileDialog].
   final Future<String?> Function({String suggestedName})? chooseSavePath;
 
-  List<CommandDescriptor> all() => [
-    FileNewCommand(this).toDescriptor(),
-    FileOpenCommand(this).toDescriptor(),
-    FileSaveCommand(this).toDescriptor(),
-    FileSaveAsCommand(this).toDescriptor(),
-    FileCloseCommand(this).toDescriptor(),
-    FileOpenRecentCommand(this).toDescriptor(),
-    FileListCommand(this).toDescriptor(),
-    FileActivateCommand(this).toDescriptor(),
+  List<CommandDefinition> all() => [
+    FileNewCommand(this),
+    FileOpenCommand(this),
+    FileSaveCommand(this),
+    FileSaveAsCommand(this),
+    FileCloseCommand(this),
+    FileOpenRecentCommand(this),
+    FileListCommand(this),
+    FileActivateCommand(this),
   ];
 
   Future<String?> pickSavePath(String suggestedName) {

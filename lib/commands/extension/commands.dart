@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:fancad_command_runtime/fancad_command.dart';
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_extension/fancad_extension.dart';
 import 'package:path/path.dart' as p;
 
@@ -62,13 +61,13 @@ class ExtensionCommands {
   StreamSubscription<FileSystemEvent>? _folder;
   Timer? _settle;
 
-  List<CommandDescriptor> descriptors() => [
-    ExtensionsDocCommand().toDescriptor(),
-    ExtensionsListCommand(this).toDescriptor(),
-    ExtensionsReadCommand(this).toDescriptor(),
-    ExtensionsWriteCommand(this).toDescriptor(),
-    ExtensionsDeleteCommand(this).toDescriptor(),
-    ExtensionsRunCommand(this).toDescriptor(),
+  List<CommandDefinition> descriptors() => [
+    ExtensionsDocCommand(),
+    ExtensionsListCommand(this),
+    ExtensionsReadCommand(this),
+    ExtensionsWriteCommand(this),
+    ExtensionsDeleteCommand(this),
+    ExtensionsRunCommand(this),
   ];
 
   List<ExtensionEntry> list() {
@@ -181,7 +180,7 @@ class ExtensionCommands {
               this,
               entry,
               alias: taken ? null : entry.name,
-            ).toDescriptor(),
+            ),
           ),
         );
       } on DuplicateCommandException catch (error) {

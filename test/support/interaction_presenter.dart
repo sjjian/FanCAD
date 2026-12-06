@@ -3,7 +3,7 @@ import 'package:fancad/screen/commands/interactions.dart';
 import 'package:fancad/screen/widgets/interaction/command_interaction_widget.dart';
 import 'package:fancad/screen/widgets/interaction/interaction_tools.dart';
 import 'package:fancad/screen/widgets/interaction/interaction_widgets.dart';
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 /// Answers command prompts without a widget tree.

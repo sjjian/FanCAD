@@ -1,5 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 
 import '../provider.dart';
@@ -8,7 +7,7 @@ import '../session_ask.dart';
 /// A tool that belongs to the agent host, not the command registry.
 ///
 /// Skills and later memory tools must not appear in the command palette or
-/// the AI command catalog, so they are not [CommandDescriptor]s.
+/// the AI command catalog, so they are not [CommandDefinition]s.
 class HostTool {
   const HostTool({
     required this.definition,

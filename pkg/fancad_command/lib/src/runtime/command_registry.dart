@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fancad_core/fancad_core.dart';
 
-import 'command.dart';
+import 'command_definition.dart';
 import 'command_context.dart';
 import 'disposable.dart';
 
@@ -45,7 +45,7 @@ class CommandRegistry {
   /// with its own policy, for example how a partial edit is reported.
   final CommandResultDecorator? decorateResult;
 
-  final Map<String, CommandDescriptor> _commands = {};
+  final Map<String, CommandDefinition> _commands = {};
 
   /// Alias and title lookup, lower-cased.
   final Map<String, String> _aliases = {};
@@ -56,10 +56,10 @@ class CommandRegistry {
   /// Fires whenever commands are added or removed, so palettes can refresh.
   Stream<CommandRegistry> get changes => _changes.stream;
 
-  Iterable<CommandDescriptor> get all => _commands.values;
+  Iterable<CommandDefinition> get all => _commands.values;
 
   /// Registers [descriptor]. Disposing the result unregisters it.
-  Disposable register(CommandDescriptor descriptor) {
+  Disposable register(CommandDefinition descriptor) {
     final existing = _commands[descriptor.id];
     if (existing != null) {
       throw DuplicateCommandException(descriptor.id, existing.extensionId);
@@ -92,7 +92,7 @@ class CommandRegistry {
   }
 
   /// Registers many commands, returning one disposable for the whole batch.
-  Disposable registerAll(Iterable<CommandDescriptor> descriptors) {
+  Disposable registerAll(Iterable<CommandDefinition> descriptors) {
     final bag = DisposableBag();
     for (final descriptor in descriptors) {
       bag.add(register(descriptor));
@@ -100,14 +100,14 @@ class CommandRegistry {
     return bag;
   }
 
-  void _unregister(CommandDescriptor descriptor) {
+  void _unregister(CommandDefinition descriptor) {
     if (_commands[descriptor.id] != descriptor) return;
     _commands.remove(descriptor.id);
     _aliases.removeWhere((_, id) => id == descriptor.id);
     _notify();
   }
 
-  CommandDescriptor? find(String idOrAlias) {
+  CommandDefinition? find(String idOrAlias) {
     final direct = _commands[idOrAlias];
     if (direct != null) return direct;
     final normalized = idOrAlias.trim().toLowerCase();
@@ -129,14 +129,14 @@ class CommandRegistry {
 
   /// Fuzzy search for the command palette. Ranks exact prefix matches on the
   /// title first, then id matches, then subsequence matches.
-  List<CommandDescriptor> search(String query, {int limit = 50}) {
+  List<CommandDefinition> search(String query, {int limit = 50}) {
     final normalized = query.trim().toLowerCase();
     if (normalized.isEmpty) {
       final sorted = _commands.values.toList()
         ..sort((a, b) => a.title.compareTo(b.title));
       return sorted.take(limit).toList();
     }
-    final scored = <(int, CommandDescriptor)>[];
+    final scored = <(int, CommandDefinition)>[];
     for (final descriptor in _commands.values) {
       final score = _score(descriptor, normalized);
       if (score > 0) scored.add((score, descriptor));
@@ -148,7 +148,7 @@ class CommandRegistry {
     return [for (final entry in scored.take(limit)) entry.$2];
   }
 
-  static int _score(CommandDescriptor descriptor, String query) {
+  static int _score(CommandDefinition descriptor, String query) {
     final title = descriptor.title.toLowerCase();
     final id = descriptor.id.toLowerCase();
     if (title == query || id == query) return 1000;
@@ -179,7 +179,7 @@ class CommandRegistry {
   /// input implementation. The registry only sequences the call.
   Future<CommandResult> run(
     String idOrAlias, {
-    required CommandContext Function(CommandDescriptor descriptor)
+    required CommandContext Function(CommandDefinition descriptor)
     contextBuilder,
     Map<String, Object?> args = const {},
     ChangeSource source = ChangeSource.user,
@@ -193,7 +193,7 @@ class CommandRegistry {
     CommandContext? context;
     try {
       context = contextBuilder(descriptor);
-      final produced = await descriptor.handler(context);
+      final produced = await descriptor.run(context);
       result = produced;
     } on CommandCancelled catch (cancelled) {
       result = CommandResult.cancelled(cancelled.reason);
@@ -303,7 +303,7 @@ class ParsedCommandLine {
   });
 
   final String raw;
-  final CommandDescriptor? descriptor;
+  final CommandDefinition? descriptor;
   final Map<String, Object?> args;
 
   /// The verb the user actually typed, which may be an alias.

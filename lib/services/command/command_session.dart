@@ -1,4 +1,4 @@
-import 'package:fancad_command_v2/fancad_command_v2.dart' as v2;
+import 'package:fancad_command/fancad_command.dart' as v2;
 
 /// The narrow surface a command's interaction widget drives.
 ///

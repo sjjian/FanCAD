@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 
 import 'isolate.dart';
 import 'layer_delete.dart';
@@ -28,28 +28,28 @@ import 'zoom_window.dart';
 class ViewCommands {
   const ViewCommands._();
 
-  static List<CommandDescriptor> all() => [
-    WorkbenchPreferencesCommand().toDescriptor(),
-    ViewZoomExtentsCommand().toDescriptor(),
-    ViewZoomWindowCommand().toDescriptor(),
-    ViewZoomInCommand().toDescriptor(),
-    ViewZoomOutCommand().toDescriptor(),
-    ViewZoomSelectedCommand().toDescriptor(),
-    ViewRegenCommand().toDescriptor(),
-    ViewUnitsCommand().toDescriptor(),
-    SelectAllCommand().toDescriptor(),
-    SelectNoneCommand().toDescriptor(),
-    SelectQueryCommand().toDescriptor(),
-    ViewIsolateObjectsCommand().toDescriptor(),
-    ViewHideObjectsCommand().toDescriptor(),
-    ViewUnisolateObjectsCommand().toDescriptor(),
-    LayerNewCommand().toDescriptor(),
-    LayerUpdateCommand().toDescriptor(),
-    LayerSetCurrentCommand().toDescriptor(),
-    LayerToggleVisibleCommand().toDescriptor(),
-    LayerIsolateCommand().toDescriptor(),
-    LayerShowAllCommand().toDescriptor(),
-    LayerToggleLockCommand().toDescriptor(),
-    LayerDeleteCommand().toDescriptor(),
+  static List<CommandDefinition> all() => [
+    WorkbenchPreferencesCommand(),
+    ViewZoomExtentsCommand(),
+    ViewZoomWindowCommand(),
+    ViewZoomInCommand(),
+    ViewZoomOutCommand(),
+    ViewZoomSelectedCommand(),
+    ViewRegenCommand(),
+    ViewUnitsCommand(),
+    SelectAllCommand(),
+    SelectNoneCommand(),
+    SelectQueryCommand(),
+    ViewIsolateObjectsCommand(),
+    ViewHideObjectsCommand(),
+    ViewUnisolateObjectsCommand(),
+    LayerNewCommand(),
+    LayerUpdateCommand(),
+    LayerSetCurrentCommand(),
+    LayerToggleVisibleCommand(),
+    LayerIsolateCommand(),
+    LayerShowAllCommand(),
+    LayerToggleLockCommand(),
+    LayerDeleteCommand(),
   ];
 }

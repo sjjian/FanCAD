@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 
 import 'catalog.dart';
 import 'encode.dart';
@@ -26,7 +26,7 @@ class CommandOperationProvider implements OperationProvider {
 
   /// Extra gate after `hostOnly` is skipped. The drawing CLI passes
   /// commands that are not saved scripts; the script CLI passes only those.
-  final bool Function(CommandDescriptor command)? include;
+  final bool Function(CommandDefinition command)? include;
 
   @override
   Iterable<Operation> operations() sync* {
@@ -42,7 +42,7 @@ class CommandOperationProvider implements OperationProvider {
 }
 
 Operation operationFromCommand(
-  CommandDescriptor command,
+  CommandDefinition command,
   CommandExecutor execute,
 ) {
   late final Operation operation;

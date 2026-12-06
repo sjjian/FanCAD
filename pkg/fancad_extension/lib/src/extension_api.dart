@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import 'protocol.dart';
@@ -23,7 +23,7 @@ abstract class ExtensionHost {
   });
 
   /// Every command a script may see.
-  Iterable<CommandDescriptor> get commands;
+  Iterable<CommandDefinition> get commands;
 
   /// Shows a message in the command line or as a toast.
   void showMessage(String scope, String message, {bool isError = false});

@@ -1,5 +1,5 @@
-name: fancad_command_v2
-description: "FanCAD command convention: what a command declares and what one run has collected."
+name: fancad_command
+description: "FanCAD command protocol: declarations, run values, registry and host ports."
 version: 0.1.0
 publish_to: 'none'
 resolution: workspace
@@ -13,5 +13,7 @@ dependencies:
   meta: ^1.16.0
 
 dev_dependencies:
+  fancad_test:
+    path: ../fancad_test
   lints: ^6.0.0
   test: ^1.25.0

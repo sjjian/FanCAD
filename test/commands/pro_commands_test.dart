@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:fancad/commands/pro/export.dart';
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_test/flutter_test.dart';

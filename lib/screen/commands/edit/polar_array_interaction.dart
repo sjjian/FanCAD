@@ -1,7 +1,7 @@
 import '../../widgets/interaction/command_interaction_widget.dart';
 import 'dart:math' as math;
 
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../../../commands/edit/helpers.dart';

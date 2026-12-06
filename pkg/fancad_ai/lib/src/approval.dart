@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:meta/meta.dart';
 
@@ -15,7 +15,7 @@ class PendingChangeSet {
   });
 
   final List<LlmToolCall> calls;
-  final List<CommandDescriptor> commands;
+  final List<CommandDefinition> commands;
   final List<int> highlightIds;
 
   bool get isEmpty => calls.isEmpty;
@@ -67,7 +67,7 @@ class ApprovalPolicy {
   /// Whether a call with [args] waits for the user. Arguments matter:
   /// `edit.apply` with `replace: true` erases the whole drawing first.
   bool requiresApproval(
-    CommandDescriptor command, [
+    CommandDefinition command, [
     Map<String, Object?> args = const {},
   ]) {
     if (!command.riskFor(args).needsConfirmation) return false;
@@ -80,7 +80,7 @@ class ApprovalPolicy {
     CommandRegistry registry,
   ) {
     final pendingCalls = <LlmToolCall>[];
-    final pendingCommands = <CommandDescriptor>[];
+    final pendingCommands = <CommandDefinition>[];
     final highlights = <int>{};
     for (final call in calls) {
       final command = commandForCall(registry, call);

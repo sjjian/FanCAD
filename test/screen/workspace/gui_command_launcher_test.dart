@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fancad/fancad.dart';
 import 'package:fancad/screen/workspace/gui_command_launcher.dart';
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';

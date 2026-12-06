@@ -1,5 +1,5 @@
 import 'package:fancad/services/command/command_session.dart';
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 
 /// A [CommandSession] that records what a widget submits.
 ///

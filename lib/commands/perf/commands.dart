@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 
 import 'reset.dart';
 import 'session.dart';
@@ -12,8 +12,8 @@ import 'session.dart';
 class PerfCommands {
   const PerfCommands._();
 
-  static List<CommandDescriptor> all() => [
-    PerfSessionCommand().toDescriptor(),
-    PerfResetCommand().toDescriptor(),
+  static List<CommandDefinition> all() => [
+    PerfSessionCommand(),
+    PerfResetCommand(),
   ];
 }

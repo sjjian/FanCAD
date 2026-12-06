@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import '../../services/clipboard.dart';
 
 import 'copy_base.dart';
@@ -16,12 +16,12 @@ class ClipboardCommands {
 
   final ClipboardStore store;
 
-  List<CommandDescriptor> all() => [
-    CopyClipCommand(store).toDescriptor(),
-    CopyBaseCommand(store).toDescriptor(),
-    CutClipCommand(store).toDescriptor(),
-    PasteClipCommand(store).toDescriptor(),
-    PasteOrigCommand(store).toDescriptor(),
-    PasteBlockCommand(store).toDescriptor(),
+  List<CommandDefinition> all() => [
+    CopyClipCommand(store),
+    CopyBaseCommand(store),
+    CutClipCommand(store),
+    PasteClipCommand(store),
+    PasteOrigCommand(store),
+    PasteBlockCommand(store),
   ];
 }

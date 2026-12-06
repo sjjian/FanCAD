@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 
 import '../l10n/l10n.dart';
 import '../models/command_entry.dart';
@@ -6,9 +6,9 @@ import '../models/command_entry.dart';
 /// Decides which registered commands the UI offers.
 ///
 /// This is product policy, so it lives in the app layer rather than in
-/// `CommandDescriptor`. Execution, MCP and AI still use the full registry.
+/// `CommandDefinition`. Execution, MCP and AI still use the full registry.
 abstract interface class CommandVisibilityPolicy {
-  bool isVisible(CommandDescriptor descriptor);
+  bool isVisible(CommandDefinition descriptor);
 }
 
 /// Hides the command groups that are being redesigned.
@@ -23,7 +23,7 @@ class DefaultCommandVisibilityPolicy implements CommandVisibilityPolicy {
   static const List<String> hiddenPrefixes = ['query.', 'layout.'];
 
   @override
-  bool isVisible(CommandDescriptor descriptor) {
+  bool isVisible(CommandDefinition descriptor) {
     if (hiddenIds.contains(descriptor.id)) return false;
     for (final prefix in hiddenPrefixes) {
       if (descriptor.id.startsWith(prefix)) return false;
@@ -51,7 +51,7 @@ class VisibleCommands {
   final CommandRegistry registry;
   final CommandVisibilityPolicy policy;
 
-  bool isVisible(CommandDescriptor descriptor) => policy.isVisible(descriptor);
+  bool isVisible(CommandDefinition descriptor) => policy.isVisible(descriptor);
 
   /// Every visible command, in registration order.
   List<CommandEntry> get all => [
@@ -101,7 +101,7 @@ class VisibleCommands {
   /// Registry changes, for panels that rebuild when commands come and go.
   Stream<void> get changes => registry.changes.map((_) {});
 
-  CommandEntry _entryOf(CommandDescriptor descriptor) => CommandEntry(
+  CommandEntry _entryOf(CommandDefinition descriptor) => CommandEntry(
     id: descriptor.id,
     title: descriptor.title,
     category: descriptor.category,
@@ -118,7 +118,7 @@ class VisibleCommands {
   /// Visible commands answer to id, alias and title. Hidden commands answer
   /// only to their exact id, so hiding a group closes its aliases too instead
   /// of leaving a back door in the command line.
-  CommandDescriptor? findForExecution(String idOrAlias) {
+  CommandDefinition? findForExecution(String idOrAlias) {
     final descriptor = registry.find(idOrAlias);
     if (descriptor == null || policy.isVisible(descriptor)) return descriptor;
     final normalized = idOrAlias.trim().toLowerCase();

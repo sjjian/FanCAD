@@ -1,5 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 
 import 'provider.dart';
@@ -20,11 +19,11 @@ LlmTool get extensionsLlmTool => const LlmTool(
 );
 
 /// Resolves a `fancad` path back to a command.
-CommandDescriptor? commandForPath(CommandRegistry registry, String path) =>
+CommandDefinition? commandForPath(CommandRegistry registry, String path) =>
     registry.find(path);
 
 /// Approval label for the chat `exec` tool. Not registered as a command.
-final CommandDescriptor _execApproval = CommandDescriptor(
+final CommandDefinition _execApproval = HandlerCommand(
   spec: const CommandSpec(
     id: execToolId,
     title: 'Exec',
@@ -42,7 +41,7 @@ Future<CommandResult> _execNotACommand(CommandContext context) async =>
 ///
 /// The chat `exec` tool is approved as a destructive action, but it is not
 /// looked up in [CommandRegistry]. The sandbox sits above that registry.
-CommandDescriptor? commandForCall(CommandRegistry registry, LlmToolCall call) {
+CommandDefinition? commandForCall(CommandRegistry registry, LlmToolCall call) {
   if (call.name == execToolId) return _execApproval;
   if (call.name != fancadToolName && call.name != extensionsToolName) {
     return null;

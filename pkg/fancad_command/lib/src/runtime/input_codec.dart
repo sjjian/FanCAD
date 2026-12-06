@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import '../spec/command_run.dart';
+import '../spec/input_decl.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 /// Parses a point, a vertex list, a set of ids or a window from a caller value.

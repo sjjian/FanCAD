@@ -1,6 +1,5 @@
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_ai/fancad_ai.dart';
-import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:test/test.dart';
 

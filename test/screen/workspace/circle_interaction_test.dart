@@ -1,5 +1,5 @@
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad/models/command_interaction.dart';
 import 'package:fancad/services/command/interaction.dart';

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:fancad/l10n/l10n.dart';
 import 'package:fancad/screen/commands/draw/line_interaction.dart';
 import 'package:fancad/screen/widgets/interaction/canvas_pickers.dart';
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/material.dart';

@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 
 import 'angle.dart';
 import 'area.dart';
@@ -23,19 +23,19 @@ import 'viewport.dart';
 class QueryCommands {
   const QueryCommands._();
 
-  static List<CommandDescriptor> all() => [
-    QuerySummaryCommand().toDescriptor(),
-    QueryListCommand().toDescriptor(),
-    QueryEntitiesCommand().toDescriptor(),
-    QuerySelectionCommand().toDescriptor(),
-    QuerySessionCommand().toDescriptor(),
-    QueryViewportCommand().toDescriptor(),
-    QueryIdCommand().toDescriptor(),
-    QueryDistanceCommand().toDescriptor(),
-    QueryAngleCommand().toDescriptor(),
-    QueryAreaCommand().toDescriptor(),
-    QueryLayersCommand().toDescriptor(),
-    QueryFontsCommand().toDescriptor(),
-    FormSelectionCommand().toDescriptor(),
+  static List<CommandDefinition> all() => [
+    QuerySummaryCommand(),
+    QueryListCommand(),
+    QueryEntitiesCommand(),
+    QuerySelectionCommand(),
+    QuerySessionCommand(),
+    QueryViewportCommand(),
+    QueryIdCommand(),
+    QueryDistanceCommand(),
+    QueryAngleCommand(),
+    QueryAreaCommand(),
+    QueryLayersCommand(),
+    QueryFontsCommand(),
+    FormSelectionCommand(),
   ];
 }

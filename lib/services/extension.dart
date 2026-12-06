@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_extension/fancad_extension.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -46,7 +46,7 @@ class ExtensionDelegate implements ExtensionHost {
   }
 
   @override
-  Iterable<CommandDescriptor> get commands => workspace.commands.all;
+  Iterable<CommandDefinition> get commands => workspace.commands.all;
 
   @override
   Future<CommandResult> runCommand(
@@ -96,7 +96,7 @@ class ExtensionDelegate implements ExtensionHost {
 /// run while this one waits on the host, is refused here.
 String? scriptRefusal(
   String commandId,
-  CommandDescriptor? found,
+  CommandDefinition? found,
   Map<String, Object?> args,
 ) {
   final id = found?.id ?? commandId;

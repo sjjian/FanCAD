@@ -1,4 +1,4 @@
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 
 import 'attach.dart';
 import 'audit.dart';
@@ -24,25 +24,25 @@ import 'vpscale.dart';
 class ProCommands {
   const ProCommands._();
 
-  static List<CommandDescriptor> all() => [
-    LayoutListCommand().toDescriptor(),
-    LayoutNewCommand().toDescriptor(),
-    LayoutUpdateCommand().toDescriptor(),
-    LayoutDeleteCommand().toDescriptor(),
-    LayoutCopyCommand().toDescriptor(),
-    LayoutOrderCommand().toDescriptor(),
-    LayoutMviewCommand().toDescriptor(),
-    LayoutVpscaleCommand().toDescriptor(),
-    LayoutVplockCommand().toDescriptor(),
-    LayoutVponCommand().toDescriptor(),
-    LayoutVplayerCommand().toDescriptor(),
-    LayoutVpmaxCommand().toDescriptor(),
-    LayoutVpminCommand().toDescriptor(),
-    PrintExportCommand().toDescriptor(),
-    XrefAttachCommand().toDescriptor(),
-    XrefReloadCommand().toDescriptor(),
-    XrefDetachCommand().toDescriptor(),
-    XrefBindCommand().toDescriptor(),
-    FileAuditCommand().toDescriptor(),
+  static List<CommandDefinition> all() => [
+    LayoutListCommand(),
+    LayoutNewCommand(),
+    LayoutUpdateCommand(),
+    LayoutDeleteCommand(),
+    LayoutCopyCommand(),
+    LayoutOrderCommand(),
+    LayoutMviewCommand(),
+    LayoutVpscaleCommand(),
+    LayoutVplockCommand(),
+    LayoutVponCommand(),
+    LayoutVplayerCommand(),
+    LayoutVpmaxCommand(),
+    LayoutVpminCommand(),
+    PrintExportCommand(),
+    XrefAttachCommand(),
+    XrefReloadCommand(),
+    XrefDetachCommand(),
+    XrefBindCommand(),
+    FileAuditCommand(),
   ];
 }

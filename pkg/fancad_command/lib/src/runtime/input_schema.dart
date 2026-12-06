@@ -1,4 +1,4 @@
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import '../spec/input_decl.dart';
 
 /// Builds the JSON Schema for one declared input.
 ///

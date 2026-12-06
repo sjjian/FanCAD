@@ -1,8 +1,7 @@
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'dart:io';
 
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command_runtime/fancad_command.dart';
 import 'package:fancad_extension/fancad_extension.dart';
 import 'package:fancad_test/fancad_test.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/widgets.dart';
 
@@ -411,7 +411,7 @@ extension FanCadCommandCopy on CommandContext {
 /// whitespace and require each token. A single-token query still takes the
 /// registry's fuzzy score so a typo can find a command; multi-token queries
 /// must match every word.
-List<CommandDescriptor> searchCommandsLocalized(
+List<CommandDefinition> searchCommandsLocalized(
   CommandRegistry registry,
   String query,
   AppLocalizations l10n, {
@@ -423,7 +423,7 @@ List<CommandDescriptor> searchCommandsLocalized(
       if (token.isNotEmpty) token,
   ];
   if (tokens.isEmpty) return fromRegistry;
-  bool matches(CommandDescriptor descriptor) {
+  bool matches(CommandDefinition descriptor) {
     final fields = [
       descriptor.id.toLowerCase(),
       descriptor.title.toLowerCase(),
@@ -449,7 +449,7 @@ List<CommandDescriptor> searchCommandsLocalized(
             if (matches(descriptor)) descriptor,
         ];
   final seen = {for (final descriptor in scored) descriptor.id};
-  final extra = <CommandDescriptor>[
+  final extra = <CommandDefinition>[
     for (final descriptor in registry.all)
       if (!seen.contains(descriptor.id) && matches(descriptor)) descriptor,
   ];

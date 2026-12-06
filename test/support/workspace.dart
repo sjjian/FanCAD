@@ -1,5 +1,5 @@
 import 'package:fancad/fancad.dart';
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad/screen/commands/interactions.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

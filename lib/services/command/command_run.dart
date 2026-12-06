@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:fancad_command_runtime/fancad_command.dart';
-import 'package:fancad_command_v2/fancad_command_v2.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../../screen/widgets/interaction/selection_step.dart';
@@ -115,7 +114,7 @@ class TabCommandRun {
 
   /// Runs [descriptor] on this tab, superseding whatever was waiting.
   Future<CommandResult> run({
-    required CommandDescriptor descriptor,
+    required CommandDefinition descriptor,
     required DocumentSession session,
     Map<String, Object?> args = const {},
     ChangeSource source = ChangeSource.user,
@@ -140,7 +139,7 @@ class TabCommandRun {
           )
         : null;
 
-    CommandResult? result;
+    late final CommandResult result;
     try {
       result = await host.registry.run(
         descriptor.id,

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 List<Vec2> editPointList(Object? value) => parsePointsValue(value);

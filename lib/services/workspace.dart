@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fancad_command_runtime/fancad_command.dart';
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/foundation.dart';
@@ -1651,7 +1651,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   }
 
   void _report(
-    CommandDescriptor descriptor,
+    CommandDefinition descriptor,
     CommandResult result,
     String sessionId,
   ) {
@@ -2218,7 +2218,7 @@ class _CommandRunPlan {
       tab = null,
       failure = null;
 
-  final CommandDescriptor? descriptor;
+  final CommandDefinition? descriptor;
   final Map<String, Object?>? args;
   final DocumentSession? session;
 
