@@ -72,7 +72,7 @@ class CommandRuns {
         onDone: emit.close,
         onError: emit.addError,
       );
-      emit.onCancel(subscription.cancel);
+      emit.onCancel = () { subscription.cancel(); };
     });
   }
 
@@ -100,6 +100,7 @@ class CommandRuns {
     ChangeSource source = ChangeSource.user,
     void Function(String message)? log,
     bool interactive = true,
+    bool handOff = false,
   }) {
     final host = _boundHost;
     final previous = _sessions[session.id];
@@ -119,6 +120,7 @@ class CommandRuns {
       definition: definition,
       context: context,
       interactive: interactive,
+      handOff: handOff,
       decorate: host.registry.decorateResult == null
           ? null
           : (result) => host.registry.decorateResult!(result, context),

@@ -517,12 +517,12 @@ class ExtensionInvokeCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> run(CommandContext context) {
+  Future<CommandResult> runPrepared(CommandRun run, CommandContext context) {
     if (!context.isInteractive && !context.canHandOff) {
       final missing = [
         for (final input in entry.params)
           if (input.required &&
-              context.args[input.name] == null &&
+              run.value(input.name) == null &&
               input.defaultValue == null)
             input.name,
       ];
@@ -532,7 +532,7 @@ class ExtensionInvokeCommand extends Command {
         );
       }
     }
-    return super.run(context);
+    return super.runPrepared(run, context);
   }
 
   @override

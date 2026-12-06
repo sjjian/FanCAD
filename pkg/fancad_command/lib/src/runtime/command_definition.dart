@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:fancad_core/fancad_core.dart';
+
 import '../spec/command_run.dart';
 import '../spec/command_spec.dart';
 import '../spec/input_decl.dart';
-import 'command_chain.dart';
 import 'command_context.dart';
 import 'command_result.dart';
+import 'input_codec.dart';
 import 'command_risk.dart';
+import 'input_schema.dart';
 
 /// A registered command: what it needs, what it does, and how hosts treat it.
 ///
@@ -52,20 +55,63 @@ abstract class CommandDefinition {
 
   String get toolName => id.replaceAll('.', '_').replaceAll('-', '_');
 
-  CommandChain chain(
-    CommandContext context, {
-    Map<String, Object?> args = const {},
-  }) => CommandChain(this, context, args: args);
+  bool get isBuiltIn => extensionId.isEmpty;
 
+  Map<String, Object?> toolSchema() => inputSchemaFor(inputs);
+
+  Map<String, Object?> toToolDefinition() => {
+    'name': toolName,
+    'description': description.isEmpty ? title : description,
+    'parameters': toolSchema(),
+  };
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'category': category,
+    if (description.isNotEmpty) 'description': description,
+    'params': inputRowsFor(inputs),
+    if (aliases.isNotEmpty) 'aliases': aliases,
+    'risk': risk.name,
+    if (extensionId.isNotEmpty) 'extensionId': extensionId,
+  };
+
+  /// Decodes the caller's arguments and runs with no interaction.
   Future<CommandResult> run(CommandContext context) {
-    final filled = chain(context).readArguments();
-    final missing = filled.next;
-    if (missing != null) {
-      return Future.value(
-        CommandResult.failed('${spec.title} needs ${missing.name}.'),
+    var run = CommandRun(spec);
+    for (final input in spec.inputs) {
+      if (!context.args.containsKey(input.name)) continue;
+      final base = input.from == null
+          ? null
+          : run.value<Vec2>(input.from!);
+      final value = decodeInputValue(
+        context.args[input.name],
+        input,
+        base: base,
       );
+      if (value == null) continue;
+      run = CommandRun(spec, {...run.values, input.name: value}, run.extras);
     }
-    return filled.run();
+    return runPrepared(run, context);
+  }
+
+  /// Runs with values a session or adapter already collected.
+  ///
+  /// This is the hook a command overrides when its admission rules depend on
+  /// the collected values rather than the raw args. The default refuses an
+  /// incomplete headless run instead of letting a handler invent a value.
+  Future<CommandResult> runPrepared(
+    CommandRun run,
+    CommandContext context,
+  ) {
+    for (final input in spec.inputs) {
+      if (input.required && !run.has(input.name)) {
+        return Future.value(
+          CommandResult.cancelled('${spec.title} needs ${input.name}.'),
+        );
+      }
+    }
+    return execute(run, context);
   }
 }
 
@@ -96,7 +142,6 @@ class HandlerCommand extends CommandDefinition {
   @override
   final CommandRisk risk;
 
-  @override
   final CommandRisk Function(Map<String, Object?> args)? riskOf;
 
   @override

@@ -13,7 +13,6 @@ library;
 
 export 'package:fancad_core/fancad_core.dart' show CommandCancelled;
 
-export 'src/runtime/command_chain.dart';
 export 'src/runtime/command_context.dart';
 export 'src/runtime/command_definition.dart';
 export 'src/runtime/command_registry.dart';

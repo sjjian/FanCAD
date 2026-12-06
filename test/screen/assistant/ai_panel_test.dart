@@ -1079,7 +1079,7 @@ PendingChangeSet _execPending() => const PendingChangeSet(
     ),
   ],
   commands: [
-    CommandDescriptor(
+    HandlerCommand(
       spec: CommandSpec(id: execToolId, title: 'Exec', inputs: []),
       handler: _noop,
     ),
@@ -1105,11 +1105,11 @@ PendingChangeSet _leftoverPending() => const PendingChangeSet(
     ),
   ],
   commands: [
-    CommandDescriptor(
+    HandlerCommand(
       spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
       handler: _noop,
     ),
-    CommandDescriptor(
+    HandlerCommand(
       spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
       handler: _noop,
     ),

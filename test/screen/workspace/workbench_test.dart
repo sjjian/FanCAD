@@ -8,10 +8,17 @@ import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
 import '../../support/workspace.dart';
+
+bool _hasActiveInput(ProviderContainer container) {
+  final workspace = container.read(workspaceNotifierProvider.notifier);
+  final id = workspace.state.activeSessionId;
+  return id != null && workspace.commandRuns.sessionIfAny(id)?.current != null;
+}
 
 Tooltip _scopeTooltip(WidgetTester tester) => tester.widget<Tooltip>(
   find.descendant(
@@ -933,25 +940,14 @@ void main() {
       vertical: true,
     );
 
-    final completer = Completer<Object?>();
-    addTearDown(() {
-      if (!completer.isCompleted) completer.complete(null);
-    });
-    unawaited(
-      workspace.commandLine.request(
-        PendingEntry(
-          message: 'Select objects:',
-          completer: completer,
-          accept: (raw) => raw,
-        ),
-      ),
-    );
+    final pending = workspace.run('draw.circle');
     await tester.pump();
     expect(find.byKey(const Key('canvas-prompt-hud')), findsOneWidget);
     expect(find.byKey(const Key('canvas-empty-hint')), findsNothing);
     _expectViewportCenter(tester, const Key('canvas-prompt-hud'));
 
-    completer.complete(null);
+    workspace.cancelActive();
+    await pending;
     await tester.pump();
 
     workspace.setAssistantBusy(true);
@@ -1348,9 +1344,7 @@ void main() {
     expect(workspace.active!.selection.ids, isEmpty);
   });
 
-  testWidgets('a continuous point prompt finishes without pressing Enter', (
-    tester,
-  ) async {
+  testWidgets('LINE collects points through the command hub', (tester) async {
     final container = await pumpWorkbench(tester, document: true);
     final workspace = container.read(workspaceNotifierProvider.notifier);
     final tab = workspace.active!;
@@ -1359,58 +1353,23 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.enterText(find.byKey(const Key('point-run-field')), '0,0');
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    await tester.enterText(field, '0,0');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    await tester.enterText(find.byKey(const Key('point-run-field')), '10,0');
+    await tester.enterText(field, '10,0');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    expect(find.byKey(const Key('point-run-finish')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('point-run-finish')));
+    await tester.enterText(field, 'finish');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     final result = await pending;
     await tester.pump();
-
-    expect(result.isOk, isTrue);
-    expect(tab.document.entities.single, isA<LineEntity>());
-    expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
-    );
-  });
-
-  testWidgets('a continuous point prompt offers Finish above the canvas', (
-    tester,
-  ) async {
-    final container = await pumpWorkbench(tester, document: true);
-    final workspace = container.read(workspaceNotifierProvider.notifier);
-    final tab = workspace.active!;
-    final line = tab.document.addEntity(
-      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(1, 0)),
-    );
-
-    final pending = workspace.run(
-      'edit.copy',
-      args: {
-        'ids': [line.id],
-        'from': [0, 0],
-        'to': [10, 0],
-      },
-    );
-    await tester.pump();
-    expect(find.text('Finish'), findsOneWidget);
-
-    await tester.tap(find.text('Finish'));
-    await tester.pumpAndSettle();
-    final result = await pending;
 
     expect(result.isOk, isTrue, reason: result.message);
-    expect(tab.document.entities, hasLength(2));
-    expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
-    );
+    expect(tab.document.entities.single, isA<LineEntity>());
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('a selection prompt accepts picks without pressing Enter', (
@@ -1426,9 +1385,10 @@ void main() {
 
     final pending = workspace.run('edit.erase');
     await tester.pump();
+    final activeId = workspace.state.activeSessionId!;
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt?.kind,
-      CommandPromptKind.selection,
+      workspace.commandRuns.sessionIfAny(activeId)?.current?.kind,
+      InputKind.selection,
     );
     expect(
       find.byKey(const Key('command-prompt-accept')),
@@ -2090,8 +2050,8 @@ void main() {
     expect(document.blocks.containsKey('WIDGET'), isFalse);
     expect(document.blocks['PART']!.description, 'Part block');
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -2125,8 +2085,8 @@ void main() {
     expect(names, isNot(contains('Layout1')));
     expect(names, contains('SHEET'));
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 }

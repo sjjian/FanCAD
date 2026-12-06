@@ -20,8 +20,9 @@ import '../models/workspace.dart';
 import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
+import 'command/command_call.dart';
 import 'command/command_runs.dart';
-import 'command/interaction.dart';
+import 'command/command_session.dart';
 import 'command_line.dart';
 import 'fonts.dart';
 import 'frame_timing.dart';
@@ -362,62 +363,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     _hatchEditRequests.add(entityId);
   }
 
-  /// Points collected by the active tab's in-flight interactive command.
-  Map<String, Object?> _supplyInteraction(
-    String tabId,
-    InteractionModel model,
-    Map<String, Object?> args,
-  ) {
-    final notifier = ref.read(tabInteractionProvider(tabId).notifier);
-    final point = parsePointValue(args['point']);
-    if (point != null) {
-      if (model is PointInteractionModel) {
-        notifier.accept(point);
-      } else {
-        notifier.pick(point);
-      }
-      return {
-        'status': 'ok',
-        'supplied': 'point',
-        'point': [point.x, point.y],
-      };
-    }
-    final number = args['number'];
-    if (number is num) {
-      notifier.accept(number.toDouble());
-      return {'status': 'ok', 'supplied': 'number', 'number': number};
-    }
-    final keyword = '${args['keyword'] ?? ''}'.trim();
-    if (keyword.isNotEmpty) {
-      notifier.option(keyword);
-      return {'status': 'ok', 'supplied': 'keyword', 'keyword': keyword};
-    }
-    final rawIds = args['ids'];
-    final ids = rawIds is List
-        ? [
-            for (final id in rawIds)
-              if (id is num) id.toInt(),
-          ]
-        : const <int>[];
-    if (ids.isNotEmpty) {
-      notifier.accept(ids);
-      return {'status': 'ok', 'supplied': 'ids', 'ids': ids};
-    }
-    final text = args['text'];
-    if (text is String) {
-      notifier.accept(text);
-      return {'status': 'ok', 'supplied': 'text', 'text': text};
-    }
-    return {'status': 'failed', 'message': 'No value to supply.'};
-  }
-
-  int get collectedPointCount {
-    final id = _store.activeSessionId;
-    return (id == null
-            ? null
-            : commandRuns.runIfAny(id)?.collectedPointCount) ??
-        _store.collectedPointCount;
-  }
+  int get collectedPointCount => _store.collectedPointCount;
 
   /// Holds [ids] on the active session until the caller clears them.
   ///
@@ -473,58 +419,105 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     _setStore(_store.copyWith(assistantBusy: value));
   }
 
-  /// Feeds a value into the command line prompt the human is sitting in.
+  /// Feeds one value into the command session the user is sitting in.
+  ///
+  /// AI and MCP use this to answer a crosshair prompt without driving a widget.
+  /// The value is decoded by the same codec the command line uses, so a tagged
+  /// point, a number and a keyword all reach the declaration unchanged.
   Map<String, Object?> supplyInteractive(Map<String, Object?> args) {
     final activeId = _store.activeSessionId;
-    if (activeId != null) {
-      final model = ref.read(tabInteractionProvider(activeId));
-      if (model != null) {
-        return _supplyInteraction(activeId, model, args);
-      }
-    }
-    final pending = commandLine.pending;
-    if (pending == null) {
+    final session = activeId == null
+        ? null
+        : commandRuns.sessionIfAny(activeId);
+    final current = session?.current;
+    if (session == null || current == null) {
       return {
         'status': 'failed',
         'message': 'No command is waiting for input.',
       };
     }
-    final point = parsePointValue(args['point']);
-    if (point != null) {
-      commandLine.supplyFromPointer(point);
+    Object? raw;
+    String supplied;
+    if (args.containsKey('point')) {
+      raw = args['point'];
+      supplied = 'point';
+    } else if (args.containsKey('number')) {
+      raw = args['number'];
+      supplied = 'number';
+    } else if (args.containsKey('keyword')) {
+      raw = args['keyword'];
+      supplied = 'keyword';
+    } else if (args.containsKey('ids')) {
+      raw = args['ids'];
+      supplied = 'ids';
+    } else if (args.containsKey('text')) {
+      raw = args['text'];
+      supplied = 'text';
+    } else {
       return {
-        'status': 'ok',
-        'supplied': 'point',
-        'point': [point.x, point.y],
+        'status': 'failed',
+        'message':
+            'session.supply needs a point, number, keyword or ids matching '
+            'the current prompt.',
       };
     }
-    final keyword = '${args['keyword'] ?? ''}'.trim();
-    if (keyword.isNotEmpty) {
-      commandLine.supplyFromPointer(keyword);
-      return {'status': 'ok', 'supplied': 'keyword', 'keyword': keyword};
+    final value = decodeInputValue(raw, current);
+    if (value == null) {
+      return {
+        'status': 'failed',
+        'message': 'The value does not match ${current.kind.name}.',
+      };
     }
-    final number = args['number'];
-    if (number is num) {
-      commandLine.supplyFromPointer(number.toDouble());
-      return {'status': 'ok', 'supplied': 'number', 'number': number};
+    unawaited(session.add(value));
+    return {'status': 'ok', 'supplied': supplied, 'value': value};
+  }
+
+  /// Re-adds the methods the command planner and reporting need.
+  void _notifySkippedLocks(CommandResult result) {
+    final data = result.data;
+    final skipped = data?['skipped'];
+    if (skipped is! List || skipped.isEmpty) return;
+    final rawLayers = data?['lockedLayers'];
+    final layers = [
+      if (rawLayers is List)
+        for (final layer in rawLayers)
+          if (layer is String && layer.isNotEmpty) layer,
+    ];
+    notify(
+      l10nForLanguage(
+        locale,
+      ).skipped_locked_objects(skipped.length, layers.join(', ')),
+      isError: result.isFailed,
+    );
+  }
+
+  void _rememberResult(CommandResult result) {
+    final change = result.transaction?.change;
+    var created = change?.added ?? const <int>[];
+    final modified = change?.modified ?? const <int>[];
+    if (created.isEmpty) {
+      created = _idsFromData(result.data);
     }
-    final rawIds = args['ids'];
-    final ids = rawIds is List
-        ? [
-            for (final id in rawIds)
-              if (id is num) id.toInt(),
-          ]
-        : const <int>[];
-    if (ids.isNotEmpty) {
-      commandLine.supplyFromPointer(ids);
-      return {'status': 'ok', 'supplied': 'ids', 'ids': ids};
-    }
-    return {
-      'status': 'failed',
-      'message':
-          'session.supply needs a point, number, keyword or ids matching '
-          'the current prompt.',
-    };
+    if (created.isEmpty && modified.isEmpty) return;
+    _setStore(
+      _store.copyWith(
+        lastCreatedIds: created.isNotEmpty
+            ? List<int>.unmodifiable(created)
+            : _store.lastCreatedIds,
+        lastModifiedIds: modified.isNotEmpty
+            ? List<int>.unmodifiable(modified)
+            : _store.lastModifiedIds,
+      ),
+    );
+  }
+
+  static List<int> _idsFromData(Map<String, Object?>? data) {
+    final raw = data?['ids'];
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is int) item else if (item is num) item.toInt(),
+    ];
   }
 
   // -------------------------------------------------------------------------
@@ -1112,6 +1105,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     tab.tools.requestRepaint();
   }
 
+
   // -------------------------------------------------------------------------
   // Command execution
   // -------------------------------------------------------------------------
@@ -1130,7 +1124,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     }
     final definition = plan.definition!;
     final target = plan.session!;
-    final interactive = call.origin == CommandOrigin.user;
+    final handOff =
+        call.source == ChangeSource.ai &&
+        _shouldHandOff(definition, plan.args ?? call.args);
+    final interactive = call.origin == CommandOrigin.user || handOff;
     final result = await commandRuns.run(
       definition: definition,
       session: target,
@@ -1138,6 +1135,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       source: call.source,
       log: call.log,
       interactive: interactive,
+      handOff: handOff,
     );
     _notifySkippedLocks(result);
     _rememberResult(result);
@@ -1485,6 +1483,30 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       return CommandResult.failed('Unknown command: ${parsed.verb}');
     }
     return run(parsed.definition!.id, args: parsed.args);
+  }
+
+  /// Whether an AI call may wait for its next value at the crosshair.
+  ///
+  /// Only geometry is handed off. A selection or a text value is refused, so a
+  /// headless erase cannot consume the objects a person has selected.
+  static bool _shouldHandOff(
+    CommandDefinition definition,
+    Map<String, Object?> args,
+  ) {
+    for (final input in definition.inputs) {
+      if (args.containsKey(input.name)) continue;
+      if (input.handOff) return true;
+      if (!input.required) continue;
+      return switch (input.kind) {
+        InputKind.point ||
+        InputKind.points ||
+        InputKind.distance ||
+        InputKind.angle ||
+        InputKind.window => true,
+        _ => false,
+      };
+    }
+    return false;
   }
 
   void _report(

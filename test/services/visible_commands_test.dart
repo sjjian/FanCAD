@@ -8,11 +8,11 @@ void main() {
   late CommandRegistry registry;
   late VisibleCommands visible;
 
-  CommandDescriptor command(
+  HandlerCommand command(
     String id, {
     List<String> aliases = const [],
     String? title,
-  }) => CommandDescriptor(
+  }) => HandlerCommand(
       spec: CommandSpec(
         id: id,
         title: title ?? id,
@@ -80,7 +80,7 @@ void main() {
 
   test('parseForExecution rejects a hidden alias as unresolved', () {
     final byId = visible.parseForExecution('query.area');
-    expect(byId?.descriptor?.id, 'query.area');
+    expect(byId?.definition?.id, 'query.area');
 
     final byAlias = visible.parseForExecution('aa');
     expect(byAlias, isNotNull);
@@ -88,6 +88,6 @@ void main() {
     expect(byAlias.verb, 'aa');
 
     final byVisibleAlias = visible.parseForExecution('l');
-    expect(byVisibleAlias?.descriptor?.id, 'draw.line');
+    expect(byVisibleAlias?.definition?.id, 'draw.line');
   });
 }

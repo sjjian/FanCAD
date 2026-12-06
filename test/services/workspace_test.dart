@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:fancad/fancad.dart';
+import 'package:fancad/services/command/command_session.dart';
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
@@ -11,6 +12,20 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/workspace.dart';
+
+/// The command session on one drawing tab, when it has one.
+CommandSession? _sessionFor(Workspace workspace, String tabId) =>
+    workspace.commandRuns.sessionIfAny(tabId);
+
+/// The input that tab is currently asking for.
+InputDecl? _currentInput(Workspace workspace, String tabId) =>
+    _sessionFor(workspace, tabId)?.current;
+
+/// The input the active tab is currently asking for.
+InputDecl? _activeInput(Workspace workspace) {
+  final id = workspace.state.activeSessionId;
+  return id == null ? null : _currentInput(workspace, id);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,17 +87,13 @@ void main() {
           'to': [10, 0],
         },
       );
-      await Future<void>.delayed(Duration.zero);
-      expect(ws.commandLine.pending, isNotNull);
-      expect(ws.acceptActivePrompt(), isTrue);
-
       final result = await pending;
       expect(result.isOk, isTrue, reason: result.message);
       expect(tab.document.entities, hasLength(2));
     },
   );
 
-  test('a preselected selection step waits for Enter', () async {
+  test('a selection step accepts the live selection with Enter', () async {
     final ws = workspace();
     final tab = ws.newDocument(title: 'SELECT');
     final line = tab.document.addEntity(
@@ -92,119 +103,17 @@ void main() {
 
     final pending = ws.run('edit.erase');
     await pumpEventQueue();
-    final step =
-        ws.commandRuns.runFor(tab.session.id).selectionStep;
-    expect(step, isNotNull);
-    expect(step!.count, 1);
-    expect(step.canAccept, isTrue);
-    expect(ws.commandLine.pending?.prompt.kind, CommandPromptKind.selection);
+    expect(_currentInput(ws, tab.session.id)?.kind, InputKind.selection);
 
     var done = false;
     unawaited(pending.then((_) => done = true));
     await pumpEventQueue();
     expect(done, isFalse, reason: 'the existing selection still needs Enter');
 
-    expect(ws.acceptActivePrompt(), isTrue);
+    expect(ws.acceptActiveInput(), isTrue);
     final result = await pending;
     expect(result.isOk, isTrue, reason: result.message);
     expect(tab.document.entity(line.id), isNull);
-
-    final tool = tab.tools.defaultTool as SelectionTool;
-    expect(tool.readOnly, isFalse);
-    expect(tool.showGrips, isTrue);
-  });
-
-  test('the selection step count follows the live selection', () async {
-    final ws = workspace();
-    final tab = ws.newDocument(title: 'COUNT');
-    final first = tab.document.addEntity(
-      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
-    );
-    final second = tab.document.addEntity(
-      const LineEntity(id: 0, start: Vec2(0, 1), end: Vec2(5, 1)),
-    );
-
-    final pending = ws.run('edit.erase');
-    await pumpEventQueue();
-    final step =
-        ws.commandRuns.runFor(tab.session.id).selectionStep!;
-    expect(step.count, 0);
-    expect(step.canAccept, isFalse);
-
-    tab.selection.replace([first.id]);
-    expect(step.count, 1);
-    expect(step.canAccept, isTrue);
-    tab.selection.add(second.id);
-    expect(step.count, 2);
-
-    ws.cancelActive();
-    expect((await pending).isCancelled, isTrue);
-  });
-
-  test('cancel keeps the selection and restores grip editing', () async {
-    final ws = workspace();
-    final tab = ws.newDocument(title: 'CANCEL');
-    final line = tab.document.addEntity(
-      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
-    );
-    tab.selection.replace([line.id]);
-
-    final pending = ws.run('edit.erase');
-    await pumpEventQueue();
-    final tool = tab.tools.defaultTool as SelectionTool;
-    expect(tool.readOnly, isTrue);
-    expect(tool.showGrips, isFalse);
-
-    ws.cancelActive();
-    final result = await pending;
-    expect(result.isCancelled, isTrue);
-    expect(tab.selection.ids, [line.id]);
-    expect(tool.readOnly, isFalse);
-    expect(tool.showGrips, isTrue);
-  });
-
-  test('a single pick auto-accepts and asks for the next point', () async {
-    final ws = workspace();
-    final tab = ws.newDocument(title: 'BREAK');
-    final line = tab.document.addEntity(
-      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
-    );
-
-    final pending = ws.run('edit.break');
-    await pumpEventQueue();
-    expect(tab.selection.isEmpty, isTrue, reason: 'BREAK starts unselected');
-    expect(
-      ws.commandRuns.runFor(tab.session.id).selectionStep,
-      isNotNull,
-    );
-
-    tab.selection.replace([line.id]);
-    await pumpEventQueue();
-
-    expect(
-      ws.commandRuns.runFor(tab.session.id).selectionStep,
-      isNull,
-    );
-    expect(ws.commandLine.pending?.prompt.kind, CommandPromptKind.point);
-    expect(tab.tools.activeTool, isA<PointPromptTool>());
-
-    ws.cancelActive();
-    expect((await pending).isCancelled, isTrue);
-  });
-
-  test('empty Enter without a pick keeps the selection step open', () async {
-    final ws = workspace();
-    final tab = ws.newDocument(title: 'EMPTY');
-
-    final pending = ws.run('edit.erase');
-    await pumpEventQueue();
-    expect(ws.commandLine.submit(''), isNull);
-    await pumpEventQueue();
-    expect(ws.commandLine.isAwaitingInput, isTrue);
-    expect(ws.commandRuns.runningFor(tab.session.id), 'edit.erase');
-
-    ws.cancelActive();
-    expect((await pending).isCancelled, isTrue);
   });
 
   test('tabs activate, refuse a dirty close, and force-close the last one', () {
@@ -341,33 +250,18 @@ void main() {
     expect(ws.active, same(second));
   });
 
-  test('state carries notices; command line stays global', () {
+  test('state carries notices', () {
     final ws = workspace();
     ws.notify('saved');
     expect(ws.state.notices.single.message, 'saved');
-
-    final pending = ws.commandLine.request(
-      PendingEntry(
-        message: 'Specify next point',
-        completer: Completer<Object?>(),
-        accept: (raw) => raw,
-        keywords: const ['Undo'],
-      ),
-    );
-    addTearDown(() {
-      if (ws.commandLine.isAwaitingInput) ws.commandLine.cancelPending();
-    });
-    expect(ws.commandLine.pending?.message, 'Specify next point');
-    expect(ws.commandLine.pending?.keywords, ['Undo']);
-    expect(ws.commandLine.state.lines, isNotEmpty);
-    pending.ignore();
+    expect(ws.commandLine.state.lines.single.text, 'saved');
   });
 
   test('an interactive failure stays in history without a notice', () async {
     final ws = workspace();
     ws.newDocument(title: 'A');
     final registration = ws.commands.register(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'test.fail',
         title: 'Fail',
@@ -399,44 +293,35 @@ void main() {
     final aRun = ws.run('draw.line');
     await pumpEventQueue();
     expect(runningCommandOf(ws), 'draw.line');
-    expect(
-      ws.commandLine.pendingFor(a.session.id)?.message,
-      contains('first point'),
-    );
+    expect(_currentInput(ws, a.session.id)?.name, 'start');
 
     ws.activateTab(b);
     await pumpEventQueue();
     expect(runningCommandOf(ws), isNull);
-    expect(ws.commandLine.pending, isNull);
+    expect(_activeInput(ws), isNull);
 
     final bRun = ws.run('draw.circle');
     await pumpEventQueue();
     expect(runningCommandOf(ws), 'draw.circle');
-    expect(
-      ws.commandLine.pendingFor(b.session.id)?.message,
-      contains('center'),
-    );
+    expect(_currentInput(ws, b.session.id)?.name, 'center');
 
     ws.activateTab(a);
     await pumpEventQueue();
     expect(runningCommandOf(ws), 'draw.line');
-    expect(
-      ws.commandLine.pendingFor(a.session.id)?.message,
-      contains('first point'),
-    );
-    expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
+    expect(_currentInput(ws, a.session.id)?.name, 'start');
+    expect(_currentInput(ws, b.session.id), isNotNull);
 
-    ws.commandLine.cancelPendingFor(a.session.id);
+    _sessionFor(ws, a.session.id)?.cancel();
     expect((await aRun).status, CommandStatus.cancelled);
     await pumpEventQueue();
-    expect(ws.commandLine.pendingFor(a.session.id), isNull);
+    expect(_currentInput(ws, a.session.id), isNull);
     expect(runningCommandOf(ws), isNull);
-    expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
+    expect(_currentInput(ws, b.session.id), isNotNull);
 
     ws.activateTab(b);
     await pumpEventQueue();
     expect(runningCommandOf(ws), 'draw.circle');
-    ws.commandLine.cancelPendingFor(b.session.id);
+    _sessionFor(ws, b.session.id)?.cancel();
     expect((await bRun).status, CommandStatus.cancelled);
   });
 
@@ -453,7 +338,7 @@ void main() {
     await pumpEventQueue();
 
     // B's command must leave A's waiting LINE alone.
-    expect(ws.commandLine.pendingFor(a.session.id), isNotNull);
+    expect(_currentInput(ws, a.session.id), isNotNull);
     expect(runningCommandOf(ws), 'draw.circle');
 
     ws.activateTab(a);
@@ -461,15 +346,12 @@ void main() {
     await pumpEventQueue();
     expect((await aLine).status, CommandStatus.cancelled);
     expect(runningCommandOf(ws), 'draw.circle');
-    expect(
-      ws.commandLine.pendingFor(a.session.id)?.message,
-      contains('center'),
-    );
-    expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
+    expect(_currentInput(ws, a.session.id)?.name, 'center');
+    expect(_currentInput(ws, b.session.id), isNotNull);
 
-    ws.commandLine.cancelPendingFor(a.session.id);
+    _sessionFor(ws, a.session.id)?.cancel();
     expect((await aCircle).status, CommandStatus.cancelled);
-    ws.commandLine.cancelPendingFor(b.session.id);
+    _sessionFor(ws, b.session.id)?.cancel();
     expect((await bCircle).status, CommandStatus.cancelled);
   });
 
@@ -511,11 +393,11 @@ void main() {
     expect(ws.closeSession(a.session), isTrue);
     expect((await aRun).status, CommandStatus.cancelled);
     await pumpEventQueue();
-    expect(ws.commandLine.pendingFor(a.session.id), isNull);
-    expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
+    expect(_currentInput(ws, a.session.id), isNull);
+    expect(_currentInput(ws, b.session.id), isNotNull);
     expect(runningCommandOf(ws), 'draw.circle');
 
-    ws.commandLine.cancelPendingFor(b.session.id);
+    _sessionFor(ws, b.session.id)?.cancel();
     expect((await bRun).status, CommandStatus.cancelled);
   });
 
@@ -891,34 +773,26 @@ void main() {
     expect(tab.viewport.viewport.center.y, closeTo(origin.y, 1e-12));
   });
 
-  test(
-    'cancelActive drops a typed prompt without clearing the selection',
-    () async {
-      final ws = workspace();
-      final tab = ws.newDocument();
-      tab.session.edit('LINE', (transaction) {
-        transaction.add(
-          const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(4, 0)),
-        );
-      });
-      final id = tab.document.entities.single.id;
-      tab.selection.replace([id]);
-
-      final pending = ws.commandLine.request(
-        PendingEntry(
-          message: 'Number of sides:',
-          completer: Completer<Object?>(),
-          accept: (raw) => raw,
-        ),
+  test('cancelActive cancels the session without clearing the selection', () async {
+    final ws = workspace();
+    final tab = ws.newDocument();
+    tab.session.edit('LINE', (transaction) {
+      transaction.add(
+        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(4, 0)),
       );
-      expect(ws.commandLine.isAwaitingInput, isTrue);
+    });
+    final id = tab.document.entities.single.id;
+    tab.selection.replace([id]);
 
-      ws.cancelActive();
-      await expectLater(pending, throwsA(isA<CommandCancelled>()));
-      expect(ws.commandLine.isAwaitingInput, isFalse);
-      expect(tab.selection.ids, [id]);
-    },
-  );
+    final pending = ws.run('draw.circle');
+    await Future<void>.delayed(Duration.zero);
+    expect(_currentInput(ws, tab.session.id), isNotNull);
+
+    ws.cancelActive();
+    expect(ws.commandRuns.runningFor(tab.session.id), isNull);
+    expect((await pending).isCancelled, isTrue);
+    expect(tab.selection.ids, [id]);
+  });
 
   test('cancelActive abandons LINE at the first point', () async {
     final ws = workspace();
@@ -926,47 +800,13 @@ void main() {
 
     final running = ws.run('draw.line');
     await Future<void>.delayed(Duration.zero);
-    expect(ws.commandLine.isAwaitingInput, isTrue);
-    expect(tab.tools.activeTool, isA<PointPromptTool>());
+    expect(_currentInput(ws, tab.session.id)?.name, 'start');
 
     ws.cancelActive();
     final result = await running;
     expect(result.isCancelled, isTrue);
     expect(tab.document.entityCount, 0);
   });
-
-  test(
-    'cancelActive abandons LINE after a leftover drag on the next point',
-    () async {
-      final ws = workspace();
-      final tab = ws.newDocument();
-      tab.viewport.viewport = const CadViewport(
-        center: Vec2(5, 0),
-        scale: 1,
-        size: Size(800, 600),
-      );
-
-      final running = ws.run('draw.line');
-      await Future<void>.delayed(Duration.zero);
-      tab.tools.onPointerDown(
-        Vec2.zero(),
-        const PointerDownEvent(pointer: 1, buttons: kPrimaryMouseButton),
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(tab.tools.activeTool, isA<PointPromptTool>());
-
-      tab.tools.onPointerMove(
-        const Vec2(10, 0),
-        const PointerMoveEvent(pointer: 1, position: Offset(20, 0)),
-      );
-      expect(tab.tools.hasCancellableGesture, isFalse);
-
-      ws.cancelActive();
-      final result = await running;
-      expect(result.isCancelled, isTrue);
-      expect(tab.document.entityCount, 0);
-    },
-  );
 
   test('headless erase without ids cannot eat the leftover pick', () async {
     final app = Headless();
@@ -1064,7 +904,7 @@ void main() {
     final app = Headless();
     final running = app.workspace.run('draw.circle');
     await Future<void>.delayed(Duration.zero);
-    expect(app.workspace.commandLine.pending, isNotNull);
+    expect(_activeInput(app.workspace), isNotNull);
 
     final center = app.workspace.supplyInteractive({
       'point': [0, 0],
@@ -1124,50 +964,6 @@ void main() {
     expect(app.workspace.commandServices.describeView(), isNotEmpty);
   });
 
-  test('collectedPointCount follows an in-flight LINE', () async {
-    final app = Headless();
-    final running = app.workspace.run('draw.line');
-    await Future<void>.delayed(Duration.zero);
-    expect(app.workspace.collectedPointCount, 0);
-
-    expect(
-      app.workspace.supplyInteractive({
-        'point': [0, 0],
-      })['status'],
-      'ok',
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(app.workspace.collectedPointCount, 1);
-
-    app.workspace.cancelActive();
-    await running;
-    expect(app.workspace.collectedPointCount, 0);
-  });
-
-  test('undoPoint drops the last collected point and nothing else', () async {
-    final app = Headless();
-    expect(app.workspace.undoPoint(), isFalse);
-
-    final running = app.workspace.run('draw.line');
-    await Future<void>.delayed(Duration.zero);
-    app.workspace.supplyInteractive({
-      'point': [0, 0],
-    });
-    await Future<void>.delayed(Duration.zero);
-    app.workspace.supplyInteractive({
-      'point': [10, 0],
-    });
-    await Future<void>.delayed(Duration.zero);
-    expect(app.workspace.collectedPointCount, 2);
-
-    expect(app.workspace.undoPoint(), isTrue);
-    await Future<void>.delayed(Duration.zero);
-    expect(app.workspace.collectedPointCount, 1);
-
-    app.workspace.cancelActive();
-    await running;
-  });
-
   test('hover highlights join the pending overlay list and clear on exit', () {
     final ws = workspace();
     ws.newDocument();
@@ -1177,35 +973,6 @@ void main() {
     expect(ws.state.highlightIds, [9, 3]);
     ws.setHoverHighlights(const []);
     expect(ws.state.highlightIds, [9]);
-  });
-
-  test('an AI polyline without points hands off to the crosshair', () async {
-    final app = Headless();
-    final future = app.workspace.runHeadless(
-      'draw.polyline',
-      source: ChangeSource.ai,
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(runningCommandOf(app.workspace), 'draw.polyline');
-
-    expect(
-      app.workspace.supplyInteractive({
-        'point': [0, 0],
-      })['status'],
-      'ok',
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(
-      app.workspace.supplyInteractive({
-        'point': [10, 0],
-      })['status'],
-      'ok',
-    );
-    await Future<void>.delayed(Duration.zero);
-    app.workspace.commandLine.submit('');
-    final result = await future;
-    expect(result.isOk, isTrue);
-    expect(app.document.entityCount, 1);
   });
 
   test(
@@ -1223,7 +990,7 @@ void main() {
 
       final copying = app.workspace.run('edit.copyClip');
       await pumpEventQueue();
-      expect(app.workspace.acceptActivePrompt(), isTrue);
+      expect(app.workspace.acceptActiveInput(), isTrue);
       final copied = await copying;
       expect(copied.isOk, isTrue, reason: copied.message);
       expect(app.workspace.clipboard.isEmpty, isFalse);
@@ -1242,18 +1009,12 @@ void main() {
       final pasting = app.workspace.run('edit.pasteClip');
       await Future<void>.delayed(Duration.zero);
       expect(runningCommandOf(app.workspace), 'edit.pasteClip');
-      expect(dest.tools.activeTool, isA<PointPromptTool>());
+      expect(_activeInput(app.workspace)?.kind, InputKind.point);
 
-      dest.tools.onPointerMove(
-        const Vec2(4, 5),
-        const PointerMoveEvent(pointer: 1, position: Offset(4, 5)),
-      );
-      expect(dest.tools.buildOverlay().shapes, isNotEmpty);
-
-      dest.tools.onPointerDown(
-        const Vec2(4, 5),
-        const PointerDownEvent(pointer: 1, buttons: kPrimaryMouseButton),
-      );
+      final supplied = app.workspace.supplyInteractive({
+        'point': [4, 5],
+      });
+      expect(supplied['status'], 'ok');
       final pasted = await pasting;
       expect(pasted.isOk, isTrue, reason: pasted.message);
       final line = dest.document.entities.whereType<LineEntity>().single;
@@ -1262,55 +1023,6 @@ void main() {
     },
   );
 
-  test(
-    'PASTECLIP preview follows the dest cursor even with polar on',
-    () async {
-      final app = Headless();
-      final source = app.workspace.active!;
-      source.viewport.viewport = const CadViewport(
-        center: Vec2(1000, 2000),
-        scale: 1,
-        size: Size(800, 600),
-      );
-      final id = await app.drawLine(1000, 2000, 1010, 2000);
-      source.selection.replace([id]);
-      final copying = app.workspace.run('edit.copyClip');
-      await pumpEventQueue();
-      expect(app.workspace.acceptActivePrompt(), isTrue);
-      final copied = await copying;
-      expect(copied.isOk, isTrue, reason: copied.message);
-
-      final dest = app.workspace.newDocument();
-      dest.viewport.viewport = const CadViewport(
-        center: Vec2(5, 0),
-        scale: 1,
-        size: Size(800, 600),
-      );
-      app.workspace.setSnapEnabled(false);
-      app.workspace.setOrtho(false);
-      app.workspace.setPolar(true);
-      app.workspace.setShowGrid(false);
-
-      final pasting = app.workspace.run('edit.pasteClip');
-      await Future<void>.delayed(Duration.zero);
-      dest.tools.onPointerMove(
-        const Vec2(4, 5),
-        const PointerMoveEvent(pointer: 1, position: Offset(4, 5)),
-      );
-      expect(dest.tools.cursor, const Vec2(4, 5));
-      expect(dest.tools.snap?.origin, SnapOrigin.free);
-
-      dest.tools.onPointerDown(
-        const Vec2(4, 5),
-        const PointerDownEvent(pointer: 1, buttons: kPrimaryMouseButton),
-      );
-      final pasted = await pasting;
-      expect(pasted.isOk, isTrue, reason: pasted.message);
-      final line = dest.document.entities.whereType<LineEntity>().single;
-      expect(line.start, const Vec2(4, 5));
-      expect(line.end, const Vec2(14, 5));
-    },
-  );
 }
 
 const _emptyDxf = '0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n';

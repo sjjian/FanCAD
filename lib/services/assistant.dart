@@ -320,7 +320,10 @@ class AssistantNotifier extends _$AssistantNotifier {
         workspace.commandRuns.runningFor(activeId) != null) {
       return false;
     }
-    if (workspace.commandLine.isAwaitingInput) return false;
+    final activeSession = activeId == null
+        ? null
+        : workspace.commandRuns.sessionIfAny(activeId);
+    if (activeSession?.current != null) return false;
     final tab = workspace.activeDrawing;
     if (tab == null || tab.isStartPage) return false;
     final export = workspace.state.openExportOf(tab.session.id);

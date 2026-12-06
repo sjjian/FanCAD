@@ -26,7 +26,7 @@ void main() {
       final ws = workspace();
       ChangeSource? seen;
       ws.commands.register(
-        CommandDescriptor(
+        HandlerCommand(
       spec: CommandSpec(
         id: 'test.mark',
         title: 'Mark',
@@ -56,7 +56,7 @@ void main() {
     var ran = false;
     if (ws.commands.find('exec') == null) {
       ws.commands.register(
-        CommandDescriptor(
+        HandlerCommand(
       spec: CommandSpec(
         id: 'exec',
         title: 'Exec',
@@ -85,7 +85,7 @@ void main() {
       final ws = workspace();
       var ran = false;
       ws.commands.register(
-        CommandDescriptor(
+        HandlerCommand(
       spec: CommandSpec(
         id: 'extension.rings',
         title: 'rings',

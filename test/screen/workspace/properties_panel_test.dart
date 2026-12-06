@@ -4,10 +4,18 @@ import 'dart:typed_data';
 import 'package:fancad/fancad.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/workbench.dart';
+
+/// Whether the active tab has a declared input waiting.
+bool _hasActiveInput(ProviderContainer container) {
+  final workspace = container.read(workspaceNotifierProvider.notifier);
+  final id = workspace.state.activeSessionId;
+  return id != null && workspace.commandRuns.sessionIfAny(id)?.current != null;
+}
 
 /// Reads the value shown in the first row with [label].
 String _rowValue(WidgetTester tester, String label) {
@@ -58,8 +66,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
     expect(find.byKey(const Key('property-colour-1')), findsOneWidget);
     expect(find.byKey(const Key('property-colour-more')), findsOneWidget);
@@ -76,8 +84,8 @@ void main() {
       const CadColor.indexed(1),
     );
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
     expect(tab.selection.ids, containsAll([first.id, second.id]));
     expect(tab.history.depth, 1);
@@ -126,8 +134,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('property-colour-1')), findsNothing);
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
     expect(tab.document.entity(line.id)!.props.color, CadColor.byLayer());
   });
@@ -205,8 +213,8 @@ void main() {
     expect(tab.document.entity(first.id)!.props.layer, 'A');
     expect(tab.document.entity(second.id)!.props.layer, 'A');
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
     expect(container.read(layoutNotifierProvider).sidebarView, 'properties');
     expect(tab.selection.ids, containsAll([first.id, second.id]));
@@ -227,8 +235,8 @@ void main() {
     expect(tab.document.entity(first.id)!.props.lineWeight, 25);
     expect(tab.document.entity(second.id)!.props.lineWeight, 25);
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
 
     expect(tab.session.undo(), isTrue);
@@ -263,8 +271,8 @@ void main() {
 
     expect(tab.document.entity(line.id)!.props.lineType, 'CUSTOM12');
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -289,8 +297,8 @@ void main() {
     expect(tab.document.entity(line.id)!.props.lineType, 'DASHED');
     expect(tab.document.lineTypes.containsKey('DASHED'), isTrue);
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -341,8 +349,8 @@ void main() {
     expect((tab.document.entity(text.id)! as TextEntity).content, 'NEW');
     expect(tab.selection.ids, {text.id});
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -371,8 +379,8 @@ void main() {
       'JS.001',
     );
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -408,8 +416,8 @@ void main() {
     expect(edited.defaultValue, 'JS.002');
     expect(tab.selection.ids, {definition.id});
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -467,8 +475,8 @@ void main() {
     );
     expect(tab.selection.ids, {insert.id});
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -527,8 +535,8 @@ void main() {
       'JS.014',
     );
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -600,8 +608,8 @@ void main() {
     expect(edited.attributes['DWGNO'], 'JS.099');
     expect(tab.selection.ids, {insert.id});
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -700,8 +708,8 @@ void main() {
       'JS.014',
     );
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -747,8 +755,8 @@ void main() {
     expect(edited.patternScale, 2.5);
     expect(find.byKey(const Key('hatch-editor-card')), findsNothing);
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
 
     await container.read(workspaceNotifierProvider.notifier).run('edit.undo');
@@ -778,8 +786,8 @@ void main() {
     expect(find.byKey(const Key('hatch-editor-card')), findsNothing);
     expect((tab.document.entity(hatch.id)! as HatchEntity).patternScale, 1);
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -915,8 +923,8 @@ void main() {
       const CadColor.rgb(0x12AB34),
     );
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
 
     await tester.tap(find.byKey(const Key('property-colour')));
@@ -933,8 +941,8 @@ void main() {
       const CadColor.indexed(42),
     );
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 
@@ -1087,8 +1095,8 @@ void main() {
     expect(_rowValue(tester, 'Max'), '10, 20');
     expect(_rowValue(tester, 'Size'), '10 × 20');
     expect(
-      container.read(commandLineNotifierProvider.notifier).activePrompt,
-      isNull,
+      _hasActiveInput(container),
+      isFalse,
     );
   });
 }

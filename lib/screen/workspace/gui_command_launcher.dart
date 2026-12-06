@@ -132,22 +132,8 @@ Future<bool> _launchHandledCommand(
       return true;
 
     case 'layer.update':
-      final layerName = await workspace.promptExistingName(
-        message: l10n.prompt_enter_layer_name,
-        candidates: layerCandidatesFor(document, tab.selection.ids, l10n),
-        rejectMessage: (raw) => l10n.candidate_no_match_for(raw),
-      );
-      if (layerName == null || !context.mounted) return true;
-      final layer = document.layer(layerName);
-      if (layer == null) return true;
-      final args = await showLayerEditor(
-        context,
-        document: document,
-        layer: layer,
-      );
-      if (args == null || !context.mounted) return true;
-      await workspace.run(descriptor.id, args: args);
-      return true;
+      // The command asks for the layer through its declared text input.
+      return false;
 
     case 'file.openRecent':
       final recent = workspace.recentFiles;
@@ -220,33 +206,8 @@ Future<bool> _launchHandledCommand(
       return true;
 
     case 'block.update':
-      final block = await workspace.promptExistingName(
-        message: l10n.prompt_enter_block_name,
-        candidates: blockCandidatesFor(
-          document,
-          tab.selection.ids,
-          l10n,
-          includeXref: false,
-        ),
-        rejectMessage: (raw) => l10n.candidate_no_match_for(raw),
-      );
-      if (block == null || !context.mounted) return true;
-      final current = document.blocks[block];
-      if (current == null) return true;
-      final values = await showBlockInfoDialog(
-        context,
-        document: document,
-        block: current,
-      );
-      if (values == null || !context.mounted) return true;
-      final args = <String, Object?>{'name': current.name};
-      if (values.name != current.name) args['newName'] = values.name;
-      if (values.description != current.description) {
-        args['description'] = values.description;
-      }
-      if (args.length == 1) return true;
-      await workspace.run(descriptor.id, args: args);
-      return true;
+      // The command asks for the block through its declared text input.
+      return false;
 
     case 'layout.new':
       final args = await showLayoutEditor(context, document: document);

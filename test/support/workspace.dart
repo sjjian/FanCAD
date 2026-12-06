@@ -1,11 +1,9 @@
 import 'package:fancad/fancad.dart';
 import 'package:fancad_command/fancad_command.dart';
-import 'package:fancad/screen/commands/interactions.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'interaction_presenter.dart';
 
 /// The command running on the workspace's active tab, if any.
 String? runningCommandOf(Workspace workspace) {
@@ -37,8 +35,6 @@ class Headless {
     );
     addTearDown(container.dispose);
     workspace = container.read(workspaceNotifierProvider.notifier);
-    registerScreenInteractions();
-    bindHeadlessPresenter(workspace);
     if (document) workspace.newDocument();
   }
 

@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import '../spec/command_run.dart';
 import '../spec/input_decl.dart';
 import 'package:fancad_core/fancad_core.dart';
 

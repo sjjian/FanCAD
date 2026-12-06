@@ -4,6 +4,7 @@ import 'package:fancad_core/fancad_core.dart';
 
 import 'command_definition.dart';
 import 'command_context.dart';
+import 'command_result.dart';
 import 'disposable.dart';
 
 /// Decorates a finished command result with host policy.

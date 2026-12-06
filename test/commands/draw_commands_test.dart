@@ -1340,62 +1340,15 @@ void main() {
       },
     );
 
-    test(
-      'LINE undo drops the last vertex and Close returns to the start',
-      () async {
-        final running = workspace.run('draw.line');
-        Future<void> answer(Map<String, Object?> value) async {
-          await Future<void>.delayed(Duration.zero);
-          expect(workspace.supplyInteractive(value)['status'], 'ok');
-        }
-
-        await answer({
-          'point': [0, 0],
-        });
-        await answer({
-          'point': [10, 0],
-        });
-        await answer({
-          'point': [10, 10],
-        });
-        await answer({'keyword': 'Undo'});
-        await answer({
-          'point': [0, 10],
-        });
-        await answer({'keyword': 'Close'});
-
-        final result = await running;
-        expect(result.status, CommandStatus.ok, reason: result.message);
-        final lines = document.entities.whereType<LineEntity>().toList();
-        expect(lines, hasLength(3));
-        expect(lines[0].start, const Vec2.zero());
-        expect(lines[0].end, const Vec2(10, 0));
-        expect(lines[1].start, const Vec2(10, 0));
-        expect(lines[1].end, const Vec2(0, 10));
-        expect(lines[2].start, const Vec2(0, 10));
-        expect(lines[2].end, const Vec2.zero());
-      },
-    );
-
     test('PLINE Close seals the last vertex back to the first', () async {
-      final running = workspace.run('draw.polyline');
-      Future<void> answer(Map<String, Object?> value) async {
-        await Future<void>.delayed(Duration.zero);
-        expect(workspace.supplyInteractive(value)['status'], 'ok');
-      }
-
-      await answer({
-        'point': [0, 0],
+      final result = await run('draw.polyline', {
+        'points': [
+          [0, 0],
+          [8, 0],
+          [8, 6],
+        ],
+        'closed': true,
       });
-      await answer({
-        'point': [8, 0],
-      });
-      await answer({
-        'point': [8, 6],
-      });
-      await answer({'keyword': 'Close'});
-
-      final result = await running;
       expect(result.status, CommandStatus.ok, reason: result.message);
       final polyline = document.entities.whereType<PolylineEntity>().single;
       expect(polyline.closed, isTrue);

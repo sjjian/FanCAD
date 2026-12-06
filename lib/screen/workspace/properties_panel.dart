@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../commands/edit/helpers.dart';
 import '../../l10n/l10n.dart';
+import '../../models/command_session.dart';
 import '../../services/command/command_runs.dart';
 import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
@@ -66,7 +67,11 @@ class PropertiesPanel extends ConsumerWidget {
     final commandRunning =
         activeId != null &&
         ref.watch(
-          commandViewProvider(activeId).select((s) => s is CommandRunning),
+          commandViewProvider(activeId).select(
+            (s) =>
+                s.phase == CommandSessionPhase.collecting ||
+                s.phase == CommandSessionPhase.executing,
+          ),
         );
     return _propertiesBody(context, tab, commandRunning: commandRunning);
   }

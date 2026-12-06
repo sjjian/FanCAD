@@ -90,6 +90,7 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     _sidebarSplit.addListener(_noteViewOcclusion);
     _assistantSplit.addListener(_noteViewOcclusion);
     _noteViewOcclusion();
+    final workspace = ref.read(workspaceNotifierProvider.notifier);
     HardwareKeyboard.instance.addHandler(_onHardwareEnter);
     HardwareKeyboard.instance.addHandler(_onHardwareEscape);
     HardwareKeyboard.instance.addHandler(_onHardwareCopy);

@@ -188,11 +188,13 @@ class WorkspaceCommandServices implements CommandServices, RenderStatsSource {
     final engines = _workspace.snapEngine;
     final path = tab?.filePath?.trim() ?? '';
     final running = _workspace.commandRuns.runningFor(session.id)?.trim() ?? '';
-    final prompt =
-        _workspace.commandLine.pendingFor(session.id)?.message.trim() ?? '';
-    final collected =
-        _workspace.commandRuns.runIfAny(session.id)?.collectedPointCount ??
-        (model.activeSessionId == session.id ? model.collectedPointCount : 0);
+    final current = _workspace.commandRuns.sessionIfAny(session.id)?.current;
+    final prompt = (current?.prompt?.trim().isNotEmpty ?? false)
+        ? current!.prompt!.trim()
+        : current?.description.trim() ?? '';
+    final collected = model.activeSessionId == session.id
+        ? model.collectedPointCount
+        : 0;
     final modes = [for (final mode in engines.modes) mode.name]..sort();
     return {
       'drawingId': session.id,

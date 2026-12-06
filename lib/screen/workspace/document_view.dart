@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/gestures.dart';
@@ -14,6 +15,7 @@ import '../../l10n/l10n.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
 import '../../models/command_input.dart';
+import '../../models/command_session.dart';
 import '../../services/command/command_runs.dart';
 import '../../services/command_line.dart';
 import '../../services/shx_fonts.dart';
@@ -961,9 +963,13 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     );
     if (activeId != null) {
       ref.listen(
-        commandViewProvider(
-          activeId,
-        ).select((state) => state is CommandRunning ? state.commandId : null),
+        commandViewProvider(activeId).select(
+          (state) => switch (state.phase) {
+            CommandSessionPhase.collecting ||
+            CommandSessionPhase.executing => state.commandId,
+            _ => null,
+          },
+        ),
         (previous, next) {
           if (next != null) {
             ref.read(assistantNotifierProvider.notifier).stopBboxPick();
@@ -1444,30 +1450,15 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
-    final interaction = activeId == null
-        ? null
-        : ref.watch(tabInteractionProvider(activeId));
-    if (interaction != null) {
-      final header = interactionHeaderOf(interaction)!;
-      return CommandGuideHud(
-        title: workspace.visibleCommands.find(header.commandId)?.title,
-        action: header.prompt,
-        guidance: null,
-        options: interactionOptions(interaction),
-        onOption: (keyword) => ref
-            .read(tabInteractionProvider(activeId!).notifier)
-            .option(keyword),
-      );
-    }
-    // Every prompt — command or form — registers with the command line, so this
-    // is the question the user is answering.
-    final pendingPrompt = ref.watch(pendingPromptProvider);
     final commandState = activeId == null
-        ? const CommandState.idle()
+        ? const CommandSessionModel()
         : ref.watch(commandViewProvider(activeId));
-    final running = commandState is CommandRunning
-        ? commandState.commandId
-        : null;
+    final current = commandState.current;
+    final running = switch (commandState.phase) {
+      CommandSessionPhase.collecting ||
+      CommandSessionPhase.executing => commandState.commandId,
+      _ => null,
+    };
     final export = ref.watch(
       workspaceNotifierProvider.select((state) {
         final session = state.active;
@@ -1478,12 +1469,8 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final pickingBbox = ref.watch(
       assistantNotifierProvider.select((state) => state.pickingBbox),
     );
-    final selection = commandState is CommandRunning
-        ? commandState.selection
-        : null;
-    final promptMessage = pendingPrompt?.message;
-    final promptKind = pendingPrompt?.kind;
-    final promptKeywords = pendingPrompt?.keywords ?? const <String>[];
+    final promptMessage = current == null ? null : commandPromptFor(current);
+    final promptKeywords = current?.options ?? const <String>[];
     if (activeId != null) {
       // The object count in a selection step follows the live selection.
       ref.watch(
@@ -1506,17 +1493,22 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
           return CommandGuideHud(
             title: title,
             action: basePrompt,
-            guidance: selection != null
+            guidance: current?.kind == InputKind.selection
                 ? context.l10n.selection_guide
-                : promptKind == null
+                : current == null
                 ? null
-                : commandLineHint(context.l10n, promptKind),
+                : commandLineHint(context.l10n, current.kind),
             options: promptKeywords,
             onOption: (keyword) {
-              final remaining = workspace.commandLine.submit(keyword);
-              if (remaining != null) {
-                workspace.submitCommandLine(remaining);
+              final sink = tab.commandTextSink;
+              if (sink != null) {
+                unawaited(sink.submitText(keyword));
+                return;
               }
+              final session = activeId == null
+                  ? null
+                  : workspace.commandRuns.sessionIfAny(activeId);
+              unawaited(session?.add(keyword));
             },
           );
         }
@@ -1873,8 +1865,13 @@ class _DynamicInputPrompt extends ConsumerWidget {
     final status = ref.watch(
       commandLineNotifierProvider.select((s) => s.status),
     );
-    final pendingPrompt = ref.watch(pendingPromptProvider);
-    final message = pendingPrompt?.message ?? '';
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
+    );
+    final current = activeId == null
+        ? null
+        : ref.watch(commandViewProvider(activeId)).current;
+    final message = current == null ? '' : commandPromptFor(current);
     final toolPrompt = tools.activeTool?.promptText ?? '';
     final prompt = message.isNotEmpty
         ? message
@@ -1904,7 +1901,11 @@ class _MaybeEmptyHint extends ConsumerWidget {
     final assistantBusy = ref.watch(
       workspaceNotifierProvider.select((s) => s.assistantBusy),
     );
-    final awaiting = ref.watch(pendingPromptProvider) != null;
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
+    );
+    final awaiting = activeId != null &&
+        ref.watch(commandViewProvider(activeId)).current != null;
     if (tab.document.entityCount != 0 || assistantBusy || awaiting) {
       return const SizedBox.shrink();
     }

@@ -276,7 +276,7 @@ void main() {
         ),
       ],
       commands: [
-        CommandDescriptor(
+        HandlerCommand(
           spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []),
           handler: _noop,
         ),
@@ -303,7 +303,7 @@ void main() {
       const pending = PendingChangeSet(
         calls: [LlmToolCall(id: '1', name: 'draw_circle', arguments: {})],
         commands: [
-          CommandDescriptor(
+          HandlerCommand(
             spec: CommandSpec(id: 'draw.circle', title: 'Circle', inputs: []),
             handler: _noop,
           ),

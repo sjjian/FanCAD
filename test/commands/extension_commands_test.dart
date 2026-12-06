@@ -377,7 +377,7 @@ void main() {
 
   test('a clashing id is reported and the rest still register', () {
     app.workspace.commands.register(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'extension.taken',
         title: 'Taken',
