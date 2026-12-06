@@ -35,7 +35,10 @@ class ViewZoomInCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+=', 'ctrl+numpadadd'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     shell.zoomBy(2);
     return const CommandResult.ok();
   }
@@ -54,7 +57,10 @@ class ViewZoomOutCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+-', 'ctrl+numpadsubtract'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     shell.zoomBy(0.5);
     return const CommandResult.ok();
   }

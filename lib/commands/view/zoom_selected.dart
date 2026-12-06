@@ -21,7 +21,10 @@ class ViewZoomSelectedCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = session.selection.ids;
     if (ids.isEmpty) {
       return const CommandResult.failed('Nothing is selected.');

@@ -35,7 +35,10 @@ class XrefDetachCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final targets = xrefsFromRun(run, session);
     if (targets.isEmpty) {
       return const CommandResult.failed('No xref was selected.');

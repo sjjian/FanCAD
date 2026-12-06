@@ -65,10 +65,7 @@ void main() {
     await tester.tap(find.byKey(const Key('property-colour')));
     await tester.pumpAndSettle();
 
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
     expect(find.byKey(const Key('property-colour-1')), findsOneWidget);
     expect(find.byKey(const Key('property-colour-more')), findsOneWidget);
 
@@ -83,10 +80,7 @@ void main() {
       tab.document.entity(second.id)!.props.color,
       const CadColor.indexed(1),
     );
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
     expect(tab.selection.ids, containsAll([first.id, second.id]));
     expect(tab.history.depth, 1);
   });
@@ -133,10 +127,7 @@ void main() {
     await tester.tap(find.byKey(const Key('property-colour')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('property-colour-1')), findsNothing);
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
     expect(tab.document.entity(line.id)!.props.color, CadColor.byLayer());
   });
 
@@ -212,10 +203,7 @@ void main() {
 
     expect(tab.document.entity(first.id)!.props.layer, 'A');
     expect(tab.document.entity(second.id)!.props.layer, 'A');
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
     expect(container.read(layoutNotifierProvider).sidebarView, 'properties');
     expect(tab.selection.ids, containsAll([first.id, second.id]));
     expect(find.byKey(const Key('property-layer')), findsOneWidget);
@@ -234,10 +222,7 @@ void main() {
 
     expect(tab.document.entity(first.id)!.props.lineWeight, 25);
     expect(tab.document.entity(second.id)!.props.lineWeight, 25);
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
 
     expect(tab.session.undo(), isTrue);
     expect(tab.document.entity(first.id)!.props.lineWeight, LineWeight.byLayer);
@@ -270,10 +255,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.document.entity(line.id)!.props.lineType, 'CUSTOM12');
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('a built-in linetype is selected from the row menu', (
@@ -296,10 +278,7 @@ void main() {
 
     expect(tab.document.entity(line.id)!.props.lineType, 'DASHED');
     expect(tab.document.lineTypes.containsKey('DASHED'), isTrue);
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('read-only rows copy without a trailing copy button', (
@@ -348,10 +327,7 @@ void main() {
 
     expect((tab.document.entity(text.id)! as TextEntity).content, 'NEW');
     expect(tab.selection.ids, {text.id});
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('an attribute definition row is read-only in the panel', (
@@ -378,10 +354,7 @@ void main() {
       (tab.document.entity(definition.id)! as AttdefEntity).defaultValue,
       'JS.001',
     );
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('an attribute definition opens its own editor', (tester) async {
@@ -415,10 +388,7 @@ void main() {
     expect(edited.tag, 'PARTNO');
     expect(edited.defaultValue, 'JS.002');
     expect(tab.selection.ids, {definition.id});
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('an insert attribute row is read-only in the panel', (
@@ -474,10 +444,7 @@ void main() {
       'JS.014',
     );
     expect(tab.selection.ids, {insert.id});
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('a locked insert keeps its attribute rows read-only', (
@@ -534,10 +501,7 @@ void main() {
       (tab.document.entity(insert.id)! as InsertEntity).attributes['DWGNO'],
       'JS.014',
     );
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('an insert header edit opens the attribute window', (
@@ -607,10 +571,7 @@ void main() {
     final edited = tab.document.entity(insert.id)! as InsertEntity;
     expect(edited.attributes['DWGNO'], 'JS.099');
     expect(tab.selection.ids, {insert.id});
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('an insert without attributes opens the empty reference window', (
@@ -707,10 +668,7 @@ void main() {
       (tab.document.entity(insert.id)! as InsertEntity).attributes['DWGNO'],
       'JS.014',
     );
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('a hatch header edit changes pattern and scale', (tester) async {
@@ -754,10 +712,7 @@ void main() {
     expect(edited.patternName, 'ANSI37');
     expect(edited.patternScale, 2.5);
     expect(find.byKey(const Key('hatch-editor-card')), findsNothing);
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
 
     await container.read(workspaceNotifierProvider.notifier).run('edit.undo');
     final restored = tab.document.entity(hatch.id)! as HatchEntity;
@@ -785,10 +740,7 @@ void main() {
 
     expect(find.byKey(const Key('hatch-editor-card')), findsNothing);
     expect((tab.document.entity(hatch.id)! as HatchEntity).patternScale, 1);
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('typing in the hatch editor does not reach the command line', (
@@ -922,10 +874,7 @@ void main() {
       tab.document.entity(line.id)!.props.color,
       const CadColor.rgb(0x12AB34),
     );
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
 
     await tester.tap(find.byKey(const Key('property-colour')));
     await tester.pumpAndSettle();
@@ -940,10 +889,7 @@ void main() {
       tab.document.entity(line.id)!.props.color,
       const CadColor.indexed(42),
     );
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 
   testWidgets('hatch geometry reads the pattern scale and angle', (
@@ -1094,9 +1040,6 @@ void main() {
     expect(_rowValue(tester, 'Min'), '0, 0');
     expect(_rowValue(tester, 'Max'), '10, 20');
     expect(_rowValue(tester, 'Size'), '10 × 20');
-    expect(
-      _hasActiveInput(container),
-      isFalse,
-    );
+    expect(_hasActiveInput(container), isFalse);
   });
 }

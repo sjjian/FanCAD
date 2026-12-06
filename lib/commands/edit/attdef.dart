@@ -116,7 +116,10 @@ class EditAttdefCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     final targets = <AttdefEntity>[
       for (final id in ids)
@@ -292,7 +295,9 @@ class EditAttdefCommand extends Command {
     if (updates.isEmpty && migrations.isEmpty) {
       return const CommandResult.failed('Nothing changed.');
     }
-    final written = editCommand(session, run, 'Edit Attribute Definition', (transaction) {
+    final written = editCommand(session, run, 'Edit Attribute Definition', (
+      transaction,
+    ) {
       for (final def in updates) {
         transaction.modify(def);
       }

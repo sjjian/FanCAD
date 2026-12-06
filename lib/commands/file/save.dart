@@ -49,14 +49,15 @@ class FileSaveCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+s'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     var path = shell.drawingPath(session);
     if (path == null || path.isEmpty) {
       late final String? chosen;
       try {
-        chosen = await files.pickSavePath(
-          shell.drawingTitle(session),
-        );
+        chosen = await files.pickSavePath(shell.drawingTitle(session));
       } catch (error) {
         return CommandResult.failed('The file dialog failed: $error');
       }
@@ -86,14 +87,15 @@ class FileSaveAsCommand extends Command implements CommandKeybindings {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     var path = run.value<String>('path');
     if (path == null || path.isEmpty) {
       late final String? chosen;
       try {
-        chosen = await files.pickSavePath(
-          shell.drawingTitle(session),
-        );
+        chosen = await files.pickSavePath(shell.drawingTitle(session));
       } catch (error) {
         return CommandResult.failed('The file dialog failed: $error');
       }

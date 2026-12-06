@@ -47,7 +47,10 @@ class FileActivateCommand extends Command {
   bool get requiresDrawing => false;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final selector = _activateSelector(run);
     if (selector.isEmpty) {
       return const CommandResult.failed(

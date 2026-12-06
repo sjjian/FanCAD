@@ -45,7 +45,10 @@ class EditRotateCommand extends Command {
   String? get icon => 'rotate';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final base = run.value<Vec2>('base')!;

@@ -30,7 +30,10 @@ class EditJoinCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     final pieces = <CadEntity>[
       for (final id in ids)

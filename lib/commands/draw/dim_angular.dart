@@ -79,7 +79,10 @@ class DrawDimAngularCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final styleName = dimStyleNameOfRun(run, session);
     final layer = EntityProps(layer: session.document.currentLayer);
     final arcId = run.value<int>('arc');

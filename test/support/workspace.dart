@@ -4,7 +4,6 @@ import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-
 /// The command running on the workspace's active tab, if any.
 String? runningCommandOf(Workspace workspace) {
   final activeId = workspace.state.activeSessionId;

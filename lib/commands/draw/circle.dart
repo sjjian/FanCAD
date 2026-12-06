@@ -37,7 +37,10 @@ class DrawCircleCommand extends Command {
   String? get icon => 'circle';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final center = run.value<Vec2>('center')!;
     final radius = run.value<double>('radius')!;
     if (radius <= 0) {

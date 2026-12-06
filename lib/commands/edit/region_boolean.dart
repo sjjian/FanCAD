@@ -56,7 +56,10 @@ abstract class _RegionBooleanCommand extends Command {
   RegionOp get operation;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.length < 2) {
       return CommandResult.failed('$label needs at least two REGION objects.');

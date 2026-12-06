@@ -28,7 +28,10 @@ class FileCloseCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+w'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     if (files.closeActive(session, force: false)) {
       return const CommandResult.ok();
     }

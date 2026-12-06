@@ -50,7 +50,10 @@ class LayoutNewCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final requested = run.value<String>('name')?.trim() ?? '';
     final name = requested.isEmpty
         ? nextLayoutName(session.document)

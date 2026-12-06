@@ -32,7 +32,10 @@ class ViewZoomWindowCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final first = run.value<Vec2>('corner1')!;
     final second = run.value<Vec2>('corner2')!;
     shell.zoomTo(Bounds2.fromCorners(first, second));

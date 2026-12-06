@@ -1,7 +1,6 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-import '../../l10n/l10n.dart';
 import '../command.dart';
 import 'helpers.dart';
 
@@ -30,7 +29,10 @@ class BlockDeleteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('Block deletion needs a name.');

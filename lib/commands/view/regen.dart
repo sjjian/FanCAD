@@ -22,7 +22,10 @@ class ViewRegenCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     shell.invalidate();
     return const CommandResult.ok(message: 'Display regenerated.');
   }

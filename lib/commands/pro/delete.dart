@@ -34,7 +34,10 @@ class LayoutDeleteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) {
       if (!session.document.activeLayout.isModelSpace) {

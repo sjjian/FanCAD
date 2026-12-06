@@ -69,7 +69,10 @@ class SelectQueryCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final layer = _clean(run.value<String>('layer'));
     final kindText = _clean(run.value<String>('kind'));
     final colorText = _clean(run.value<String>('color'));

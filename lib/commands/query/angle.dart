@@ -44,7 +44,10 @@ class QueryAngleCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final vertex = run.value<Vec2>('vertex')!;
     final first = run.value<Vec2>('first')!;
     final second = run.value<Vec2>('second')!;

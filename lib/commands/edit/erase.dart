@@ -33,7 +33,10 @@ class EditEraseCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final committed = editCommand(session, run, 'Erase', (transaction) {

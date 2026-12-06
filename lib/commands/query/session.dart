@@ -28,11 +28,12 @@ class QuerySessionCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final hosted = shell.describeSession(session);
-    final data = hosted.isNotEmpty
-        ? hosted
-        : _fromSession(shell, session);
+    final data = hosted.isNotEmpty ? hosted : _fromSession(shell, session);
     final count = data['selectionCount'];
     final n = count is int ? count : 0;
     final running = data['runningCommand'];
@@ -46,10 +47,7 @@ class QuerySessionCommand extends Command {
   }
 }
 
-Map<String, Object?> _fromSession(
-  CommandHost shell,
-  DocumentSession session,
-) {
+Map<String, Object?> _fromSession(CommandHost shell, DocumentSession session) {
   final path = shell.drawingPath(session)?.trim() ?? '';
   return {
     'drawingId': session.id,

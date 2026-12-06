@@ -42,7 +42,10 @@ class FileOpenCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+o'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     var path = run.value<String>('path');
     if (path == null || path.isEmpty) {
       late final String? file;

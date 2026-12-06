@@ -46,7 +46,10 @@ class LayoutUpdateCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) requested = session.document.activeLayoutName;
     final source = layoutNamed(session.document, requested);

@@ -40,7 +40,10 @@ class PerfResetCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final regen = run.value<bool>('regen') ?? true;
     shell.resetRenderStats(session, regen: regen);
     return CommandResult.ok(

@@ -42,7 +42,10 @@ class DrawEllipseCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final center = run.value<Vec2>('center')!;
     final axisEnd = run.value<Vec2>('axisEnd')!;
     final otherRadius = run.value<double>('otherRadius')!;

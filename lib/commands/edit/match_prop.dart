@@ -35,7 +35,10 @@ class EditMatchPropCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final sourceId = run.value<int>('source');
     if (sourceId == null) return const CommandResult.cancelled();
     final source = session.document.entity(sourceId);
@@ -48,7 +51,9 @@ class EditMatchPropCommand extends Command {
         .toList();
     if (destinations.isEmpty) return const CommandResult.cancelled();
 
-    final committed = editCommand(session, run, 'Match Properties', (transaction) {
+    final committed = editCommand(session, run, 'Match Properties', (
+      transaction,
+    ) {
       for (final id in destinations) {
         final target = session.document.entity(id);
         if (target == null) continue;

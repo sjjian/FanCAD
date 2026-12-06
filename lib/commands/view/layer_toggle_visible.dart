@@ -28,7 +28,10 @@ class LayerToggleVisibleCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final raw = (run.value<String>('name') ?? '').trim();
     final name = session.document.layer(raw)?.name ?? raw;
     final layer = session.document.layer(name);
@@ -36,7 +39,9 @@ class LayerToggleVisibleCommand extends Command {
       return CommandResult.failed('There is no layer named "$name".');
     }
     final visible = run.value<bool>('visible') ?? !layer.visible;
-    final committed = editCommand(session, run, 'Layer Visibility', (transaction) {
+    final committed = editCommand(session, run, 'Layer Visibility', (
+      transaction,
+    ) {
       transaction.putLayer(layer.copyWith(visible: visible));
     });
     return CommandResult(

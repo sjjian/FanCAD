@@ -50,7 +50,10 @@ class LayoutVpscaleCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final layout = session.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed(
@@ -101,7 +104,9 @@ class LayoutVpscaleCommand extends Command {
       );
     }
 
-    final committed = editCommand(session, run, 'Viewport scale', (transaction) {
+    final committed = editCommand(session, run, 'Viewport scale', (
+      transaction,
+    ) {
       final next = [...layout.viewports];
       next[index] = viewport.copyWith(scale: scale, modelCenter: center);
       transaction.putLayout(layout.copyWith(viewports: next));

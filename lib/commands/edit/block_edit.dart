@@ -62,7 +62,10 @@ class BlockNewCommand extends Command {
   CommandSpec get spec => _newSpec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final requested = (run.value<String>('name') ?? '').trim();
     final name = requested.isEmpty
         ? _uniqueBlockName(session.document)
@@ -116,7 +119,10 @@ class BlockEditCommand extends Command {
   CommandSpec get spec => _editSpec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('BEDIT needs a block name.');
@@ -150,7 +156,10 @@ class BlockCloseCommand extends Command {
   CommandSpec get spec => _closeSpec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final name = session.document.editedBlockName;
     if (name == null) {
       shell.dropHeldView();

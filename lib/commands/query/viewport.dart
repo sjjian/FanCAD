@@ -26,7 +26,10 @@ class QueryViewportCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final view = shell.describeView();
     if (view.isEmpty) {
       return const CommandResult.failed('No view is open.');

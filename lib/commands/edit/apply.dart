@@ -62,7 +62,10 @@ class EditApplyCommand extends Command {
   }
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final raw = run.value<Object?>('operations');
     if (raw is! List) {
       return const CommandResult.failed(
@@ -281,8 +284,7 @@ Mat3 _transformMatrix(Map<String, Object?> operation) {
     if (angle == null) {
       throw _EditFailure('rotate.angle must be a number in radians');
     }
-    final origin =
-        parsePointValue(rotate['origin']) ?? const Vec2.zero();
+    final origin = parsePointValue(rotate['origin']) ?? const Vec2.zero();
     matrix = Mat3.rotationAbout(angle, origin).multiplied(matrix);
   }
   final scale = operation['scale'];

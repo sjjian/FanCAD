@@ -50,7 +50,10 @@ class LayerUpdateCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final source = session.document.layer(run.value<String>('name') ?? '');
     if (source == null) {
       return CommandResult.failed(

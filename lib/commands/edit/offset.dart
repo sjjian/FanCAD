@@ -42,7 +42,10 @@ class EditOffsetCommand extends Command {
   String? get icon => 'offset';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final distance = run.value<double>('distance') ?? 0;
     if (distance <= 0) {
       return const CommandResult.failed('The distance must be positive.');

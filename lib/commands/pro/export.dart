@@ -152,10 +152,7 @@ Future<({String? path, CommandResult? stop})> resolvePlotPath(
   }
   try {
     final chosen = await saveFileDialog(
-      suggestedName: plotSuggestedName(
-        shell.drawingTitle(session),
-        extension,
-      ),
+      suggestedName: plotSuggestedName(shell.drawingTitle(session), extension),
       extensions: [extension],
       typeLabel: typeLabel,
       uniformTypeIdentifiers: uniformTypeIdentifiers,
@@ -281,9 +278,7 @@ String? _exportFormat(CommandParams run, String path) {
   DocumentSession session,
   CommandHost shell,
 ) {
-  final sessionView = shell.describeSession(
-    session,
-  )['viewport'];
+  final sessionView = shell.describeSession(session)['viewport'];
   final described = shell.describeView();
   final box =
       _boundsOf(sessionView is Map ? sessionView['visible'] : null) ??
@@ -367,10 +362,7 @@ Map<String, Object?> _pngImageField(Uint8List png) => {
 };
 
 (String?, Bounds2?) _selectionPlotWindow(DocumentSession session) {
-  final box = selectionPlotWindow(
-    session.document,
-    session.selection.ids,
-  );
+  final box = selectionPlotWindow(session.document, session.selection.ids);
   if (box == null) return ('Nothing is selected.', null);
   return (null, box);
 }

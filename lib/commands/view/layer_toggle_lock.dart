@@ -30,7 +30,10 @@ class LayerToggleLockCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final raw = (run.value<String>('name') ?? '').trim();
     final name = session.document.layer(raw)?.name ?? raw;
     final layer = session.document.layer(name);

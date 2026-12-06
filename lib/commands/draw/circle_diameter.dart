@@ -35,7 +35,10 @@ class DrawCircle2pCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final first = run.value<Vec2>('first')!;
     final second = run.value<Vec2>('second')!;
     final radius = first.distanceTo(second) / 2;

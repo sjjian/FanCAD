@@ -53,7 +53,10 @@ class EditStretchCommand extends Command {
   String? get icon => 'stretch';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final first = run.value<Vec2>('corner1')!;
     final second = run.value<Vec2>('corner2')!;
     final window = Bounds2.fromCorners(first, second);

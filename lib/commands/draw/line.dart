@@ -51,7 +51,10 @@ class DrawLineCommand extends Command {
   String? get icon => 'line';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final props = EntityProps(layer: session.document.currentLayer);
     final created = <CadEntity>[];
     final vertices = run.value<List<Vec2>>('vertices');

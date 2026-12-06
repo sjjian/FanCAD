@@ -79,7 +79,10 @@ class DrawMtextCommand extends Command {
   String? get icon => 'text';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final raw = run.value<String>('content') ?? '';
     if (raw.isEmpty) {
       return const CommandResult.cancelled('No text was entered.');

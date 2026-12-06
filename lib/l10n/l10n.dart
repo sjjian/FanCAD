@@ -450,7 +450,6 @@ List<CommandDefinition> searchCommandsLocalized(
   return [...scored, ...extra].take(limit).toList();
 }
 
-
 List<CommandDefinition> _searchRegistry(
   CommandRegistry registry,
   String query,

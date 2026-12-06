@@ -36,7 +36,10 @@ class EditDimensionTextCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <DimensionEntity>[
@@ -51,7 +54,9 @@ class EditDimensionTextCommand extends Command {
         ? (run.value<String>('text') ?? '')
         : targets.first.overrideText;
 
-    final committed = editCommand(session, run, 'Dimension Text', (transaction) {
+    final committed = editCommand(session, run, 'Dimension Text', (
+      transaction,
+    ) {
       for (final dim in targets) {
         if (dim.overrideText == text) continue;
         transaction.modify(

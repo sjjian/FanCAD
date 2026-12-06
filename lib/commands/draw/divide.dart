@@ -38,7 +38,10 @@ class DrawDivideCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final targetId = run.value<int>('target');
     if (targetId == null) {
       return const CommandResult.cancelled();
@@ -58,8 +61,7 @@ class DrawDivideCommand extends Command {
         'A division needs at least two segments.',
       );
     }
-    final points =
-        EditOperations.divide(target as Curve, segments);
+    final points = EditOperations.divide(target as Curve, segments);
     if (points.isEmpty) {
       return const CommandResult.failed('Nothing to place.');
     }

@@ -48,7 +48,10 @@ class DrawCenterLineCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final firstId = run.value<int>('first');
     final secondId = run.value<int>('second');
     if (firstId == null || secondId == null || firstId == secondId) {

@@ -33,7 +33,10 @@ class PerfSessionCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final data = shell.describeRender(session);
     if (data.isEmpty) {
       return const CommandResult.ok(

@@ -13,14 +13,14 @@ void main() {
     List<String> aliases = const [],
     String? title,
   }) => HandlerCommand(
-      spec: CommandSpec(
-        id: id,
-        title: title ?? id,
-        aliases: aliases,
-        inputs: const [],
-      ),
-      handler: (_, _) async => const CommandResult.ok(),
-    );
+    spec: CommandSpec(
+      id: id,
+      title: title ?? id,
+      aliases: aliases,
+      inputs: const [],
+    ),
+    handler: (_, _) async => const CommandResult.ok(),
+  );
 
   setUp(() {
     registry = CommandRegistry();

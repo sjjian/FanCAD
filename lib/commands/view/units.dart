@@ -31,7 +31,10 @@ class ViewUnitsCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final current = session.document.insUnits;
     final raw = run.value<String>('units')?.trim() ?? current.label;
     final parsed = InsUnits.parse(raw);

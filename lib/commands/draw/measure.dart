@@ -44,7 +44,10 @@ class DrawMeasureCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final targetId = run.value<int>('target');
     if (targetId == null) return const CommandResult.cancelled();
     final target = session.document.entity(targetId);

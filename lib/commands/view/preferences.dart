@@ -42,7 +42,10 @@ class WorkbenchPreferencesCommand extends Command
   bool get repeatable => false;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final tab = run.value<String>('tab') ?? '';
     shell.revealPanel(switch (tab) {
       'assistant' => 'preferences:assistant',

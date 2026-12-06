@@ -21,7 +21,10 @@ class LayerShowAllCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final hidden = [
       for (final layer in session.document.layers.values)
         if (!layer.visible) layer,
@@ -29,7 +32,9 @@ class LayerShowAllCommand extends Command {
     if (hidden.isEmpty) {
       return const CommandResult.ok(message: 'All layers are already on.');
     }
-    final committed = editCommand(session, run, 'Show All Layers', (transaction) {
+    final committed = editCommand(session, run, 'Show All Layers', (
+      transaction,
+    ) {
       for (final layer in hidden) {
         transaction.putLayer(layer.copyWith(visible: true));
       }

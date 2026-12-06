@@ -40,7 +40,10 @@ class DrawRegionCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final inside = run.value<Vec2>('inside');
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (inside == null && ids.isEmpty) return const CommandResult.cancelled();

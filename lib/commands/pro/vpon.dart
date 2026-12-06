@@ -43,7 +43,10 @@ class LayoutVponCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final layout = session.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed('VPON only works on a paper layout.');

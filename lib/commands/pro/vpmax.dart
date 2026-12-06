@@ -37,7 +37,10 @@ class LayoutVpmaxCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     if (shell.maximizedLayout(session) != null &&
         session.document.activeLayout.isModelSpace) {
       return CommandResult.ok(
@@ -71,11 +74,7 @@ class LayoutVpmaxCommand extends Command {
     if (!session.document.setActiveLayout(model.name)) {
       return const CommandResult.failed('Model space is missing.');
     }
-    shell.setMaximizedViewport(
-      session,
-      layout: layout.name,
-      index: index,
-    );
+    shell.setMaximizedViewport(session, layout: layout.name, index: index);
     shell.invalidate();
     shell.zoomTo(viewport.modelWindow);
     return CommandResult.ok(

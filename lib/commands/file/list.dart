@@ -31,7 +31,10 @@ class FileListCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final sessions = files.listSessions?.call() ?? const <DocumentSession>[];
     final activeId = files.activeSessionId?.call();
     return CommandResult.ok(

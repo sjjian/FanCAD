@@ -69,7 +69,10 @@ class AnnotTextstyleCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final name = run.value<String>('name')?.trim() ?? '';
     final makeCurrent = run.value<bool>('current') ?? false;
     final hasEdits =
@@ -97,7 +100,9 @@ class AnnotTextstyleCommand extends Command {
           data: _textStyleData(existing, current: existing.name),
         );
       }
-      final committed = editCommand(session, run, 'Current Text Style', (transaction) {
+      final committed = editCommand(session, run, 'Current Text Style', (
+        transaction,
+      ) {
         transaction.setCurrentTextStyle(existing.name);
       });
       if (committed == null) {

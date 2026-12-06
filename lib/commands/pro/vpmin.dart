@@ -22,7 +22,10 @@ class LayoutVpminCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final name = shell.maximizedLayout(session);
     if (name == null) {
       return const CommandResult.failed('No viewport is maximized.');

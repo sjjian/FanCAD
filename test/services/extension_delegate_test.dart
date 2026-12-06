@@ -27,16 +27,12 @@ void main() {
       ChangeSource? seen;
       ws.commands.register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'test.mark',
-        title: 'Mark',
-        inputs: const [],
-      ),
-      handler: (_, run) async {
+          spec: CommandSpec(id: 'test.mark', title: 'Mark', inputs: const []),
+          handler: (_, run) async {
             seen = run.source;
             return const CommandResult.ok(data: {'ok': true});
           },
-    ),
+        ),
       );
       ws.newDocument();
       final delegate = ExtensionDelegate(workspace: () => ws);
@@ -57,16 +53,12 @@ void main() {
     if (ws.commands.find('exec') == null) {
       ws.commands.register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'exec',
-        title: 'Exec',
-        inputs: const [],
-      ),
-      handler: (_, _) async {
+          spec: CommandSpec(id: 'exec', title: 'Exec', inputs: const []),
+          handler: (_, _) async {
             ran = true;
             return const CommandResult.ok();
           },
-    ),
+        ),
       );
     }
     final delegate = ExtensionDelegate(workspace: () => ws);
@@ -86,16 +78,16 @@ void main() {
       var ran = false;
       ws.commands.register(
         HandlerCommand(
-      spec: CommandSpec(
-        id: 'extension.rings',
-        title: 'rings',
-        inputs: const [],
-      ),
-      handler: (_, _) async {
+          spec: CommandSpec(
+            id: 'extension.rings',
+            title: 'rings',
+            inputs: const [],
+          ),
+          handler: (_, _) async {
             ran = true;
             return const CommandResult.ok();
           },
-    ),
+        ),
       );
       final delegate = ExtensionDelegate(workspace: () => ws);
 

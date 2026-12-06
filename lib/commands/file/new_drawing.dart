@@ -32,7 +32,10 @@ class FileNewCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+n'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     files.newDocument();
     return const CommandResult.ok(message: 'New drawing created.');
   }

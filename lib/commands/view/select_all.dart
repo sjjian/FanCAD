@@ -32,7 +32,10 @@ class SelectAllCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+a'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = [
       for (final entity in session.document.activeEntities)
         if (session.document.isSelectable(entity)) entity.id,
@@ -52,7 +55,10 @@ class SelectNoneCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+a'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     session.selection.clear();
     return const CommandResult.ok();
   }

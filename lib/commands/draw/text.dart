@@ -66,7 +66,10 @@ class DrawTextCommand extends Command {
   String? get icon => 'text';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final content = run.value<String>('content') ?? '';
     if (content.isEmpty) {
       return const CommandResult.cancelled('No text was entered.');

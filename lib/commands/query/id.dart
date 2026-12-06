@@ -32,7 +32,10 @@ class QueryIdCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final at = run.value<Vec2>('at')!;
     final line =
         '  X = ${at.x.toStringAsFixed(4)}  Y = ${at.y.toStringAsFixed(4)}';

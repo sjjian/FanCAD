@@ -55,7 +55,10 @@ class DrawLeaderCommand extends Command {
   String? get icon => 'leader';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final points = run.value<List<Vec2>>('points') ?? const <Vec2>[];
     if (points.length < 2) {
       return const CommandResult.failed('A leader needs at least two points.');

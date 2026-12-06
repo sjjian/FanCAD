@@ -45,7 +45,10 @@ class DrawArcCommand extends Command {
   String? get icon => 'arc';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final start = run.value<Vec2>('start')!;
     final via = run.value<Vec2>('via')!;
     final end = run.value<Vec2>('end')!;

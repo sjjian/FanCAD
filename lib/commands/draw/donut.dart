@@ -43,7 +43,10 @@ class DrawDonutCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final inside = run.value<double>('inside')!;
     final outside = run.value<double>('outside')!;
     if (inside < 0 || outside < 0) {
@@ -56,8 +59,7 @@ class DrawDonutCommand extends Command {
         'The outside diameter must be positive.',
       );
     }
-    final centers =
-        [run.value<Vec2>('center')!];
+    final centers = [run.value<Vec2>('center')!];
     final props = EntityProps(layer: session.document.currentLayer);
     final created = <CadEntity>[];
     for (final center in centers) {

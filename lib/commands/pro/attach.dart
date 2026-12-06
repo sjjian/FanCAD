@@ -37,7 +37,10 @@ class XrefAttachCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final path = run.value<String>('path') ?? '';
     final imported = await shell.drawingFiles.open(path);
     final at = run.value<Vec2>('at') ?? const Vec2.zero();

@@ -40,7 +40,10 @@ class EditUndoCommand extends Command implements CommandKeybindings {
   bool get repeatable => false;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final label = session.history.nextUndoLabel;
     if (!session.undo()) {
       return const CommandResult.failed('There is nothing to undo.');
@@ -65,7 +68,10 @@ class EditRedoCommand extends Command implements CommandKeybindings {
   bool get repeatable => false;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final label = session.history.nextRedoLabel;
     if (!session.redo()) {
       return const CommandResult.failed('There is nothing to redo.');

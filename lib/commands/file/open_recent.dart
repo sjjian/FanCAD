@@ -33,7 +33,10 @@ class FileOpenRecentCommand extends Command {
   bool get requiresDrawing => false;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final path = run.value<String>('path')?.trim() ?? '';
     if (path.isEmpty) {
       return const CommandResult.failed(

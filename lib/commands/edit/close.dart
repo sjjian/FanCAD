@@ -29,7 +29,10 @@ class EditCloseCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
@@ -48,7 +51,9 @@ class EditCloseCommand extends Command {
       );
     }
 
-    final committed = editCommand(session, run, 'Close Polyline', (transaction) {
+    final committed = editCommand(session, run, 'Close Polyline', (
+      transaction,
+    ) {
       for (final polyline in targets) {
         transaction.modify(
           PolylineEntity(

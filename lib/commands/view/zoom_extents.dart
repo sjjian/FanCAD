@@ -27,7 +27,10 @@ class ViewZoomExtentsCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+e', 'home'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     if (session.document.isEmpty) {
       return const CommandResult.failed('The drawing is empty.');
     }

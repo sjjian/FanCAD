@@ -37,7 +37,10 @@ class DrawXlineCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final origin = run.value<Vec2>('origin')!;
     final through = run.value<Vec2>('through')!;
     final direction = through - origin;

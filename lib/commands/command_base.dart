@@ -1,4 +1,3 @@
-import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../l10n/l10n.dart';
@@ -25,12 +24,7 @@ InputCandidates blockCandidates(
   Iterable<int> selection,
   AppLocalizations l10n, {
   bool includeXref = true,
-}) => blockCandidatesFor(
-  document,
-  selection,
-  l10n,
-  includeXref: includeXref,
-);
+}) => blockCandidatesFor(document, selection, l10n, includeXref: includeXref);
 
 InputCandidates blockCandidatesFor(
   CadDocument document,

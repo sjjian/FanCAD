@@ -58,7 +58,10 @@ class DrawDimRadiusCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final target = _dimensionTarget(run, session, 'Radius');
     if (target.error != null) return CommandResult.failed(target.error!);
     final entity = DimensionOperations.radiusDimension(
@@ -86,7 +89,10 @@ class DrawDimDiameterCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final target = _dimensionTarget(run, session, 'Diameter');
     if (target.error != null) return CommandResult.failed(target.error!);
     final entity = DimensionOperations.diameterDimension(

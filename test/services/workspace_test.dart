@@ -262,13 +262,9 @@ void main() {
     ws.newDocument(title: 'A');
     final registration = ws.commands.register(
       HandlerCommand(
-      spec: CommandSpec(
-        id: 'test.fail',
-        title: 'Fail',
-        inputs: const [],
+        spec: CommandSpec(id: 'test.fail', title: 'Fail', inputs: const []),
+        handler: (_, _) async => const CommandResult.failed('boom'),
       ),
-      handler: (_, _) async => const CommandResult.failed('boom'),
-    ),
     );
     addTearDown(registration.dispose);
 
@@ -773,26 +769,29 @@ void main() {
     expect(tab.viewport.viewport.center.y, closeTo(origin.y, 1e-12));
   });
 
-  test('cancelActive cancels the session without clearing the selection', () async {
-    final ws = workspace();
-    final tab = ws.newDocument();
-    tab.session.edit('LINE', (transaction) {
-      transaction.add(
-        const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(4, 0)),
-      );
-    });
-    final id = tab.document.entities.single.id;
-    tab.selection.replace([id]);
+  test(
+    'cancelActive cancels the session without clearing the selection',
+    () async {
+      final ws = workspace();
+      final tab = ws.newDocument();
+      tab.session.edit('LINE', (transaction) {
+        transaction.add(
+          const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(4, 0)),
+        );
+      });
+      final id = tab.document.entities.single.id;
+      tab.selection.replace([id]);
 
-    final pending = ws.run('draw.circle');
-    await Future<void>.delayed(Duration.zero);
-    expect(_currentInput(ws, tab.session.id), isNotNull);
+      final pending = ws.run('draw.circle');
+      await Future<void>.delayed(Duration.zero);
+      expect(_currentInput(ws, tab.session.id), isNotNull);
 
-    ws.cancelActive();
-    expect(ws.commandRuns.runningFor(tab.session.id), isNull);
-    expect((await pending).isCancelled, isTrue);
-    expect(tab.selection.ids, [id]);
-  });
+      ws.cancelActive();
+      expect(ws.commandRuns.runningFor(tab.session.id), isNull);
+      expect((await pending).isCancelled, isTrue);
+      expect(tab.selection.ids, [id]);
+    },
+  );
 
   test('cancelActive abandons LINE at the first point', () async {
     final ws = workspace();
@@ -1017,7 +1016,6 @@ void main() {
       expect(line.end, const Vec2(14, 5));
     },
   );
-
 }
 
 const _emptyDxf = '0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n';

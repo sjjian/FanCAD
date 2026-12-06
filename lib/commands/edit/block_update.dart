@@ -40,7 +40,10 @@ class BlockUpdateCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('Block information needs a name.');
@@ -94,7 +97,9 @@ class BlockUpdateCommand extends Command {
     }
 
     final inserts = insertsOfBlock(session.document, block.name);
-    final committed = editCommand(session, run, 'Edit Block Info', (transaction) {
+    final committed = editCommand(session, run, 'Edit Block Info', (
+      transaction,
+    ) {
       if (renaming && !transaction.renameBlock(block.name, newName)) return;
       if (renaming) {
         for (final entity in inserts) {

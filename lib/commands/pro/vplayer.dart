@@ -48,7 +48,10 @@ class LayoutVplayerCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final layout = session.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed(
@@ -108,7 +111,9 @@ class LayoutVplayerCommand extends Command {
       );
     }
 
-    final committed = editCommand(session, run, 'Viewport layer', (transaction) {
+    final committed = editCommand(session, run, 'Viewport layer', (
+      transaction,
+    ) {
       final next = [...layout.viewports];
       next[index] = viewport.copyWith(frozenLayers: nextFrozen);
       transaction.putLayout(layout.copyWith(viewports: next));

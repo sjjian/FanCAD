@@ -53,7 +53,10 @@ class DrawAttdefCommand extends Command {
   String? get icon => 'text';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final tag = (run.value<String>('tag') ?? '').trim();
     if (tag.isEmpty) {
       return const CommandResult.failed('An attribute needs a tag.');

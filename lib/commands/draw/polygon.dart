@@ -39,7 +39,10 @@ class DrawPolygonCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final sides = run.value<int>('sides')!;
     final center = run.value<Vec2>('center')!;
     final radius = run.value<double>('radius')!;

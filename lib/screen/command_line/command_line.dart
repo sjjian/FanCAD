@@ -625,9 +625,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   TextSearchSignal? _signal;
   String? _seenSession;
 
-  /// Set while the pane itself writes the field.
-  bool _syncingInput = false;
-
   /// Inline rejection for the current input; never part of the field text.
   String? _error;
 
@@ -789,9 +786,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     if (!mounted || _searching) return;
     final offered = _model.takeOfferedInput();
     if (offered != null) {
-      _syncingInput = true;
       _setText(offered);
-      _syncingInput = false;
       if (widget.workspace.active?.tools.showDynamicInput != true) {
         widget.focusNode.requestFocus();
       }

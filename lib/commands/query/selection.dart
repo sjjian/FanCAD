@@ -27,7 +27,10 @@ class QuerySelectionCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = session.selection.ids.toList();
     final records = <Map<String, Object?>>[];
     for (final id in ids.take(200)) {

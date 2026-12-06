@@ -39,7 +39,10 @@ class LayerNewCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final name = run.value<String>('name')?.trim() ?? '';
     if (name.isEmpty) {
       return const CommandResult.failed('A layer needs a name.');

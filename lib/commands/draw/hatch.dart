@@ -60,7 +60,10 @@ class DrawHatchCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final pattern = run.value<String>('pattern') ?? 'SOLID';
     final scale = run.value<double>('scale') ?? 1;
     if (scale <= 0) {

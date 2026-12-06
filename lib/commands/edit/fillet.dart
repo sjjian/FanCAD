@@ -65,7 +65,10 @@ class EditFilletCommand extends Command {
   String? get icon => 'fillet';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final radius = run.value<double>('radius') ?? 0;
     if (radius < 0) {
       return const CommandResult.failed('The radius cannot be negative.');
@@ -94,10 +97,7 @@ class EditFilletCommand extends Command {
       return const CommandResult.failed('Select two different lines.');
     }
 
-    final pick1 =
-        run.value<Vec2>('pick1') ??
-        null ??
-        first.midpoint;
+    final pick1 = run.value<Vec2>('pick1') ?? null ?? first.midpoint;
     final pick2 = run.value<Vec2>('pick2') ?? second.midpoint;
     final result = EditOperations.filletLines(
       first,

@@ -71,7 +71,10 @@ class EditChamferCommand extends Command {
   String? get icon => 'chamfer';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final dist1 = run.value<double>('dist1') ?? 0;
     if (dist1 < 0) {
       return const CommandResult.failed('Distances cannot be negative.');
@@ -101,10 +104,7 @@ class EditChamferCommand extends Command {
       return const CommandResult.failed('Select two different lines.');
     }
 
-    final pick1 =
-        run.value<Vec2>('pick1') ??
-        null ??
-        first.midpoint;
+    final pick1 = run.value<Vec2>('pick1') ?? null ?? first.midpoint;
     final pick2 = run.value<Vec2>('pick2') ?? second.midpoint;
     final result = EditOperations.chamferLines(
       first,

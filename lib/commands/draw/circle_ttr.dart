@@ -53,7 +53,10 @@ class DrawCircleTtrCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final first = session.document.entity(run.value<int>('first')!);
     final second = session.document.entity(run.value<int>('second')!);
     if (first == null || second == null) {

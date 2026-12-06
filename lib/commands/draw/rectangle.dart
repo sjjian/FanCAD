@@ -37,7 +37,10 @@ class DrawRectangleCommand extends Command {
   String? get icon => 'rectangle';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final first = run.value<Vec2>('corner1')!;
     final second = run.value<Vec2>('corner2')!;
     final rectangle = EditOperations.rectangle(

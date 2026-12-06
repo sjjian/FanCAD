@@ -35,7 +35,10 @@ class EditOverkillCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final provided = run.value<List<int>>('ids');
     final ids = <int>[
       if (provided != null && provided.isNotEmpty)

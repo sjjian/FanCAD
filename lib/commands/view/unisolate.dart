@@ -28,7 +28,10 @@ class ViewUnisolateObjectsCommand extends Command
   List<String> get keybindings => const ['ctrl+shift+u'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final hidden = [
       for (final entity in session.document.activeEntities)
         if (!entity.props.visible) entity.id,
@@ -36,7 +39,9 @@ class ViewUnisolateObjectsCommand extends Command
     if (hidden.isEmpty) {
       return const CommandResult.ok(message: 'Nothing is hidden.');
     }
-    final committed = editCommand(session, run, 'Unisolate Objects', (transaction) {
+    final committed = editCommand(session, run, 'Unisolate Objects', (
+      transaction,
+    ) {
       transaction.setVisibleOf(hidden, true);
     });
     return CommandResult(

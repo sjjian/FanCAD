@@ -379,13 +379,13 @@ void main() {
   test('a clashing id is reported and the rest still register', () {
     app.workspace.commands.register(
       HandlerCommand(
-      spec: CommandSpec(
-        id: 'extension.taken',
-        title: 'Taken',
-        inputs: const [],
+        spec: CommandSpec(
+          id: 'extension.taken',
+          title: 'Taken',
+          inputs: const [],
+        ),
+        handler: (_, _) async => const CommandResult.ok(),
       ),
-      handler: (_, _) async => const CommandResult.ok(),
-    ),
     );
     File(p.join(root.path, 'taken.js')).writeAsStringSync('1\n');
     File(p.join(root.path, 'free.js')).writeAsStringSync('1\n');

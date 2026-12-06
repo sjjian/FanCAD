@@ -25,14 +25,14 @@ class FileAuditCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final dir = Directory.systemTemp.createTempSync('fancad_audit');
     final path = '${dir.path}/audit.dxf';
     try {
-      final report = await shell.drawingFiles.audit(
-        path,
-        session.document,
-      );
+      final report = await shell.drawingFiles.audit(path, session.document);
       return CommandResult.ok(message: report.summary, data: report.toJson());
     } finally {
       dir.deleteSync(recursive: true);

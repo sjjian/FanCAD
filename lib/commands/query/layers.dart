@@ -23,7 +23,10 @@ class QueryLayersCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final counts = <String, int>{};
     for (final entity in session.document.entities) {
       counts.update(entity.props.layer, (n) => n + 1, ifAbsent: () => 1);

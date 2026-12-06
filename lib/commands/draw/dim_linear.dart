@@ -72,7 +72,10 @@ class DrawDimLinearCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final origins = _dimOrigins(run, session, command: 'DIMLINEAR');
     if (origins.error != null) {
       return CommandResult.failed(origins.error!);
@@ -105,7 +108,10 @@ class DrawDimAlignedCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final origins = _dimOrigins(run, session, command: 'DIMALIGNED');
     if (origins.error != null) {
       return CommandResult.failed(origins.error!);

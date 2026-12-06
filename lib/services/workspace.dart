@@ -25,7 +25,6 @@ import 'assistant_images.dart';
 import 'clipboard.dart';
 import 'command/command_call.dart';
 import 'command/command_runs.dart';
-import 'command/command_session.dart';
 import 'command_line.dart';
 import 'fonts.dart';
 import 'frame_timing.dart';
@@ -139,11 +138,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       host: _commandHost,
       clipboard: clipboard,
     );
-    commandRuns.bind(
-      registry: commands,
-      host: _commandHost,
-      write: (message) => commandLine.write(message),
-    );
     ref.onDispose(() {
       registration.dispose();
       _teardown();
@@ -201,8 +195,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
 
   CommandHost get commandHost => _commandHost;
 
-  late final WorkspaceCommandHost _commandHost =
-      WorkspaceCommandHost(this);
+  late final WorkspaceCommandHost _commandHost = WorkspaceCommandHost(this);
 
   /// The current workspace snapshot, for host services that project it.
   WorkspaceModel get model => _store;
@@ -1110,7 +1103,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     tab.tools.requestRepaint();
   }
 
-
   // -------------------------------------------------------------------------
   // Command execution
   // -------------------------------------------------------------------------
@@ -1160,14 +1152,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     Map<String, Object?> args = const {},
     ChangeSource source = ChangeSource.user,
     DocumentTab? tab,
-  }) => invoke(
-    CommandCall(
-      id: idOrAlias,
-      args: args,
-      source: source,
-      tab: tab,
-    ),
-  );
+  }) =>
+      invoke(CommandCall(id: idOrAlias, args: args, source: source, tab: tab));
 
   /// Runs a command non-interactively from a supplied argument map.
   ///
@@ -1295,9 +1281,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     // An interactive run always guards against the shell. A headless caller
     // that named its own session is allowed to run on it.
     final shellBlocks =
-        openingShell &&
-        !host &&
-        (interactive || requestedSession == null);
+        openingShell && !host && (interactive || requestedSession == null);
     final wantsShell = shellBlocks && definition.id == 'file.close';
     if (shellBlocks && !wantsShell) {
       final message = current.loading
@@ -1510,9 +1494,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     );
     final missing = firstMissingInput(definition, params);
     if (missing != null) {
-      return CommandResult.failed(
-        '${definition.title} needs ${missing.name}.',
-      );
+      return CommandResult.failed('${definition.title} needs ${missing.name}.');
     }
     session.skippedIds.clear();
     CommandResult result;

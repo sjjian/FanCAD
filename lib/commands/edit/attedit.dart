@@ -50,7 +50,10 @@ class EditAtteditCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     final inserts = [
       for (final id in ids)
@@ -60,8 +63,7 @@ class EditAtteditCommand extends Command {
     if (inserts.isEmpty) {
       return const CommandResult.failed('ATTEDIT needs a block reference.');
     }
-    final supplied =
-        _stringMap(run.value<Object?>('values'));
+    final supplied = _stringMap(run.value<Object?>('values'));
     final tag = run.value<String>('tag')?.trim();
     final hasValue = run.has('value');
     final value = run.value<String>('value');

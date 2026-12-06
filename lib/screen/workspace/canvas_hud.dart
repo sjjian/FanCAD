@@ -524,7 +524,8 @@ class _CoordinateReadoutState extends ConsumerState<_CoordinateReadout> {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
-    final awaiting = activeId != null &&
+    final awaiting =
+        activeId != null &&
         ref.watch(commandViewProvider(activeId)).current != null;
     final tab = widget.workspace.active;
     if (tab == null) {

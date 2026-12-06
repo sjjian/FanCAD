@@ -14,7 +14,6 @@ import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
-import '../../models/command_input.dart';
 import '../../models/command_session.dart';
 import '../../services/command/command_runs.dart';
 import '../../services/command_line.dart';
@@ -1904,7 +1903,8 @@ class _MaybeEmptyHint extends ConsumerWidget {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
-    final awaiting = activeId != null &&
+    final awaiting =
+        activeId != null &&
         ref.watch(commandViewProvider(activeId)).current != null;
     if (tab.document.entityCount != 0 || assistantBusy || awaiting) {
       return const SizedBox.shrink();

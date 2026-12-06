@@ -45,7 +45,6 @@ ProviderContainer workbenchContainer({SettingsStore? settings}) {
     ],
   );
   addTearDown(container.dispose);
-  final workspace = container.read(workspaceNotifierProvider.notifier);
   return container;
 }
 

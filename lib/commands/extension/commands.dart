@@ -253,7 +253,10 @@ class ExtensionsDocCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     return const CommandResult.ok(
       message: 'Extension guide',
       data: {'guide': extensionGuide},
@@ -283,7 +286,10 @@ class ExtensionsListCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final entries = extensions.list();
     return CommandResult.ok(
       message: '${entries.length} extension(s)',
@@ -327,7 +333,10 @@ class ExtensionsReadCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final name = run.value<String>('name') ?? '';
     final file = extensions.fileFor(name);
     if (file == null) {
@@ -376,7 +385,10 @@ class ExtensionsWriteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final name = run.value<String>('name') ?? '';
     final content = run.value<String>('content');
     if (content == null) {
@@ -421,7 +433,10 @@ class ExtensionsDeleteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final name = run.value<String>('name') ?? '';
     final file = extensions.fileFor(name);
     if (file == null) {
@@ -478,7 +493,10 @@ class ExtensionsRunCommand extends Command {
   AiExposure get aiExposure => AiExposure.hostOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final inline = run.value<String>('source');
     if (inline == null || inline.trim().isEmpty) {
       return const CommandResult.failed(
@@ -529,7 +547,10 @@ class ExtensionInvokeCommand extends Command {
       CommandResult.failed('$id needs ${input.name}');
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final file = extensions.fileFor(entry.name);
     if (file == null || !file.existsSync()) {
       return CommandResult.failed('No such extension: ${entry.name}');

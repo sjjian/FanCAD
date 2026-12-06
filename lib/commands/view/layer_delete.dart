@@ -27,7 +27,10 @@ class LayerDeleteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final raw = (run.value<String>('name') ?? '').trim();
     final name = session.document.layer(raw)?.name ?? raw;
     if (name == '0' || name.toLowerCase() == 'defpoints') {

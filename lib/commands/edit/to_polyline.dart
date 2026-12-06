@@ -29,7 +29,10 @@ class EditToPolylineCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
@@ -41,7 +44,9 @@ class EditToPolylineCommand extends Command {
       return const CommandResult.failed('Select at least one line to convert.');
     }
 
-    final committed = editCommand(session, run, 'Convert to Polyline', (transaction) {
+    final committed = editCommand(session, run, 'Convert to Polyline', (
+      transaction,
+    ) {
       for (final line in lines) {
         transaction
           ..add(

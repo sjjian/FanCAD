@@ -6,24 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../commands/command_host.dart';
 import '../../models/command_session.dart';
 import 'command_session.dart';
 
 part 'command_runs.g.dart';
-
-/// What the session needs from the application shell.
-class CommandRunHost {
-  const CommandRunHost({
-    required this.registry,
-    required this.host,
-    this.write,
-  });
-
-  final CommandRegistry registry;
-  final CommandHost host;
-  final void Function(String message)? write;
-}
 
 /// The current command session for each drawing tab.
 ///
@@ -31,20 +17,11 @@ class CommandRunHost {
 /// counter through [CommandView]; there is no runner, subscription tree or
 /// per-tab stream.
 class CommandRuns {
-  CommandRunHost? _host;
   final Map<String, CommandSession> _sessions = {};
   final Map<String, String?> _lastCommand = {};
 
   /// Bumped whenever any tab's snapshot changes.
   final ValueNotifier<int> revision = ValueNotifier<int>(0);
-
-  void bind({
-    required CommandRegistry registry,
-    required CommandHost host,
-    void Function(String message)? write,
-  }) {
-    _host = CommandRunHost(registry: registry, host: host, write: write);
-  }
 
   void _notify() => revision.value++;
 
@@ -104,7 +81,6 @@ class CommandRuns {
     _sessions.clear();
     _lastCommand.clear();
     revision.dispose();
-    _host = null;
   }
 }
 

@@ -86,7 +86,10 @@ class AnnotDimstyleCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final name = run.value<String>('name')?.trim() ?? '';
     final makeCurrent = run.value<bool>('current') ?? false;
     final hasEdits =
@@ -117,7 +120,9 @@ class AnnotDimstyleCommand extends Command {
           data: _dimStyleData(existing, current: existing.name),
         );
       }
-      final committed = editCommand(session, run, 'Current DimStyle', (transaction) {
+      final committed = editCommand(session, run, 'Current DimStyle', (
+        transaction,
+      ) {
         transaction.setCurrentDimStyle(existing.name);
       });
       if (committed == null) {

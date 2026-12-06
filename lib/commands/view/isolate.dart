@@ -48,7 +48,10 @@ class ViewIsolateObjectsCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+i'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final keep = ids.toSet();
@@ -61,7 +64,9 @@ class ViewIsolateObjectsCommand extends Command implements CommandKeybindings {
         message: 'The rest of the drawing is already hidden.',
       );
     }
-    final committed = editCommand(session, run, 'Isolate Objects', (transaction) {
+    final committed = editCommand(session, run, 'Isolate Objects', (
+      transaction,
+    ) {
       transaction.setVisibleOf(hidden, false);
     });
     return CommandResult(
@@ -82,7 +87,10 @@ class ViewHideObjectsCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+h'];
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final committed = editCommand(session, run, 'Hide Objects', (transaction) {

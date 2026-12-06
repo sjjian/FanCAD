@@ -21,22 +21,14 @@ void main() {
   setUp(() {
     registry = CommandRegistry();
     registry.register(wait);
-    runtime = CommandRuns()
-      ..bind(
-        registry: registry,
-        host: CommandHost.none,
-        write: (_) {},
-      );
+    runtime = CommandRuns();
     session = DocumentSession(id: 'a', document: CadDocument());
   });
 
   tearDown(() => runtime.dispose());
 
   test('creates one session per tab and publishes the current input', () async {
-    final result = runtime.run(
-      definition: wait,
-      session: session,
-    );
+    final result = runtime.run(definition: wait, session: session);
     await Future<void>.delayed(Duration.zero);
 
     final first = runtime.sessionIfAny('a');
@@ -55,10 +47,7 @@ void main() {
   });
 
   test('removeTab drops its session and repeat history', () async {
-    final pending = runtime.run(
-      definition: wait,
-      session: session,
-    );
+    final pending = runtime.run(definition: wait, session: session);
     await Future<void>.delayed(Duration.zero);
     runtime.removeTab('a');
     final result = await pending;
@@ -67,5 +56,3 @@ void main() {
     expect(runtime.lastCommandFor('a'), isNull);
   });
 }
-
-

@@ -31,7 +31,10 @@ class QueryFontsCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     final table = await shell.loadShxFontsFor(session);
     final families = table.families.toList()..sort();
     final styles = <Map<String, Object?>>[];

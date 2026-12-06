@@ -37,7 +37,10 @@ class LayoutCopyCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams run,
+  ) async {
     var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) {
       if (!session.document.activeLayout.isModelSpace) {
