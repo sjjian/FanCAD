@@ -161,53 +161,24 @@ class InteractiveCommandInput extends CommandInput {
   // -------------------------------------------------------------------------
 
   @override
-  Future<T?> ask<T>(InputSpec<T> spec) async {
-    if (spec is PointInputSpec) {
-      return await _point(spec as PointInputSpec) as T?;
-    }
-    if (spec is PointOrKeywordInputSpec) {
-      return await _pointOrKeyword(spec as PointOrKeywordInputSpec) as T?;
-    }
-    if (spec is PointRunInputSpec) {
-      return await _pointRun(spec as PointRunInputSpec) as T?;
-    }
-    if (spec is DistanceInputSpec) {
-      return await _distance(spec as DistanceInputSpec) as T?;
-    }
-    if (spec is AngleInputSpec) {
-      return await _angle(spec as AngleInputSpec) as T?;
-    }
-    if (spec is NumberInputSpec) {
-      return await _number(spec as NumberInputSpec) as T?;
-    }
-    if (spec is IntegerInputSpec) {
-      return await _integer(spec as IntegerInputSpec) as T?;
-    }
-    if (spec is TextInputSpec) {
-      return await _text(spec as TextInputSpec) as T?;
-    }
-    if (spec is KeywordInputSpec) {
-      return await _keyword(spec as KeywordInputSpec) as T?;
-    }
-    if (spec is ConfirmInputSpec) {
-      return await _confirm(spec as ConfirmInputSpec) as T?;
-    }
-    if (spec is SelectionInputSpec) {
-      return await _selection(spec as SelectionInputSpec) as T?;
-    }
-    if (spec is EntityInputSpec) {
-      return await _entity(spec as EntityInputSpec) as T?;
-    }
-    if (spec is WindowInputSpec) {
-      return await _window(spec as WindowInputSpec) as T?;
-    }
-    if (spec is JsonInputSpec) {
-      // JSON values are supplied by scripts and plugins; there is no prompt
-      // that could collect one without inventing an encoding.
-      throw UnsupportedError('JSON input is not interactive');
-    }
-    throw UnsupportedError('Unsupported input spec: ${spec.runtimeType}');
-  }
+  Future<T?> ask<T>(InputSpec<T> spec) async => switch (spec) {
+    PointInputSpec each => await _point(each) as T?,
+    PointOrKeywordInputSpec each => await _pointOrKeyword(each) as T?,
+    PointRunInputSpec each => await _pointRun(each) as T?,
+    DistanceInputSpec each => await _distance(each) as T?,
+    AngleInputSpec each => await _angle(each) as T?,
+    NumberInputSpec each => await _number(each) as T?,
+    IntegerInputSpec each => await _integer(each) as T?,
+    TextInputSpec each => await _text(each) as T?,
+    KeywordInputSpec each => await _keyword(each) as T?,
+    ConfirmInputSpec each => await _confirm(each) as T?,
+    SelectionInputSpec each => await _selection(each) as T?,
+    EntityInputSpec each => await _entity(each) as T?,
+    WindowInputSpec each => await _window(each) as T?,
+    // JSON values are supplied by scripts and plugins; there is no prompt that
+    // could collect one without inventing an encoding.
+    JsonInputSpec() => throw UnsupportedError('JSON input is not interactive'),
+  };
 
   Future<Vec2?> _point(PointInputSpec spec) async {
     final supplied = _preSupplied(spec);
