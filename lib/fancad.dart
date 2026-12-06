@@ -73,6 +73,7 @@ export 'services/command/command_runtime.dart';
 export 'services/command/command_session.dart';
 export 'services/command/input_session.dart';
 export 'services/command/interactive_input.dart';
+export 'services/command/selection_step.dart';
 export 'services/command_catalog.dart';
 export 'services/command_line.dart';
 export 'services/extension.dart';

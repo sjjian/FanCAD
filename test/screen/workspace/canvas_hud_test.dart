@@ -889,6 +889,32 @@ void main() {
     expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
   });
 
+  testWidgets('space does not accept a selection step', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    tab.selection.replace([line.id]);
+    await tester.pump();
+
+    final pending = workspace.run('edit.erase');
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    await tester.enterText(_commandField, '');
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(workspace.state.runningCommand, 'edit.erase');
+
+    workspace.acceptActivePrompt();
+    final result = await pending;
+    expect(result.isOk, isTrue);
+    await tester.pump();
+  });
+
   testWidgets('switching drawings swaps the waiting command prompt', (
     tester,
   ) async {

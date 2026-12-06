@@ -49,6 +49,23 @@ class SelectionTool extends CadTool {
   @override
   String get id => 'select';
 
+  bool _readOnly = false;
+
+  /// True while a command is only asking which objects to use.
+  ///
+  /// Selection still changes normally, but grips are hidden and a click on a
+  /// grip selects instead of starting a stretch.
+  bool get readOnly => _readOnly;
+
+  set readOnly(bool value) {
+    if (_readOnly == value) return;
+    _readOnly = value;
+    if (value) _hotGrip = -1;
+  }
+
+  @override
+  bool get showGrips => !_readOnly;
+
   int? _hovered;
 
   /// Set while dragging a selection window.
@@ -112,6 +129,13 @@ class SelectionTool extends CadTool {
       _gripTarget = point;
       return;
     }
+    if (_readOnly) {
+      _hotGrip = -1;
+      _hovered = host.picker
+          .pickTopmost(host.document, host.viewport, point)
+          ?.entityId;
+      return;
+    }
     final grip = host.picker.pickGripAmong(
       host.document,
       host.selection.ids,
@@ -138,14 +162,17 @@ class SelectionTool extends CadTool {
     PointerDownEvent event,
   ) {
     // A click on a grip of an already selected entity starts a stretch rather
-    // than changing the selection.
-    final grip = host.picker.pickGripAmong(
-      host.document,
-      host.selection.ids,
-      host.viewport,
-      point,
-      viewportIndices: host.selection.viewportIndices,
-    );
+    // than changing the selection. A command's selection step is read-only,
+    // so the click picks instead.
+    final grip = _readOnly
+        ? null
+        : host.picker.pickGripAmong(
+            host.document,
+            host.selection.ids,
+            host.viewport,
+            point,
+            viewportIndices: host.selection.viewportIndices,
+          );
     if (grip != null && !isEditingGrip) {
       host.dynamicInput.reset();
       _gripEntity = grip.isViewportFrame ? null : grip.entityId;

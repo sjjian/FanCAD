@@ -5,10 +5,10 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
-import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
 import '../command_line.dart';
 import 'input_session.dart';
+import 'selection_step.dart';
 
 /// A [CommandInput] that prompts a real user.
 ///
@@ -24,7 +24,6 @@ class InteractiveCommandInput extends CommandInputBase {
     required this.commandLine,
     required this.args,
     required List<ParamSpec> params,
-    this.locale = 'en',
   }) : _params = params;
 
   /// Drawing tab this input belongs to. Prompts are stored per tab so another
@@ -33,7 +32,6 @@ class InteractiveCommandInput extends CommandInputBase {
 
   final ToolController tools;
   final CommandLineNotifier commandLine;
-  final String locale;
 
   /// Arguments supplied up front, for example by the command line's own
   /// `line 0,0 10,10` form. A prompt whose value is already known is not shown.
@@ -46,6 +44,11 @@ class InteractiveCommandInput extends CommandInputBase {
     tabId: sessionId,
     commandLine: commandLine,
   );
+
+  /// The object-selection step currently waiting, if any.
+  SelectionStep? _selectionStep;
+
+  SelectionStep? get selectionStep => _selectionStep;
 
   bool _cancelled = false;
 
@@ -80,6 +83,16 @@ class InteractiveCommandInput extends CommandInputBase {
   void cancel() {
     _cancelled = true;
     _session.cancel();
+    // A selection step answers through the live selection. Cancelling keeps
+    // it: the objects the user picked are still useful for the next command.
+    final step = _selectionStep;
+    if (step != null) {
+      step.end();
+      return;
+    }
+    // The idle selection tool has no prompt to tear down, and cancelling it
+    // would clear the selection.
+    if (identical(tools.activeTool, tools.defaultTool)) return;
     tools.cancel();
   }
 
@@ -519,72 +532,66 @@ class InteractiveCommandInput extends CommandInputBase {
       // picks and a canvas selection, not ids supplied by a script or AI.
       if (ids != null && ids.isNotEmpty) return ids;
     }
-    final filter = spec.filter;
-    bool accepts(int id) {
-      if (filter == null) return true;
-      final entity = tools.document.entity(id);
-      return entity != null && filter.matches(entity);
-    }
 
-    if (spec.useExistingSelection && tools.selection.isNotEmpty) {
-      final existing = [
-        for (final id in tools.selection.ids)
-          if (accepts(id)) id,
-      ];
-      if (existing.isNotEmpty) return existing;
-    }
-
-    final tool = SelectionPromptTool(
-      message: spec.presentation.action,
-      single: spec.mode == SelectionMode.single,
-      filter: filter?.matches,
-      formatPicked: (prompt, count) =>
-          l10nForLanguage(locale).prompt_selection_found(prompt, count),
+    final step = SelectionStep(
+      session: tools.session,
+      tools: tools,
+      mode: spec.mode,
+      minCount: spec.minCount,
+      initial: spec.initial,
+      filter: spec.filter,
+      autoAcceptSingleOnChange: spec.autoAcceptSingleOnChange,
     );
-    // Typed entry at a selection prompt means "all", "last" or "previous",
-    // which are the three selection keywords worth supporting.
+    _selectionStep = step;
+    step.start();
+
+    // An empty Enter accepts the live selection; a typed list of ids is still
+    // accepted for scripts and keyboard-oriented users. "All" and "Last" are
+    // gone, as is Space-to-accept.
     final typed = _request(
       PendingEntry(
         message: spec.presentation.action,
         kind: CommandPromptKind.selection,
-        allowFinish: true,
+        allowEmpty: true,
         completer: Completer<Object?>(),
-        keywords: const ['All', 'Last'],
+        rejectMessage: (raw) => raw.trim().isEmpty ? '' : null,
         accept: (raw) {
-          final keyword = ArgsCommandInput.matchKeyword(raw, const [
-            'All',
-            'Last',
-          ]);
-          if (keyword == 'All') {
-            return [
-              for (final entity in tools.document.activeEntities)
-                if (filter == null || filter.matches(entity)) entity.id,
-            ];
-          }
-          if (keyword == 'Last') {
-            final entities = tools.document.activeEntities.where(
-              (entity) => filter == null || filter.matches(entity),
-            );
-            return entities.isEmpty ? <int>[] : [entities.last.id];
+          if (raw.trim().isEmpty) {
+            return step.canAccept ? step.acceptedIds : null;
           }
           return CommandArgs({'ids': raw}).ids('ids');
         },
       ),
     );
 
-    final resolved = await _race<List<int>>(
-      fromPointer: () {
-        tools.push(tool);
-        return tool.result;
-      },
-      fromKeyboard: typed,
-      convert: (value) => value is List<int> ? value : null,
-      onAbandonPointer: () => _abandon(tool),
-    );
-    if (resolved == null) throw const CommandCancelled();
-    if (tool.lastClick != null) lastPoint = tool.lastClick;
-    if (resolved.isNotEmpty) tools.selection.replace(resolved);
-    return resolved;
+    try {
+      final resolved = await _race<List<int>>(
+        fromPointer: () => step.result,
+        fromKeyboard: typed,
+        convert: (value) => value is List<int> ? value : null,
+        onAbandonPointer: step.end,
+      );
+      if (resolved == null || resolved.isEmpty) {
+        throw const CommandCancelled();
+      }
+      // A pick already changed the live selection; typed ids did not. Replacing
+      // only when they differ keeps the canvas and the accepted value in step.
+      if (!_sameIds(tools.selection.ids, resolved)) {
+        tools.selection.replace(resolved);
+      }
+      return resolved;
+    } finally {
+      step.end();
+      if (identical(_selectionStep, step)) _selectionStep = null;
+    }
+  }
+
+  static bool _sameIds(Set<int> live, List<int> resolved) {
+    if (live.length != resolved.length) return false;
+    for (final id in resolved) {
+      if (!live.contains(id)) return false;
+    }
+    return true;
   }
 
   Future<Bounds2> _window(WindowInputSpec spec) async {

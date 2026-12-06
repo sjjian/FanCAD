@@ -105,6 +105,30 @@ void main() {
     expect(line.end, const Vec2(10, 0));
   });
 
+  test('a read-only selection hides grips and does not stretch', () {
+    final env = sessionWithLine();
+    final controller = controllerFor(env.session);
+    final tool = controller.activeTool as SelectionTool;
+    controller.onPointerDown(const Vec2(5, 0), down(Offset.zero));
+    expect(env.session.selection.ids, [env.id]);
+
+    tool.readOnly = true;
+    expect(tool.showGrips, isFalse);
+    expect(controller.buildOverlay().grips, isEmpty);
+
+    // A click on the endpoint grip would start a stretch when editable. While
+    // a command only asks which objects to use, it picks instead.
+    controller.onPointerDown(const Vec2(0, 0), down(Offset.zero));
+    expect(tool.isEditingGrip, isFalse);
+    final line = env.session.document.entities.single as LineEntity;
+    expect(line.start, Vec2.zero());
+    expect(line.end, const Vec2(10, 0));
+    expect(env.session.selection.ids, [env.id]);
+
+    tool.readOnly = false;
+    expect(controller.buildOverlay().grips, isNotEmpty);
+  });
+
   test('stretching a TEXT grip ghosts the note box', () {
     final document = CadDocument();
     final id = document

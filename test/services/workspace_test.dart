@@ -82,6 +82,123 @@ void main() {
     },
   );
 
+  test('a preselected selection step waits for Enter', () async {
+    final ws = workspace();
+    final tab = ws.newDocument(title: 'SELECT');
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+    );
+    tab.selection.replace([line.id]);
+
+    final pending = ws.run('edit.erase');
+    await pumpEventQueue();
+    final step = ws.commandRuntime.selectionStepFor(tab.session.id);
+    expect(step, isNotNull);
+    expect(step!.count, 1);
+    expect(step.canAccept, isTrue);
+    expect(ws.commandLine.pending?.prompt.kind, CommandPromptKind.selection);
+
+    var done = false;
+    unawaited(pending.then((_) => done = true));
+    await pumpEventQueue();
+    expect(done, isFalse, reason: 'the existing selection still needs Enter');
+
+    expect(ws.acceptActivePrompt(), isTrue);
+    final result = await pending;
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entity(line.id), isNull);
+
+    final tool = tab.tools.defaultTool as SelectionTool;
+    expect(tool.readOnly, isFalse);
+    expect(tool.showGrips, isTrue);
+  });
+
+  test('the selection step count follows the live selection', () async {
+    final ws = workspace();
+    final tab = ws.newDocument(title: 'COUNT');
+    final first = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+    );
+    final second = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2(0, 1), end: Vec2(5, 1)),
+    );
+
+    final pending = ws.run('edit.erase');
+    await pumpEventQueue();
+    final step = ws.commandRuntime.selectionStepFor(tab.session.id)!;
+    expect(step.count, 0);
+    expect(step.canAccept, isFalse);
+
+    tab.selection.replace([first.id]);
+    expect(step.count, 1);
+    expect(step.canAccept, isTrue);
+    tab.selection.add(second.id);
+    expect(step.count, 2);
+
+    ws.cancelActive();
+    expect((await pending).isCancelled, isTrue);
+  });
+
+  test('cancel keeps the selection and restores grip editing', () async {
+    final ws = workspace();
+    final tab = ws.newDocument(title: 'CANCEL');
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(5, 0)),
+    );
+    tab.selection.replace([line.id]);
+
+    final pending = ws.run('edit.erase');
+    await pumpEventQueue();
+    final tool = tab.tools.defaultTool as SelectionTool;
+    expect(tool.readOnly, isTrue);
+    expect(tool.showGrips, isFalse);
+
+    ws.cancelActive();
+    final result = await pending;
+    expect(result.isCancelled, isTrue);
+    expect(tab.selection.ids, [line.id]);
+    expect(tool.readOnly, isFalse);
+    expect(tool.showGrips, isTrue);
+  });
+
+  test('a single pick auto-accepts and asks for the next point', () async {
+    final ws = workspace();
+    final tab = ws.newDocument(title: 'BREAK');
+    final line = tab.document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+
+    final pending = ws.run('edit.break');
+    await pumpEventQueue();
+    expect(tab.selection.isEmpty, isTrue, reason: 'BREAK starts unselected');
+    expect(ws.commandRuntime.selectionStepFor(tab.session.id), isNotNull);
+
+    tab.selection.replace([line.id]);
+    await pumpEventQueue();
+
+    expect(ws.commandRuntime.selectionStepFor(tab.session.id), isNull);
+    expect(ws.commandLine.pending?.prompt.kind, CommandPromptKind.point);
+    expect(tab.tools.activeTool, isA<PointPromptTool>());
+
+    ws.cancelActive();
+    expect((await pending).isCancelled, isTrue);
+  });
+
+  test('empty Enter without a pick keeps the selection step open', () async {
+    final ws = workspace();
+    final tab = ws.newDocument(title: 'EMPTY');
+
+    final pending = ws.run('edit.erase');
+    await pumpEventQueue();
+    expect(ws.commandLine.submit(''), isNull);
+    await pumpEventQueue();
+    expect(ws.commandLine.isAwaitingInput, isTrue);
+    expect(ws.commandRuntime.runningFor(tab.session.id), 'edit.erase');
+
+    ws.cancelActive();
+    expect((await pending).isCancelled, isTrue);
+  });
+
   test('tabs activate, refuse a dirty close, and force-close the last one', () {
     final ws = workspace();
     final first = ws.newDocument(title: 'A');
@@ -1066,7 +1183,10 @@ void main() {
       final id = await app.drawLine(0, 0, 10, 0);
       source.selection.replace([id]);
 
-      final copied = await app.workspace.run('edit.copyClip');
+      final copying = app.workspace.run('edit.copyClip');
+      await pumpEventQueue();
+      expect(app.workspace.acceptActivePrompt(), isTrue);
+      final copied = await copying;
       expect(copied.isOk, isTrue, reason: copied.message);
       expect(app.workspace.clipboard.isEmpty, isFalse);
 
@@ -1116,7 +1236,10 @@ void main() {
       );
       final id = await app.drawLine(1000, 2000, 1010, 2000);
       source.selection.replace([id]);
-      final copied = await app.workspace.run('edit.copyClip');
+      final copying = app.workspace.run('edit.copyClip');
+      await pumpEventQueue();
+      expect(app.workspace.acceptActivePrompt(), isTrue);
+      final copied = await copying;
       expect(copied.isOk, isTrue, reason: copied.message);
 
       final dest = app.workspace.newDocument();

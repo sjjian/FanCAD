@@ -216,34 +216,4 @@ void main() {
       expect(controller.isPrompting, isFalse);
     },
   );
-
-  test('escape drops a selection-prompt window and keeps the picks', () async {
-    final session = DocumentSession(id: 't', document: CadDocument());
-    session.document.addEntity(
-      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
-    );
-    final controller = controllerFor(session);
-
-    final prompt = SelectionPromptTool(message: 'Select objects:');
-    controller.push(prompt);
-    controller.onPointerDown(const Vec2(5, 0), down(Offset.zero));
-    expect(
-      prompt.buildHighlights(controller),
-      contains(session.document.entities.single.id),
-    );
-
-    controller.onPointerDown(const Vec2(20, 20), down(const Offset(20, 20)));
-    controller.onPointerMove(const Vec2(40, 40), move(const Offset(40, 40)));
-    expect(controller.hasCancellableGesture, isTrue);
-    expect(prompt.buildPreview(controller), isNotEmpty);
-
-    expect(controller.handleKey(LogicalKeyboardKey.escape), isTrue);
-    expect(controller.hasCancellableGesture, isFalse);
-    expect(prompt.buildPreview(controller), isEmpty);
-    expect(controller.isPrompting, isTrue);
-    expect(
-      prompt.buildHighlights(controller),
-      contains(session.document.entities.single.id),
-    );
-  });
 }

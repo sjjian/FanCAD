@@ -1651,6 +1651,18 @@ class _CanvasPromptHud extends ConsumerWidget {
       assistantNotifierProvider.select((state) => state.pickingBbox),
     );
     final promptModel = promptState.$1;
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
+    );
+    if (activeId != null) {
+      // The object count in a selection step follows the live selection.
+      ref.watch(
+        documentTabNotifierProvider(activeId).select((s) => s.selectionEpoch),
+      );
+    }
+    final selectionStep = activeId == null
+        ? null
+        : workspace.commandRuntime.selectionStepFor(activeId);
     if (pickingBbox && running == null && promptModel == null) {
       return _CanvasTopCard(
         cardKey: const Key('canvas-bbox-prompt'),
@@ -1688,8 +1700,11 @@ class _CanvasPromptHud extends ConsumerWidget {
       if (export == null) return const SizedBox.shrink();
       return _exportStatus(context, export);
     }
-    final prompt = promptModel?.message ?? promptState.$2;
-    if (prompt.isEmpty) return const SizedBox.shrink();
+    final basePrompt = promptModel?.message ?? promptState.$2;
+    if (basePrompt.isEmpty) return const SizedBox.shrink();
+    final prompt = selectionStep == null
+        ? basePrompt
+        : '$basePrompt · ${context.l10n.selected_count(selectionStep.count)}';
     final keywords = promptModel?.keywords ?? const <String>[];
     final title = running == null
         ? null

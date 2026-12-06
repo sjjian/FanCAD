@@ -61,6 +61,12 @@ abstract class CadTool {
   /// Whether the crosshair should be drawn.
   bool get showCrosshair => true;
 
+  /// Whether the overlay should draw grips for the current selection.
+  ///
+  /// A command that is only asking which objects to use hides them, so a click
+  /// on a grip cannot start an edit the command never asked for.
+  bool get showGrips => true;
+
   /// Whether object snapping should be resolved. The selection tool turns it
   /// off while merely hovering, because snapping to pick is visual noise.
   bool get wantsSnap => true;
@@ -494,17 +500,6 @@ class ToolController extends ChangeNotifier
     return consumed;
   }
 
-  /// Accepts a selection prompt with the picks already made.
-  ///
-  /// This is the mouse-only equivalent of Enter on the selection tool. It
-  /// returns false for tools that have no accept step.
-  bool acceptCurrentPrompt() {
-    final tool = _tool;
-    if (tool is! SelectionPromptTool) return false;
-    tool.accept(this);
-    return true;
-  }
-
   // -------------------------------------------------------------------------
   // Overlay
   // -------------------------------------------------------------------------
@@ -514,18 +509,21 @@ class ToolController extends ChangeNotifier
     final tool = _tool;
     final selected = selection.ids.toList();
     final grips = <Vec2>[];
-    // Grips are only useful up to the point where they stop being individually
-    // clickable; past that they are a solid wall of blue squares.
-    if (selected.length <= 64) {
-      for (final grip in picker.displayGrips(document, selected)) {
+    if (tool?.showGrips ?? true) {
+      // Grips are only useful up to the point where they stop being
+      // individually clickable; past that they are a solid wall of blue
+      // squares.
+      if (selected.length <= 64) {
+        for (final grip in picker.displayGrips(document, selected)) {
+          grips.add(grip.paperPoint);
+        }
+      }
+      for (final grip in picker.displayViewportGrips(
+        document,
+        selection.viewportIndices,
+      )) {
         grips.add(grip.paperPoint);
       }
-    }
-    for (final grip in picker.displayViewportGrips(
-      document,
-      selection.viewportIndices,
-    )) {
-      grips.add(grip.paperPoint);
     }
     if (tool != null) grips.addAll(tool.buildMarkers(this));
 
@@ -576,8 +574,13 @@ class ToolController extends ChangeNotifier
     notifyListeners();
   }
 
+  bool _disposed = false;
+
+  bool get isDisposed => _disposed;
+
   @override
   void dispose() {
+    _disposed = true;
     _tool?.onDeactivate();
     _tool = null;
     super.dispose();
@@ -688,158 +691,6 @@ class PointPromptTool extends PromptTool<Vec2> {
     final to = hover;
     if (from == null || to == null) return const [];
     return [OverlayLine(from, to)];
-  }
-}
-
-/// Waits for entity picks, finishing on Enter or Space.
-class SelectionPromptTool extends PromptTool<List<int>> {
-  SelectionPromptTool({
-    required super.message,
-    this.single = false,
-    this.filter,
-    this.formatPicked,
-  });
-
-  /// Completes on the first pick rather than waiting for Enter.
-  final bool single;
-  final bool Function(CadEntity entity)? filter;
-  final String Function(String message, int count)? formatPicked;
-
-  final List<int> _picked = [];
-  int? _hovered;
-  Vec2? _windowStart;
-  Vec2? _windowEnd;
-
-  /// The last click that selected something, so TTR can remember the side.
-  Vec2? lastClick;
-
-  @override
-  String get id => 'prompt.selection';
-
-  @override
-  bool get wantsSnap => false;
-
-  @override
-  String get promptText => _picked.isEmpty
-      ? message
-      : (formatPicked?.call(message, _picked.length) ??
-            '$message (${_picked.length} found, Enter to accept)');
-
-  @override
-  void onMove(ToolHost host, Vec2 point, SnapResult snap) {
-    hover = point;
-    _hovered = host.picker
-        .pickTopmost(host.document, host.viewport, point, filter: filter)
-        ?.entityId;
-    host.prompt(promptText);
-  }
-
-  @override
-  bool onClick(
-    ToolHost host,
-    Vec2 point,
-    SnapResult snap,
-    PointerDownEvent event,
-  ) {
-    final hit = host.picker.pickTopmost(
-      host.document,
-      host.viewport,
-      point,
-      filter: filter,
-    );
-    if (hit == null) return true;
-    lastClick = point;
-    if (single) {
-      complete(host, [hit.entityId]);
-      return true;
-    }
-    if (!_picked.remove(hit.entityId)) _picked.add(hit.entityId);
-    host.prompt(promptText);
-    return true;
-  }
-
-  @override
-  void onDragStart(ToolHost host, Vec2 point, SnapResult snap) {
-    _windowStart = point;
-    _windowEnd = point;
-  }
-
-  @override
-  void onDragUpdate(ToolHost host, Vec2 point, SnapResult snap) {
-    _windowEnd = point;
-  }
-
-  @override
-  void onDragEnd(ToolHost host, Vec2 point, SnapResult snap) {
-    final start = _windowStart;
-    _windowStart = null;
-    _windowEnd = null;
-    if (start == null) return;
-    // Dragging right selects only what is wholly enclosed, dragging left
-    // catches anything it touches. That convention is muscle memory for anyone
-    // who has used a CAD package.
-    final found = host.picker.pickWindow(
-      host.document,
-      host.viewport,
-      Bounds2.fromCorners(start, point),
-      crossing: point.x < start.x,
-      filter: filter,
-    );
-    for (final id in found) {
-      if (!_picked.contains(id)) _picked.add(id);
-    }
-    if (single && _picked.isNotEmpty) {
-      complete(host, [_picked.first]);
-      return;
-    }
-    host.prompt(promptText);
-  }
-
-  /// Completes with the current picks, as Enter does.
-  void accept(ToolHost host) => complete(host, List.of(_picked));
-
-  @override
-  bool onKey(ToolHost host, LogicalKeyboardKey key) {
-    if (key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter ||
-        key == LogicalKeyboardKey.space) {
-      accept(host);
-      return true;
-    }
-    if (key == LogicalKeyboardKey.keyA &&
-        HardwareKeyboard.instance.isControlPressed) {
-      _picked
-        ..clear()
-        ..addAll([
-          for (final entity in host.document.activeEntities) entity.id,
-        ]);
-      host.prompt(promptText);
-      return true;
-    }
-    return false;
-  }
-
-  @override
-  bool get hasCancellableGesture => _windowStart != null;
-
-  @override
-  void onCancelGesture(ToolHost host) {
-    _windowStart = null;
-    _windowEnd = null;
-  }
-
-  @override
-  List<int> buildHighlights(ToolHost host) => [
-    ..._picked,
-    if (_hovered != null && !_picked.contains(_hovered)) _hovered!,
-  ];
-
-  @override
-  List<OverlayShape> buildPreview(ToolHost host) {
-    final start = _windowStart;
-    final end = _windowEnd;
-    if (start == null || end == null) return const [];
-    return [OverlayRect(start, end, crossing: end.x < start.x)];
   }
 }
 

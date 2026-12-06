@@ -314,8 +314,11 @@ class SelectionInputSpec extends InputSpec<List<int>> {
   final SelectionInitial initial;
   final SelectionFilter? filter;
 
-  /// Kept for the stage-0 compatibility path. SelectionStep uses [initial] and
-  /// [minCount] once the interactive runtime is migrated.
+  /// Whether a non-interactive run may answer from the live selection.
+  ///
+  /// An interactive run always shows the step, with [initial] deciding whether
+  /// the current selection is its starting value. Scripts and AI calls also
+  /// accept explicit ids before this fallback.
   final bool useExistingSelection;
 
   /// Whether a single pick accepts immediately.

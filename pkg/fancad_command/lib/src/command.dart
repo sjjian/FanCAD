@@ -521,9 +521,9 @@ class CommandContext {
       args.consume(name);
       return provided;
     }
-    if (input.isInteractive && selection.isNotEmpty) {
-      return selection.ids.toList();
-    }
+    // An interactive run always shows the step, with the current selection as
+    // its starting value. Skipping it would hide the count and make Enter feel
+    // inconsistent with every other command.
     return input.selection(
       prompt,
       useExistingSelection: input.isInteractive,

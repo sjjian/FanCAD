@@ -1134,11 +1134,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   /// Accepts the current prompt without touching the keyboard.
   ///
-  /// A selection prompt completes with its picks, exactly as Enter does. A
-  /// prompt that explicitly allows an empty answer is submitted as such.
+  /// A selection prompt completes with the live selection, exactly as Enter
+  /// does. A prompt that explicitly allows an empty answer is submitted as
+  /// such.
   bool acceptActivePrompt() {
-    final tab = active;
-    if (tab != null && tab.tools.acceptCurrentPrompt()) return true;
     if (commandLine.finishPending()) return true;
     if (commandLine.pending?.allowEmpty == true) {
       commandLine.submit('');
@@ -1314,7 +1313,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
                   commandLine: commandLine,
                   args: commandArgs,
                   params: each.params,
-                  locale: locale,
                 );
                 handedSession = commandRuntime.attach(
                   descriptor: descriptor,

@@ -21,7 +21,6 @@ abstract class CommandSessionHost {
   CommandRegistry get commandRegistry;
   CommandLineNotifier get commandLine;
   CommandServices get commandServices;
-  String get locale;
 }
 
 /// One command running on one drawing tab.
@@ -78,7 +77,6 @@ class CommandSession {
             commandLine: host.commandLine,
             args: commandArgs,
             params: each.params,
-            locale: host.locale,
           );
           input = sessionInput;
           return CommandContext(

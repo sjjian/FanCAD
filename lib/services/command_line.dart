@@ -24,6 +24,7 @@ class PendingEntry {
     required String message,
     required this.completer,
     required this.accept,
+    this.rejectMessage,
     List<String> keywords = const [],
     bool allowEmpty = false,
     bool allowFinish = false,
@@ -55,6 +56,13 @@ class PendingEntry {
   /// Parses raw text into a value, or returns null when it is not acceptable.
   /// Returning null leaves the prompt in place so the user can retype.
   final Object? Function(String raw) accept;
+
+  /// Explains a rejected value.
+  ///
+  /// Null keeps the generic invalid-value line; an empty string keeps the
+  /// prompt without writing history, which is how a selection step waits for
+  /// its first object instead of cancelling.
+  final String? Function(String raw)? rejectMessage;
 
   bool get isDone => completer.isCompleted;
 
@@ -319,8 +327,14 @@ class CommandLineNotifier extends _$CommandLineNotifier {
 
     final resolved = entry.accept(text);
     if (resolved == null) {
-      write('Invalid value: "$text"', level: HistoryLevel.error);
-      write(entry.message, level: HistoryLevel.prompt);
+      final rejection = entry.rejectMessage?.call(text);
+      if (rejection == null) {
+        write('Invalid value: "$text"', level: HistoryLevel.error);
+        write(entry.message, level: HistoryLevel.prompt);
+      } else if (rejection.isNotEmpty) {
+        write(rejection, level: HistoryLevel.error);
+        write(entry.message, level: HistoryLevel.prompt);
+      }
       return null;
     }
     _pendingByTab.remove(key);

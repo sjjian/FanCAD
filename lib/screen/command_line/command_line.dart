@@ -886,9 +886,11 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         return KeyEventResult.handled;
       case LogicalKeyboardKey.space:
         // Empty space finishes a prompt or repeats the last command, which
-        // is the AutoCAD muscle memory. Space inside typed text stays a
-        // character so aliases like "zoom window" still work.
-        if (_input.text.isEmpty) {
+        // is the AutoCAD muscle memory. A selection step accepts only Enter,
+        // so Space cannot quietly take the current selection. Space inside
+        // typed text stays a character so aliases like "zoom window" work.
+        if (_input.text.isEmpty &&
+            _model.pending?.prompt.kind != CommandPromptKind.selection) {
           _submit('');
           return KeyEventResult.handled;
         }
@@ -928,22 +930,36 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final running = ref.watch(
       workspaceNotifierProvider.select((s) => s.runningCommand),
     );
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
+    );
+    if (activeId != null) {
+      // The live selection is the answer; rebuild when it changes so the count
+      // and the Enter button follow it.
+      ref.watch(
+        documentTabNotifierProvider(activeId).select((s) => s.selectionEpoch),
+      );
+    }
+    final selectionStep = activeId == null
+        ? null
+        : widget.workspace.commandRuntime.selectionStepFor(activeId);
+    final prompt = promptState.$1;
     final searching = _searching;
     return _buildInput(
       context.tokens,
       searching: searching,
-      prompt: searching ? '' : promptState.$1?.message ?? promptState.$2,
-      keywords: searching ? const [] : promptState.$1?.keywords ?? const [],
-      awaiting: searching ? false : promptState.$1 != null,
+      prompt: searching ? '' : prompt?.message ?? promptState.$2,
+      keywords: searching ? const [] : prompt?.keywords ?? const [],
+      awaiting: searching ? false : prompt != null,
+      selectionCount: searching ? null : selectionStep?.count,
       canAccept:
           !searching &&
-          promptState.$1 != null &&
-          (promptState.$1!.kind == CommandPromptKind.selection ||
-              promptState.$1!.allowFinish ||
-              promptState.$1!.allowEmpty),
-      hint: promptState.$1 == null
-          ? null
-          : commandLineHint(context.l10n, promptState.$1!.kind),
+          prompt != null &&
+          (selectionStep != null
+              ? selectionStep.canAccept
+              : prompt.kind != CommandPromptKind.selection &&
+                    (prompt.allowFinish || prompt.allowEmpty)),
+      hint: prompt == null ? null : commandLineHint(context.l10n, prompt.kind),
       running: searching ? false : running != null,
     );
   }
@@ -954,6 +970,7 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     required String prompt,
     required List<String> keywords,
     required bool awaiting,
+    required int? selectionCount,
     required bool canAccept,
     required String? hint,
     required bool running,
@@ -1068,6 +1085,19 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (selectionCount != null)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            left: FanCadTokens.space1,
+                          ),
+                          child: Text(
+                            context.l10n.selected_count(selectionCount),
+                            key: const Key('command-selection-count'),
+                            style: tokens.bodyStyle.copyWith(
+                              color: tokens.textMuted,
+                            ),
+                          ),
+                        ),
                       for (final keyword in keywords.take(6))
                         Padding(
                           padding: const EdgeInsets.only(

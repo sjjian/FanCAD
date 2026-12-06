@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'command_session.dart';
 import 'interactive_input.dart';
+import 'selection_step.dart';
 
 /// The command sessions of every open drawing tab.
 ///
@@ -29,6 +30,10 @@ class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
 
   /// The prompt a tab is waiting on, or null when it is idle.
   InteractiveCommandInput? inputFor(String tabId) => _sessions[tabId]?.input;
+
+  /// The object-selection step a tab is waiting on, or null.
+  SelectionStep? selectionStepFor(String tabId) =>
+      _sessions[tabId]?.input?.selectionStep;
 
   /// The command a tab is running, or null when it is idle.
   String? runningFor(String tabId) => _sessions[tabId]?.commandId;

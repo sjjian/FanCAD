@@ -1390,6 +1390,11 @@ void main() {
       container.read(commandLineNotifierProvider).prompt?.kind,
       CommandPromptKind.selection,
     );
+    expect(
+      find.byKey(const Key('command-prompt-accept')),
+      findsNothing,
+      reason: 'nothing is selected yet',
+    );
 
     final canvas = tester.getRect(find.byType(CadCanvas));
     final middle = Offset(
@@ -1398,6 +1403,7 @@ void main() {
     );
     await tester.tapAt(middle);
     await tester.pump();
+    expect(find.byKey(const Key('command-selection-count')), findsOneWidget);
     expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('command-prompt-accept')));
