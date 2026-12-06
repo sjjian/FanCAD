@@ -184,9 +184,7 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _searchText(tab);
       return;
     }
-    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
-    final awaiting =
-        activeId != null && ref.read(promptAwaitingProvider(activeId));
+    final awaiting = ref.read(pendingPromptProvider) != null;
     final query = widget.input.text;
     if (awaiting || query.trim().isEmpty || textSearchCommand(query) != null) {
       _clear();
@@ -353,7 +351,7 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _search();
     });
     if (sessionId != null) {
-      ref.listen(promptAwaitingProvider(sessionId), (_, _) => _schedule());
+      ref.listen(pendingPromptProvider, (_, _) => _schedule());
     }
     if (sessionId != null) {
       ref.listen(

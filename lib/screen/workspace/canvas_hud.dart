@@ -561,11 +561,7 @@ class _CoordinateReadoutState extends ConsumerState<_CoordinateReadout> {
 
   @override
   Widget build(BuildContext context) {
-    final activeId = ref.watch(
-      workspaceNotifierProvider.select((s) => s.activeSessionId),
-    );
-    final awaiting =
-        activeId != null && ref.watch(promptAwaitingProvider(activeId));
+    final awaiting = ref.watch(pendingPromptProvider) != null;
     final tab = widget.workspace.active;
     if (tab == null) {
       return _chrome(context, cursor: null, awaiting: awaiting);

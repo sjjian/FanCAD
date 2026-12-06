@@ -1910,11 +1910,7 @@ class _MaybeEmptyHint extends ConsumerWidget {
     final assistantBusy = ref.watch(
       workspaceNotifierProvider.select((s) => s.assistantBusy),
     );
-    final activeId = ref.watch(
-      workspaceNotifierProvider.select((s) => s.activeSessionId),
-    );
-    final awaiting =
-        activeId != null && ref.watch(promptAwaitingProvider(activeId));
+    final awaiting = ref.watch(pendingPromptProvider) != null;
     if (tab.document.entityCount != 0 || assistantBusy || awaiting) {
       return const SizedBox.shrink();
     }

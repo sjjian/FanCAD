@@ -4,7 +4,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../models/command_line.dart';
 import '../../services/command/command_runtime.dart';
 import '../../services/command_line.dart';
-import '../../services/workspace.dart';
 
 part 'prompt_view.g.dart';
 
@@ -40,19 +39,4 @@ CommandPromptModel? pendingPrompt(Ref ref) {
   // host rebuilds without storing the prompt itself in the model.
   ref.watch(commandLineNotifierProvider.select((state) => state.promptEpoch));
   return ref.read(commandLineNotifierProvider.notifier).activePrompt;
-}
-
-/// Whether [tabId] is waiting for an answer right now.
-///
-/// Command prompts publish through the controller. Form prompts have no
-/// command, so the pending request is the reactive signal that makes this
-/// provider recompute when the form prompt opens, closes or is replaced.
-@riverpod
-bool promptAwaiting(Ref ref, String tabId) {
-  final command = ref.watch(commandViewProvider(tabId));
-  if (command is CommandRunning && command.prompt != null) return true;
-  ref.watch(pendingPromptProvider);
-  final workspace = ref.read(workspaceNotifierProvider.notifier);
-  return workspace.commandLine.isAwaitingInput ||
-      workspace.promptControlsFor(tabId)?.prompt != null;
 }
