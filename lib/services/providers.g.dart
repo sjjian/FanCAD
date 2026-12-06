@@ -67,7 +67,7 @@ final drawingFilesProvider = Provider<DrawingFileService>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef DrawingFilesRef = ProviderRef<DrawingFileService>;
-String _$commandRegistryHash() => r'4cd054338bd2ebf82d8d94fc3662f6f6199e0756';
+String _$commandRegistryHash() => r'1d781fb1ca33ef1cc34f7274daaf8b7593c584e7';
 
 /// See also [commandRegistry].
 @ProviderFor(commandRegistry)

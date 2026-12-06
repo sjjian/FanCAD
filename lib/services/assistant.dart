@@ -323,7 +323,11 @@ class AssistantNotifier extends _$AssistantNotifier {
 
   bool _canStartBboxPick() {
     if (_store.busy) return false;
-    if (workspace.state.runningCommand != null) return false;
+    final activeId = workspace.state.activeSessionId;
+    if (activeId != null &&
+        workspace.commandRuntime.runningFor(activeId) != null) {
+      return false;
+    }
     if (workspace.commandLine.isAwaitingInput) return false;
     final tab = workspace.activeDrawing;
     if (tab == null || tab.isStartPage) return false;

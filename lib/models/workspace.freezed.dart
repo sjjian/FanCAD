@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$WorkspaceModel {
 
- List<WorkspaceSessionModel> get sessions; int get activeIndex; List<NoticeModel> get notices; ApprovalRequestModel? get approval; bool get assistantBusy; String? get runningCommand; bool get snapEnabled; bool get ortho; bool get polar; List<String> get snapModes; List<String> get recentFiles;/// Last geometry the human or the assistant created or changed.
+ List<WorkspaceSessionModel> get sessions; int get activeIndex; List<NoticeModel> get notices; ApprovalRequestModel? get approval; bool get assistantBusy; bool get snapEnabled; bool get ortho; bool get polar; List<String> get snapModes; List<String> get recentFiles;/// Last geometry the human or the assistant created or changed.
  List<int> get lastCreatedIds; List<int> get lastModifiedIds; int get collectedPointCount;
 /// Create a copy of WorkspaceModel
 /// with the given fields replaced by the non-null parameter values.
@@ -26,16 +26,16 @@ $WorkspaceModelCopyWith<WorkspaceModel> get copyWith => _$WorkspaceModelCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkspaceModel&&const DeepCollectionEquality().equals(other.sessions, sessions)&&(identical(other.activeIndex, activeIndex) || other.activeIndex == activeIndex)&&const DeepCollectionEquality().equals(other.notices, notices)&&(identical(other.approval, approval) || other.approval == approval)&&(identical(other.assistantBusy, assistantBusy) || other.assistantBusy == assistantBusy)&&(identical(other.runningCommand, runningCommand) || other.runningCommand == runningCommand)&&(identical(other.snapEnabled, snapEnabled) || other.snapEnabled == snapEnabled)&&(identical(other.ortho, ortho) || other.ortho == ortho)&&(identical(other.polar, polar) || other.polar == polar)&&const DeepCollectionEquality().equals(other.snapModes, snapModes)&&const DeepCollectionEquality().equals(other.recentFiles, recentFiles)&&const DeepCollectionEquality().equals(other.lastCreatedIds, lastCreatedIds)&&const DeepCollectionEquality().equals(other.lastModifiedIds, lastModifiedIds)&&(identical(other.collectedPointCount, collectedPointCount) || other.collectedPointCount == collectedPointCount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is WorkspaceModel&&const DeepCollectionEquality().equals(other.sessions, sessions)&&(identical(other.activeIndex, activeIndex) || other.activeIndex == activeIndex)&&const DeepCollectionEquality().equals(other.notices, notices)&&(identical(other.approval, approval) || other.approval == approval)&&(identical(other.assistantBusy, assistantBusy) || other.assistantBusy == assistantBusy)&&(identical(other.snapEnabled, snapEnabled) || other.snapEnabled == snapEnabled)&&(identical(other.ortho, ortho) || other.ortho == ortho)&&(identical(other.polar, polar) || other.polar == polar)&&const DeepCollectionEquality().equals(other.snapModes, snapModes)&&const DeepCollectionEquality().equals(other.recentFiles, recentFiles)&&const DeepCollectionEquality().equals(other.lastCreatedIds, lastCreatedIds)&&const DeepCollectionEquality().equals(other.lastModifiedIds, lastModifiedIds)&&(identical(other.collectedPointCount, collectedPointCount) || other.collectedPointCount == collectedPointCount));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(sessions),activeIndex,const DeepCollectionEquality().hash(notices),approval,assistantBusy,runningCommand,snapEnabled,ortho,polar,const DeepCollectionEquality().hash(snapModes),const DeepCollectionEquality().hash(recentFiles),const DeepCollectionEquality().hash(lastCreatedIds),const DeepCollectionEquality().hash(lastModifiedIds),collectedPointCount);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(sessions),activeIndex,const DeepCollectionEquality().hash(notices),approval,assistantBusy,snapEnabled,ortho,polar,const DeepCollectionEquality().hash(snapModes),const DeepCollectionEquality().hash(recentFiles),const DeepCollectionEquality().hash(lastCreatedIds),const DeepCollectionEquality().hash(lastModifiedIds),collectedPointCount);
 
 @override
 String toString() {
-  return 'WorkspaceModel(sessions: $sessions, activeIndex: $activeIndex, notices: $notices, approval: $approval, assistantBusy: $assistantBusy, runningCommand: $runningCommand, snapEnabled: $snapEnabled, ortho: $ortho, polar: $polar, snapModes: $snapModes, recentFiles: $recentFiles, lastCreatedIds: $lastCreatedIds, lastModifiedIds: $lastModifiedIds, collectedPointCount: $collectedPointCount)';
+  return 'WorkspaceModel(sessions: $sessions, activeIndex: $activeIndex, notices: $notices, approval: $approval, assistantBusy: $assistantBusy, snapEnabled: $snapEnabled, ortho: $ortho, polar: $polar, snapModes: $snapModes, recentFiles: $recentFiles, lastCreatedIds: $lastCreatedIds, lastModifiedIds: $lastModifiedIds, collectedPointCount: $collectedPointCount)';
 }
 
 
@@ -46,7 +46,7 @@ abstract mixin class $WorkspaceModelCopyWith<$Res>  {
   factory $WorkspaceModelCopyWith(WorkspaceModel value, $Res Function(WorkspaceModel) _then) = _$WorkspaceModelCopyWithImpl;
 @useResult
 $Res call({
- List<WorkspaceSessionModel> sessions, int activeIndex, List<NoticeModel> notices, ApprovalRequestModel? approval, bool assistantBusy, String? runningCommand, bool snapEnabled, bool ortho, bool polar, List<String> snapModes, List<String> recentFiles, List<int> lastCreatedIds, List<int> lastModifiedIds, int collectedPointCount
+ List<WorkspaceSessionModel> sessions, int activeIndex, List<NoticeModel> notices, ApprovalRequestModel? approval, bool assistantBusy, bool snapEnabled, bool ortho, bool polar, List<String> snapModes, List<String> recentFiles, List<int> lastCreatedIds, List<int> lastModifiedIds, int collectedPointCount
 });
 
 
@@ -63,15 +63,14 @@ class _$WorkspaceModelCopyWithImpl<$Res>
 
 /// Create a copy of WorkspaceModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? sessions = null,Object? activeIndex = null,Object? notices = null,Object? approval = freezed,Object? assistantBusy = null,Object? runningCommand = freezed,Object? snapEnabled = null,Object? ortho = null,Object? polar = null,Object? snapModes = null,Object? recentFiles = null,Object? lastCreatedIds = null,Object? lastModifiedIds = null,Object? collectedPointCount = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? sessions = null,Object? activeIndex = null,Object? notices = null,Object? approval = freezed,Object? assistantBusy = null,Object? snapEnabled = null,Object? ortho = null,Object? polar = null,Object? snapModes = null,Object? recentFiles = null,Object? lastCreatedIds = null,Object? lastModifiedIds = null,Object? collectedPointCount = null,}) {
   return _then(_self.copyWith(
 sessions: null == sessions ? _self.sessions : sessions // ignore: cast_nullable_to_non_nullable
 as List<WorkspaceSessionModel>,activeIndex: null == activeIndex ? _self.activeIndex : activeIndex // ignore: cast_nullable_to_non_nullable
 as int,notices: null == notices ? _self.notices : notices // ignore: cast_nullable_to_non_nullable
 as List<NoticeModel>,approval: freezed == approval ? _self.approval : approval // ignore: cast_nullable_to_non_nullable
 as ApprovalRequestModel?,assistantBusy: null == assistantBusy ? _self.assistantBusy : assistantBusy // ignore: cast_nullable_to_non_nullable
-as bool,runningCommand: freezed == runningCommand ? _self.runningCommand : runningCommand // ignore: cast_nullable_to_non_nullable
-as String?,snapEnabled: null == snapEnabled ? _self.snapEnabled : snapEnabled // ignore: cast_nullable_to_non_nullable
+as bool,snapEnabled: null == snapEnabled ? _self.snapEnabled : snapEnabled // ignore: cast_nullable_to_non_nullable
 as bool,ortho: null == ortho ? _self.ortho : ortho // ignore: cast_nullable_to_non_nullable
 as bool,polar: null == polar ? _self.polar : polar // ignore: cast_nullable_to_non_nullable
 as bool,snapModes: null == snapModes ? _self.snapModes : snapModes // ignore: cast_nullable_to_non_nullable
@@ -176,10 +175,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<WorkspaceSessionModel> sessions,  int activeIndex,  List<NoticeModel> notices,  ApprovalRequestModel? approval,  bool assistantBusy,  String? runningCommand,  bool snapEnabled,  bool ortho,  bool polar,  List<String> snapModes,  List<String> recentFiles,  List<int> lastCreatedIds,  List<int> lastModifiedIds,  int collectedPointCount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<WorkspaceSessionModel> sessions,  int activeIndex,  List<NoticeModel> notices,  ApprovalRequestModel? approval,  bool assistantBusy,  bool snapEnabled,  bool ortho,  bool polar,  List<String> snapModes,  List<String> recentFiles,  List<int> lastCreatedIds,  List<int> lastModifiedIds,  int collectedPointCount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _WorkspaceModel() when $default != null:
-return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_that.assistantBusy,_that.runningCommand,_that.snapEnabled,_that.ortho,_that.polar,_that.snapModes,_that.recentFiles,_that.lastCreatedIds,_that.lastModifiedIds,_that.collectedPointCount);case _:
+return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_that.assistantBusy,_that.snapEnabled,_that.ortho,_that.polar,_that.snapModes,_that.recentFiles,_that.lastCreatedIds,_that.lastModifiedIds,_that.collectedPointCount);case _:
   return orElse();
 
 }
@@ -197,10 +196,10 @@ return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<WorkspaceSessionModel> sessions,  int activeIndex,  List<NoticeModel> notices,  ApprovalRequestModel? approval,  bool assistantBusy,  String? runningCommand,  bool snapEnabled,  bool ortho,  bool polar,  List<String> snapModes,  List<String> recentFiles,  List<int> lastCreatedIds,  List<int> lastModifiedIds,  int collectedPointCount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<WorkspaceSessionModel> sessions,  int activeIndex,  List<NoticeModel> notices,  ApprovalRequestModel? approval,  bool assistantBusy,  bool snapEnabled,  bool ortho,  bool polar,  List<String> snapModes,  List<String> recentFiles,  List<int> lastCreatedIds,  List<int> lastModifiedIds,  int collectedPointCount)  $default,) {final _that = this;
 switch (_that) {
 case _WorkspaceModel():
-return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_that.assistantBusy,_that.runningCommand,_that.snapEnabled,_that.ortho,_that.polar,_that.snapModes,_that.recentFiles,_that.lastCreatedIds,_that.lastModifiedIds,_that.collectedPointCount);case _:
+return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_that.assistantBusy,_that.snapEnabled,_that.ortho,_that.polar,_that.snapModes,_that.recentFiles,_that.lastCreatedIds,_that.lastModifiedIds,_that.collectedPointCount);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -217,10 +216,10 @@ return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<WorkspaceSessionModel> sessions,  int activeIndex,  List<NoticeModel> notices,  ApprovalRequestModel? approval,  bool assistantBusy,  String? runningCommand,  bool snapEnabled,  bool ortho,  bool polar,  List<String> snapModes,  List<String> recentFiles,  List<int> lastCreatedIds,  List<int> lastModifiedIds,  int collectedPointCount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<WorkspaceSessionModel> sessions,  int activeIndex,  List<NoticeModel> notices,  ApprovalRequestModel? approval,  bool assistantBusy,  bool snapEnabled,  bool ortho,  bool polar,  List<String> snapModes,  List<String> recentFiles,  List<int> lastCreatedIds,  List<int> lastModifiedIds,  int collectedPointCount)?  $default,) {final _that = this;
 switch (_that) {
 case _WorkspaceModel() when $default != null:
-return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_that.assistantBusy,_that.runningCommand,_that.snapEnabled,_that.ortho,_that.polar,_that.snapModes,_that.recentFiles,_that.lastCreatedIds,_that.lastModifiedIds,_that.collectedPointCount);case _:
+return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_that.assistantBusy,_that.snapEnabled,_that.ortho,_that.polar,_that.snapModes,_that.recentFiles,_that.lastCreatedIds,_that.lastModifiedIds,_that.collectedPointCount);case _:
   return null;
 
 }
@@ -232,7 +231,7 @@ return $default(_that.sessions,_that.activeIndex,_that.notices,_that.approval,_t
 
 
 class _WorkspaceModel extends WorkspaceModel {
-  const _WorkspaceModel({final  List<WorkspaceSessionModel> sessions = const [], this.activeIndex = -1, final  List<NoticeModel> notices = const [], this.approval, this.assistantBusy = false, this.runningCommand, this.snapEnabled = true, this.ortho = false, this.polar = true, final  List<String> snapModes = const [], final  List<String> recentFiles = const [], final  List<int> lastCreatedIds = const [], final  List<int> lastModifiedIds = const [], this.collectedPointCount = 0}): _sessions = sessions,_notices = notices,_snapModes = snapModes,_recentFiles = recentFiles,_lastCreatedIds = lastCreatedIds,_lastModifiedIds = lastModifiedIds,super._();
+  const _WorkspaceModel({final  List<WorkspaceSessionModel> sessions = const [], this.activeIndex = -1, final  List<NoticeModel> notices = const [], this.approval, this.assistantBusy = false, this.snapEnabled = true, this.ortho = false, this.polar = true, final  List<String> snapModes = const [], final  List<String> recentFiles = const [], final  List<int> lastCreatedIds = const [], final  List<int> lastModifiedIds = const [], this.collectedPointCount = 0}): _sessions = sessions,_notices = notices,_snapModes = snapModes,_recentFiles = recentFiles,_lastCreatedIds = lastCreatedIds,_lastModifiedIds = lastModifiedIds,super._();
   
 
  final  List<WorkspaceSessionModel> _sessions;
@@ -252,7 +251,6 @@ class _WorkspaceModel extends WorkspaceModel {
 
 @override final  ApprovalRequestModel? approval;
 @override@JsonKey() final  bool assistantBusy;
-@override final  String? runningCommand;
 @override@JsonKey() final  bool snapEnabled;
 @override@JsonKey() final  bool ortho;
 @override@JsonKey() final  bool polar;
@@ -298,16 +296,16 @@ _$WorkspaceModelCopyWith<_WorkspaceModel> get copyWith => __$WorkspaceModelCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkspaceModel&&const DeepCollectionEquality().equals(other._sessions, _sessions)&&(identical(other.activeIndex, activeIndex) || other.activeIndex == activeIndex)&&const DeepCollectionEquality().equals(other._notices, _notices)&&(identical(other.approval, approval) || other.approval == approval)&&(identical(other.assistantBusy, assistantBusy) || other.assistantBusy == assistantBusy)&&(identical(other.runningCommand, runningCommand) || other.runningCommand == runningCommand)&&(identical(other.snapEnabled, snapEnabled) || other.snapEnabled == snapEnabled)&&(identical(other.ortho, ortho) || other.ortho == ortho)&&(identical(other.polar, polar) || other.polar == polar)&&const DeepCollectionEquality().equals(other._snapModes, _snapModes)&&const DeepCollectionEquality().equals(other._recentFiles, _recentFiles)&&const DeepCollectionEquality().equals(other._lastCreatedIds, _lastCreatedIds)&&const DeepCollectionEquality().equals(other._lastModifiedIds, _lastModifiedIds)&&(identical(other.collectedPointCount, collectedPointCount) || other.collectedPointCount == collectedPointCount));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _WorkspaceModel&&const DeepCollectionEquality().equals(other._sessions, _sessions)&&(identical(other.activeIndex, activeIndex) || other.activeIndex == activeIndex)&&const DeepCollectionEquality().equals(other._notices, _notices)&&(identical(other.approval, approval) || other.approval == approval)&&(identical(other.assistantBusy, assistantBusy) || other.assistantBusy == assistantBusy)&&(identical(other.snapEnabled, snapEnabled) || other.snapEnabled == snapEnabled)&&(identical(other.ortho, ortho) || other.ortho == ortho)&&(identical(other.polar, polar) || other.polar == polar)&&const DeepCollectionEquality().equals(other._snapModes, _snapModes)&&const DeepCollectionEquality().equals(other._recentFiles, _recentFiles)&&const DeepCollectionEquality().equals(other._lastCreatedIds, _lastCreatedIds)&&const DeepCollectionEquality().equals(other._lastModifiedIds, _lastModifiedIds)&&(identical(other.collectedPointCount, collectedPointCount) || other.collectedPointCount == collectedPointCount));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_sessions),activeIndex,const DeepCollectionEquality().hash(_notices),approval,assistantBusy,runningCommand,snapEnabled,ortho,polar,const DeepCollectionEquality().hash(_snapModes),const DeepCollectionEquality().hash(_recentFiles),const DeepCollectionEquality().hash(_lastCreatedIds),const DeepCollectionEquality().hash(_lastModifiedIds),collectedPointCount);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_sessions),activeIndex,const DeepCollectionEquality().hash(_notices),approval,assistantBusy,snapEnabled,ortho,polar,const DeepCollectionEquality().hash(_snapModes),const DeepCollectionEquality().hash(_recentFiles),const DeepCollectionEquality().hash(_lastCreatedIds),const DeepCollectionEquality().hash(_lastModifiedIds),collectedPointCount);
 
 @override
 String toString() {
-  return 'WorkspaceModel(sessions: $sessions, activeIndex: $activeIndex, notices: $notices, approval: $approval, assistantBusy: $assistantBusy, runningCommand: $runningCommand, snapEnabled: $snapEnabled, ortho: $ortho, polar: $polar, snapModes: $snapModes, recentFiles: $recentFiles, lastCreatedIds: $lastCreatedIds, lastModifiedIds: $lastModifiedIds, collectedPointCount: $collectedPointCount)';
+  return 'WorkspaceModel(sessions: $sessions, activeIndex: $activeIndex, notices: $notices, approval: $approval, assistantBusy: $assistantBusy, snapEnabled: $snapEnabled, ortho: $ortho, polar: $polar, snapModes: $snapModes, recentFiles: $recentFiles, lastCreatedIds: $lastCreatedIds, lastModifiedIds: $lastModifiedIds, collectedPointCount: $collectedPointCount)';
 }
 
 
@@ -318,7 +316,7 @@ abstract mixin class _$WorkspaceModelCopyWith<$Res> implements $WorkspaceModelCo
   factory _$WorkspaceModelCopyWith(_WorkspaceModel value, $Res Function(_WorkspaceModel) _then) = __$WorkspaceModelCopyWithImpl;
 @override @useResult
 $Res call({
- List<WorkspaceSessionModel> sessions, int activeIndex, List<NoticeModel> notices, ApprovalRequestModel? approval, bool assistantBusy, String? runningCommand, bool snapEnabled, bool ortho, bool polar, List<String> snapModes, List<String> recentFiles, List<int> lastCreatedIds, List<int> lastModifiedIds, int collectedPointCount
+ List<WorkspaceSessionModel> sessions, int activeIndex, List<NoticeModel> notices, ApprovalRequestModel? approval, bool assistantBusy, bool snapEnabled, bool ortho, bool polar, List<String> snapModes, List<String> recentFiles, List<int> lastCreatedIds, List<int> lastModifiedIds, int collectedPointCount
 });
 
 
@@ -335,15 +333,14 @@ class __$WorkspaceModelCopyWithImpl<$Res>
 
 /// Create a copy of WorkspaceModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? sessions = null,Object? activeIndex = null,Object? notices = null,Object? approval = freezed,Object? assistantBusy = null,Object? runningCommand = freezed,Object? snapEnabled = null,Object? ortho = null,Object? polar = null,Object? snapModes = null,Object? recentFiles = null,Object? lastCreatedIds = null,Object? lastModifiedIds = null,Object? collectedPointCount = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? sessions = null,Object? activeIndex = null,Object? notices = null,Object? approval = freezed,Object? assistantBusy = null,Object? snapEnabled = null,Object? ortho = null,Object? polar = null,Object? snapModes = null,Object? recentFiles = null,Object? lastCreatedIds = null,Object? lastModifiedIds = null,Object? collectedPointCount = null,}) {
   return _then(_WorkspaceModel(
 sessions: null == sessions ? _self._sessions : sessions // ignore: cast_nullable_to_non_nullable
 as List<WorkspaceSessionModel>,activeIndex: null == activeIndex ? _self.activeIndex : activeIndex // ignore: cast_nullable_to_non_nullable
 as int,notices: null == notices ? _self._notices : notices // ignore: cast_nullable_to_non_nullable
 as List<NoticeModel>,approval: freezed == approval ? _self.approval : approval // ignore: cast_nullable_to_non_nullable
 as ApprovalRequestModel?,assistantBusy: null == assistantBusy ? _self.assistantBusy : assistantBusy // ignore: cast_nullable_to_non_nullable
-as bool,runningCommand: freezed == runningCommand ? _self.runningCommand : runningCommand // ignore: cast_nullable_to_non_nullable
-as String?,snapEnabled: null == snapEnabled ? _self.snapEnabled : snapEnabled // ignore: cast_nullable_to_non_nullable
+as bool,snapEnabled: null == snapEnabled ? _self.snapEnabled : snapEnabled // ignore: cast_nullable_to_non_nullable
 as bool,ortho: null == ortho ? _self.ortho : ortho // ignore: cast_nullable_to_non_nullable
 as bool,polar: null == polar ? _self.polar : polar // ignore: cast_nullable_to_non_nullable
 as bool,snapModes: null == snapModes ? _self._snapModes : snapModes // ignore: cast_nullable_to_non_nullable

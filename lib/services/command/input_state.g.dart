@@ -6,7 +6,7 @@ part of 'input_state.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$inputStateHash() => r'2cdce27eb22bfcc7f57cbb8b88b7b14d1ed90363';
+String _$inputStateHash() => r'cf0a8e5b6b368ea4d3aeedb4edd5e43378126f91';
 
 /// Copied from Dart SDK
 class _SystemHash {

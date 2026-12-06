@@ -105,7 +105,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isTrue);
-    expect(workspace.state.runningCommand, 'edit.insert');
+    expect(workspace.runningCommand, 'edit.insert');
     expect(workspace.commandLine.state.prompt?.message, contains('point'));
 
     workspace.commandLine.cancelPending();

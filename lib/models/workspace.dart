@@ -13,7 +13,6 @@ abstract class WorkspaceModel with _$WorkspaceModel {
     @Default([]) List<NoticeModel> notices,
     ApprovalRequestModel? approval,
     @Default(false) bool assistantBusy,
-    String? runningCommand,
     @Default(true) bool snapEnabled,
     @Default(false) bool ortho,
     @Default(true) bool polar,

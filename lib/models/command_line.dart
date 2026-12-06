@@ -1,4 +1,7 @@
+import 'package:fancad_command/fancad_command.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+
+export 'package:fancad_command/fancad_command.dart' show CommandPromptKind;
 
 part 'command_line.freezed.dart';
 
@@ -66,27 +69,6 @@ abstract class HistoryLineModel with _$HistoryLineModel {
     String text, {
     @Default(HistoryLevel.normal) HistoryLevel level,
   }) = _HistoryLineModel;
-}
-
-/// How the command line should tell the user to answer.
-enum CommandPromptKind {
-  /// Click the drawing or type a coordinate.
-  point,
-
-  /// Click the drawing or type a number. Distance and angle.
-  measure,
-
-  /// Type text and press Enter. Names, tags, prompts.
-  text,
-
-  /// Type a number. The drawing is not an answer.
-  number,
-
-  /// Select objects, or type All / Last.
-  selection,
-
-  /// Pick one of the offered keywords, or type it.
-  choice,
 }
 
 /// What the command line shows while a verb waits for a typed value.

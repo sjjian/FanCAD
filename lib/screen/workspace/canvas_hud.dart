@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
+import '../../services/command/command_runtime.dart';
 import '../../services/command_line.dart';
 import '../../services/workspace.dart';
 import '../command_line/command_candidates.dart';
@@ -151,7 +152,7 @@ class _HudDockState extends State<_HudDock> {
   void _closeCandidates() {
     final id = widget.workspace.active?.session.id;
     if (id == null) return;
-    widget.workspace.inputStateFor(id)?.closeCandidates();
+    widget.workspace.promptControlsFor(id)?.closeCandidates();
   }
 
   /// Accepts a candidate through the same pending line as a typed Enter.
@@ -321,12 +322,16 @@ class _ActionBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final running = ref.watch(
-      workspaceNotifierProvider.select((s) => s.runningCommand),
-    );
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    final running = activeId == null
+        ? null
+        : ref.watch(
+            commandViewProvider(
+              activeId,
+            ).select((s) => s is CommandRunning ? s.commandId : null),
+          );
     if (activeId != null) {
       ref.watch(
         documentTabNotifierProvider(activeId).select((s) => s.contentEpoch),

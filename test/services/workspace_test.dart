@@ -387,7 +387,7 @@ void main() {
 
     final aRun = ws.run('draw.line');
     await pumpEventQueue();
-    expect(ws.state.runningCommand, 'draw.line');
+    expect(ws.runningCommand, 'draw.line');
     expect(
       ws.commandLine.pendingFor(a.session.id)?.message,
       contains('first point'),
@@ -395,12 +395,12 @@ void main() {
 
     ws.activateTab(b);
     await pumpEventQueue();
-    expect(ws.state.runningCommand, isNull);
+    expect(ws.runningCommand, isNull);
     expect(ws.commandLine.pending, isNull);
 
     final bRun = ws.run('draw.circle');
     await pumpEventQueue();
-    expect(ws.state.runningCommand, 'draw.circle');
+    expect(ws.runningCommand, 'draw.circle');
     expect(
       ws.commandLine.pendingFor(b.session.id)?.message,
       contains('center'),
@@ -408,7 +408,7 @@ void main() {
 
     ws.activateTab(a);
     await pumpEventQueue();
-    expect(ws.state.runningCommand, 'draw.line');
+    expect(ws.runningCommand, 'draw.line');
     expect(
       ws.commandLine.pendingFor(a.session.id)?.message,
       contains('first point'),
@@ -419,12 +419,12 @@ void main() {
     expect((await aRun).status, CommandStatus.cancelled);
     await pumpEventQueue();
     expect(ws.commandLine.pendingFor(a.session.id), isNull);
-    expect(ws.state.runningCommand, isNull);
+    expect(ws.runningCommand, isNull);
     expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
 
     ws.activateTab(b);
     await pumpEventQueue();
-    expect(ws.state.runningCommand, 'draw.circle');
+    expect(ws.runningCommand, 'draw.circle');
     ws.commandLine.cancelPendingFor(b.session.id);
     expect((await bRun).status, CommandStatus.cancelled);
   });
@@ -443,13 +443,13 @@ void main() {
 
     // B's command must leave A's waiting LINE alone.
     expect(ws.commandLine.pendingFor(a.session.id), isNotNull);
-    expect(ws.state.runningCommand, 'draw.circle');
+    expect(ws.runningCommand, 'draw.circle');
 
     ws.activateTab(a);
     final aCircle = ws.run('draw.circle');
     await pumpEventQueue();
     expect((await aLine).status, CommandStatus.cancelled);
-    expect(ws.state.runningCommand, 'draw.circle');
+    expect(ws.runningCommand, 'draw.circle');
     expect(
       ws.commandLine.pendingFor(a.session.id)?.message,
       contains('center'),
@@ -502,7 +502,7 @@ void main() {
     await pumpEventQueue();
     expect(ws.commandLine.pendingFor(a.session.id), isNull);
     expect(ws.commandLine.pendingFor(b.session.id), isNotNull);
-    expect(ws.state.runningCommand, 'draw.circle');
+    expect(ws.runningCommand, 'draw.circle');
 
     ws.commandLine.cancelPendingFor(b.session.id);
     expect((await bRun).status, CommandStatus.cancelled);
@@ -967,7 +967,7 @@ void main() {
     final app = Headless();
     final running = app.workspace.run('draw.line');
     await Future<void>.delayed(Duration.zero);
-    expect(app.workspace.state.runningCommand, 'draw.line');
+    expect(app.workspace.runningCommand, 'draw.line');
 
     final blocked = await app.workspace.runHeadless(
       'draw.circle',
@@ -1073,7 +1073,7 @@ void main() {
       source: ChangeSource.ai,
     );
     await Future<void>.delayed(Duration.zero);
-    expect(app.workspace.state.runningCommand, 'draw.circle');
+    expect(app.workspace.runningCommand, 'draw.circle');
 
     final supplied = app.workspace.supplyInteractive({
       'point': [2, 3],
@@ -1172,7 +1172,7 @@ void main() {
       source: ChangeSource.ai,
     );
     await Future<void>.delayed(Duration.zero);
-    expect(app.workspace.state.runningCommand, 'draw.polyline');
+    expect(app.workspace.runningCommand, 'draw.polyline');
 
     expect(
       app.workspace.supplyInteractive({
@@ -1227,7 +1227,7 @@ void main() {
 
       final pasting = app.workspace.run('edit.pasteClip');
       await Future<void>.delayed(Duration.zero);
-      expect(app.workspace.state.runningCommand, 'edit.pasteClip');
+      expect(app.workspace.runningCommand, 'edit.pasteClip');
       expect(dest.tools.activeTool, isA<PointPromptTool>());
 
       dest.tools.onPointerMove(

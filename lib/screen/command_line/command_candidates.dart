@@ -73,18 +73,19 @@ class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
     // The field's width decides the list's width, and a window resize is the
     // only thing that changes it without an input event.
     MediaQuery.sizeOf(context);
-    // A new command installs a new InputState even when its first prompt reads
-    // exactly like the previous command's last one. Watching the runtime makes
-    // this widget reattach to the state that is actually live.
-    ref.watch(
-      commandRuntimeProvider.select(
-        (model) => activeId == null ? null : model.runningCommands[activeId],
-      ),
-    );
-    final state = activeId == null
+    final commandState = activeId == null
+        ? const CommandState.idle()
+        : ref.watch(commandViewProvider(activeId));
+    final controllerInput = commandState is CommandRunning
+        ? commandState.input
+        : null;
+    final inputState = activeId == null
         ? null
         : widget.workspace.inputStateFor(activeId);
-    if (state != null) ref.watch(inputStateProvider(state.inputId));
+    if (controllerInput == null && inputState != null) {
+      ref.watch(inputStateProvider(inputState.inputId));
+    }
+    final view = controllerInput ?? inputState?.view;
     final tab = widget.workspace.active;
     final search = tab != null && !tab.isStartPage && !tab.isOpeningShell
         ? tab.textSearch
@@ -94,14 +95,14 @@ class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
       builder: (context, _) => OverlayPortal(
         controller: _portal,
         overlayChildBuilder: (context) =>
-            _buildOverlay(context, state, searching: search?.open == true),
+            _buildOverlay(context, view, searching: search?.open == true),
       ),
     );
   }
 
   Widget _buildOverlay(
     BuildContext context,
-    InputState? state, {
+    CommandInputView? state, {
     required bool searching,
   }) {
     // Search mode uses the same field for drawn text. A command's candidate
@@ -139,7 +140,7 @@ class _CommandCandidatesState extends ConsumerState<CommandCandidates> {
     return math.min(commandCandidateMaxWidth, basis);
   }
 
-  Widget _buildCard(BuildContext context, InputState state) {
+  Widget _buildCard(BuildContext context, CommandInputView state) {
     final tokens = context.tokens;
     final l10n = context.l10n;
     final empty = state.candidates.isEmpty;

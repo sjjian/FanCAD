@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command/host.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -13,12 +14,13 @@ part 'input_state.g.dart';
 /// belongs under the field, and which existing-name candidate is highlighted.
 /// The provider is keyed by a prompt id so each tab keeps its own state.
 @Riverpod()
-class InputState extends _$InputState {
+class InputState extends _$InputState implements CommandPromptControls {
   /// Keeps this prompt alive while a command owns it, even before the hub
   /// starts listening. The session closes the link when the prompt ends, so a
   /// finished command does not leave a provider behind.
   KeepAliveLink? _keepAlive;
   bool _released = false;
+  void Function(CommandInputView view)? _onChanged;
 
   InputCandidates? _source;
   bool Function(String text)? _acceptText;
@@ -39,6 +41,11 @@ class InputState extends _$InputState {
   /// The provider key this prompt owns.
   String get inputId => _inputId;
 
+  /// Reports every prompt-state change to the command controller.
+  void bindSink(void Function(CommandInputView view)? onChanged) {
+    _onChanged = onChanged;
+  }
+
   String get text => state.text;
   String? get error => state.error;
   bool get canAccept => state.canAccept;
@@ -50,6 +57,19 @@ class InputState extends _$InputState {
   InputCandidate? get highlightedCandidate => state.highlightedCandidate;
   bool get allowFreeText => state.allowFreeText;
   String? get emptyLabel => state.emptyLabel;
+
+  /// Projection the command controller publishes to the UI.
+  CommandInputView get view => CommandInputView(
+    text: state.text,
+    error: state.error,
+    canAccept: state.canAccept,
+    hasCandidateSource: state.hasCandidateSource,
+    candidates: state.candidates,
+    candidatesOpen: state.candidatesOpen,
+    highlighted: state.highlighted,
+    allowFreeText: state.allowFreeText,
+    emptyLabel: state.emptyLabel,
+  );
 
   bool get _openWithRows => state.candidatesOpen && state.candidates.isNotEmpty;
 
@@ -66,12 +86,14 @@ class InputState extends _$InputState {
     _escapeConsumed = false;
     _initialText = text;
     _initialTouched = false;
-    state = _build(
-      text: text,
-      canAccept: canAccept,
-      candidates: _source?.filtered(text) ?? const [],
-      candidatesOpen: false,
-      highlighted: 0,
+    _set(
+      _build(
+        text: text,
+        canAccept: canAccept,
+        candidates: _source?.filtered(text) ?? const [],
+        candidatesOpen: false,
+        highlighted: 0,
+      ),
     );
   }
 
@@ -87,11 +109,13 @@ class InputState extends _$InputState {
   void updateQuery(String text) {
     _escapeConsumed = false;
     _initialTouched = true;
-    state = _build(
-      text: text,
-      candidates: _source?.filtered(text) ?? const [],
-      candidatesOpen: _source != null,
-      highlighted: 0,
+    _set(
+      _build(
+        text: text,
+        candidates: _source?.filtered(text) ?? const [],
+        candidatesOpen: _source != null,
+        highlighted: 0,
+      ),
     );
   }
 
@@ -101,11 +125,13 @@ class InputState extends _$InputState {
   /// history, so the field and the prompt agree without a flash of candidates.
   void syncText(String text) {
     _escapeConsumed = false;
-    state = _build(
-      text: text,
-      candidates: _source?.filtered(text) ?? const [],
-      candidatesOpen: false,
-      highlighted: 0,
+    _set(
+      _build(
+        text: text,
+        candidates: _source?.filtered(text) ?? const [],
+        candidatesOpen: false,
+        highlighted: 0,
+      ),
     );
   }
 
@@ -116,12 +142,14 @@ class InputState extends _$InputState {
     final pristine =
         _initialText.isNotEmpty && text == _initialText && !_initialTouched;
     final visible = _source?.filtered(pristine ? '' : text) ?? const [];
-    state = _build(
-      text: text,
-      error: state.error,
-      candidates: visible,
-      candidatesOpen: true,
-      highlighted: 0,
+    _set(
+      _build(
+        text: text,
+        error: state.error,
+        candidates: visible,
+        candidatesOpen: true,
+        highlighted: 0,
+      ),
     );
   }
 
@@ -133,13 +161,15 @@ class InputState extends _$InputState {
       state.candidates.length - 1,
     );
     if (next == state.highlighted) return;
-    state = state.copyWith(
-      highlighted: next,
-      canAccept: _canAcceptFor(
-        text: state.text,
-        candidatesOpen: state.candidatesOpen,
-        candidates: state.candidates,
+    _set(
+      state.copyWith(
         highlighted: next,
+        canAccept: _canAcceptFor(
+          text: state.text,
+          candidatesOpen: state.candidatesOpen,
+          candidates: state.candidates,
+          highlighted: next,
+        ),
       ),
     );
   }
@@ -151,13 +181,15 @@ class InputState extends _$InputState {
   void closeCandidates({bool forEscape = false}) {
     if (forEscape) _escapeConsumed = true;
     if (!state.candidatesOpen) return;
-    state = state.copyWith(
-      candidatesOpen: false,
-      canAccept: _canAcceptFor(
-        text: state.text,
+    _set(
+      state.copyWith(
         candidatesOpen: false,
-        candidates: state.candidates,
-        highlighted: state.highlighted,
+        canAccept: _canAcceptFor(
+          text: state.text,
+          candidatesOpen: false,
+          candidates: state.candidates,
+          highlighted: state.highlighted,
+        ),
       ),
     );
   }
@@ -182,7 +214,7 @@ class InputState extends _$InputState {
   void reject(String? message) {
     final error = message == null || message.isEmpty ? null : message;
     if (state.error == error && !state.canAccept) return;
-    state = state.copyWith(error: error, canAccept: false);
+    _set(state.copyWith(error: error, canAccept: false));
   }
 
   /// Forgets everything when the prompt ends.
@@ -192,7 +224,7 @@ class InputState extends _$InputState {
     _initialText = '';
     _initialTouched = false;
     if (state == const InputStateModel()) return;
-    state = const InputStateModel();
+    _set(const InputStateModel());
   }
 
   /// Releases the provider once the command that owned this prompt is gone.
@@ -205,6 +237,11 @@ class InputState extends _$InputState {
     reset();
     _keepAlive?.close();
     _keepAlive = null;
+  }
+
+  void _set(InputStateModel next) {
+    state = next;
+    _onChanged?.call(view);
   }
 
   /// Whether Enter is available for this text and candidate list.

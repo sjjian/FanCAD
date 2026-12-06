@@ -16,7 +16,6 @@ export 'commands/view/commands.dart';
 export 'l10n/l10n.dart';
 export 'models/assistant.dart';
 export 'models/command_line.dart';
-export 'models/command_runtime.dart';
 export 'models/extension.dart';
 export 'models/fonts.dart';
 export 'models/input_state.dart';

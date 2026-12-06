@@ -282,6 +282,7 @@ class CadCanvasState extends State<CadCanvas> {
   void _onInput() {
     widget.onInput?.call();
     _publishPointer();
+    _replayPromptHover();
     if (mounted) setState(() {});
   }
 

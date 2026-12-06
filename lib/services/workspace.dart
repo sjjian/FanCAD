@@ -98,9 +98,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   WorkspaceModel build() {
     commands = ref.read(commandRegistryProvider);
     commandCatalog = CommandCatalog(commands);
-    ref.listen(commandRuntimeProvider, (previous, next) {
-      _syncRunningCommand();
-    });
     clipboard = ref.read(clipboardProvider);
     drawingFiles = ref.read(drawingFilesProvider);
     _drawing = ref.read(appSettingsProvider).workspace;
@@ -264,9 +261,16 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   ///
   /// Resolved lazily so a rebuild of this notifier does not bind a second
   /// runtime; the host is the workspace itself, which avoids a provider cycle.
-  late final CommandRuntime commandRuntime = ref.read(
-    commandRuntimeProvider.notifier,
-  )..bind(this);
+  late final CommandRuntime commandRuntime = ref.read(commandRuntimeProvider)
+    ..bind(this, toolFor: (tabId) => _hosts[tabId]?.tools);
+
+  /// The command running on the active tab, when any.
+  ///
+  /// Derived from the cached controller; the UI watches [CommandState] instead.
+  String? get runningCommand {
+    final activeId = state.activeSessionId;
+    return activeId == null ? null : commandRuntime.runningFor(activeId);
+  }
 
   /// A prompt a form opened outside a command session, such as the block or
   /// layer picker before an edit dialog.
@@ -276,6 +280,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// Live input state for [tabId], from a command or a transient form prompt.
   InputState? inputStateFor(String tabId) =>
       commandRuntime.inputStateFor(tabId) ??
+      (_transientPromptTab == tabId ? _transientPromptState : null);
+
+  /// Prompt operations for [tabId], from the command or a transient form.
+  CommandPromptControls? promptControlsFor(String tabId) =>
+      commandRuntime.promptControlsFor(tabId) ??
       (_transientPromptTab == tabId ? _transientPromptState : null);
 
   Timer? _flashTimer;
@@ -786,29 +795,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     if (_disposed) return;
     final previousActive = state.activeSessionId;
     final activeId = next.activeSessionId;
-    final running = activeId == null
-        ? null
-        : commandRuntime.runningFor(activeId);
-    state = next.runningCommand == running
-        ? next
-        : next.copyWith(runningCommand: running);
+    state = next;
     if (activeId != previousActive) {
       commandLine.setActiveTab(activeId);
     }
-  }
-
-  /// Mirrors the active tab's session into [WorkspaceModel.runningCommand].
-  ///
-  /// The runtime owns the per-tab truth; the workspace state keeps the active
-  /// tab's value so existing widgets and tests can watch one field.
-  void _syncRunningCommand() {
-    if (_disposed) return;
-    final activeId = _store.activeSessionId;
-    final running = activeId == null
-        ? null
-        : commandRuntime.runningFor(activeId);
-    if (_store.runningCommand == running) return;
-    _setStore(_store.copyWith(runningCommand: running));
   }
 
   WorkspaceSessionModel _openRecord(
@@ -1199,12 +1189,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   void updateInputText(String text) {
     final id = _store.activeSessionId;
     if (id == null) return;
-    final input = commandRuntime.inputFor(id);
-    if (input != null) {
-      input.updateText(text);
-      return;
-    }
-    if (_transientPromptTab == id) _transientPromptState?.updateQuery(text);
+    promptControlsFor(id)?.updateQuery(text);
   }
 
   /// Mirrors text the field already shows, such as a prefill, into the prompt.
@@ -1214,12 +1199,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   void syncInputText(String text) {
     final id = _store.activeSessionId;
     if (id == null) return;
-    final input = commandRuntime.inputFor(id);
-    if (input != null) {
-      input.syncText(text);
-      return;
-    }
-    if (_transientPromptTab == id) _transientPromptState?.syncText(text);
+    promptControlsFor(id)?.syncText(text);
   }
 
   /// Asks for an existing name from the hub outside a running command.
@@ -1464,7 +1444,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       );
     }
     InteractiveCommandInput? handed;
-    CommandSession? handedSession;
+    CommandController? handedSession;
     try {
       final result = await commands.run(
         descriptor.id,
@@ -1490,13 +1470,13 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
                   args: commandArgs,
                   inputState: commandRuntime.newInputState(target.id),
                   params: each.params,
+                  controller: commandRuntime.controllerFor(target.id),
                 );
                 handedSession = commandRuntime.attach(
                   descriptor: descriptor,
                   session: target,
                   tools: host.tools,
                   input: handed!,
-                  args: taggedArgs,
                   source: source,
                 );
                 return handed!;

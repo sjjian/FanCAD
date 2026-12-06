@@ -23,6 +23,7 @@ class SelectionStep {
     this.initial = SelectionInitial.keep,
     this.filter,
     this.autoAcceptSingleOnChange = true,
+    this.onChanged,
   });
 
   final DocumentSession session;
@@ -37,6 +38,9 @@ class SelectionStep {
   /// A preselection that already contains one object still waits for Enter;
   /// only a selection change after the step starts auto-accepts.
   final bool autoAcceptSingleOnChange;
+
+  /// Reports the live count and Enter availability to the command controller.
+  final void Function(CommandSelectionView)? onChanged;
 
   final Completer<List<int>> _result = Completer<List<int>>();
   StreamSubscription<Set<int>>? _changes;
@@ -81,10 +85,12 @@ class SelectionStep {
     if (initial == SelectionInitial.clear) session.selection.clear();
     _setReadOnly(true);
     _changes = session.selection.changes.listen(_onSelectionChanged);
+    _notify();
   }
 
   void _onSelectionChanged(Set<int> ids) {
     if (_ended) return;
+    _notify();
     if (mode != SelectionMode.single || !autoAcceptSingleOnChange) return;
     if (count >= minCount) _complete(acceptedIds);
   }
@@ -107,7 +113,16 @@ class SelectionStep {
     _changes = null;
     _setReadOnly(false);
     if (!_result.isCompleted) _result.complete(const []);
+    _notify();
   }
+
+  void _notify() => onChanged?.call(
+    CommandSelectionView(
+      count: count,
+      minCount: minCount,
+      canAccept: canAccept,
+    ),
+  );
 
   void _setReadOnly(bool value) {
     final tool = tools.defaultTool;

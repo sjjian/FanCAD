@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
+import '../../services/command/command_runtime.dart';
 import '../../services/command/input_state.dart';
 import '../../services/command_line.dart';
 import '../../services/providers.dart';
@@ -455,7 +457,7 @@ void _jumpToTextHit(WidgetRef ref, Workspace workspace, TextSearchHit hit) {
   workspace.frameText(hit.bounds);
   final tab = workspace.active;
   if (tab == null) return;
-  if (ref.read(workspaceNotifierProvider).runningCommand != null) {
+  if (workspace.commandRuntime.runningFor(tab.session.id) != null) {
     workspace.flashHighlights([hit.selectId]);
     return;
   }
@@ -628,9 +630,9 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
 
   CommandLineNotifier get _model => widget.workspace.commandLine;
 
-  InputState? get _promptInput {
+  CommandPromptControls? get _promptInput {
     final id = ref.read(workspaceNotifierProvider).activeSessionId;
-    return id == null ? null : widget.workspace.inputStateFor(id);
+    return id == null ? null : widget.workspace.promptControlsFor(id);
   }
 
   bool get _searching => _signal?.open == true;
@@ -1028,12 +1030,15 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final promptState = ref.watch(
       commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
     );
-    final running = ref.watch(
-      workspaceNotifierProvider.select((s) => s.runningCommand),
-    );
     final activeId = ref.watch(
       workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    final commandState = activeId == null
+        ? const CommandState.idle()
+        : ref.watch(commandViewProvider(activeId));
+    final running = commandState is CommandRunning
+        ? commandState.commandId
+        : null;
     if (activeId != null) {
       // The live selection is the answer; rebuild when it changes so the count
       // and the Enter button follow it.
@@ -1047,42 +1052,66 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final inputState = activeId == null
         ? null
         : widget.workspace.inputStateFor(activeId);
+    final controllerPrompt = commandState is CommandRunning
+        ? commandState.prompt
+        : null;
+    final controllerInput = commandState is CommandRunning
+        ? commandState.input
+        : null;
+    final controllerSelection = commandState is CommandRunning
+        ? commandState.selection
+        : null;
     final prompt = promptState.$1;
+    final promptMessage = controllerPrompt?.message ?? prompt?.message;
+    final promptKeywords =
+        controllerPrompt?.keywords ?? prompt?.keywords ?? const <String>[];
+    final promptKind = controllerPrompt?.kind ?? prompt?.kind;
+    final promptAllowFinish =
+        controllerPrompt?.allowFinish ?? prompt?.allowFinish ?? false;
+    final promptAllowEmpty =
+        controllerPrompt?.allowEmpty ?? prompt?.allowEmpty ?? false;
     final searching = _searching;
-    final hint = prompt == null
+    final hint = promptKind == null
         ? ''
-        : commandLineHint(context.l10n, prompt.kind);
-    final placeholder = prompt == null
+        : commandLineHint(context.l10n, promptKind);
+    final placeholder = promptMessage == null
         ? ''
-        : selectionStep != null
-        ? prompt.message
-        : prompt.keywords.isEmpty
-        ? '${prompt.message} · $hint'
+        : controllerSelection != null || selectionStep != null
+        ? promptMessage
+        : promptKeywords.isEmpty
+        ? '$promptMessage · $hint'
         : hint;
-    // The Enter button and the inline error belong to [InputState]. Escape can
-    // close a candidate list from the window or the field without rebuilding
-    // this pane, so read the state when the hub builds instead of only after a
-    // text edit.
+    // The Enter button and the inline error follow the controller's prompt
+    // state. Transient form prompts have no command controller, so they fall
+    // back to their own input state.
     Widget hub() {
       final canAccept =
           !searching &&
-          prompt != null &&
-          (selectionStep != null
+          promptMessage != null &&
+          (controllerSelection != null
+              ? controllerSelection.canAccept
+              : controllerInput != null
+              ? controllerInput.canAccept
+              : selectionStep != null
               ? selectionStep.canAccept
               : inputState != null
               ? inputState.canAccept
-              : prompt.kind != CommandPromptKind.selection &&
-                    (prompt.allowFinish || prompt.allowEmpty));
+              : promptKind != CommandPromptKind.selection &&
+                    (promptAllowFinish || promptAllowEmpty));
+      final selectionCount = controllerSelection?.count ?? selectionStep?.count;
       return CommandHub(
         input: _input,
         focusNode: widget.focusNode,
         searching: searching,
-        awaiting: !searching && prompt != null,
+        awaiting: !searching && promptMessage != null,
         running: !searching && running != null,
         placeholder: searching ? '' : placeholder,
-        error: searching || selectionStep != null ? null : inputState?.error,
-        selectionCount: searching ? null : selectionStep?.count,
-        minSelection: selectionStep?.minCount ?? 1,
+        error: searching || controllerSelection != null || selectionStep != null
+            ? null
+            : controllerInput?.error ?? inputState?.error,
+        selectionCount: searching ? null : selectionCount,
+        minSelection:
+            controllerSelection?.minCount ?? selectionStep?.minCount ?? 1,
         canAccept: canAccept,
         onSubmitted: _onSubmitted,
         onAccept: () {
@@ -1099,10 +1128,11 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
       );
     }
 
-    if (inputState case final state?) {
+    final fallback = controllerInput == null ? inputState : null;
+    if (fallback != null) {
       return Consumer(
         builder: (context, ref, child) {
-          ref.watch(inputStateProvider(state.inputId));
+          ref.watch(inputStateProvider(fallback.inputId));
           return hub();
         },
       );

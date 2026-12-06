@@ -14,6 +14,7 @@ import '../../models/layout.dart';
 import '../../models/sidebar.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
+import '../../services/command/command_runtime.dart';
 import '../../services/fonts.dart';
 import '../../services/layout.dart';
 import '../../services/workspace.dart';
@@ -187,7 +188,9 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
     // Candidate lists close first. The field gets the same press later and
     // must not cancel the command behind a list it has never seen open.
     final activeId = workspace.active?.session.id;
-    final input = activeId == null ? null : workspace.inputStateFor(activeId);
+    final input = activeId == null
+        ? null
+        : workspace.promptControlsFor(activeId);
     if (input?.candidatesOpen == true) {
       input!.closeCandidates(forEscape: true);
       return true;
@@ -851,9 +854,16 @@ class _CommandListPanelState extends ConsumerState<_CommandListPanel>
 
   @override
   Widget build(BuildContext context) {
-    final running = ref.watch(
-      workspaceNotifierProvider.select((s) => s.runningCommand),
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    final running = activeId == null
+        ? null
+        : ref.watch(
+            commandViewProvider(
+              activeId,
+            ).select((s) => s is CommandRunning ? s.commandId : null),
+          );
     final l10n = context.l10n;
 
     return Column(

@@ -6,7 +6,7 @@ part of 'assistant.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$assistantNotifierHash() => r'd73ad0dd31b5a0fa5d9a2f66975c807c124b42c1';
+String _$assistantNotifierHash() => r'86f2e9e7df3b5e7f826ce1595c08d0686047d3b2';
 
 /// Owns the assistant session for the application.
 ///

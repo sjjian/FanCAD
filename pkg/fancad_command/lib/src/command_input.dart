@@ -736,6 +736,13 @@ abstract class CommandInput {
   /// Abandons the run. Hosts that cannot cancel do nothing.
   void cancel() {}
 
+  /// Releases a run that completed normally.
+  ///
+  /// Hosts that keep a tool or a prompt open override this to return to the
+  /// default tool without treating the run as cancelled. Non-interactive hosts
+  /// keep the no-op.
+  void finish() {}
+
   /// Lines this input would have written, for tests and tool transcripts.
   List<String> get transcript => const [];
 

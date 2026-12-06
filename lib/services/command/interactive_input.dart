@@ -26,6 +26,7 @@ class InteractiveCommandInput extends CommandInput {
     required this.args,
     required InputState inputState,
     required List<CommandParam> params,
+    this.controller,
   }) : _inputState = inputState,
        _params = params;
 
@@ -43,11 +44,16 @@ class InteractiveCommandInput extends CommandInput {
   final InputState _inputState;
   final List<CommandParam> _params;
 
+  /// Folder for the live prompt state. Null in headless tests and hosts that
+  /// only need the command result.
+  final CommandController? controller;
+
   /// The per-tab prompt and pointer/keyboard race for this command.
   late final InputSession _session = InputSession(
     tabId: sessionId,
     commandLine: commandLine,
     state: _inputState,
+    controller: controller,
   );
 
   /// The object-selection step currently waiting, if any.
@@ -152,7 +158,18 @@ class InteractiveCommandInput extends CommandInput {
     return decoded.canAccept ? decoded.value : null;
   }
 
-  Future<Object?> _request(PendingEntry entry) => _session.request(entry);
+  Future<Object?> _request(PendingEntry entry) {
+    controller?.beginPrompt(
+      CommandPromptView(
+        message: entry.message,
+        keywords: entry.keywords,
+        allowEmpty: entry.allowEmpty,
+        allowFinish: entry.allowFinish,
+        kind: entry.prompt.kind,
+      ),
+    );
+    return _session.request(entry).whenComplete(() => controller?.endPrompt());
+  }
 
   // -------------------------------------------------------------------------
   // Prompts
@@ -590,6 +607,7 @@ class InteractiveCommandInput extends CommandInput {
       initial: spec.initial,
       filter: spec.filter,
       autoAcceptSingleOnChange: spec.autoAcceptSingleOnChange,
+      onChanged: controller?.updateSelection,
     );
     _selectionStep = step;
     step.start();
@@ -632,6 +650,7 @@ class InteractiveCommandInput extends CommandInput {
     } finally {
       step.end();
       if (identical(_selectionStep, step)) _selectionStep = null;
+      controller?.updateSelection(null);
     }
   }
 

@@ -1024,7 +1024,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tab.maximizedLayoutName, isNull);
-    expect(container.read(workspaceNotifierProvider).runningCommand, isNull);
+    expect(
+      container.read(workspaceNotifierProvider.notifier).runningCommand,
+      isNull,
+    );
   });
 
   testWidgets('a block without attributes explains the empty window', (
@@ -1490,7 +1493,7 @@ void main() {
     await tester.pump();
 
     expect(workspace.clipboard.isEmpty, isTrue);
-    expect(workspace.state.runningCommand, isNull);
+    expect(workspace.runningCommand, isNull);
     expect(workspace.state.notices, isEmpty);
   });
 
@@ -1540,7 +1543,7 @@ void main() {
             .map((e) => e.text)
             .join(' | '),
       );
-      expect(workspace.state.runningCommand, isNull);
+      expect(workspace.runningCommand, isNull);
       expect(workspace.active!.selection.ids, isEmpty);
       expect(workspace.state.notices, isEmpty);
 
@@ -1553,7 +1556,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
       await tester.pump();
-      expect(workspace.state.runningCommand, 'edit.pasteClip');
+      expect(workspace.runningCommand, 'edit.pasteClip');
       expect(workspace.active!.tools.activeTool, isA<PointPromptTool>());
 
       final dest = workspace.active!;
@@ -1623,7 +1626,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
     await tester.pump();
-    expect(workspace.state.runningCommand, isNot('edit.pasteClip'));
+    expect(workspace.runningCommand, isNot('edit.pasteClip'));
   });
 
   testWidgets('hovering a bbox chip in a reply strokes that box', (

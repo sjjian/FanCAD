@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/gestures.dart';
@@ -13,6 +14,7 @@ import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
+import '../../services/command/command_runtime.dart';
 import '../../services/command_line.dart';
 import '../../services/shx_fonts.dart';
 import '../../services/workspace.dart';
@@ -197,7 +199,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
       world,
     );
     final commandRunning =
-        ref.read(workspaceNotifierProvider).runningCommand != null;
+        ref.read(commandRuntimeProvider).runningFor(tab.session.id) != null;
     final target = canvasTextEditTarget(
       document: tab.document,
       entityId: hit?.entityId,
@@ -467,7 +469,9 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     final tab = widget.tab;
     if (tab.isStartPage || tab.isOpeningShell) return;
     if (!identical(widget.workspace.active, tab)) return;
-    if (ref.read(workspaceNotifierProvider).runningCommand != null) return;
+    if (ref.read(commandRuntimeProvider).runningFor(tab.session.id) != null) {
+      return;
+    }
     final entity = tab.document.entity(entityId);
     if (entity == null || !isTextEditTarget(entity)) return;
     if (!tab.document.isLayerEditable(entity.props.layer)) return;
@@ -480,7 +484,8 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     final tab = widget.tab;
     if (tab.isStartPage || tab.isOpeningShell) return;
     if (!identical(widget.workspace.active, tab)) return;
-    final running = ref.read(workspaceNotifierProvider).runningCommand != null;
+    final running =
+        ref.read(commandRuntimeProvider).runningFor(tab.session.id) != null;
     final insert = canvasAttributeEditTarget(
       document: tab.document,
       entityId: entityId,
@@ -496,7 +501,8 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     final tab = widget.tab;
     if (tab.isStartPage || tab.isOpeningShell) return;
     if (!identical(widget.workspace.active, tab)) return;
-    final running = ref.read(workspaceNotifierProvider).runningCommand != null;
+    final running =
+        ref.read(commandRuntimeProvider).runningFor(tab.session.id) != null;
     final hatch = canvasHatchEditTarget(
       document: tab.document,
       entityId: entityId,
@@ -664,7 +670,7 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
         color: context.tokens.textFaint,
       ),
     );
-    final running = ref.read(workspaceNotifierProvider).runningCommand;
+    final running = ref.read(commandRuntimeProvider).runningFor(tab.session.id);
     ObjectEditor? editEditor;
     int? editEntityId;
     if (running == null && tab.selection.ids.length == 1) {
@@ -953,14 +959,18 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
     final activeId = ref.watch(
       workspaceNotifierProvider.select((state) => state.activeSessionId),
     );
-    ref.listen(
-      workspaceNotifierProvider.select((state) => state.runningCommand),
-      (previous, next) {
-        if (next != null) {
-          ref.read(assistantNotifierProvider.notifier).stopBboxPick();
-        }
-      },
-    );
+    if (activeId != null) {
+      ref.listen(
+        commandViewProvider(
+          activeId,
+        ).select((state) => state is CommandRunning ? state.commandId : null),
+        (previous, next) {
+          if (next != null) {
+            ref.read(assistantNotifierProvider.notifier).stopBboxPick();
+          }
+        },
+      );
+    }
     ref.listen(
       workspaceNotifierProvider.select(
         (state) => state.openExportOf(state.activeSessionId ?? '')?.scope,
@@ -1350,6 +1360,7 @@ class _CanvasTopHost extends ConsumerStatefulWidget {
 
 class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
   bool _dynamicShown = false;
+  bool _prompting = false;
   StreamSubscription<CommandOutcomeNotice>? _outcomes;
   Timer? _resultTimer;
   CommandOutcomeNotice? _result;
@@ -1364,6 +1375,7 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
   void initState() {
     super.initState();
     _dynamicShown = _tools.showDynamicInput;
+    _prompting = _tools.isPrompting;
     _tools.addListener(_onTools);
     _outcomes = workspace.commandOutcomes.listen(_onOutcome);
   }
@@ -1374,6 +1386,7 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     if (oldWidget.tab.tools != widget.tab.tools) {
       oldWidget.tab.tools.removeListener(_onTools);
       _dynamicShown = _tools.showDynamicInput;
+      _prompting = _tools.isPrompting;
       _tools.addListener(_onTools);
     }
     if (oldWidget.workspace != widget.workspace) {
@@ -1391,9 +1404,14 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
   }
 
   void _onTools() {
+    if (!mounted) return;
     final show = _tools.showDynamicInput;
-    if (show == _dynamicShown || !mounted) return;
-    setState(() => _dynamicShown = show);
+    final prompting = _tools.isPrompting;
+    if (show == _dynamicShown && prompting == _prompting) return;
+    setState(() {
+      _dynamicShown = show;
+      _prompting = prompting;
+    });
   }
 
   void _onOutcome(CommandOutcomeNotice notice) {
@@ -1422,9 +1440,15 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
     final promptState = ref.watch(
       commandLineNotifierProvider.select((s) => (s.prompt, s.status)),
     );
-    final running = ref.watch(
-      workspaceNotifierProvider.select((s) => s.runningCommand),
+    final activeId = ref.watch(
+      workspaceNotifierProvider.select((s) => s.activeSessionId),
     );
+    final commandState = activeId == null
+        ? const CommandState.idle()
+        : ref.watch(commandViewProvider(activeId));
+    final running = commandState is CommandRunning
+        ? commandState.commandId
+        : null;
     final export = ref.watch(
       workspaceNotifierProvider.select((state) {
         final session = state.active;
@@ -1436,27 +1460,31 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
       assistantNotifierProvider.select((state) => state.pickingBbox),
     );
     final promptModel = promptState.$1;
-    final activeId = ref.watch(
-      workspaceNotifierProvider.select((s) => s.activeSessionId),
-    );
+    final controllerPrompt = commandState is CommandRunning
+        ? commandState.prompt
+        : null;
+    final selection = commandState is CommandRunning
+        ? commandState.selection
+        : null;
+    final promptMessage = controllerPrompt?.message ?? promptModel?.message;
+    final promptKind = controllerPrompt?.kind ?? promptModel?.kind;
+    final promptKeywords =
+        controllerPrompt?.keywords ?? promptModel?.keywords ?? const <String>[];
     if (activeId != null) {
       // The object count in a selection step follows the live selection.
       ref.watch(
         documentTabNotifierProvider(activeId).select((s) => s.selectionEpoch),
       );
     }
-    final selectionStep = activeId == null
-        ? null
-        : workspace.commandRuntime.selectionStepFor(activeId);
 
     // Typing a point puts the cursor HUD where the guide would be. A warning
     // is not a step, so it still has a claim on the top slot.
     if (!_dynamicShown) {
-      if (pickingBbox && running == null && promptModel == null) {
+      if (pickingBbox && running == null && promptMessage == null) {
         return _bboxPrompt(context);
       }
-      if (running != null || promptModel != null) {
-        final basePrompt = promptModel?.message ?? promptState.$2;
+      if (running != null || promptMessage != null) {
+        final basePrompt = promptMessage ?? promptState.$2;
         if (basePrompt.isNotEmpty) {
           final title = running == null
               ? null
@@ -1464,12 +1492,12 @@ class _CanvasTopHostState extends ConsumerState<_CanvasTopHost> {
           return CommandGuideHud(
             title: title,
             action: basePrompt,
-            guidance: selectionStep != null
+            guidance: selection != null
                 ? context.l10n.selection_guide
-                : promptModel == null
+                : promptKind == null
                 ? null
-                : commandLineHint(context.l10n, promptModel.kind),
-            options: promptModel?.keywords ?? const <String>[],
+                : commandLineHint(context.l10n, promptKind),
+            options: promptKeywords,
             onOption: (keyword) {
               final remaining = workspace.commandLine.submit(keyword);
               if (remaining != null) {
