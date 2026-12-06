@@ -844,6 +844,22 @@
       }
     }
   },
+  "selected_count_min": "已选 {count} · 至少选择 {min} 个",
+  "@selected_count_min": {
+    "description": "selected count below the minimum the command needs",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "selection_guide": "点击或拖框选择，Enter 继续",
+  "@selection_guide": {
+    "description": "guide HUD line during an object selection step"
+  },
   "nothing_selected": "未选择对象",
   "@nothing_selected": {
     "description": "nothing selected"

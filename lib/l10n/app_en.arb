@@ -844,6 +844,22 @@
       }
     }
   },
+  "selected_count_min": "{count} selected · select at least {min}",
+  "@selected_count_min": {
+    "description": "selected count below the minimum the command needs",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "selection_guide": "Click or drag to select; Enter continues",
+  "@selection_guide": {
+    "description": "guide HUD line during an object selection step"
+  },
   "nothing_selected": "Nothing selected",
   "@nothing_selected": {
     "description": "nothing selected"

@@ -585,6 +585,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String selected_count_min(int count, int min) {
+    return '已选 $count · 至少选择 $min 个';
+  }
+
+  @override
+  String get selection_guide => '点击或拖框选择，Enter 继续';
+
+  @override
   String get nothing_selected => '未选择对象';
 
   @override

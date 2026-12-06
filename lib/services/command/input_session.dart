@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fancad_command/fancad_command.dart';
 
 import '../command_line.dart';
+import 'input_state.dart';
 
 /// One command's wait for a value on one drawing tab.
 ///
@@ -20,13 +21,37 @@ class InputSession {
 
   final CommandLineNotifier commandLine;
 
+  /// What the hub shows for the current prompt.
+  final InputState state = InputState();
+
   /// The request this session is currently offering, if any.
   PendingEntry? _entry;
 
   /// Registers [entry] as this tab's outstanding prompt.
   Future<Object?> request(PendingEntry entry) {
     _entry = entry;
-    return commandLine.request(entry, tabId: tabId);
+    entry.state = state;
+    state.begin(canAccept: _canAccept(entry, ''));
+    return commandLine.request(entry, tabId: tabId).whenComplete(() {
+      if (!identical(_entry, entry)) return;
+      _entry = null;
+      state.reset();
+    });
+  }
+
+  /// Re-validates the typed text for the Enter button and the inline error.
+  void updateText(String text) {
+    final entry = _entry;
+    if (entry == null) {
+      state.reset();
+      return;
+    }
+    state.setText(text, canAccept: _canAccept(entry, text));
+  }
+
+  static bool _canAccept(PendingEntry entry, String text) {
+    if (text.trim().isEmpty && entry.allowFinish) return true;
+    return entry.accept(text) != null;
   }
 
   /// Updates this tab's idle prompt without touching another drawing.
@@ -49,6 +74,9 @@ class InputSession {
     required void Function() onAbandonPointer,
     void Function()? onCancelled,
   }) async {
+    // Capture the request before awaiting: its completion clears [_entry], and
+    // cleanup must still know which prompt belongs to this race.
+    final pending = _entry;
     final pointer = fromPointer();
     // Errors on the losing branch are expected (they are how cancellation is
     // signalled) and must not surface as unhandled asynchronous errors.
@@ -66,8 +94,8 @@ class InputSession {
     // Tear down whichever source did not win. Only this session's own prompt is
     // dropped: the tab may already be waiting on a newer command.
     onAbandonPointer();
-    final pending = _entry;
-    _entry = null;
+    if (identical(_entry, pending)) _entry = null;
+    state.reset();
     if (pending != null) {
       commandLine.cancelPendingEntry(pending, 'Superseded');
     } else {

@@ -15,6 +15,7 @@ import '../../services/workspace.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
 import '../workspace/gui_command_launcher.dart';
+import 'command_hub.dart';
 import 'dynamic_input_hud.dart';
 
 /// Tells the search field that the highlighted hit moved.
@@ -146,6 +147,9 @@ class CommandSuggestState extends ConsumerState<CommandSuggest> {
       _search();
     });
   }
+
+  /// Hides the candidates without accepting a row, as Escape does.
+  void close() => _clear();
 
   void _clear() {
     final searching = _signal?.open == true;
@@ -608,6 +612,8 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   TextEditingController? _ownedInput;
   TextSearchSignal? _signal;
   String? _seenSession;
+  bool _shownCanAccept = false;
+  String? _shownError;
 
   TextEditingController get _input => widget.input ?? _ownedInput!;
 
@@ -710,9 +716,20 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
 
   void _onInput() {
     final signal = _signal;
-    if (signal == null || !signal.open) return;
-    if (signal.query == _input.text) return;
-    signal.rememberQuery(_input.text);
+    if (signal != null && signal.open) {
+      if (signal.query == _input.text) return;
+      signal.rememberQuery(_input.text);
+      return;
+    }
+    final activeId = ref.read(workspaceNotifierProvider).activeSessionId;
+    if (!mounted || activeId == null) return;
+    final state = widget.workspace.commandRuntime.inputStateFor(activeId);
+    if (state == null) return;
+    widget.workspace.updateInputText(_input.text);
+    if (state.canAccept == _shownCanAccept && state.error == _shownError) {
+      return;
+    }
+    setState(() {});
   }
 
   void _leaveSearch() {
@@ -724,6 +741,10 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   }
 
   void _onEscape() {
+    if (_suggest?.isOpen == true) {
+      _suggest!.close();
+      return;
+    }
     final tab = widget.workspace.active;
     if (tab != null &&
         !tab.isStartPage &&
@@ -748,7 +769,13 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
   }
 
   void _submit(String raw) {
+    final hadPending = _model.isAwaitingInput;
     final remaining = _model.submit(raw);
+    if (hadPending && _model.isAwaitingInput) {
+      // The value was rejected; keep it in the field and show the error.
+      if (mounted) setState(() {});
+      return;
+    }
     _input.clear();
     if (remaining == null) return;
     // A command typed in the hub takes the same GUI path as a suggestion
@@ -867,6 +894,9 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         case LogicalKeyboardKey.numpadEnter:
           if (event is KeyDownEvent) _acceptSuggest();
           return KeyEventResult.handled;
+        case LogicalKeyboardKey.escape:
+          if (event is KeyDownEvent) _suggest!.close();
+          return KeyEventResult.handled;
       }
     }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
@@ -884,17 +914,6 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
         if (recalled == null) return KeyEventResult.ignored;
         _setText(recalled);
         return KeyEventResult.handled;
-      case LogicalKeyboardKey.space:
-        // Empty space finishes a prompt or repeats the last command, which
-        // is the AutoCAD muscle memory. A selection step accepts only Enter,
-        // so Space cannot quietly take the current selection. Space inside
-        // typed text stays a character so aliases like "zoom window" work.
-        if (_input.text.isEmpty &&
-            _model.pending?.prompt.kind != CommandPromptKind.selection) {
-          _submit('');
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
       default:
         if (DynamicInputHud.isTypeInCharacter(event.character) &&
             widget.workspace.active?.tools.offerHudTypeIn(event.character!) ==
@@ -943,228 +962,83 @@ class _CommandLinePaneState extends ConsumerState<CommandLinePane> {
     final selectionStep = activeId == null
         ? null
         : widget.workspace.commandRuntime.selectionStepFor(activeId);
+    final inputState = activeId == null
+        ? null
+        : widget.workspace.commandRuntime.inputStateFor(activeId);
     final prompt = promptState.$1;
     final searching = _searching;
-    return _buildInput(
-      context.tokens,
+    final canAccept =
+        !searching &&
+        prompt != null &&
+        (selectionStep != null
+            ? selectionStep.canAccept
+            : inputState != null
+            ? inputState.canAccept
+            : prompt.kind != CommandPromptKind.selection &&
+                  (prompt.allowFinish || prompt.allowEmpty));
+    final hint = prompt == null
+        ? ''
+        : commandLineHint(context.l10n, prompt.kind);
+    final placeholder = prompt == null
+        ? ''
+        : selectionStep != null
+        ? prompt.message
+        : prompt.keywords.isEmpty
+        ? '${prompt.message} · $hint'
+        : hint;
+    _shownCanAccept = canAccept;
+    _shownError = inputState?.error;
+    return CommandHub(
+      input: _input,
+      focusNode: widget.focusNode,
       searching: searching,
-      prompt: searching ? '' : prompt?.message ?? promptState.$2,
-      keywords: searching ? const [] : prompt?.keywords ?? const [],
-      awaiting: searching ? false : prompt != null,
+      awaiting: !searching && prompt != null,
+      running: !searching && running != null,
+      placeholder: searching ? '' : placeholder,
+      error: searching || selectionStep != null ? null : inputState?.error,
       selectionCount: searching ? null : selectionStep?.count,
-      canAccept:
-          !searching &&
-          prompt != null &&
-          (selectionStep != null
-              ? selectionStep.canAccept
-              : prompt.kind != CommandPromptKind.selection &&
-                    (prompt.allowFinish || prompt.allowEmpty)),
-      hint: prompt == null ? null : commandLineHint(context.l10n, prompt.kind),
-      running: searching ? false : running != null,
+      minSelection: selectionStep?.minCount ?? 1,
+      canAccept: canAccept,
+      onKeyEvent: _onKey,
+      onSubmitted: _onSubmitted,
+      onAccept: () => _submit(_input.text),
+      onCancel: _cancelPrompt,
+      onEscape: _onEscape,
+      onToggleMode: _toggleMode,
+      trailing: searching ? _textMatchControls(context.tokens) : null,
     );
   }
 
-  Widget _buildInput(
-    FanCadTokens tokens, {
-    required bool searching,
-    required String prompt,
-    required List<String> keywords,
-    required bool awaiting,
-    required int? selectionCount,
-    required bool canAccept,
-    required String? hint,
-    required bool running,
-  }) {
-    return Container(
-      height: CommandLineLayout.commandLineHeight,
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(
-            color: awaiting ? tokens.accent : Colors.transparent,
-            width: awaiting ? 2 : 1,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Tooltip(
-            message: searching
-                ? context.l10n.hud_mode_search
-                : context.l10n.hud_mode_command,
-            waitDuration: const Duration(milliseconds: 500),
-            child: SizedBox(
-              key: const Key('canvas-hud-mode'),
-              width: 24,
-              height: 24,
-              child: Icon(
-                searching ? Icons.search : Icons.terminal_outlined,
-                size: FanCadTokens.iconMedium,
-                color: tokens.textMuted,
-              ),
-            ),
-          ),
-          const SizedBox(width: FanCadTokens.space1),
-          Expanded(
-            child: Row(
-              children: [
-                if (prompt.isNotEmpty)
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(
-                        right: FanCadTokens.space2,
-                      ),
-                      child: Tooltip(
-                        message: prompt,
-                        waitDuration: const Duration(milliseconds: 500),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Text(
-                            prompt,
-                            style: tokens.monoStyle.copyWith(
-                              color: awaiting
-                                  ? tokens.accent
-                                  : tokens.textMuted,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  child: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.escape):
-                          _onEscape,
-                    },
-                    child: Focus(
-                      canRequestFocus: false,
-                      skipTraversal: true,
-                      onKeyEvent: _onKey,
-                      child: FanCadTextField(
-                        controller: _input,
-                        focusNode: widget.focusNode,
-                        hintText: searching
-                            ? context.l10n.hint_search_text
-                            : awaiting
-                            ? hint
-                            : prompt.isEmpty
-                            ? context.l10n.hint_type_command
-                            : null,
-                        onSubmitted: (raw) {
-                          if (_searching) {
-                            _suggest?.confirm();
-                            return;
-                          }
-                          if (_suggest?.isOpen == true) {
-                            _acceptSuggest();
-                            return;
-                          }
-                          // Enter on an open popup already cleared the field
-                          // in [_onKey]; the text-input action still delivers
-                          // the old string and must not parse it as a second
-                          // command.
-                          if (raw.isNotEmpty && _input.text.isEmpty) return;
-                          _submit(raw);
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (keywords.isNotEmpty || awaiting || running)
-            Flexible(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (selectionCount != null)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            left: FanCadTokens.space1,
-                          ),
-                          child: Text(
-                            context.l10n.selected_count(selectionCount),
-                            key: const Key('command-selection-count'),
-                            style: tokens.bodyStyle.copyWith(
-                              color: tokens.textMuted,
-                            ),
-                          ),
-                        ),
-                      for (final keyword in keywords.take(6))
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            left: FanCadTokens.space1,
-                          ),
-                          child: PromptKeywordChip(
-                            label: keyword,
-                            onPressed: () => _submit(keyword),
-                          ),
-                        ),
-                      if (canAccept)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            left: FanCadTokens.space1,
-                          ),
-                          child: PromptKeywordChip(
-                            key: const Key('command-prompt-accept'),
-                            label: context.l10n.accept,
-                            onPressed: () {
-                              widget.workspace.acceptActivePrompt();
-                              _input.clear();
-                            },
-                          ),
-                        ),
-                      if (awaiting || running)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            left: FanCadTokens.space1,
-                          ),
-                          child: PromptKeywordChip(
-                            key: const Key('command-prompt-cancel'),
-                            label: context.l10n.cancel,
-                            muted: true,
-                            onPressed: () {
-                              widget.workspace.cancelActive();
-                              _input.clear();
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          if (searching) _textMatchControls(tokens),
-          FanCadIconButton(
-            key: const Key('canvas-hud-mode-switch'),
-            icon: Icons.swap_horiz,
-            tooltip: searching
-                ? context.l10n.hud_switch_to_command
-                : context.l10n.hud_switch_to_search,
-            size: 24,
-            iconSize: FanCadTokens.iconMedium,
-            onPressed: () {
-              if (searching) {
-                _leaveSearch();
-                widget.focusNode.requestFocus();
-                return;
-              }
-              final tab = widget.workspace.active;
-              if (tab == null || tab.isStartPage || tab.isOpeningShell) return;
-              tab.textSearch.request();
-            },
-          ),
-        ],
-      ),
-    );
+  void _onSubmitted(String raw) {
+    if (_searching) {
+      _suggest?.confirm();
+      return;
+    }
+    if (_suggest?.isOpen == true) {
+      _acceptSuggest();
+      return;
+    }
+    // Enter on an open popup already cleared the field in [_onKey]; the
+    // text-input action still delivers the old string and must not parse it as
+    // a second command.
+    if (raw.isNotEmpty && _input.text.isEmpty) return;
+    _submit(raw);
+  }
+
+  void _cancelPrompt() {
+    widget.workspace.cancelActive();
+    _input.clear();
+  }
+
+  void _toggleMode() {
+    if (_searching) {
+      _leaveSearch();
+      widget.focusNode.requestFocus();
+      return;
+    }
+    final tab = widget.workspace.active;
+    if (tab == null || tab.isStartPage || tab.isOpeningShell) return;
+    tab.textSearch.request();
   }
 
   Widget _textMatchControls(FanCadTokens tokens) {

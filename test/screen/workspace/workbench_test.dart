@@ -1395,6 +1395,7 @@ void main() {
       findsNothing,
       reason: 'nothing is selected yet',
     );
+    expect(find.text('0 selected · select at least 1'), findsOneWidget);
 
     final canvas = tester.getRect(find.byType(CadCanvas));
     final middle = Offset(

@@ -383,7 +383,7 @@ void main() {
   });
 
   testWidgets(
-    'a long prompt and keyword chips stay inside a narrow command dock',
+    'a long prompt stays inside a narrow command dock without its options',
     (tester) async {
       final container = workbenchContainer();
       final workspace = container.read(workspaceNotifierProvider.notifier);
@@ -428,10 +428,51 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(CommandLinePane), findsOneWidget);
-      expect(find.text('Undo'), findsOneWidget);
+      // Keyword options belong to the guide HUD above the canvas; the hub only
+      // carries the field, its error, Enter and Cancel.
+      expect(find.text('Undo'), findsNothing);
       expect(find.text('Cancel'), findsOneWidget);
     },
   );
+
+  testWidgets('command options sit in the top guide, not the bottom hub', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final pending = workspace.run('draw.line');
+    await tester.pump();
+    workspace.supplyInteractive({
+      'point': [0, 0],
+    });
+    await tester.pump();
+
+    final guide = find.byKey(const Key('canvas-prompt-hud'));
+    expect(guide, findsOneWidget);
+    expect(
+      find.descendant(of: guide, matching: find.text('Undo')),
+      findsOneWidget,
+    );
+    // The hub owns Cancel and Enter; the guide never repeats them.
+    expect(
+      find.descendant(
+        of: guide,
+        matching: find.byKey(const Key('command-prompt-cancel')),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: guide,
+        matching: find.byKey(const Key('command-prompt-accept')),
+      ),
+      findsNothing,
+    );
+
+    workspace.commandLine.cancelPending();
+    await pending;
+    await tester.pump();
+  });
 
   testWidgets('typing a verb shows command matches aligned with the HUD', (
     tester,
@@ -604,6 +645,118 @@ void main() {
     await tester.pump();
     expect(workspace.commandLine.isAwaitingInput, isFalse);
     expect(applied, ['fresh']);
+  });
+
+  testWidgets('Enter on an empty required prompt keeps the command alive', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final applied = <String>[];
+    final registration = workspace.commands.register(
+      CommandDescriptor(
+        id: 'test.requiredProbe',
+        title: 'Required probe',
+        description: 'Test-only command that requires one text value.',
+        handler: (context) async {
+          applied.add(await context.input.text('Name'));
+          return const CommandResult.ok();
+        },
+      ),
+    );
+    addTearDown(registration.dispose);
+
+    await tester.enterText(_commandField, 'test.requiredProbe');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    await tester.enterText(_commandField, '');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+    expect(workspace.state.runningCommand, 'test.requiredProbe');
+    expect(find.byKey(const Key('command-input-error')), findsOneWidget);
+    expect(applied, isEmpty);
+
+    await tester.enterText(_commandField, 'FRAME');
+    await tester.pump();
+    expect(find.byKey(const Key('command-input-error')), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isFalse);
+    expect(applied, ['FRAME']);
+  });
+
+  testWidgets('the Enter button follows whether the field can be accepted', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final applied = <String>[];
+    final registration = workspace.commands.register(
+      CommandDescriptor(
+        id: 'test.liveProbe',
+        title: 'Live probe',
+        description: 'Test-only command that validates as the user types.',
+        handler: (context) async {
+          final name = await context.input.text(
+            'Name',
+            validator: (raw) => raw == 'taken'
+                ? const InputValidation.reject('name is taken')
+                : InputValidation.accept(raw),
+          );
+          applied.add(name);
+          return const CommandResult.ok();
+        },
+      ),
+    );
+    addTearDown(registration.dispose);
+
+    await tester.enterText(_commandField, 'test.liveProbe');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isTrue);
+
+    await tester.enterText(_commandField, 'taken');
+    await tester.pump();
+    expect(find.byKey(const Key('command-prompt-accept')), findsNothing);
+
+    await tester.enterText(_commandField, 'fresh');
+    await tester.pump();
+    expect(find.byKey(const Key('command-prompt-accept')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('command-prompt-accept')));
+    await tester.pump();
+    await tester.pump();
+    expect(workspace.commandLine.isAwaitingInput, isFalse);
+    expect(applied, ['fresh']);
+  });
+
+  testWidgets('Escape closes command candidates before it cancels', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+
+    await tester.enterText(_commandField, 'L');
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('canvas-command-suggest')), findsOneWidget);
+    expect(workspace.state.runningCommand, isNull);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byKey(const Key('canvas-command-suggest')), findsNothing);
+    expect(workspace.state.runningCommand, isNull);
+    expect(_commandText(tester), 'L');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(_commandText(tester), isEmpty);
   });
 
   testWidgets('a prompt waiting for input does not open command matches', (

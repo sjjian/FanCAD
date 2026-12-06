@@ -125,52 +125,48 @@ void main() {
       expect(line.submit('LINE'), 'LINE');
     });
 
-    test('submit feeds a prompt or returns a command when idle', () async {
+    test('a rejected value stays in the prompt as an inline error', () async {
       final line = commandLine();
-      expect(line.submit('LINE'), 'LINE');
-      expect(line.state.entered, ['LINE']);
-
-      final future = line.request(
-        PendingEntry(
-          message: 'From point:',
-          completer: Completer<Object?>(),
-          accept: (raw) => CoordinateParser.parse(raw),
-        ),
-      );
+      final state = InputState();
+      final entry = PendingEntry(
+        message: 'From point:',
+        completer: Completer<Object?>(),
+        accept: (raw) => CoordinateParser.parse(raw),
+      )..state = state;
+      final future = line.request(entry);
       expect(line.isAwaitingInput, isTrue);
       expect(line.submit('nope'), isNull);
+      expect(line.isAwaitingInput, isTrue);
+      expect(state.error, 'Invalid value: "nope"');
       expect(
-        line.state.lines.any((item) => item.level == HistoryLevel.error),
-        isTrue,
+        line.state.lines.where((item) => item.level == HistoryLevel.error),
+        isEmpty,
       );
       expect(line.submit('1,2'), isNull);
       expect(await future, const Vec2(1, 2));
       expect(line.isAwaitingInput, isFalse);
+      expect(state.error, isNull);
     });
 
     test(
-      'empty Enter cancels, a pointer can answer, and recall walks history',
+      'empty Enter keeps a required prompt open, and recall walks history',
       () async {
         final line = commandLine();
-        final cancelled = line.request(
+        final state = InputState();
+        final pending = line.request(
           PendingEntry(
             message: 'Point:',
             completer: Completer<Object?>(),
-            accept: (raw) => raw,
-          ),
+            accept: (raw) => raw.isEmpty ? null : raw,
+          )..state = state,
         );
         expect(line.submit(''), isNull);
-        await expectLater(cancelled, throwsA(isA<CommandCancelled>()));
+        expect(line.isAwaitingInput, isTrue);
+        expect(state.error, 'A value is required.');
 
-        final fromPointer = line.request(
-          PendingEntry(
-            message: 'Point:',
-            completer: Completer<Object?>(),
-            accept: (raw) => raw,
-          ),
-        );
         expect(line.supplyFromPointer(const Vec2(4, 5)), isTrue);
-        expect(await fromPointer, const Vec2(4, 5));
+        expect(await pending, const Vec2(4, 5));
+        expect(line.isAwaitingInput, isFalse);
 
         line.submit('A');
         line.submit('B');
@@ -178,6 +174,24 @@ void main() {
         expect(line.recallPrevious(), 'A');
         expect(line.recallNext(), 'B');
         expect(line.recallNext(), '');
+      },
+    );
+
+    test(
+      'empty Enter finishes a prompt that allows an explicit finish',
+      () async {
+        final line = commandLine();
+        final finished = line.request(
+          PendingEntry(
+            message: 'Next point:',
+            completer: Completer<Object?>(),
+            accept: (raw) => raw.isEmpty ? null : raw,
+            allowFinish: true,
+          ),
+        );
+        expect(line.submit(''), isNull);
+        expect(line.isAwaitingInput, isFalse);
+        await expectLater(finished, completes);
       },
     );
 

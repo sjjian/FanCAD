@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../models/command_line.dart';
+import 'command/input_state.dart';
 import 'layout.dart';
 
 part 'command_line.g.dart';
@@ -60,9 +61,14 @@ class PendingEntry {
   /// Explains a rejected value.
   ///
   /// Null keeps the generic invalid-value line; an empty string keeps the
-  /// prompt without writing history, which is how a selection step waits for
-  /// its first object instead of cancelling.
+  /// prompt without an error, which is how a selection step waits for its first
+  /// object instead of cancelling.
   final String? Function(String raw)? rejectMessage;
+
+  /// Live field state, attached by the input session that owns this request.
+  ///
+  /// The command hub reads it for the Enter button and the inline error.
+  InputState? state;
 
   bool get isDone => completer.isCompleted;
 
@@ -316,11 +322,13 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     final entry = _pendingByTab[key];
     if (entry == null) return text;
 
-    if (text.isEmpty && !entry.allowEmpty) {
-      // An empty Enter at a prompt that needs a value means "I'm done", which
-      // for most prompts is a cancel.
+    // Enter never cancels. An optional run of points finishes, and a required
+    // answer stays in the field with its error. Escape and the cancel button
+    // are the only ways out.
+    if (text.isEmpty && entry.allowFinish) {
       _pendingByTab.remove(key);
-      entry.cancel();
+      entry.state?.reset();
+      entry.finish();
       _setStore(_store.copyWith(prompt: null));
       return null;
     }
@@ -328,16 +336,14 @@ class CommandLineNotifier extends _$CommandLineNotifier {
     final resolved = entry.accept(text);
     if (resolved == null) {
       final rejection = entry.rejectMessage?.call(text);
-      if (rejection == null) {
-        write('Invalid value: "$text"', level: HistoryLevel.error);
-        write(entry.message, level: HistoryLevel.prompt);
-      } else if (rejection.isNotEmpty) {
-        write(rejection, level: HistoryLevel.error);
-        write(entry.message, level: HistoryLevel.prompt);
-      }
+      entry.state?.reject(
+        rejection ??
+            (text.isEmpty ? 'A value is required.' : 'Invalid value: "$text"'),
+      );
       return null;
     }
     _pendingByTab.remove(key);
+    entry.state?.reset();
     write('  $text');
     entry.supply(resolved);
     _setStore(_store.copyWith(prompt: null));

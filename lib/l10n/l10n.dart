@@ -403,9 +403,15 @@ extension FanCadCommandCopy on CommandContext {
   AppLocalizations get l10n =>
       lookupAppLocalizations(Locale(FanCadLanguage.parse(services.locale)));
 
-  /// CAD command-line step: `LINE  Specify first point:`.
-  String commandPrompt(String verb, String step) =>
-      l10n.command_step(verb, step);
+  /// The step alone. The guide HUD pairs it with the command title.
+  String commandStep(String step) => step;
+
+  /// CAD command-line step without the verb.
+  ///
+  /// The verb used to be prefixed here, which made the guide HUD repeat the
+  /// command name. The title now comes from the command descriptor; history
+  /// still records the accepted value.
+  String commandPrompt(String verb, String step) => step;
 }
 
 /// Registry search plus leftover Chinese titles the English index cannot see.

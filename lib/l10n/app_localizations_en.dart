@@ -594,6 +594,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String selected_count_min(int count, int min) {
+    return '$count selected · select at least $min';
+  }
+
+  @override
+  String get selection_guide => 'Click or drag to select; Enter continues';
+
+  @override
   String get nothing_selected => 'Nothing selected';
 
   @override

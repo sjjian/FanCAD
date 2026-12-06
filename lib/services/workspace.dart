@@ -1132,6 +1132,13 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     tab?.tools.cancel();
   }
 
+  /// Re-validates the command hub's text for the active tab.
+  void updateInputText(String text) {
+    final id = _store.activeSessionId;
+    if (id == null) return;
+    commandRuntime.inputFor(id)?.updateText(text);
+  }
+
   /// Accepts the current prompt without touching the keyboard.
   ///
   /// A selection prompt completes with the live selection, exactly as Enter

@@ -4,6 +4,7 @@ import 'package:fancad_render/fancad_render.dart';
 import 'package:flutter/foundation.dart';
 
 import 'command_session.dart';
+import 'input_state.dart';
 import 'interactive_input.dart';
 import 'selection_step.dart';
 
@@ -34,6 +35,10 @@ class CommandRuntime extends ChangeNotifier implements CommandSessionOwner {
   /// The object-selection step a tab is waiting on, or null.
   SelectionStep? selectionStepFor(String tabId) =>
       _sessions[tabId]?.input?.selectionStep;
+
+  /// The command hub's live input state for a tab, or null when it is idle.
+  InputState? inputStateFor(String tabId) =>
+      _sessions[tabId]?.input?.inputState;
 
   /// The command a tab is running, or null when it is idle.
   String? runningFor(String tabId) => _sessions[tabId]?.commandId;

@@ -1136,6 +1136,18 @@ abstract class AppLocalizations {
   /// **'{count} selected'**
   String selected_count(int count);
 
+  /// selected count below the minimum the command needs
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected · select at least {min}'**
+  String selected_count_min(int count, int min);
+
+  /// guide HUD line during an object selection step
+  ///
+  /// In en, this message translates to:
+  /// **'Click or drag to select; Enter continues'**
+  String get selection_guide;
+
   /// nothing selected
   ///
   /// In en, this message translates to:

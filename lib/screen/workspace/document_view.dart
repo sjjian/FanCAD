@@ -16,6 +16,9 @@ import '../../services/assistant.dart';
 import '../../services/command_line.dart';
 import '../../services/shx_fonts.dart';
 import '../../services/workspace.dart';
+import '../command_line/command_guide_hud.dart';
+import '../command_line/command_key_router.dart';
+import '../command_line/command_line.dart';
 import '../command_line/dynamic_input_hud.dart';
 import '../widgets/tokens.dart';
 import '../widgets/widgets.dart';
@@ -1042,6 +1045,10 @@ class _DocumentViewState extends ConsumerState<DocumentView> {
           return KeyEventResult.ignored;
         }
         if (assistantBusy) return KeyEventResult.ignored;
+        final commandKey = CommandKeyRouter(
+          widget.workspace,
+        ).handleCanvasKey(event);
+        if (commandKey == KeyEventResult.handled) return commandKey;
         if (tab.tools.showDynamicInput &&
             DynamicInputHud.isTypeInCharacter(event.character)) {
           final hud = _dynHudKey.currentState;
@@ -1378,7 +1385,6 @@ class _CanvasPromptHostState extends State<_CanvasPromptHost> {
           widget.workspace.submitCommandLine(remaining);
         }
       },
-      onCancel: widget.workspace.cancelActive,
     );
   }
 }
@@ -1542,7 +1548,7 @@ class _CanvasNoticeBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    return _CanvasTopCard(
+    return CanvasTopCard(
       cardKey: cardKey,
       borderColor: tokens.warning.withValues(alpha: 0.5),
       child: Row(
@@ -1573,63 +1579,13 @@ class _CanvasNoticeBanner extends StatelessWidget {
 }
 
 /// Shared chrome for the floating strip at the top of the drawing.
-class _CanvasTopCard extends StatelessWidget {
-  const _CanvasTopCard({
-    required this.cardKey,
-    required this.borderColor,
-    required this.child,
-  });
-
-  /// On the card itself, so a test measures the strip and not the full align.
-  final Key cardKey;
-  final Color borderColor;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: Padding(
-        padding: const EdgeInsets.only(top: FanCadTokens.space3),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Material(
-            color: tokens.surfaceOverlay,
-            elevation: 8,
-            shadowColor: Colors.black.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(FanCadTokens.radius),
-            child: Container(
-              key: cardKey,
-              padding: const EdgeInsets.symmetric(
-                horizontal: FanCadTokens.space3,
-                vertical: FanCadTokens.space2,
-              ),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(FanCadTokens.radius),
-                border: Border.all(color: borderColor),
-              ),
-              child: child,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Keeps the current prompt in the drawing, so a LINE or MOVE does not depend
 /// on the user looking down at the command line.
 class _CanvasPromptHud extends ConsumerWidget {
-  const _CanvasPromptHud({
-    required this.workspace,
-    required this.onKeyword,
-    required this.onCancel,
-  });
+  const _CanvasPromptHud({required this.workspace, required this.onKeyword});
 
   final Workspace workspace;
   final ValueChanged<String> onKeyword;
-  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1664,7 +1620,7 @@ class _CanvasPromptHud extends ConsumerWidget {
         ? null
         : workspace.commandRuntime.selectionStepFor(activeId);
     if (pickingBbox && running == null && promptModel == null) {
-      return _CanvasTopCard(
+      return CanvasTopCard(
         cardKey: const Key('canvas-bbox-prompt'),
         borderColor: tokens.borderStrong,
         child: Row(
@@ -1702,61 +1658,20 @@ class _CanvasPromptHud extends ConsumerWidget {
     }
     final basePrompt = promptModel?.message ?? promptState.$2;
     if (basePrompt.isEmpty) return const SizedBox.shrink();
-    final prompt = selectionStep == null
-        ? basePrompt
-        : '$basePrompt · ${context.l10n.selected_count(selectionStep.count)}';
-    final keywords = promptModel?.keywords ?? const <String>[];
     final title = running == null
         ? null
         : workspace.commands.find(running)?.title;
 
-    return _CanvasTopCard(
-      cardKey: const Key('canvas-prompt-hud'),
-      borderColor: tokens.borderStrong,
-      child: Row(
-        children: [
-          Icon(
-            Icons.edit_outlined,
-            size: FanCadTokens.iconMedium,
-            color: tokens.accent,
-          ),
-          const SizedBox(width: FanCadTokens.space2),
-          if (title != null) ...[
-            Text(
-              title,
-              style: tokens.labelStyle.copyWith(
-                color: tokens.accent,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(width: FanCadTokens.space2),
-          ],
-          Expanded(
-            child: Text(
-              prompt,
-              style: tokens.bodyStyle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          for (final keyword in keywords)
-            Padding(
-              padding: const EdgeInsets.only(left: FanCadTokens.space1),
-              child: PromptKeywordChip(
-                label: keyword,
-                onPressed: () => onKeyword(keyword),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(left: FanCadTokens.space1),
-            child: PromptKeywordChip(
-              label: context.l10n.cancel,
-              muted: true,
-              onPressed: onCancel,
-            ),
-          ),
-        ],
-      ),
+    return CommandGuideHud(
+      title: title,
+      action: basePrompt,
+      guidance: selectionStep != null
+          ? context.l10n.selection_guide
+          : promptModel == null
+          ? null
+          : commandLineHint(context.l10n, promptModel.kind),
+      options: promptModel?.keywords ?? const <String>[],
+      onOption: onKeyword,
     );
   }
 
@@ -1769,7 +1684,7 @@ class _CanvasPromptHud extends ConsumerWidget {
       ExportScope.window => l10n.export_scope_window,
       ExportScope.selection => l10n.export_scope_selection,
     };
-    return _CanvasTopCard(
+    return CanvasTopCard(
       cardKey: const Key('canvas-export-status'),
       borderColor: tokens.borderStrong,
       child: Row(

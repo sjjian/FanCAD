@@ -8,6 +8,7 @@ import 'package:fancad_render/fancad_render.dart';
 import '../../models/command_line.dart';
 import '../command_line.dart';
 import 'input_session.dart';
+import 'input_state.dart';
 import 'selection_step.dart';
 
 /// A [CommandInput] that prompts a real user.
@@ -49,6 +50,12 @@ class InteractiveCommandInput extends CommandInputBase {
   SelectionStep? _selectionStep;
 
   SelectionStep? get selectionStep => _selectionStep;
+
+  /// Live text, error and Enter visibility for the command hub.
+  InputState get inputState => _session.state;
+
+  /// Re-validates the field's text for the current prompt.
+  void updateText(String text) => _session.updateText(text);
 
   bool _cancelled = false;
 
