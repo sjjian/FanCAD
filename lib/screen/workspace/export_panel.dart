@@ -79,7 +79,9 @@ class ExportPanel extends ConsumerWidget {
                       builder: (context, _) => _scopeField(
                         context,
                         preview,
-                        _visibleText(workspace.describeView()['visible']),
+                        _visibleText(
+                          workspace.commandServices.describeView()['visible'],
+                        ),
                       ),
                     )
                   : _scopeField(

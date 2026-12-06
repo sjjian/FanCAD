@@ -750,7 +750,10 @@ void main() {
       expect(ws.state.notices, hasLength(31));
       expect(ws.state.notices.first.message, 'n9');
 
-      expect(await ws.requestApproval('Erase', '2 entities'), isFalse);
+      expect(
+        await ws.commandServices.requestApproval('Erase', '2 entities'),
+        isFalse,
+      );
       expect(
         ws.commandLine.state.lines.any(
           (line) => line.text.contains('no approval UI'),
@@ -1109,7 +1112,7 @@ void main() {
 
   test('a leftover empty workspace has no view and no leftover last ids', () {
     final ws = workspace();
-    expect(ws.describeView(), isEmpty);
+    expect(ws.commandServices.describeView(), isEmpty);
     expect(ws.state.lastCreatedIds, isEmpty);
     expect(ws.state.lastModifiedIds, isEmpty);
     expect(ws.collectedPointCount, 0);
@@ -1119,7 +1122,7 @@ void main() {
     final app = Headless();
     final id = await app.drawLine(0, 0, 10, 0);
     expect(app.workspace.state.lastCreatedIds, [id]);
-    expect(app.workspace.describeView(), isNotEmpty);
+    expect(app.workspace.commandServices.describeView(), isNotEmpty);
   });
 
   test('collectedPointCount follows an in-flight LINE', () async {

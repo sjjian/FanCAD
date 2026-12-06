@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:fancad_command/host.dart';
 import 'package:fancad_core/fancad_core.dart';
@@ -28,6 +27,7 @@ import 'frame_timing.dart';
 import 'layout.dart';
 import 'providers.dart';
 import 'shx_fonts.dart';
+import 'workspace_command_services.dart';
 
 part 'workspace.g.dart';
 
@@ -86,8 +86,7 @@ WorkspaceFileCommandsFactory? workspaceFileCommandsOverride(Ref ref) => null;
 /// [CommandRegistry.run] call routed through here, so there is exactly one place
 /// where a change can be observed, logged, undone or refused.
 @Riverpod(keepAlive: true)
-class WorkspaceNotifier extends _$WorkspaceNotifier
-    implements CommandServices, RenderStatsSource {
+class WorkspaceNotifier extends _$WorkspaceNotifier {
   /// How many paths Open Recent and the start-page history keep.
   static const int maxRecentFiles = 100;
 
@@ -178,7 +177,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   /// still reach commands that are not currently offered in the UI.
   late CommandCatalog commandCatalog;
 
-  @override
   late DrawingFileService drawingFiles;
   late WorkspaceStore _drawing;
   DrawingModel _draft = const DrawingModel();
@@ -187,13 +185,17 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   CommandRegistry get commandRegistry => commands;
 
-  CommandServices get commandServices => this;
+  CommandServices get commandServices => _commandServices;
 
-  @override
+  late final WorkspaceCommandServices _commandServices =
+      WorkspaceCommandServices(this);
+
+  /// The current workspace snapshot, for host services that project it.
+  WorkspaceModel get model => _store;
+
   String get locale => ref.read(appSettingsProvider).appearance.load().language;
 
   /// Canvas colour of the current theme. Screenshots match this; plots do not.
-  @override
   int? get canvasColor {
     final preference = ref.read(appSettingsProvider).appearance.load().theme;
     final platformDark =
@@ -218,6 +220,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   void noteViewOcclusion({required double left, required double right}) {
     _viewOcclusion = (left: left, right: right);
   }
+
+  /// Logical pixels the side panes cover, read by the camera and the HUD.
+  ({double left, double right}) get viewOcclusion => _viewOcclusion;
 
   WorkspaceModel get _store => state;
   final Map<String, DocumentTab> _hosts = {};
@@ -346,7 +351,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   Stream<int> get attributeEditRequests => _attributeEditRequests.stream;
 
   /// Opens the attribute editor for [entityId] on the active drawing.
-  @override
   void requestAttributeEdit(int entityId) {
     if (_attributeEditRequests.isClosed) return;
     _attributeEditRequests.add(entityId);
@@ -1505,7 +1509,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
             session: target,
             args: commandArgs,
             input: input,
-            services: this,
+            services: commandServices,
             source: source,
             commandId: each.id,
           );
@@ -1761,7 +1765,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   // CommandServices
   // -------------------------------------------------------------------------
 
-  @override
   void notify(String message, {bool isError = false}) {
     final notices = [
       ..._store.notices,
@@ -1788,23 +1791,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     );
   }
 
-  @override
-  void zoomTo(Bounds2? bounds) {
-    final tab = active;
-    if (tab == null) return;
-    final left = _viewOcclusion.left;
-    final right = _viewOcclusion.right;
-    if (bounds == null) {
-      tab.viewport.zoomToExtents(
-        tab.document,
-        insetLeft: left,
-        insetRight: right,
-      );
-      return;
-    }
-    tab.viewport.zoomTo(bounds, insetLeft: left, insetRight: right);
-  }
-
   /// Pans a text hit to the middle of the visible canvas. Zoom stays put.
   void frameText(Bounds2 bounds) {
     final tab = active;
@@ -1815,12 +1801,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       insetRight: _viewOcclusion.right,
     );
   }
-
-  @override
-  void zoomBy(double factor) => active?.viewport.zoomAtCenter(factor);
-
-  @override
-  void panTo(Vec2 center) => active?.viewport.centerOn(center);
 
   void holdHighlightsOn(String sessionId, List<int> ids) {
     WorkspaceSessionModel? record;
@@ -1852,24 +1832,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     });
   }
 
-  @override
-  void holdView() => active?.viewport.holdView();
-
-  @override
-  bool restoreHeldView() => active?.viewport.restoreHeldView() ?? false;
-
-  @override
-  void dropHeldView() => active?.viewport.dropHeldView();
-
-  @override
-  void invalidate() => active?.invalidateAll();
-
-  @override
   void revealPanel(String panelId) {
     if (!_panelReveals.isClosed) _panelReveals.add(panelId);
   }
 
-  @override
   void openExport({String? format, String? scope}) {
     beginExport(
       format: format == null ? null : ExportFormat.tryParse(format),
@@ -1976,11 +1942,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     _replaceSession(id, (session) => session.copyWith(export: export));
   }
 
-  @override
   ShxFontTable shxFontsFor(DocumentSession session) =>
       ref.read(shxFontsNotifierProvider.notifier).tableFor();
 
-  @override
   Future<ShxFontTable> loadShxFontsFor(DocumentSession session) =>
       ref.read(shxFontsNotifierProvider.notifier).loadTableFor();
 
@@ -2092,135 +2056,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       ),
     );
   }
-
-  /// Statistics for [session], without bringing its tab forward.
-  ///
-  /// Counts and the camera only. Picked geometry stays on `query.selection`,
-  /// and entity totals stay on `query.summary`.
-  @override
-  Map<String, Object?> describeSession(DocumentSession session) {
-    final tab = _tabFor(session);
-    Map<String, Object?>? viewport;
-    if (tab != null) {
-      viewport = _describedView(tab.viewport.viewport);
-    }
-    final path = tab?.filePath?.trim() ?? '';
-    final running = commandRuns.runningFor(session.id)?.trim() ?? '';
-    final prompt = commandLine.pendingFor(session.id)?.message.trim() ?? '';
-    final input = commandRuns.inputFor(session.id);
-    final collected =
-        input?.collectedPointCount ??
-        (state.activeSessionId == session.id ? state.collectedPointCount : 0);
-    final modes = [for (final mode in snapEngine.modes) mode.name]..sort();
-    return {
-      'drawingId': session.id,
-      'title': tab?.title ?? session.id,
-      if (path.isNotEmpty) 'path': path,
-      'selectionCount': session.selection.ids.length,
-      'viewport': viewport,
-      'snapEnabled': snapEngine.enabled,
-      'snapModes': modes,
-      'ortho': snapEngine.tracking.ortho,
-      'polar': snapEngine.tracking.polar,
-      'grid': tab?.showGrid ?? true,
-      if (running.isNotEmpty) 'runningCommand': running,
-      if (prompt.isNotEmpty) 'prompt': prompt,
-      if (collected > 0) 'collectedPointCount': collected,
-      'lastCreatedIds': [...state.lastCreatedIds.take(32)],
-      'lastModifiedIds': [...state.lastModifiedIds.take(32)],
-    };
-  }
-
-  /// The tab behind [session], or null when it is not hosted here.
-  DocumentTab? _tabFor(DocumentSession session) {
-    for (final host in _hosts.values) {
-      if (identical(host.session, session)) return host;
-    }
-    return null;
-  }
-
-  @override
-  Map<String, Object?> describeRender(DocumentSession session) {
-    final tab = _tabFor(session);
-    if (tab == null) return const {};
-    return {
-      'drawingId': session.id,
-      'viewport': _describedView(tab.viewport.viewport),
-      'render': tab.renderDiagnostics.toJson(),
-      'frame': tab.frameTiming.stats.toJson(),
-    };
-  }
-
-  @override
-  void resetRenderStats(DocumentSession session, {bool regen = true}) {
-    final tab = _tabFor(session);
-    if (tab == null) return;
-    tab.frameTiming.clear();
-    if (regen) tab.invalidateAll();
-  }
-
-  @override
-  String drawingTitle(DocumentSession session) {
-    final tab = tabForSession(session);
-    return tab?.title ?? session.id;
-  }
-
-  @override
-  String? drawingPath(DocumentSession session) =>
-      tabForSession(session)?.filePath;
-
-  @override
-  bool drawingIsDirty(DocumentSession session) =>
-      tabForSession(session)?.isDirty ?? session.isDirty;
-
-  @override
-  String? maximizedLayout(DocumentSession session) =>
-      tabForSession(session)?.maximizedLayoutName;
-
-  @override
-  int? maximizedViewport(DocumentSession session) =>
-      tabForSession(session)?.maximizedViewportIndex;
-
-  @override
-  void setMaximizedViewport(
-    DocumentSession session, {
-    String? layout,
-    int? index,
-  }) {
-    final tab = tabForSession(session);
-    if (tab == null) return;
-    tab.maximizedLayoutName = layout;
-    tab.maximizedViewportIndex = index;
-  }
-
-  @override
-  Map<String, Object?> describeView() {
-    final tab = active;
-    if (tab == null) return const {};
-    return _describedView(tab.viewport.viewport);
-  }
-
-  /// Camera centre and scale of the full canvas, with [visible] and [size]
-  /// cropped to the interval the side panes do not cover.
-  Map<String, Object?> _describedView(CadViewport view) {
-    final left = _viewOcclusion.left;
-    final right = _viewOcclusion.right;
-    final box = view.visibleThrough(left: left, right: right);
-    final width = math.max(0.0, view.size.width - left - right);
-    final frame = view.visibleBounds;
-    return {
-      'center': [view.center.x, view.center.y],
-      'scale': view.scale,
-      'size': [width, view.size.height],
-      if (box.isNotEmpty) 'visible': [box.minX, box.minY, box.maxX, box.maxY],
-      if (frame.isNotEmpty)
-        'frame': [frame.minX, frame.minY, frame.maxX, frame.maxY],
-    };
-  }
-
-  @override
-  Future<bool> requestApproval(String title, String details) =>
-      requestApprovalFor(title, details, const []);
 
   /// Asks for approval with the affected entities highlighted.
   ///

@@ -1441,7 +1441,7 @@ Future<CommandResult> _runScripted(
       session: workspace.active!.session,
       args: CommandArgs.empty(),
       input: _ScriptedInput(answers),
-      services: workspace,
+      services: workspace.commandServices,
       commandId: id,
     ),
   );

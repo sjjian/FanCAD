@@ -21,7 +21,7 @@ class CommandInteractionHost implements CommandRunHost {
   CommandRegistry get commandRegistry => workspace.commands;
 
   @override
-  CommandServices get commandServices => workspace;
+  CommandServices get commandServices => workspace.commandServices;
 
   @override
   CommandInput createInput({
