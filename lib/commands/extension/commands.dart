@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 import 'package:path/path.dart' as p;
 
 import '../command_base.dart';
@@ -570,70 +571,24 @@ Map<String, Object?> _paramJson(CommandParam param) => {
 
 /// Asks for one declared parameter, in declaration order.
 ///
-/// Calling the input in that order is what lets a value already in [args]
-/// skip the prompt: the input consumes the next parameter of the matching type.
+/// The spec drives the prompt, so the extension layer no longer repeats the
+/// point/text/selection switch. Only wire normalization stays here: a point
+/// becomes `[x, y]`, an angle becomes degrees, and data-only parameters are
+/// read from the caller instead of being prompted.
 Future<Object?> _ask(CommandContext context, CommandParam param) async {
-  final prompt = param.effectivePrompt;
-  switch (param.type) {
-    case ParamType.point:
-      final point = await context.input.point(
-        prompt,
-        basePoint: context.input.lastPick,
-      );
-      context.input.setMarkers([point]);
-      return [point.x, point.y];
-    case ParamType.distance:
-      return context.input.distance(prompt, basePoint: context.input.lastPick);
-    case ParamType.number:
-      return context.input.number(
-        prompt,
-        defaultValue: param.defaultValue is num
-            ? (param.defaultValue as num).toDouble()
-            : null,
-      );
-    case ParamType.integer:
-      return context.input.integer(
-        prompt,
-        defaultValue: param.defaultValue is num
-            ? (param.defaultValue as num).round()
-            : null,
-      );
-    case ParamType.angle:
-      final radians = await context.input.angle(
-        prompt,
-        basePoint: context.input.lastPick,
-      );
-      return radians * 180 / math.pi;
-    case ParamType.text:
-    case ParamType.layer:
-    case ParamType.block:
-    case ParamType.choice:
-      return context.input.text(
-        prompt,
-        defaultValue: param.defaultValue is String
-            ? param.defaultValue as String
-            : null,
-      );
-    case ParamType.boolean:
-      return context.input.confirm(
-        prompt,
-        defaultValue: param.defaultValue == true,
-      );
-    case ParamType.entity:
-      final ids = await context.input.selection(
-        prompt,
-        single: true,
-        useExistingSelection: context.input.isInteractive,
-      );
-      if (ids.isEmpty) throw const CommandCancelled();
-      return ids.first;
-    case ParamType.selection:
-      return context.input.selection(
-        prompt,
-        useExistingSelection: context.input.isInteractive,
-      );
-    case ParamType.json:
-    case ParamType.points:
-      return param.name == null ? null : context.args[param.name!];
+  if (param is JsonInputSpec || param is PointRunInputSpec) {
+    final name = param.name;
+    return name == null ? null : context.args[name];
   }
+
+  final value = await context.input.ask(param);
+  if (value is Vec2) {
+    context.input.setMarkers([value]);
+    return [value.x, value.y];
+  }
+  if (param is AngleInputSpec && value is num) {
+    // AngleInputSpec carries radians internally; the extension wire is degrees.
+    return value * 180 / math.pi;
+  }
+  return value;
 }

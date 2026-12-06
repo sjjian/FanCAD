@@ -237,6 +237,18 @@ sealed class InputSpec<T> {
           defaultValue: defaultValue?.toString(),
         );
       case ParamType.choice:
+        if (options.isEmpty) {
+          // An extension header has no syntax for listing options, so a bare
+          // choice is a free-text prompt rather than an unanswerable menu.
+          return TextInputSpec(
+            name: name,
+            prompt: prompt,
+            type: type,
+            description: description,
+            required: required,
+            defaultValue: defaultValue?.toString(),
+          );
+        }
         return KeywordInputSpec(
           name: name,
           prompt: prompt,
