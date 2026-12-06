@@ -1398,6 +1398,47 @@ void main() {
     expect(_hasActiveInput(container), isFalse);
   });
 
+  testWidgets('RECTANGLE previews the opposite corner after the first pick', (
+    tester,
+  ) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+    await gesture.moveTo(tester.getCenter(find.byType(CadCanvas)));
+    await tester.pump();
+
+    final pending = workspace.run('draw.rectangle');
+    await tester.pump();
+    await tester.pump();
+
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    await tester.enterText(field, '0,0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump();
+
+    expect(tab.tools.activeTool, isA<PointPromptTool>());
+    expect(
+      tab.tools.buildOverlay().shapes.whereType<OverlayRect>(),
+      isNotEmpty,
+      reason: 'the second corner should rubber-band a rectangle',
+    );
+
+    await tester.enterText(field, '10,5');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    final result = await pending;
+    await tester.pump();
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entities.single, isA<PolylineEntity>());
+  });
+
   testWidgets('POLYLINE collects an optional point run through the hub', (
     tester,
   ) async {
@@ -1421,6 +1462,30 @@ void main() {
 
     expect(result.isOk, isTrue, reason: result.message);
     expect(tab.document.entities.single, isA<PolylineEntity>());
+    expect(_hasActiveInput(container), isFalse);
+  });
+
+  testWidgets('SPLINE collects its points through the hub', (tester) async {
+    final container = await pumpWorkbench(tester, document: true);
+    final workspace = container.read(workspaceNotifierProvider.notifier);
+    final tab = workspace.active!;
+
+    final pending = workspace.run('draw.spline');
+    await tester.pump();
+    await tester.pump();
+
+    final dock = find.byKey(const Key('canvas-command-dock'));
+    final field = find.descendant(of: dock, matching: find.byType(TextField));
+    for (final text in ['0,0', '10,0', '5,5', 'finish']) {
+      await tester.enterText(field, text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+    final result = await pending;
+    await tester.pump();
+
+    expect(result.isOk, isTrue, reason: result.message);
+    expect(tab.document.entities.single, isA<SplineEntity>());
     expect(_hasActiveInput(container), isFalse);
   });
 

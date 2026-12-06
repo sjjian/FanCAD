@@ -1,10 +1,16 @@
 import 'package:fancad/screen/commands/declared_inputs.dart';
+import 'package:fancad/screen/commands/draw/arc.dart';
 import 'package:fancad/screen/commands/draw/circle.dart';
 import 'package:fancad/screen/commands/draw/circle_3p.dart';
 import 'package:fancad/screen/commands/draw/circle_diameter.dart';
+import 'package:fancad/screen/commands/draw/ellipse.dart';
 import 'package:fancad/screen/commands/draw/line.dart';
+import 'package:fancad/screen/commands/draw/polygon.dart';
 import 'package:fancad/screen/commands/draw/polyline.dart';
+import 'package:fancad/screen/commands/draw/ray.dart';
+import 'package:fancad/screen/commands/draw/rectangle.dart';
 import 'package:fancad/screen/commands/draw/spline.dart';
+import 'package:fancad/screen/commands/draw/xline.dart';
 import 'package:fancad/screen/commands/edit/copy.dart';
 import 'package:fancad/screen/commands/edit/move.dart';
 import 'package:fancad/screen/commands/edit/stretch.dart';
@@ -31,6 +37,12 @@ void main() {
     expect(createCanvasOperation('edit.move'), isA<MoveOperation>());
     expect(createCanvasOperation('edit.copy'), isA<CopyOperation>());
     expect(createCanvasOperation('edit.stretch'), isA<StretchOperation>());
+    expect(createCanvasOperation('draw.arc'), isA<ArcOperation>());
+    expect(createCanvasOperation('draw.ellipse'), isA<EllipseOperation>());
+    expect(createCanvasOperation('draw.polygon'), isA<PolygonOperation>());
+    expect(createCanvasOperation('draw.ray'), isA<RayOperation>());
+    expect(createCanvasOperation('draw.rectangle'), isA<RectangleOperation>());
+    expect(createCanvasOperation('draw.xline'), isA<XlineOperation>());
   });
 
   test('commands without a custom gesture use the declared inputs', () {
