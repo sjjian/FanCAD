@@ -19,6 +19,7 @@ part 'command_input_selection.dart';
 part 'command_input_entity.dart';
 part 'command_input_window.dart';
 part 'command_input_json.dart';
+part 'command_input_decode.dart';
 part 'command_input_headless.dart';
 
 /// Builds the standard presentation for one prompt.
@@ -207,30 +208,6 @@ sealed class InputSpec<T> {
   /// wire form, such as the extension bridge.
   InputValue encode(T value);
 
-  /// Reads one caller value, accepting the tagged JSON and the earlier raw
-  /// shapes while callers migrate.
-  ///
-  /// Tagged values are the contract. The raw branch exists only so a saved
-  /// script or a test that still sends `[0, 0]` keeps working; new callers
-  /// should send `{"kind":"point","x":0,"y":0}`.
-  InputValue? normalize(Object? raw) {
-    if (raw is InputValue) return raw;
-    if (raw is Map) {
-      final kind = raw['kind'];
-      if (kind is String) {
-        try {
-          return InputValue.fromJson(Map<String, Object?>.from(raw));
-        } on Object {
-          return null;
-        }
-      }
-    }
-    if (raw is String) return parseText(raw);
-    if (raw is num) return InputValue.number(raw);
-    if (raw is bool) return InputValue.boolean(raw);
-    return null;
-  }
-
   /// Parses one command-line token into the shared value model.
   ///
   /// Command-line tokens are the only text without a `kind`; the spec knows
@@ -389,19 +366,17 @@ class CommandArgs {
 
   final Map<(String, Type), InputValue?> _normalized = {};
 
-  /// The shared value behind [name], normalized with [spec].
+  /// The shared value behind [name], decoded with [spec].
   ///
   /// A command may read the same argument through more than one accessor, so
-  /// the normalized form is cached per name and spec kind. Callers that only
-  /// need a scalar use [text], [number] and the other helpers below.
+  /// the decoded form is cached per name and spec kind. Callers that only need
+  /// a scalar use [text], [number] and the other helpers below.
   InputValue? value(String name, InputSpec<Object?> spec) {
     final key = (name, spec.runtimeType);
     if (_normalized.containsKey(key)) return _normalized[key];
-    final raw = _values[name];
-    if (raw == null) return null;
-    final normalized = raw is InputValue ? raw : spec.normalize(raw);
-    _normalized[key] = normalized;
-    return normalized;
+    final decoded = _decodeInputValue(_values[name], spec);
+    _normalized[key] = decoded;
+    return decoded;
   }
 
   String? text(String name) {
@@ -439,7 +414,7 @@ class CommandArgs {
     final raw = _values[name] ?? _values['vertices'];
     if (raw == null) return const [];
     const spec = PointRunInputSpec(minPoints: 0);
-    final value = raw is InputValue ? raw : spec.normalize(raw);
+    final value = _decodeInputValue(raw, spec);
     if (value == null) return const [];
     return spec.unwrap(value).value ?? const [];
   }

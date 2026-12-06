@@ -36,7 +36,7 @@ Map<String, dynamic> _$PointValueToJson(PointValue instance) =>
     <String, dynamic>{'x': instance.x, 'y': instance.y, 'kind': instance.$type};
 
 PointsValue _$PointsValueFromJson(Map<String, dynamic> json) => PointsValue(
-  const Vec2ListJson().fromJson(json['points'] as List<List<double>>),
+  const Vec2ListJson().fromJson(json['points'] as List<List<num>>),
   $type: json['kind'] as String?,
 );
 

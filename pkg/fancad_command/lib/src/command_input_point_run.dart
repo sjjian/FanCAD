@@ -61,13 +61,6 @@ class PointRunInputSpec extends InputSpec<List<Vec2>> {
   InputValue encode(List<Vec2> value) => InputValue.points(value);
 
   @override
-  InputValue? normalize(Object? raw) {
-    if (raw is InputValue || raw is String) return super.normalize(raw);
-    final points = CommandArgs.parsePoints(raw);
-    return points.isEmpty ? null : InputValue.points(points);
-  }
-
-  @override
   Map<String, Object?> get _schemaFields => _tagSchema(
     'points',
     required: ['points'],

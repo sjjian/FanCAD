@@ -46,16 +46,16 @@ sealed class InputValue with _$InputValue {
 }
 
 /// Encodes a vertex list as `[[x, y], ...]`.
-class Vec2ListJson extends JsonConverter<List<Vec2>, List<List<double>>> {
+class Vec2ListJson extends JsonConverter<List<Vec2>, List<List<num>>> {
   const Vec2ListJson();
 
   @override
-  List<Vec2> fromJson(List<List<double>> json) => [
-    for (final point in json) Vec2(point[0], point[1]),
+  List<Vec2> fromJson(List<List<num>> json) => [
+    for (final point in json) Vec2(point[0].toDouble(), point[1].toDouble()),
   ];
 
   @override
-  List<List<double>> toJson(List<Vec2> object) => [
+  List<List<num>> toJson(List<Vec2> object) => [
     for (final point in object) [point.x, point.y],
   ];
 }

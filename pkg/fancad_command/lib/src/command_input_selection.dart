@@ -96,25 +96,6 @@ class SelectionInputSpec extends InputSpec<List<int>> {
   InputValue encode(List<int> value) => InputValue.selection(value);
 
   @override
-  InputValue? normalize(Object? raw) {
-    if (raw is int) return InputValue.selection([raw]);
-    if (raw is num) return InputValue.selection([raw.toInt()]);
-    if (raw is List) {
-      final ids = <int>[];
-      for (final item in raw) {
-        if (item is num) {
-          ids.add(item.toInt());
-        } else if (item is String) {
-          final id = int.tryParse(item.trim());
-          if (id != null) ids.add(id);
-        }
-      }
-      return ids.isEmpty ? null : InputValue.selection(ids);
-    }
-    return super.normalize(raw);
-  }
-
-  @override
   Map<String, Object?> get _schemaFields => _tagSchema(
     'selection',
     required: ['ids'],

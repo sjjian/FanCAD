@@ -42,10 +42,6 @@ class EntityInputSpec extends InputSpec<int> {
   InputValue encode(int value) => InputValue.entity(value);
 
   @override
-  InputValue? normalize(Object? raw) =>
-      raw is num ? InputValue.entity(raw.toInt()) : super.normalize(raw);
-
-  @override
   Map<String, Object?> get _schemaFields => _tagSchema(
     'entity',
     required: ['id'],

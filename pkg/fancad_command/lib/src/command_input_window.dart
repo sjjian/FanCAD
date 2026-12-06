@@ -53,13 +53,6 @@ class WindowInputSpec extends InputSpec<Bounds2> {
   ]);
 
   @override
-  InputValue? normalize(Object? raw) {
-    if (raw is InputValue || raw is String) return super.normalize(raw);
-    final points = CommandArgs.parsePoints(raw);
-    return points.length == 2 ? InputValue.points(points) : null;
-  }
-
-  @override
   Map<String, Object?> get _schemaFields => _tagSchema(
     'points',
     required: ['points'],

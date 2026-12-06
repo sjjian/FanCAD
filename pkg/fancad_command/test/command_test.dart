@@ -64,6 +64,41 @@ void main() {
       expect(CommandArgs.empty().isEmpty, isTrue);
     });
 
+    test('decodes the tagged values a tool call sends', () {
+      final args = CommandArgs({
+        'label': {'kind': 'text', 'value': 'WALLS'},
+        'count': {'kind': 'number', 'value': 3},
+        'flag': {'kind': 'boolean', 'value': true},
+        'at': {'kind': 'point', 'x': 1, 'y': 2},
+        'ids': {
+          'kind': 'selection',
+          'ids': [4, 5],
+        },
+        'one': {'kind': 'entity', 'id': 9},
+        'vertices': {
+          'kind': 'points',
+          'points': [
+            [0, 0],
+            [10, 5],
+          ],
+        },
+        'payload': {
+          'kind': 'json',
+          'value': {'k': 1},
+        },
+        'shape': {'kind': 'circle', 'r': 5},
+      });
+      expect(args.text('label'), 'WALLS');
+      expect(args.integer('count'), 3);
+      expect(args.boolean('flag'), isTrue);
+      expect(args.point('at'), const Vec2(1, 2));
+      expect(args.ids('ids'), [4, 5]);
+      expect(args.ids('one'), [9]);
+      expect(args.points('vertices'), const [Vec2(0, 0), Vec2(10, 5)]);
+      expect(args.object('payload'), {'k': 1});
+      expect(args.object('shape'), {'kind': 'circle', 'r': 5});
+    });
+
     test('parsePoint accepts lists, maps and Vec2', () {
       expect(CommandArgs.parsePoint(const Vec2(1, 2)), const Vec2(1, 2));
       expect(CommandArgs.parsePoint([3, 4]), const Vec2(3, 4));

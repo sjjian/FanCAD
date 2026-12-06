@@ -77,11 +77,6 @@ class KeywordInputSpec extends InputSpec<String> {
   InputValue encode(String value) => InputValue.text(value);
 
   @override
-  InputValue? normalize(Object? raw) => raw is String || raw is InputValue
-      ? super.normalize(raw)
-      : (raw == null ? null : InputValue.text('$raw'));
-
-  @override
   Map<String, Object?> get _schemaFields => _tagSchema(
     'text',
     required: ['value'],

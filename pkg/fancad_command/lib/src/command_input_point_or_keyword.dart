@@ -82,13 +82,6 @@ class PointOrKeywordInputSpec extends InputSpec<PointOrKeyword> {
       : InputValue.text(value.keyword!);
 
   @override
-  InputValue? normalize(Object? raw) {
-    if (raw is InputValue || raw is String) return super.normalize(raw);
-    final point = CommandArgs.parsePoint(raw);
-    return point == null ? null : InputValue.point(point.x, point.y);
-  }
-
-  @override
   Map<String, Object?> get _schemaFields => {
     'oneOf': [
       _tagSchema(
