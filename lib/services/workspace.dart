@@ -21,8 +21,6 @@ import '../storage/workspace.dart';
 import 'assistant_images.dart';
 import 'clipboard.dart';
 import 'command/command_runtime.dart';
-import 'command/command_session.dart';
-import 'command/interactive_input.dart';
 import 'command_catalog.dart';
 import 'command_line.dart';
 import 'fonts.dart';
@@ -89,7 +87,7 @@ WorkspaceFileCommandsFactory? workspaceFileCommandsOverride(Ref ref) => null;
 /// where a change can be observed, logged, undone or refused.
 @Riverpod(keepAlive: true)
 class WorkspaceNotifier extends _$WorkspaceNotifier
-    implements CommandServices, RenderStatsSource, CommandSessionHost {
+    implements CommandServices, RenderStatsSource {
   /// How many paths Open Recent and the start-page history keep.
   static const int maxRecentFiles = 100;
 
@@ -184,14 +182,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   late DrawingFileService drawingFiles;
   late WorkspaceStore _drawing;
   DrawingModel _draft = const DrawingModel();
-  @override
   CommandLineNotifier get commandLine =>
       ref.read(commandLineNotifierProvider.notifier);
 
-  @override
   CommandRegistry get commandRegistry => commands;
 
-  @override
   CommandServices get commandServices => this;
 
   @override
@@ -258,10 +253,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   /// Command sessions of every open drawing tab.
   ///
-  /// Resolved lazily so a rebuild of this notifier does not bind a second
-  /// runtime; the host is the workspace itself, which avoids a provider cycle.
-  late final CommandRuntime commandRuntime = ref.read(commandRuntimeProvider)
-    ..bind(this, toolFor: (tabId) => _hosts[tabId]?.tools);
+  /// The runtime itself lives in `fancad_command`; the workbench binds it to
+  /// the interaction host. Resolved lazily so a rebuild of this notifier does
+  /// not read a second runtime.
+  late final CommandRuntime commandRuntime = ref.read(commandRuntimeProvider);
 
   /// A prompt a form opened outside a command session, such as the block or
   /// layer picker before an edit dialog.
@@ -273,6 +268,13 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
   CommandPromptState? promptControlsFor(String tabId) =>
       commandRuntime.promptControlsFor(tabId) ??
       (_transientPromptTab == tabId ? _transientPromptState : null);
+
+  /// The tab with [id], including the transient host.
+  DocumentTab? tabForSessionId(String id) {
+    final tab = _hosts[id];
+    if (tab != null) return tab;
+    return _transientTab?.session.id == id ? _transientTab : null;
+  }
 
   Timer? _flashTimer;
 
@@ -918,8 +920,11 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
 
   DocumentTab? tabForSession(DocumentSession session) {
     final index = indexOfSession(session);
-    if (index < 0) return null;
-    return _hosts[_store.sessions[index].id];
+    if (index >= 0) return _hosts[_store.sessions[index].id];
+    final transient = _transientTab;
+    return transient != null && identical(transient.session, session)
+        ? transient
+        : null;
   }
 
   int indexOfSession(DocumentSession session) {
@@ -1086,11 +1091,9 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
       commandLine.writeError(plan.failure!);
       return CommandResult.failed(plan.failure!);
     }
-    final target = plan.tab!;
     final result = await commandRuntime.run(
       descriptor: plan.descriptor!,
       session: plan.session!,
-      tools: target.tools,
       args: plan.args!,
       source: source,
     );
@@ -1472,7 +1475,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
     final descriptor = plan.descriptor!;
     final target = plan.session!;
     final taggedArgs = plan.args!;
-    InteractiveCommandInput? handed;
+    CommandInput? handed;
     CommandController? handedSession;
     try {
       final result = await commands.run(
@@ -1491,19 +1494,17 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
             input = FallbackCommandInput(
               primary: argsInput,
               fallbackOf: () {
-                final host = _tabForSession(target);
-                handed = InteractiveCommandInput(
-                  sessionId: target.id,
-                  tools: host.tools,
-                  commandLine: commandLine,
+                final controller = commandRuntime.controllerFor(target.id);
+                handed = commandRuntime.createInput(
+                  controller: controller,
+                  descriptor: descriptor,
+                  session: target,
                   args: commandArgs,
                   params: each.params,
-                  controller: commandRuntime.controllerFor(target.id),
                 );
                 handedSession = commandRuntime.attach(
                   descriptor: descriptor,
                   session: target,
-                  tools: host.tools,
                   input: handed!,
                   source: source,
                 );
@@ -1534,13 +1535,6 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
         commandRuntime.end(handedSession!);
       }
     }
-  }
-
-  DocumentTab _tabForSession(DocumentSession session) {
-    for (final tab in _hosts.values) {
-      if (identical(tab.session, session)) return tab;
-    }
-    return activeDrawing ?? active!;
   }
 
   /// Surfaces a locked-layer refusal from a headless run.

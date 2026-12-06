@@ -752,6 +752,12 @@ abstract class CommandInput {
   /// null and fall back to the entity itself.
   Vec2? get lastPick;
 
+  /// Vertices an interactive command has collected so far.
+  ///
+  /// Scripted and headless hosts collect none. The workspace reports this to
+  /// the assistant so a resumed prompt can describe what is already placed.
+  int get collectedPointCount => 0;
+
   /// Writes a line to the command history pane.
   void write(String message);
 

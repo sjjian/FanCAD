@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../models/command_line.dart';
 import '../../services/command/command_runtime.dart';
-import '../../services/command/prompt_view.dart';
+import '../command/prompt_view.dart';
 import '../../services/command_line.dart';
 import '../../services/providers.dart';
 import '../../services/workspace.dart';

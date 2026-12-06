@@ -92,7 +92,9 @@ void main() {
 
     final pending = ws.run('edit.erase');
     await pumpEventQueue();
-    final step = ws.commandRuntime.inputFor(tab.session.id)?.selectionStep;
+    final step =
+        (ws.commandRuntime.inputFor(tab.session.id) as InteractiveCommandInput?)
+            ?.selectionStep;
     expect(step, isNotNull);
     expect(step!.count, 1);
     expect(step.canAccept, isTrue);
@@ -125,7 +127,10 @@ void main() {
 
     final pending = ws.run('edit.erase');
     await pumpEventQueue();
-    final step = ws.commandRuntime.inputFor(tab.session.id)!.selectionStep!;
+    final step =
+        (ws.commandRuntime.inputFor(tab.session.id)
+                as InteractiveCommandInput?)!
+            .selectionStep!;
     expect(step.count, 0);
     expect(step.canAccept, isFalse);
 
@@ -172,14 +177,19 @@ void main() {
     await pumpEventQueue();
     expect(tab.selection.isEmpty, isTrue, reason: 'BREAK starts unselected');
     expect(
-      ws.commandRuntime.inputFor(tab.session.id)?.selectionStep,
+      (ws.commandRuntime.inputFor(tab.session.id) as InteractiveCommandInput?)
+          ?.selectionStep,
       isNotNull,
     );
 
     tab.selection.replace([line.id]);
     await pumpEventQueue();
 
-    expect(ws.commandRuntime.inputFor(tab.session.id)?.selectionStep, isNull);
+    expect(
+      (ws.commandRuntime.inputFor(tab.session.id) as InteractiveCommandInput?)
+          ?.selectionStep,
+      isNull,
+    );
     expect(ws.commandLine.pending?.prompt.kind, CommandPromptKind.point);
     expect(tab.tools.activeTool, isA<PointPromptTool>());
 

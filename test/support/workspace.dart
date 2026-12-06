@@ -36,6 +36,7 @@ class Headless {
     );
     addTearDown(container.dispose);
     workspace = container.read(workspaceNotifierProvider.notifier);
+    workspace.commandRuntime.bind(CommandInteractionHost(workspace));
     if (document) workspace.newDocument();
   }
 

@@ -19,6 +19,7 @@ import '../../services/fonts.dart';
 import '../../services/layout.dart';
 import '../../services/workspace.dart';
 import '../assistant/ai_panel.dart';
+import '../command/command_interaction_host.dart';
 import '../command_line/command_line.dart';
 import '../extension/extensions_panel.dart';
 import '../settings/settings_dialog.dart';
@@ -71,6 +72,11 @@ class _WorkbenchState extends ConsumerState<Workbench> with WindowListener {
   @override
   void initState() {
     super.initState();
+    ref
+        .read(commandRuntimeProvider)
+        .bind(
+          CommandInteractionHost(ref.read(workspaceNotifierProvider.notifier)),
+        );
     final layout = ref.read(layoutNotifierProvider);
     _sidebarSplit = FanCadSplitController(
       extent: layout.sidebarWidth,

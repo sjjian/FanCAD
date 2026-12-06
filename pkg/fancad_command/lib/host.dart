@@ -10,5 +10,7 @@ export 'fancad_command.dart';
 export 'src/command_controller.dart';
 export 'src/command_input_headless.dart'
     show HeadlessCommandInput, tagCommandArgs;
+export 'src/command_input_fallback.dart' show FallbackCommandInput;
 export 'src/command_prompt_state.dart';
+export 'src/command_runtime.dart';
 export 'src/command_services.dart' show RenderStatsSource;

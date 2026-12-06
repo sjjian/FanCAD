@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../commands/keybindings.dart';
 import '../../l10n/l10n.dart';
 import '../../services/command/command_runtime.dart';
-import '../../services/command/prompt_view.dart';
+import '../command/prompt_view.dart';
 import '../../services/workspace.dart';
 import '../command_line/command_candidates.dart';
 import '../command_line/command_line.dart';

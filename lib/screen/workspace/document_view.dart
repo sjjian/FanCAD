@@ -15,7 +15,7 @@ import '../../l10n/l10n.dart';
 import '../../models/workspace.dart';
 import '../../services/assistant.dart';
 import '../../services/command/command_runtime.dart';
-import '../../services/command/prompt_view.dart';
+import '../command/prompt_view.dart';
 import '../../services/command_line.dart';
 import '../../services/shx_fonts.dart';
 import '../../services/workspace.dart';

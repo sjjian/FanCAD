@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../models/command_line.dart';
-import '../command_line.dart';
-import '../workspace.dart';
-import 'command_runtime.dart';
+import '../../services/command/command_runtime.dart';
+import '../../services/command_line.dart';
+import '../../services/workspace.dart';
 
 part 'prompt_view.g.dart';
 
