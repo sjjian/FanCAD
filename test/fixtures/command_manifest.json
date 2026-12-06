@@ -1,0 +1,3499 @@
+{
+  "commands": [
+    {
+      "id": "annot.dimstyle",
+      "category": "Draw",
+      "aliases": [
+        "-dimstyle",
+        "ddim",
+        "dimstyle"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "textHeight",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "arrowSize",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "decimalPlaces",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "scale",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "extensionOffset",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "extensionExtend",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "textGap",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "textStyle",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "current",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "annot.textstyle",
+      "category": "Draw",
+      "aliases": [
+        "-style",
+        "ddstyle",
+        "style",
+        "textstyle"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "font",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "bigFont",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "number",
+          "name": "widthFactor",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "oblique",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "current",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "block.close",
+      "category": "Modify",
+      "aliases": [
+        "bclose"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "block.delete",
+      "category": "Modify",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "block.edit",
+      "category": "Modify",
+      "aliases": [
+        "bedit"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "block.new",
+      "category": "Modify",
+      "aliases": [
+        "bnew"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "block.update",
+      "category": "Modify",
+      "aliases": [
+        "binfo"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "newName",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.arc",
+      "category": "Draw",
+      "aliases": [
+        "a",
+        "arc"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "start",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "via",
+          "from": "start",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "end",
+          "from": "via",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.attdef",
+      "category": "Draw",
+      "aliases": [
+        "att",
+        "attdef"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "tag",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "prompt",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "value",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "at",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.centerLine",
+      "category": "Draw",
+      "aliases": [
+        "centerline",
+        "cline"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "first",
+          "required": false
+        },
+        {
+          "kind": "entity",
+          "name": "second",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "extension",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.centerMark",
+      "category": "Draw",
+      "aliases": [
+        "centermark",
+        "dimcenter"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "size",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "extend",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.circle",
+      "category": "Draw",
+      "aliases": [
+        "c",
+        "circle"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "center",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "radius",
+          "from": "center",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.circle2p",
+      "category": "Draw",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "first",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "second",
+          "from": "first",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.circle3p",
+      "category": "Draw",
+      "aliases": [
+        "c3p"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "first",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "second",
+          "from": "first",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "third",
+          "from": "second",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.circleTtr",
+      "category": "Draw",
+      "aliases": [
+        "circlettr",
+        "ttr"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "first",
+          "required": true
+        },
+        {
+          "kind": "entity",
+          "name": "second",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "radius",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "pick1",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "pick2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.dimAligned",
+      "category": "Draw",
+      "aliases": [
+        "dal",
+        "dimaligned"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "first",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "second",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "dimLine",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.dimAngular",
+      "category": "Draw",
+      "aliases": [
+        "dimang",
+        "dimangular"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "arc",
+          "required": false
+        },
+        {
+          "kind": "entity",
+          "name": "firstLine",
+          "required": false
+        },
+        {
+          "kind": "entity",
+          "name": "secondLine",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "vertex",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "first",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "second",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "dimLine",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.dimBaseline",
+      "category": "Draw",
+      "aliases": [
+        "dba",
+        "dimbaseline"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "base",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "next",
+          "required": false
+        },
+        {
+          "kind": "points",
+          "name": "points",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "spacing",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.dimContinue",
+      "category": "Draw",
+      "aliases": [
+        "dco",
+        "dimcontinue"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "base",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "next",
+          "required": false
+        },
+        {
+          "kind": "points",
+          "name": "points",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.dimDiameter",
+      "category": "Draw",
+      "aliases": [
+        "dimdia",
+        "dimdiameter"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "dimLine",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.dimLinear",
+      "category": "Draw",
+      "aliases": [
+        "dim",
+        "dimlinear",
+        "dli"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "first",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "second",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "dimLine",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.dimRadius",
+      "category": "Draw",
+      "aliases": [
+        "dimrad",
+        "dimradius"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "dimLine",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.divide",
+      "category": "Draw",
+      "aliases": [
+        "div",
+        "divide"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "segments",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.donut",
+      "category": "Draw",
+      "aliases": [
+        "do",
+        "donut"
+      ],
+      "inputs": [
+        {
+          "kind": "distance",
+          "name": "inside",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "outside",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "center",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.ellipse",
+      "category": "Draw",
+      "aliases": [
+        "el",
+        "ellipse"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "center",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "axisEnd",
+          "from": "center",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "otherRadius",
+          "from": "center",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.hatch",
+      "category": "Draw",
+      "aliases": [
+        "h",
+        "hatch"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "inside",
+          "required": false
+        },
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "pattern",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "scale",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "angle",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.leader",
+      "category": "Draw",
+      "aliases": [
+        "le",
+        "leader",
+        "qleader"
+      ],
+      "inputs": [
+        {
+          "kind": "points",
+          "name": "points",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "text",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "arrow",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.line",
+      "category": "Draw",
+      "aliases": [
+        "l",
+        "line"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "start",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "end",
+          "from": "start",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.measure",
+      "category": "Draw",
+      "aliases": [
+        "me",
+        "measure"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "spacing",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "pick",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.mtext",
+      "category": "Draw",
+      "aliases": [
+        "mt",
+        "mtext"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "content",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "width",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "rotation",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "justify",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "attachment",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "at",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.point",
+      "category": "Draw",
+      "aliases": [
+        "po",
+        "point"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "at",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.polygon",
+      "category": "Draw",
+      "aliases": [
+        "pol",
+        "polygon"
+      ],
+      "inputs": [
+        {
+          "kind": "integer",
+          "name": "sides",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "center",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "radius",
+          "from": "center",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.polyline",
+      "category": "Draw",
+      "aliases": [
+        "pl",
+        "pline",
+        "polyline"
+      ],
+      "inputs": [
+        {
+          "kind": "points",
+          "name": "points",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "closed",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.ray",
+      "category": "Draw",
+      "aliases": [
+        "ray"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "origin",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "through",
+          "from": "origin",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.rectangle",
+      "category": "Draw",
+      "aliases": [
+        "rec",
+        "rectang",
+        "rectangle"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "corner1",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "corner2",
+          "from": "corner1",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.region",
+      "category": "Draw",
+      "aliases": [
+        "reg",
+        "region"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "inside",
+          "required": false
+        },
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.spline",
+      "category": "Draw",
+      "aliases": [
+        "spl",
+        "spline"
+      ],
+      "inputs": [
+        {
+          "kind": "keyword",
+          "name": "method",
+          "required": false
+        },
+        {
+          "kind": "points",
+          "name": "points",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "draw.text",
+      "category": "Draw",
+      "aliases": [
+        "dtext",
+        "t",
+        "text"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "content",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "rotation",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "justify",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "at",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "draw.xline",
+      "category": "Draw",
+      "aliases": [
+        "xl",
+        "xline"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "origin",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "through",
+          "from": "origin",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.align",
+      "category": "Modify",
+      "aliases": [
+        "al",
+        "align"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "source1",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "dest1",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "source2",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "dest2",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "scale",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.apply",
+      "category": "Modify",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "json",
+          "name": "operations",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "label",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "replace",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.array",
+      "category": "Modify",
+      "aliases": [
+        "ar",
+        "array"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "integer",
+          "name": "columns",
+          "required": true
+        },
+        {
+          "kind": "integer",
+          "name": "rows",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "columnSpacing",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "rowSpacing",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.attdef",
+      "category": "Modify",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "tag",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "prompt",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "default",
+          "required": false
+        },
+        {
+          "kind": "number",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "rotation",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "justify",
+          "required": false
+        },
+        {
+          "kind": "number",
+          "name": "widthFactor",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "oblique",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "color",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "invisible",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "constant",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "verify",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "preset",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.attedit",
+      "category": "Modify",
+      "aliases": [
+        "attedit",
+        "eattedit"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "value",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "tag",
+          "required": false
+        },
+        {
+          "kind": "json",
+          "name": "values",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.block",
+      "category": "Modify",
+      "aliases": [
+        "b",
+        "block"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "base",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.break",
+      "category": "Modify",
+      "aliases": [
+        "br",
+        "break"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "first",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "second",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.chamfer",
+      "category": "Modify",
+      "aliases": [
+        "cha",
+        "chamfer"
+      ],
+      "inputs": [
+        {
+          "kind": "distance",
+          "name": "dist1",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "all",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "dist2",
+          "required": false
+        },
+        {
+          "kind": "entity",
+          "name": "first",
+          "required": false
+        },
+        {
+          "kind": "entity",
+          "name": "second",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "pick1",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "pick2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.changeColor",
+      "category": "Modify",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "color",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.changeLayer",
+      "category": "Modify",
+      "aliases": [
+        "chlayer"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "layer",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.changeLinetype",
+      "category": "Modify",
+      "aliases": [
+        "chlt",
+        "linetype",
+        "lt"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "linetype",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.changeLineweight",
+      "category": "Modify",
+      "aliases": [
+        "lineweight",
+        "lw",
+        "lweight"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "weight",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.close",
+      "category": "Modify",
+      "aliases": [
+        "pedit",
+        "plclose"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.copy",
+      "category": "Modify",
+      "aliases": [
+        "co",
+        "copy",
+        "cp"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "from",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "to",
+          "required": true
+        },
+        {
+          "kind": "points",
+          "name": "destinations",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.copyBase",
+      "category": "Modify",
+      "aliases": [
+        "copybase"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "from",
+          "required": true
+        },
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.copyClip",
+      "category": "Modify",
+      "aliases": [
+        "copyclip"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.cutClip",
+      "category": "Modify",
+      "aliases": [
+        "cutclip"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.dimTedit",
+      "category": "Modify",
+      "aliases": [
+        "dimtedit",
+        "tedit"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "at",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.dimensionText",
+      "category": "Modify",
+      "aliases": [
+        "dimedit",
+        "dimtext"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.erase",
+      "category": "Modify",
+      "aliases": [
+        "delete",
+        "e",
+        "erase"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.explode",
+      "category": "Modify",
+      "aliases": [
+        "explode",
+        "x"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.extend",
+      "category": "Modify",
+      "aliases": [
+        "ex",
+        "extend"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "edges",
+          "required": true
+        },
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "pick",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.fillet",
+      "category": "Modify",
+      "aliases": [
+        "f",
+        "fillet"
+      ],
+      "inputs": [
+        {
+          "kind": "distance",
+          "name": "radius",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "all",
+          "required": false
+        },
+        {
+          "kind": "entity",
+          "name": "first",
+          "required": false
+        },
+        {
+          "kind": "entity",
+          "name": "second",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "pick1",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "pick2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.hatch",
+      "category": "Modify",
+      "aliases": [
+        "hatchedit",
+        "he"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "pattern",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "scale",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "angle",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.insert",
+      "category": "Modify",
+      "aliases": [
+        "i",
+        "insert"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "at",
+          "required": false
+        },
+        {
+          "kind": "points",
+          "name": "points",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "scale",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "rotation",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.intersect",
+      "category": "Modify",
+      "aliases": [
+        "inter",
+        "intersect"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "confirm",
+          "name": "keepSources",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.join",
+      "category": "Modify",
+      "aliases": [
+        "j",
+        "join"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.justifyText",
+      "category": "Modify",
+      "aliases": [
+        "justify",
+        "justifytext"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "justify",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.lengthen",
+      "category": "Modify",
+      "aliases": [
+        "len",
+        "lengthen"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "pick",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "total",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "delta",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.matchProp",
+      "category": "Modify",
+      "aliases": [
+        "ma",
+        "matchprop"
+      ],
+      "inputs": [
+        {
+          "kind": "entity",
+          "name": "source",
+          "required": true
+        },
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.minsert",
+      "category": "Modify",
+      "aliases": [
+        "minsert"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "at",
+          "required": true
+        },
+        {
+          "kind": "integer",
+          "name": "columns",
+          "required": true
+        },
+        {
+          "kind": "integer",
+          "name": "rows",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "columnSpacing",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "rowSpacing",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "scale",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "rotation",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.mirror",
+      "category": "Modify",
+      "aliases": [
+        "mi",
+        "mirror"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "first",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "second",
+          "required": true
+        },
+        {
+          "kind": "confirm",
+          "name": "keepOriginal",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.move",
+      "category": "Modify",
+      "aliases": [
+        "m",
+        "move"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "from",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "to",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.offset",
+      "category": "Modify",
+      "aliases": [
+        "o",
+        "offset"
+      ],
+      "inputs": [
+        {
+          "kind": "distance",
+          "name": "distance",
+          "required": true
+        },
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "side",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.open",
+      "category": "Modify",
+      "aliases": [
+        "plopen"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.overkill",
+      "category": "Modify",
+      "aliases": [
+        "overkill"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.pasteBlock",
+      "category": "Modify",
+      "aliases": [
+        "pasteblock"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "to",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.pasteClip",
+      "category": "Modify",
+      "aliases": [
+        "pasteclip"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "to",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.pasteOrig",
+      "category": "Modify",
+      "aliases": [
+        "pasteorig"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "edit.polarArray",
+      "category": "Modify",
+      "aliases": [
+        "arraypolar",
+        "polararray"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "center",
+          "required": true
+        },
+        {
+          "kind": "integer",
+          "name": "count",
+          "required": true
+        },
+        {
+          "kind": "angle",
+          "name": "fillAngle",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "rotateItems",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.polylineWidth",
+      "category": "Modify",
+      "aliases": [
+        "peditw",
+        "plwidth"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "width",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.redo",
+      "category": "Modify",
+      "aliases": [
+        "redo"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "edit.reverse",
+      "category": "Modify",
+      "aliases": [
+        "rev",
+        "reverse"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.rotate",
+      "category": "Modify",
+      "aliases": [
+        "ro",
+        "rotate"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "base",
+          "required": true
+        },
+        {
+          "kind": "angle",
+          "name": "angle",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.scale",
+      "category": "Modify",
+      "aliases": [
+        "sc",
+        "scale"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "base",
+          "required": true
+        },
+        {
+          "kind": "number",
+          "name": "factor",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.stretch",
+      "category": "Modify",
+      "aliases": [
+        "s",
+        "stretch"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "corner1",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "corner2",
+          "required": true
+        },
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "from",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "to",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.subtract",
+      "category": "Modify",
+      "aliases": [
+        "sub",
+        "subtract"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "confirm",
+          "name": "keepSources",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.textContent",
+      "category": "Modify",
+      "aliases": [
+        "ddedit",
+        "ted"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.textObject",
+      "category": "Modify",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "text",
+          "required": false
+        },
+        {
+          "kind": "number",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "color",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "justify",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "rotation",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "style",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "width",
+          "required": false
+        },
+        {
+          "kind": "number",
+          "name": "widthFactor",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "oblique",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "prompt",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.toPolyline",
+      "category": "Modify",
+      "aliases": [
+        "convpline",
+        "topoly"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "edit.trim",
+      "category": "Modify",
+      "aliases": [
+        "tr",
+        "trim"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "edges",
+          "required": true
+        },
+        {
+          "kind": "entity",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "pick",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "edit.undo",
+      "category": "Modify",
+      "aliases": [
+        "u",
+        "undo"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "edit.union",
+      "category": "Modify",
+      "aliases": [
+        "uni",
+        "union"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        },
+        {
+          "kind": "confirm",
+          "name": "keepSources",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "file.activate",
+      "category": "File",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "id",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "path",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "title",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "file.audit",
+      "category": "File",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "file.close",
+      "category": "File",
+      "aliases": [
+        "close"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "file.list",
+      "category": "File",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "file.new",
+      "category": "File",
+      "aliases": [
+        "new"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "file.open",
+      "category": "File",
+      "aliases": [
+        "open"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "path",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "file.openRecent",
+      "category": "File",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "path",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "file.save",
+      "category": "File",
+      "aliases": [
+        "qsave",
+        "save"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "file.saveAs",
+      "category": "File",
+      "aliases": [
+        "saveas"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "path",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layer.delete",
+      "category": "Layers",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "layer.isolate",
+      "category": "Layers",
+      "aliases": [
+        "layiso"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "layer.new",
+      "category": "Layers",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "color",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "lineType",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "lineWeight",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "plottable",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "transparency",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "visible",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "frozen",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "locked",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "makeCurrent",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layer.setCurrent",
+      "category": "Layers",
+      "aliases": [
+        "clayer"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "layer.showAll",
+      "category": "Layers",
+      "aliases": [
+        "layuniso"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "layer.toggleLock",
+      "category": "Layers",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "confirm",
+          "name": "locked",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layer.toggleVisible",
+      "category": "Layers",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "confirm",
+          "name": "visible",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layer.update",
+      "category": "Layers",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "newName",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "color",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "lineType",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "lineWeight",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "plottable",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "transparency",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "visible",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "frozen",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "locked",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "makeCurrent",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.copy",
+      "category": "Output",
+      "aliases": [
+        "copylayout",
+        "layoutcopy"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "to",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.delete",
+      "category": "Output",
+      "aliases": [
+        "layoutremove"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.list",
+      "category": "Output",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "layout.mview",
+      "category": "Output",
+      "aliases": [
+        "mv",
+        "mview"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "corner1",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "corner2",
+          "required": true
+        },
+        {
+          "kind": "distance",
+          "name": "scale",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.new",
+      "category": "Output",
+      "aliases": [
+        "layout",
+        "layoutnew"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "width",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "makeActive",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.order",
+      "category": "Output",
+      "aliases": [
+        "layoutorder",
+        "movelayout"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "index",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "before",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "after",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.update",
+      "category": "Output",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "newName",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "width",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "height",
+          "required": false
+        },
+        {
+          "kind": "angle",
+          "name": "rotation",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "corner1",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "corner2",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "window",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "scale",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "fit",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "offset",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "makeActive",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.vplayer",
+      "category": "Output",
+      "aliases": [
+        "vpfreeze",
+        "vplayer",
+        "vpthaw"
+      ],
+      "inputs": [
+        {
+          "kind": "integer",
+          "name": "index",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "point",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "layers",
+          "required": true
+        },
+        {
+          "kind": "confirm",
+          "name": "freeze",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.vplock",
+      "category": "Output",
+      "aliases": [
+        "mviewlock",
+        "vplock"
+      ],
+      "inputs": [
+        {
+          "kind": "confirm",
+          "name": "locked",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "index",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "point",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.vpmax",
+      "category": "Output",
+      "aliases": [
+        "vpmax"
+      ],
+      "inputs": [
+        {
+          "kind": "integer",
+          "name": "index",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "point",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.vpmin",
+      "category": "Output",
+      "aliases": [
+        "vpmin"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "layout.vpon",
+      "category": "Output",
+      "aliases": [
+        "mviewoff",
+        "mviewon",
+        "vpoff",
+        "vpon"
+      ],
+      "inputs": [
+        {
+          "kind": "confirm",
+          "name": "on",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "index",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "point",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "layout.vpscale",
+      "category": "Output",
+      "aliases": [
+        "vpscale",
+        "zoomvp"
+      ],
+      "inputs": [
+        {
+          "kind": "integer",
+          "name": "index",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "point",
+          "required": false
+        },
+        {
+          "kind": "distance",
+          "name": "scale",
+          "required": false
+        },
+        {
+          "kind": "confirm",
+          "name": "fit",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "perf.reset",
+      "category": "Diagnostics",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "confirm",
+          "name": "regen",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "perf.session",
+      "category": "Diagnostics",
+      "aliases": [
+        "perf"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "print.export",
+      "category": "Output",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "path",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "layout",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "corner1",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "corner2",
+          "required": false
+        },
+        {
+          "kind": "keyword",
+          "name": "format",
+          "required": false,
+          "options": [
+            "svg",
+            "pdf",
+            "png",
+            "jpg"
+          ]
+        },
+        {
+          "kind": "keyword",
+          "name": "scope",
+          "required": false,
+          "options": [
+            "extents",
+            "view",
+            "window",
+            "selection"
+          ]
+        },
+        {
+          "kind": "text",
+          "name": "layers",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "query.angle",
+      "category": "Inquiry",
+      "aliases": [
+        "ang",
+        "angle"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "vertex",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "first",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "second",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "query.area",
+      "category": "Inquiry",
+      "aliases": [
+        "aa",
+        "area"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "query.distance",
+      "category": "Inquiry",
+      "aliases": [
+        "di",
+        "dist"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "from",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "to",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "query.entities",
+      "category": "Inquiry",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "layer",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "kind",
+          "required": false
+        },
+        {
+          "kind": "json",
+          "name": "window",
+          "required": false
+        },
+        {
+          "kind": "integer",
+          "name": "limit",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "query.fonts",
+      "category": "Inquiry",
+      "aliases": [
+        "fonts"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "query.formSelection",
+      "category": "Query",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "query.id",
+      "category": "Inquiry",
+      "aliases": [
+        "id"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "at",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "query.layers",
+      "category": "Inquiry",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "query.list",
+      "category": "Inquiry",
+      "aliases": [
+        "li",
+        "list"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "query.selection",
+      "category": "Inquiry",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "query.session",
+      "category": "Inquiry",
+      "aliases": [
+        "session"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "query.summary",
+      "category": "Inquiry",
+      "aliases": [
+        "summary"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "query.viewport",
+      "category": "Inquiry",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "select.all",
+      "category": "Select",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "select.none",
+      "category": "Select",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "select.query",
+      "category": "Select",
+      "aliases": [
+        "qselect"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "layer",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "kind",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "color",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "linetype",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "lineweight",
+          "required": false
+        },
+        {
+          "kind": "text",
+          "name": "block",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "view.hideObjects",
+      "category": "Select",
+      "aliases": [
+        "hide",
+        "hideobjects"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "view.isolateObjects",
+      "category": "Select",
+      "aliases": [
+        "isolate",
+        "isolateobjects"
+      ],
+      "inputs": [
+        {
+          "kind": "selection",
+          "name": "ids",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "view.regen",
+      "category": "View",
+      "aliases": [
+        "re",
+        "regen"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "view.unisolateObjects",
+      "category": "Select",
+      "aliases": [
+        "unisolate",
+        "unisolateobjects"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "view.units",
+      "category": "View",
+      "aliases": [
+        "insunits",
+        "units"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "units",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "view.zoomExtents",
+      "category": "View",
+      "aliases": [
+        "ze",
+        "zoomextents"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "view.zoomIn",
+      "category": "View",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "view.zoomOut",
+      "category": "View",
+      "aliases": [],
+      "inputs": []
+    },
+    {
+      "id": "view.zoomSelected",
+      "category": "View",
+      "aliases": [
+        "zs"
+      ],
+      "inputs": []
+    },
+    {
+      "id": "view.zoomWindow",
+      "category": "View",
+      "aliases": [
+        "zoomwindow",
+        "zw"
+      ],
+      "inputs": [
+        {
+          "kind": "point",
+          "name": "corner1",
+          "required": true
+        },
+        {
+          "kind": "point",
+          "name": "corner2",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "workbench.preferences",
+      "category": "View",
+      "aliases": [
+        "options",
+        "prefs",
+        "settings"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "tab",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "xref.attach",
+      "category": "Output",
+      "aliases": [],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "path",
+          "required": true
+        },
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        },
+        {
+          "kind": "point",
+          "name": "at",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "xref.bind",
+      "category": "Output",
+      "aliases": [
+        "xrefbind"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "xref.detach",
+      "category": "Output",
+      "aliases": [
+        "xrefdetach"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "xref.reload",
+      "category": "Output",
+      "aliases": [
+        "xrefreload"
+      ],
+      "inputs": [
+        {
+          "kind": "text",
+          "name": "name",
+          "required": false
+        }
+      ]
+    }
+  ]
+}
