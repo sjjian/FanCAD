@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Draw';
@@ -75,5 +76,29 @@ class DrawAttdefCommand extends Command {
         height: height,
       ),
     ]);
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'at') return null;
+    final tag = (partial.value<String>('tag') ?? '').trim();
+    if (tag.isEmpty) return null;
+    final height = partial.value<double>('height') ?? 2.5;
+    if (height <= 0) return null;
+    final ghost = AttdefEntity(
+      id: 0,
+      position: Vec2.zero(),
+      tag: tag,
+      prompt: (partial.value<String>('prompt') ?? tag).trim(),
+      defaultValue: partial.value<String>('value') ?? '',
+      height: height,
+    );
+    final outlines = previewOutline(document, ghost);
+    if (outlines.isEmpty) return null;
+    return (cursor) => [for (final shape in outlines) shape.translated(cursor)];
   }
 }

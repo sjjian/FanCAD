@@ -52,4 +52,14 @@ class CopyBaseCommand extends Command implements CommandKeybindings {
         verb: 'COPYBASE',
         cut: false,
       );
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'from') return null;
+    return (cursor) => [OverlayPoint(cursor)];
+  }
 }

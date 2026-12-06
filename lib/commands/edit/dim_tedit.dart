@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 
 const _category = 'Modify';
 
@@ -73,6 +74,24 @@ class EditDimTeditCommand extends Command {
           'Moved text on ${committed.change.modified.length} dimension(s).',
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'at') return null;
+    final targets = <DimensionEntity>[
+      for (final id in partial.value<List<int>>('ids') ?? const <int>[])
+        if (document.entity(id) case final DimensionEntity dim) dim,
+    ];
+    if (targets.isEmpty) return null;
+    return (cursor) => [
+      for (final dim in targets)
+        ...previewOutline(document, _dimensionTextAt(dim, cursor)),
+    ];
   }
 }
 

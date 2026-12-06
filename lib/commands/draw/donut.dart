@@ -74,4 +74,26 @@ class DrawDonutCommand extends Command {
     if (created.isEmpty) return const CommandResult.cancelled();
     return commitDraw(session, run, 'Donut', created);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'center') return null;
+    final inside = partial.value<double>('inside');
+    final outside = partial.value<double>('outside');
+    if (inside == null || outside == null || inside < 0 || outside < 0) {
+      return null;
+    }
+    final innerR = math.min(inside, outside) / 2;
+    final outerR = math.max(inside, outside) / 2;
+    if (outerR <= 0) return null;
+    return (cursor) => [
+      if (innerR > 1e-9)
+        OverlayArc(center: cursor, radius: innerR, sweep: math.pi * 2),
+      OverlayArc(center: cursor, radius: outerR, sweep: math.pi * 2),
+    ];
+  }
 }

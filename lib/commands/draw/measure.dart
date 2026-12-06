@@ -81,6 +81,34 @@ class DrawMeasureCommand extends Command {
       for (final at in points) PointEntity(id: 0, props: props, position: at),
     ]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'pick') return null;
+    final targetId = partial.value<int>('target');
+    final target = targetId == null ? null : document.entity(targetId);
+    final CadEntity measured;
+    if (target is LineEntity) {
+      measured = target;
+    } else if (target is PolylineEntity) {
+      measured = target;
+    } else if (target is ArcEntity) {
+      measured = target;
+    } else if (target is CircleEntity) {
+      measured = target;
+    } else {
+      return null;
+    }
+    final spacing = partial.value<double>('spacing');
+    if (spacing == null || spacing <= 0) return null;
+    return (cursor) => [
+      for (final at in _measured(measured, spacing, cursor)) OverlayPoint(at),
+    ];
+  }
 }
 
 Vec2 _defaultPick(CadEntity target) => switch (target) {

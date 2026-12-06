@@ -4,6 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
@@ -21,11 +22,6 @@ const _spec = CommandSpec(
       kind: InputKind.text,
       name: 'name',
       description: 'Block to array',
-    ),
-    InputDecl(
-      kind: InputKind.point,
-      name: 'at',
-      description: 'Insertion point of the first cell',
     ),
     InputDecl(
       kind: InputKind.integer,
@@ -68,6 +64,11 @@ const _spec = CommandSpec(
       required: false,
       defaultValue: 0.0,
       description: 'Rotation in degrees',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'at',
+      description: 'Insertion point of the first cell',
     ),
   ],
 );
@@ -159,5 +160,45 @@ class EditMinsertCommand extends Command {
       data: {'block': block.name, 'ids': committed.change.added},
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'at') return null;
+    final requested = (partial.value<String>('name') ?? '').trim();
+    final block = insertableBlock(document, requested);
+    if (block == null) return null;
+    final columns = partial.value<int>('columns') ?? 1;
+    final rows = partial.value<int>('rows') ?? 1;
+    if (columns < 1 || rows < 1 || (columns == 1 && rows == 1)) return null;
+    final scale = partial.value<double>('scale') ?? 1;
+    if (scale.abs() < 1e-12) return null;
+    final rotation = (partial.value<double>('rotation') ?? 0) * math.pi / 180;
+    final columnSpacing = columns == 1
+        ? 0.0
+        : partial.value<double>('columnSpacing') ?? 0.0;
+    final rowSpacing = rows == 1
+        ? 0.0
+        : partial.value<double>('rowSpacing') ?? 0.0;
+    if (columns > 1 && columnSpacing.abs() < 1e-12) return null;
+    if (rows > 1 && rowSpacing.abs() < 1e-12) return null;
+    final ghost = InsertEntity(
+      id: 0,
+      blockName: block.name,
+      position: Vec2.zero(),
+      scale: Vec2(scale, scale),
+      rotation: rotation,
+      columnCount: columns,
+      rowCount: rows,
+      columnSpacing: columnSpacing,
+      rowSpacing: rowSpacing,
+    );
+    final outlines = previewOutline(document, ghost);
+    if (outlines.isEmpty) return null;
+    return (cursor) => [for (final shape in outlines) shape.translated(cursor)];
   }
 }

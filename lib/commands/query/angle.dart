@@ -80,4 +80,23 @@ class QueryAngleCommand extends Command {
       notes: [line],
     );
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'second') return null;
+    final vertex = partial.value<Vec2>('vertex');
+    final first = partial.value<Vec2>('first');
+    if (vertex == null || first == null) return null;
+    return (cursor) => [
+      OverlayLine(vertex, first, dashed: false),
+      OverlayLine(vertex, cursor, dashed: false),
+      OverlayPoint(vertex),
+      OverlayPoint(first),
+      OverlayPoint(cursor),
+    ];
+  }
 }

@@ -129,4 +129,14 @@ class EditBlockCommand extends Command {
       transaction: committed,
     );
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'base') return null;
+    return (cursor) => [OverlayPoint(cursor)];
+  }
 }

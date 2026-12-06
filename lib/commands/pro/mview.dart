@@ -101,4 +101,17 @@ class LayoutMviewCommand extends Command {
       transaction: committed,
     );
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'corner2') return null;
+    if (document.activeLayout.isModelSpace) return null;
+    final first = partial.value<Vec2>('corner1');
+    if (first == null) return null;
+    return (cursor) => [OverlayRect(first, cursor)];
+  }
 }

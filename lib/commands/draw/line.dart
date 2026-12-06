@@ -94,4 +94,16 @@ class DrawLineCommand extends Command {
     if (created.isEmpty) return const CommandResult.cancelled();
     return commitDraw(session, run, 'Line', created);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'end') return null;
+    final start = partial.value<Vec2>('start');
+    if (start == null) return null;
+    return (cursor) => [OverlayLine(start, cursor, dashed: false)];
+  }
 }

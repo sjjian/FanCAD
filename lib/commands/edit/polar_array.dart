@@ -4,6 +4,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 
 const _category = 'Modify';
 
@@ -23,11 +24,6 @@ const _spec = CommandSpec(
       description: 'Entities to operate on',
     ),
     InputDecl(
-      kind: InputKind.point,
-      name: 'center',
-      description: 'Centre of the array',
-    ),
-    InputDecl(
       kind: InputKind.integer,
       name: 'count',
       description: 'Number of items, including the original',
@@ -45,6 +41,11 @@ const _spec = CommandSpec(
       required: false,
       defaultValue: true,
       description: 'Rotate each copy as it is placed',
+    ),
+    InputDecl(
+      kind: InputKind.point,
+      name: 'center',
+      description: 'Centre of the array',
     ),
   ],
 );
@@ -121,5 +122,52 @@ class EditPolarArrayCommand extends Command {
       data: {'ids': committed.change.added},
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'center') return null;
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    if (ids.isEmpty) return null;
+    final count = partial.value<int>('count') ?? 6;
+    if (count < 2) return null;
+    final fillDegrees = partial.value<double>('fillAngle') ?? 360;
+    if (fillDegrees.abs() < 1e-9) return null;
+    final rotateItems = partial.value<bool>('rotateItems') ?? true;
+    final ghosts = previewOutlines(document, ids);
+    if (ghosts.isEmpty) return null;
+
+    final fullCircle = (fillDegrees.abs() - 360).abs() < 1e-6;
+    final step =
+        (fillDegrees * math.pi / 180) / (fullCircle ? count : count - 1);
+
+    var box = const Bounds2.empty();
+    for (final id in ids) {
+      if (document.entity(id) case final entity?) {
+        box = box.union(document.boundsOfEntity(entity));
+      }
+    }
+    final centroid = box.isEmpty ? const Vec2.zero() : box.center;
+
+    return (cursor) {
+      final shapes = <OverlayShape>[];
+      for (var i = 1; i < count; i++) {
+        final angle = step * i;
+        final matrix = rotateItems
+            ? Mat3.rotationAbout(angle, cursor)
+            : Mat3.translation(
+                centroid.rotated(angle, cursor).x - centroid.x,
+                centroid.rotated(angle, cursor).y - centroid.y,
+              );
+        for (final shape in ghosts) {
+          shapes.add(shape.transformed(matrix));
+        }
+      }
+      return shapes;
+    };
   }
 }

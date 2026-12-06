@@ -1,21 +1,41 @@
 import 'dart:math' as math;
 
+import 'package:fancad/commands/clipboard/copy_base.dart';
 import 'package:fancad/commands/command_host.dart';
+import 'package:fancad/commands/draw/attdef.dart';
 import 'package:fancad/commands/draw/circle.dart';
+import 'package:fancad/commands/draw/circle_ttr.dart';
 import 'package:fancad/commands/draw/dim_angular.dart';
 import 'package:fancad/commands/draw/dim_continue.dart';
 import 'package:fancad/commands/draw/dim_linear.dart';
 import 'package:fancad/commands/draw/dim_radius.dart';
+import 'package:fancad/commands/draw/donut.dart';
 import 'package:fancad/commands/draw/hatch.dart';
+import 'package:fancad/commands/draw/line.dart';
+import 'package:fancad/commands/draw/measure.dart';
 import 'package:fancad/commands/draw/mtext.dart';
+import 'package:fancad/commands/draw/point.dart';
 import 'package:fancad/commands/draw/region.dart';
 import 'package:fancad/commands/draw/text.dart';
+import 'package:fancad/commands/edit/align.dart';
+import 'package:fancad/commands/edit/block.dart';
+import 'package:fancad/commands/edit/break_entity.dart';
 import 'package:fancad/commands/edit/chamfer.dart';
+import 'package:fancad/commands/edit/dim_tedit.dart';
 import 'package:fancad/commands/edit/fillet.dart';
 import 'package:fancad/commands/edit/insert.dart';
+import 'package:fancad/commands/edit/lengthen.dart';
+import 'package:fancad/commands/edit/minsert.dart';
 import 'package:fancad/commands/edit/mirror.dart';
-import 'package:fancad/commands/edit/trim.dart';
 import 'package:fancad/commands/edit/offset.dart';
+import 'package:fancad/commands/edit/polar_array.dart';
+import 'package:fancad/commands/edit/trim.dart';
+import 'package:fancad/commands/pro/mview.dart';
+import 'package:fancad/commands/query/angle.dart';
+import 'package:fancad/commands/query/distance.dart';
+import 'package:fancad/commands/query/id.dart';
+import 'package:fancad/commands/view/zoom_window.dart';
+import 'package:fancad/services/clipboard.dart';
 import 'package:fancad/commands/edit/rotate.dart';
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
@@ -351,6 +371,303 @@ void main() {
 
     expect(atCursor.x - atOrigin.x, closeTo(10, 1e-9));
     expect(atCursor.y - atOrigin.y, closeTo(5, 1e-9));
+  });
+
+  test('line preview connects the start to the cursor', () {
+    final preview = const DrawLineCommand().preview(
+      document,
+      const CommandParams(values: {'start': Vec2.zero()}),
+      const InputDecl(kind: InputKind.point, name: 'end'),
+    );
+
+    final line = preview!(const Vec2(10, 5)).whereType<OverlayLine>().single;
+
+    expect(line.from, Vec2.zero());
+    expect(line.to, const Vec2(10, 5));
+  });
+
+  test('point preview marks the cursor', () {
+    final preview = const DrawPointCommand().preview(
+      document,
+      const CommandParams(),
+      const InputDecl(kind: InputKind.point, name: 'at'),
+    );
+
+    expect(
+      preview!(const Vec2(3, 4)).whereType<OverlayPoint>().single.at,
+      const Vec2(3, 4),
+    );
+  });
+
+  test('donut preview draws the inner and outer rings', () {
+    final preview = const DrawDonutCommand().preview(
+      document,
+      const CommandParams(values: {'inside': 4.0, 'outside': 10.0}),
+      const InputDecl(kind: InputKind.point, name: 'center'),
+    );
+
+    final radii = preview!(
+      const Vec2(1, 2),
+    ).whereType<OverlayArc>().map((arc) => arc.radius).toList()..sort();
+
+    expect(radii, [2.0, 5.0]);
+  });
+
+  test('circle TTR preview follows the tangent-side pick', () {
+    final horizontal = document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(10, 0)),
+    );
+    final vertical = document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(0, 10)),
+    );
+    final preview = const DrawCircleTtrCommand().preview(
+      document,
+      CommandParams(
+        values: {'first': horizontal.id, 'second': vertical.id, 'radius': 5.0},
+      ),
+      const InputDecl(kind: InputKind.point, name: 'pick1'),
+    );
+
+    expect(preview!(const Vec2(5, 0)), isNotEmpty);
+  });
+
+  test('block preview marks the base point', () {
+    final preview = const EditBlockCommand(CommandHost.none).preview(
+      document,
+      CommandParams(
+        values: {
+          'ids': [lineId],
+          'name': 'WIDGET',
+        },
+      ),
+      const InputDecl(kind: InputKind.point, name: 'base'),
+    );
+
+    expect(
+      preview!(const Vec2(3, 4)).whereType<OverlayPoint>().single.at,
+      const Vec2(3, 4),
+    );
+  });
+
+  test('minsert preview ghosts the whole grid at the cursor', () {
+    document.addEntity(
+      const LineEntity(id: 0, start: Vec2.zero(), end: Vec2(4, 0)),
+      blockName: 'WIDGET',
+    );
+    final preview = const EditMinsertCommand().preview(
+      document,
+      const CommandParams(
+        values: {
+          'name': 'WIDGET',
+          'columns': 2,
+          'rows': 2,
+          'columnSpacing': 10.0,
+          'rowSpacing': 10.0,
+        },
+      ),
+      const InputDecl(kind: InputKind.point, name: 'at'),
+    );
+
+    expect(preview!(const Vec2(5, 5)), isNotEmpty);
+  });
+
+  test('polar array preview rotates the selection about the cursor', () {
+    final preview = const EditPolarArrayCommand(CommandHost.none).preview(
+      document,
+      CommandParams(
+        values: {
+          'ids': [lineId],
+          'count': 4,
+          'fillAngle': 360.0,
+        },
+      ),
+      const InputDecl(kind: InputKind.point, name: 'center'),
+    );
+
+    final shapes = preview!(Vec2.zero());
+
+    expect(shapes, hasLength(3));
+  });
+
+  test('copy base preview marks the stored base point', () {
+    final preview = CopyBaseCommand(ClipboardStore()).preview(
+      document,
+      const CommandParams(),
+      const InputDecl(kind: InputKind.point, name: 'from'),
+    );
+
+    expect(
+      preview!(const Vec2(3, 4)).whereType<OverlayPoint>().single.at,
+      const Vec2(3, 4),
+    );
+  });
+
+  test('lengthen preview marks the end that stays', () {
+    final preview = const EditLengthenCommand().preview(
+      document,
+      CommandParams(values: {'target': lineId}),
+      const InputDecl(kind: InputKind.point, name: 'pick'),
+    );
+
+    final shapes = preview!(const Vec2(9, 0));
+
+    expect(shapes.whereType<OverlayPoint>().single.at, Vec2.zero());
+    expect(shapes.whereType<OverlayPolyline>(), isNotEmpty);
+  });
+
+  test('attdef preview follows the insertion point', () {
+    final preview = const DrawAttdefCommand().preview(
+      document,
+      const CommandParams(values: {'tag': 'ROOM'}),
+      const InputDecl(kind: InputKind.point, name: 'at'),
+    );
+
+    final atOrigin = preview!(
+      Vec2.zero(),
+    ).whereType<OverlayPolyline>().first.points.first;
+    final atCursor = preview(
+      const Vec2(10, 5),
+    ).whereType<OverlayPolyline>().first.points.first;
+
+    expect(atCursor.x - atOrigin.x, closeTo(10, 1e-9));
+    expect(atCursor.y - atOrigin.y, closeTo(5, 1e-9));
+  });
+
+  test('align preview moves the selection to the first destination', () {
+    final preview = const EditAlignCommand().preview(
+      document,
+      CommandParams(
+        values: {
+          'ids': [lineId],
+          'source1': Vec2.zero(),
+        },
+      ),
+      const InputDecl(kind: InputKind.point, name: 'dest1'),
+    );
+
+    final ghost = preview!(const Vec2(0, 5)).whereType<OverlayPolyline>().first;
+
+    expect(ghost.points.first.y, closeTo(5, 1e-9));
+    expect(ghost.points.last.y, closeTo(5, 1e-9));
+  });
+
+  test('break preview shows the remaining pieces', () {
+    final preview = const EditBreakCommand().preview(
+      document,
+      CommandParams(values: {'target': lineId, 'first': Vec2(2, 0)}),
+      const InputDecl(kind: InputKind.point, name: 'second'),
+    );
+
+    final shapes = preview!(const Vec2(8, 0)).whereType<OverlayPolyline>();
+
+    expect(shapes, hasLength(2));
+  });
+
+  test('dimension text preview follows the new point', () {
+    final dim = document.addEntity(
+      DimensionOperations.linearDimension(
+        Vec2.zero(),
+        const Vec2(10, 0),
+        const Vec2(0, 5),
+      )!,
+    );
+    final preview = const EditDimTeditCommand().preview(
+      document,
+      CommandParams(
+        values: {
+          'ids': [dim.id],
+        },
+      ),
+      const InputDecl(kind: InputKind.point, name: 'at'),
+    );
+
+    expect(preview!(Vec2.zero()), isNotEmpty);
+    expect(preview(const Vec2(10, 5)), isNotEmpty);
+  });
+
+  test('measure preview marks the spacing along the target', () {
+    final preview = const DrawMeasureCommand().preview(
+      document,
+      CommandParams(values: {'target': lineId, 'spacing': 5.0}),
+      const InputDecl(kind: InputKind.point, name: 'pick'),
+    );
+
+    final points = preview!(
+      Vec2.zero(),
+    ).whereType<OverlayPoint>().map((point) => point.at).toList();
+
+    expect(points, [const Vec2(5, 0)]);
+  });
+
+  test('zoom window preview draws the rectangle', () {
+    final preview = const ViewZoomWindowCommand(CommandHost.none).preview(
+      document,
+      const CommandParams(values: {'corner1': Vec2.zero()}),
+      const InputDecl(kind: InputKind.point, name: 'corner2'),
+    );
+
+    final rect = preview!(const Vec2(10, 5)).whereType<OverlayRect>().single;
+
+    expect(rect.from, Vec2.zero());
+    expect(rect.to, const Vec2(10, 5));
+  });
+
+  test('mview preview draws the viewport rectangle', () {
+    document.addLayout(
+      const Layout(name: 'Sheet', blockName: '*Paper_Space', tabOrder: 1),
+    );
+    document.setActiveLayout('Sheet');
+    final preview = const LayoutMviewCommand().preview(
+      document,
+      const CommandParams(values: {'corner1': Vec2.zero()}),
+      const InputDecl(kind: InputKind.point, name: 'corner2'),
+    );
+
+    final rect = preview!(const Vec2(10, 5)).whereType<OverlayRect>().single;
+
+    expect(rect.from, Vec2.zero());
+    expect(rect.to, const Vec2(10, 5));
+  });
+
+  test('query distance preview draws the measured segment', () {
+    final preview = const QueryDistanceCommand().preview(
+      document,
+      const CommandParams(values: {'from': Vec2.zero()}),
+      const InputDecl(kind: InputKind.point, name: 'to'),
+    );
+
+    final line = preview!(const Vec2(10, 0)).whereType<OverlayLine>().single;
+
+    expect(line.from, Vec2.zero());
+    expect(line.to, const Vec2(10, 0));
+  });
+
+  test('query angle preview draws both rays', () {
+    final preview = const QueryAngleCommand().preview(
+      document,
+      const CommandParams(
+        values: {'vertex': Vec2.zero(), 'first': Vec2(10, 0)},
+      ),
+      const InputDecl(kind: InputKind.point, name: 'second'),
+    );
+
+    final shape = preview!(const Vec2(0, 10));
+
+    expect(shape.whereType<OverlayLine>(), hasLength(2));
+    expect(shape.whereType<OverlayPoint>(), hasLength(3));
+  });
+
+  test('query id preview marks the picked point', () {
+    final preview = const QueryIdCommand().preview(
+      document,
+      const CommandParams(),
+      const InputDecl(kind: InputKind.point, name: 'at'),
+    );
+
+    expect(
+      preview!(const Vec2(3, 4)).whereType<OverlayPoint>().single.at,
+      const Vec2(3, 4),
+    );
   });
 
   test('offset preview moves the selection toward the cursor', () {

@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 
 const _category = 'Modify';
 
@@ -108,6 +109,27 @@ class EditLengthenCommand extends Command {
           'Lengthen: ${EditOperations.lengthOf(result).toStringAsFixed(4)}.',
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'pick') return null;
+    final targetId = partial.value<int>('target');
+    final target = targetId == null ? null : document.entity(targetId);
+    if (target is! LineEntity &&
+        target is! PolylineEntity &&
+        target is! ArcEntity) {
+      return null;
+    }
+    final curve = target as Curve;
+    return (cursor) => [
+      ...previewOutline(document, target),
+      OverlayPoint(lengthenAnchor(curve, cursor)),
+    ];
   }
 }
 

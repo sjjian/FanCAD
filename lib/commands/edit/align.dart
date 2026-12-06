@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 import 'helpers.dart';
 
 const _category = 'Modify';
@@ -84,5 +85,26 @@ class EditAlignCommand extends Command {
       ),
       copy: false,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'dest1') return null;
+    final source1 = partial.value<Vec2>('source1');
+    final ids = partial.value<List<int>>('ids') ?? const <int>[];
+    if (source1 == null || ids.isEmpty) return null;
+    final ghosts = previewOutlines(document, ids);
+    if (ghosts.isEmpty) return null;
+    return (cursor) {
+      final delta = cursor - source1;
+      return [
+        for (final shape in ghosts) shape.translated(delta),
+        OverlayLine(source1, cursor),
+      ];
+    };
   }
 }

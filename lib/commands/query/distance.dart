@@ -52,4 +52,20 @@ class QueryDistanceCommand extends Command {
       },
     );
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'to') return null;
+    final from = partial.value<Vec2>('from');
+    if (from == null) return null;
+    return (cursor) => [
+      OverlayLine(from, cursor, dashed: false),
+      OverlayPoint(from),
+      OverlayPoint(cursor),
+    ];
+  }
 }

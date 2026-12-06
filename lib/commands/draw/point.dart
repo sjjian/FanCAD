@@ -41,4 +41,14 @@ class DrawPointCommand extends Command {
       ),
     ]);
   }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'at') return null;
+    return (cursor) => [OverlayPoint(cursor)];
+  }
 }

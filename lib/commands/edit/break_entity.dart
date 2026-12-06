@@ -2,6 +2,7 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
+import '../preview.dart';
 
 const _category = 'Modify';
 
@@ -108,5 +109,30 @@ class EditBreakCommand extends Command {
       },
       transaction: committed,
     );
+  }
+
+  @override
+  PreviewBuilder? preview(
+    CadDocument document,
+    CommandParams partial,
+    InputDecl current,
+  ) {
+    if (current.name != 'second') return null;
+    final targetId = partial.value<int>('target');
+    final first = partial.value<Vec2>('first');
+    if (targetId == null || first == null) return null;
+    final target = document.entity(targetId);
+    if (target is! LineEntity &&
+        target is! PolylineEntity &&
+        target is! ArcEntity &&
+        target is! CircleEntity) {
+      return null;
+    }
+    final curve = target as Curve;
+    return (cursor) {
+      final pieces = EditOperations.breakCurve(curve, first, cursor);
+      if (pieces == null) return const [];
+      return [for (final piece in pieces) ...previewOutline(document, piece)];
+    };
   }
 }

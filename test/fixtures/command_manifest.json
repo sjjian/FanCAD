@@ -390,12 +390,14 @@
         {
           "kind": "point",
           "name": "pick1",
-          "required": false
+          "required": false,
+          "interactive": true
         },
         {
           "kind": "point",
           "name": "pick2",
-          "required": false
+          "required": false,
+          "interactive": true
         }
       ]
     },
@@ -1930,11 +1932,6 @@
           "required": true
         },
         {
-          "kind": "point",
-          "name": "at",
-          "required": true
-        },
-        {
           "kind": "integer",
           "name": "columns",
           "required": true
@@ -1968,6 +1965,11 @@
           "kind": "angle",
           "name": "rotation",
           "required": false
+        },
+        {
+          "kind": "point",
+          "name": "at",
+          "required": true
         }
       ]
     },
@@ -2130,11 +2132,6 @@
           "required": true
         },
         {
-          "kind": "point",
-          "name": "center",
-          "required": true
-        },
-        {
           "kind": "integer",
           "name": "count",
           "required": true
@@ -2148,6 +2145,11 @@
           "kind": "confirm",
           "name": "rotateItems",
           "required": false
+        },
+        {
+          "kind": "point",
+          "name": "center",
+          "required": true
         }
       ]
     },
