@@ -31,8 +31,8 @@ class ViewUnitsCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final current = context.document.insUnits;
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final current = session.document.insUnits;
     final raw = run.value<String>('units')?.trim() ?? current.label;
     final parsed = InsUnits.parse(raw);
     if (parsed == null) {
@@ -46,7 +46,7 @@ class ViewUnitsCommand extends Command {
         message: 'Insertion units are already ${parsed.label}.',
       );
     }
-    final committed = context.edit('Units', (transaction) {
+    final committed = editCommand(session, run, 'Units', (transaction) {
       transaction.setHeaderVariable(r'$INSUNITS', '${parsed.code}');
     });
     return CommandResult(

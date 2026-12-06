@@ -79,12 +79,12 @@ class DrawDimAngularCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final styleName = dimStyleNameOfRun(run, context);
-    final layer = EntityProps(layer: context.document.currentLayer);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final styleName = dimStyleNameOfRun(run, session);
+    final layer = EntityProps(layer: session.document.currentLayer);
     final arcId = run.value<int>('arc');
     if (arcId != null) {
-      final target = context.document.entity(arcId);
+      final target = session.document.entity(arcId);
       if (target is! ArcEntity) {
         return const CommandResult.failed(
           'Angular dimension from one object needs an arc.',
@@ -101,14 +101,14 @@ class DrawDimAngularCommand extends Command {
           'The arc does not form an angle that can be labelled.',
         );
       }
-      return commitDraw(context, 'Angular Dimension', [entity]);
+      return commitDraw(session, run, 'Angular Dimension', [entity]);
     }
 
     final firstLineId = run.value<int>('firstLine');
     final secondLineId = run.value<int>('secondLine');
     if (firstLineId != null && secondLineId != null) {
-      final first = context.document.entity(firstLineId);
-      final second = context.document.entity(secondLineId);
+      final first = session.document.entity(firstLineId);
+      final second = session.document.entity(secondLineId);
       if (first is! LineEntity || second is! LineEntity) {
         return const CommandResult.failed(
           'Angular dimension from two objects needs two lines.',
@@ -138,7 +138,7 @@ class DrawDimAngularCommand extends Command {
           'The two lines do not form an angle at that location.',
         );
       }
-      return commitDraw(context, 'Angular Dimension', [entity]);
+      return commitDraw(session, run, 'Angular Dimension', [entity]);
     }
 
     final vertex = run.value<Vec2>('vertex');
@@ -162,7 +162,7 @@ class DrawDimAngularCommand extends Command {
         'The three points do not form an angle.',
       );
     }
-    return commitDraw(context, 'Angular Dimension', [entity]);
+    return commitDraw(session, run, 'Angular Dimension', [entity]);
   }
 }
 

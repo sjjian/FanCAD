@@ -33,11 +33,11 @@ class EditChangeColorCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final color = cadColorFromJson(run.value<String>('color') ?? '');
-    final committed = context.edit('Change Colour', (transaction) {
+    final committed = editCommand(session, run, 'Change Colour', (transaction) {
       transaction.setColorOf(ids, color);
     });
     if (committed == null) {

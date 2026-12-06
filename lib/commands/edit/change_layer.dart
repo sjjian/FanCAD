@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -31,14 +32,14 @@ class EditChangeLayerCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final layer = run.value<String>('layer') ?? '';
-    if (context.document.layer(layer) == null) {
+    if (session.document.layer(layer) == null) {
       return CommandResult.failed('There is no layer named "$layer".');
     }
-    final committed = context.edit('Change Layer', (transaction) {
+    final committed = editCommand(session, run, 'Change Layer', (transaction) {
       transaction.setLayerOf(ids, layer);
     });
     if (committed == null) {

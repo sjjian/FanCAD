@@ -22,7 +22,7 @@ const _spec = CommandSpec(
 );
 
 class QueryListCommand extends Command {
-  const QueryListCommand();
+  const QueryListCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -31,29 +31,31 @@ class QueryListCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final records = <Map<String, Object?>>[];
+    final notes = <String>[];
     var written = 0;
     for (final id in ids.take(500)) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity == null) continue;
-      final record = describeEntity(context.document, entity);
+      final record = describeEntity(session.document, entity);
       records.add(record);
       if (written < 20) {
-        context.write(_formatRecord(entity, record));
+        notes.add(_formatRecord(entity, record));
         written++;
       }
     }
     if (records.length > 20) {
-      context.write('... and ${records.length - 20} more.');
+      notes.add('... and ${records.length - 20} more.');
     }
-    context.ui.revealPanel('properties');
+    shell.revealPanel('properties');
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Listed ${records.length} object(s).',
       data: {'entities': records},
+      notes: notes,
     );
   }
 }

@@ -30,11 +30,11 @@ class EditJoinCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     final pieces = <CadEntity>[
       for (final id in ids)
-        if (context.document.entity(id) case final CadEntity entity)
+        if (session.document.entity(id) case final CadEntity entity)
           if (entity is LineEntity ||
               entity is ArcEntity ||
               (entity is PolylineEntity && !entity.closed))
@@ -52,7 +52,7 @@ class EditJoinCommand extends Command {
         'The selected objects do not form a single connected chain.',
       );
     }
-    final committed = context.edit('Join', (transaction) {
+    final committed = editCommand(session, run, 'Join', (transaction) {
       transaction
         ..add(joined)
         ..eraseAll([for (final piece in pieces) piece.id]);
@@ -60,7 +60,7 @@ class EditJoinCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('Nothing was joined.');
     }
-    context.selection.replace(committed.change.added);
+    session.selection.replace(committed.change.added);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Joined ${pieces.length} objects into one polyline.',

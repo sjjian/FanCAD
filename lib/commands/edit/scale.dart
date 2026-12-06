@@ -41,7 +41,7 @@ class EditScaleCommand extends Command {
   String? get icon => 'scale';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final base = run.value<Vec2>('base')!;
@@ -50,7 +50,8 @@ class EditScaleCommand extends Command {
       return const CommandResult.failed('The scale factor must be positive.');
     }
     return applyEditTransform(
-      context,
+      session,
+      run,
       'Scale',
       ids,
       Mat3.scalingAbout(factor, factor, base),

@@ -17,14 +17,14 @@ bool sameLayerNames(List<String> a, List<String> b) {
 }
 
 /// The caller's viewport index, the live selection, or the only viewport.
-int? viewportIndexFrom(CommandRun run, CommandContext context, Layout layout) {
+int? viewportIndexFrom(CommandParams run, DocumentSession session, Layout layout) {
   final requested = run.value<int>('index');
   if (requested != null) {
     return requested >= 0 && requested < layout.viewports.length
         ? requested
         : null;
   }
-  final selected = context.selection.viewportIndices;
+  final selected = session.selection.viewportIndices;
   if (selected.length == 1 &&
       selected.single >= 0 &&
       selected.single < layout.viewports.length) {

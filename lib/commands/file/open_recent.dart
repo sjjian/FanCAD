@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import 'commands.dart';
@@ -32,7 +33,7 @@ class FileOpenRecentCommand extends Command {
   bool get requiresDrawing => false;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final path = run.value<String>('path')?.trim() ?? '';
     if (path.isEmpty) {
       return const CommandResult.failed(

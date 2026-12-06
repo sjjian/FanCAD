@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -41,7 +42,7 @@ class FileOpenCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+o'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     var path = run.value<String>('path');
     if (path == null || path.isEmpty) {
       late final String? file;
@@ -53,7 +54,6 @@ class FileOpenCommand extends Command implements CommandKeybindings {
       if (file == null) return const CommandResult.cancelled();
       path = file;
     }
-    context.write('Opening $path …');
     final ok = await files.openFile(path);
     return ok
         ? CommandResult.ok(message: 'Opened $path')

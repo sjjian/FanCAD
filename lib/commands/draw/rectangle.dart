@@ -37,17 +37,17 @@ class DrawRectangleCommand extends Command {
   String? get icon => 'rectangle';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final first = run.value<Vec2>('corner1')!;
     final second = run.value<Vec2>('corner2')!;
     final rectangle = EditOperations.rectangle(
       first,
       second,
-      props: EntityProps(layer: context.document.currentLayer),
+      props: EntityProps(layer: session.document.currentLayer),
     );
     if (rectangle == null) {
       return const CommandResult.failed('The rectangle has no area.');
     }
-    return commitDraw(context, 'Rectangle', [rectangle]);
+    return commitDraw(session, run, 'Rectangle', [rectangle]);
   }
 }

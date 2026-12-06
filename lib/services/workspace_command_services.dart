@@ -4,16 +4,18 @@ import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_render/fancad_render.dart';
 
+import '../commands/command_host.dart';
+
 import 'workspace.dart';
 
-/// The workspace projected into the port commands see.
+/// The workspace projected into the host commands see.
 ///
 /// A command must not reach into the workspace: it asks for a camera move, a
 /// drawing title or a render snapshot. This adapter is that boundary. It owns
 /// the read-only and camera behaviour, and forwards the few capabilities the
 /// workspace already exposes as UI signals.
-class WorkspaceCommandServices implements CommandServices, RenderStatsSource {
-  WorkspaceCommandServices(this._workspace);
+class WorkspaceCommandHost implements CommandHost {
+  WorkspaceCommandHost(this._workspace);
 
   final WorkspaceNotifier _workspace;
 

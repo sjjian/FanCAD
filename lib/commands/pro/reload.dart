@@ -28,14 +28,14 @@ const _spec = CommandSpec(
 );
 
 class XrefReloadCommand extends Command {
-  const XrefReloadCommand();
+  const XrefReloadCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final targets = xrefsFromRun(run, context);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final targets = xrefsFromRun(run, session);
     if (targets.isEmpty) {
       return const CommandResult.failed('No xref was selected.');
     }
@@ -49,17 +49,17 @@ class XrefReloadCommand extends Command {
         );
       }
       try {
-        final imported = await context.drawing.drawingFiles.open(path);
+        final imported = await shell.drawingFiles.open(path);
         loaded.add((block: block, foreign: imported.document));
       } on Object catch (error) {
         return CommandResult.failed('Could not reload "${block.name}": $error');
       }
     }
 
-    final committed = context.edit('Reload xref', (transaction) {
+    final committed = editCommand(session, run, 'Reload xref', (transaction) {
       for (final item in loaded) {
         const XrefResolver().attach(
-          host: context.document,
+          host: session.document,
           foreign: item.foreign,
           path: item.block.xrefPath,
           blockName: item.block.name,
@@ -70,7 +70,7 @@ class XrefReloadCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The xref was not reloaded.');
     }
-    context.view.invalidate();
+    shell.invalidate();
     final names = [for (final item in loaded) item.block.name];
     return CommandResult(
       status: CommandStatus.ok,

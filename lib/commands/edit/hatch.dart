@@ -49,13 +49,13 @@ class EditHatchCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final targets = <HatchEntity>[
       for (final id in ids)
-        if (context.document.entity(id) case final HatchEntity hatch) hatch,
+        if (session.document.entity(id) case final HatchEntity hatch) hatch,
     ];
     if (targets.isEmpty) {
       return const CommandResult.failed('Select at least one hatch.');
@@ -73,7 +73,7 @@ class EditHatchCommand extends Command {
       return const CommandResult.failed('Hatch scale must be positive.');
     }
 
-    final committed = context.edit('Hatch Edit', (transaction) {
+    final committed = editCommand(session, run, 'Hatch Edit', (transaction) {
       for (final hatch in targets) {
         final name = pattern?.toUpperCase();
         final next = hatch.copyWith(

@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -15,14 +16,14 @@ const _spec = CommandSpec(
 );
 
 class ViewRegenCommand extends Command {
-  const ViewRegenCommand();
+  const ViewRegenCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    context.view.invalidate();
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    shell.invalidate();
     return const CommandResult.ok(message: 'Display regenerated.');
   }
 }

@@ -37,16 +37,16 @@ class DrawCircleCommand extends Command {
   String? get icon => 'circle';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final center = run.value<Vec2>('center')!;
     final radius = run.value<double>('radius')!;
     if (radius <= 0) {
       return const CommandResult.failed('The radius must be positive.');
     }
-    return commitDraw(context, 'Circle', [
+    return commitDraw(session, run, 'Circle', [
       CircleEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         center: center,
         radius: radius,
       ),

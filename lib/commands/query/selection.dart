@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import 'describe.dart';
@@ -26,13 +27,13 @@ class QuerySelectionCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final ids = context.selection.ids.toList();
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final ids = session.selection.ids.toList();
     final records = <Map<String, Object?>>[];
     for (final id in ids.take(200)) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity == null) continue;
-      records.add(describeEntity(context.document, entity));
+      records.add(describeEntity(session.document, entity));
     }
     return CommandResult(
       status: CommandStatus.ok,

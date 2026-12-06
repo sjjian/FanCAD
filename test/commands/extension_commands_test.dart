@@ -21,6 +21,7 @@ void main() {
     app = Headless();
     scripts = ExtensionCommands(
       directory: root.path,
+      host: app.workspace.commandHost,
       runSource: (source, {required args, required label}) async {
         if (source.contains('throw')) {
           return const CommandResult.failed('boom');
@@ -383,7 +384,7 @@ void main() {
         title: 'Taken',
         inputs: const [],
       ),
-      handler: (_) async => const CommandResult.ok(),
+      handler: (_, _) async => const CommandResult.ok(),
     ),
     );
     File(p.join(root.path, 'taken.js')).writeAsStringSync('1\n');

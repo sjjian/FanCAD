@@ -140,10 +140,10 @@ void main() {
     final zh = lookupAppLocalizations(const Locale('zh'));
     for (final descriptor in [
       ...DrawCommands.all(),
-      ...EditCommands.all(),
-      ...ViewCommands.all(),
-      ...QueryCommands.all(),
-      ...ProCommands.all(),
+      ...EditCommands.all(CommandHost.none),
+      ...ViewCommands.all(CommandHost.none),
+      ...QueryCommands.all(CommandHost.none),
+      ...ProCommands.all(CommandHost.none),
     ]) {
       expect(
         zh.commandTitle(descriptor.id, 'FALLBACK'),

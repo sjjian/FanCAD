@@ -27,8 +27,8 @@ class QuerySummaryCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final document = context.document;
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final document = session.document;
     final byKind = <String, int>{};
     final byLayer = <String, int>{};
     for (final entity in document.activeEntities) {

@@ -76,8 +76,8 @@ class EditTrimCommand extends Command {
   String? get icon => 'trim';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
-      _trimOrExtend(run, context, extend: false);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
+      _trimOrExtend(run, session, extend: false);
 }
 
 class EditExtendCommand extends Command {
@@ -87,32 +87,31 @@ class EditExtendCommand extends Command {
   CommandSpec get spec => _extendSpec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
-      _trimOrExtend(run, context, extend: true);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
+      _trimOrExtend(run, session, extend: true);
 }
 
 Future<CommandResult> _trimOrExtend(
-  CommandRun run,
-  CommandContext context, {
+  CommandParams run,
+  DocumentSession session, {
   required bool extend,
 }) async {
   final verb = extend ? 'EXTEND' : 'TRIM';
   final edgeIds = run.value<List<int>>('edges') ?? const <int>[];
   if (edgeIds.isEmpty) return const CommandResult.cancelled();
   final edges = <CadEntity>[
-    for (final id in edgeIds) ?context.document.entity(id),
+    for (final id in edgeIds) ?session.document.entity(id),
   ];
 
   final suppliedTarget = run.value<int>('target');
-  final extraTargets = run.extra<List<int>>('targets');
-  final targets = extraTargets ?? [?suppliedTarget];
+  final targets = [?suppliedTarget];
   if (targets.isEmpty) return const CommandResult.cancelled();
   final suppliedPick = run.value<Vec2>('pick');
 
   var changed = 0;
   CommittedTransaction? last;
   for (final targetId in targets) {
-    final target = context.document.entity(targetId);
+    final target = session.document.entity(targetId);
     if (target is! LineEntity &&
         target is! PolylineEntity &&
         target is! ArcEntity &&
@@ -158,11 +157,11 @@ Future<CommandResult> _trimOrExtend(
       continue;
     }
     final modified = result;
-    last = context.edit(extend ? 'Extend' : 'Trim', (transaction) {
+    last = editCommand(session, run, extend ? 'Extend' : 'Trim', (transaction) {
       transaction.modify(modified);
     });
     if (last != null) changed++;
-    context.selection.clear();
+    session.selection.clear();
   }
 
   if (changed == 0) return const CommandResult.cancelled();

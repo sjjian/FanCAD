@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import 'layout_helpers.dart';
@@ -43,22 +44,22 @@ const _spec = CommandSpec(
 );
 
 class LayoutOrderCommand extends Command {
-  const LayoutOrderCommand();
+  const LayoutOrderCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) {
-      if (!context.document.activeLayout.isModelSpace) {
-        requested = context.document.activeLayoutName;
+      if (!session.document.activeLayout.isModelSpace) {
+        requested = session.document.activeLayoutName;
       } else {
         return const CommandResult.failed('No layout was chosen.');
       }
     }
-    final source = layoutNamed(context.document, requested);
+    final source = layoutNamed(session.document, requested);
     if (source == null) {
       return CommandResult.failed('No layout named $requested');
     }
@@ -89,7 +90,7 @@ class LayoutOrderCommand extends Command {
     }
 
     final papers = [
-      for (final layout in context.document.layouts)
+      for (final layout in session.document.layouts)
         if (!layout.isModelSpace) layout,
     ];
     if (papers.length < 2) {
@@ -97,7 +98,7 @@ class LayoutOrderCommand extends Command {
         message: 'Layout "${source.name}" is already in place.',
         data: {
           'name': source.name,
-          'order': [for (final layout in context.document.layouts) layout.name],
+          'order': [for (final layout in session.document.layouts) layout.name],
         },
       );
     }
@@ -110,7 +111,7 @@ class LayoutOrderCommand extends Command {
     if (index != null) {
       insertAt = index > remaining.length ? remaining.length : index;
     } else if (before.isNotEmpty) {
-      final target = layoutNamed(context.document, before);
+      final target = layoutNamed(session.document, before);
       if (target == null) {
         return CommandResult.failed('No layout named $before');
       }
@@ -123,14 +124,14 @@ class LayoutOrderCommand extends Command {
           data: {
             'name': source.name,
             'order': [
-              for (final layout in context.document.layouts) layout.name,
+              for (final layout in session.document.layouts) layout.name,
             ],
           },
         );
       }
       insertAt = remaining.indexWhere((item) => item.name == target.name);
     } else {
-      final target = layoutNamed(context.document, after);
+      final target = layoutNamed(session.document, after);
       if (target == null) {
         return CommandResult.failed('No layout named $after');
       }
@@ -142,7 +143,7 @@ class LayoutOrderCommand extends Command {
           data: {
             'name': source.name,
             'order': [
-              for (final layout in context.document.layouts) layout.name,
+              for (final layout in session.document.layouts) layout.name,
             ],
           },
         );
@@ -165,15 +166,15 @@ class LayoutOrderCommand extends Command {
         message: 'Layout "${source.name}" is already in place.',
         data: {
           'name': source.name,
-          'order': [for (final layout in context.document.layouts) layout.name],
+          'order': [for (final layout in session.document.layouts) layout.name],
         },
       );
     }
 
-    final model = context.document.layouts.firstWhere(
+    final model = session.document.layouts.firstWhere(
       (layout) => layout.isModelSpace,
     );
-    final committed = context.edit('Layout Order', (transaction) {
+    final committed = editCommand(session, run, 'Layout Order', (transaction) {
       if (model.tabOrder != 0) {
         transaction.putLayout(model.copyWith(tabOrder: 0));
       }
@@ -187,7 +188,7 @@ class LayoutOrderCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The tab order was not changed.');
     }
-    context.view.invalidate();
+    shell.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Moved "${source.name}" to paper tab $insertAt.',

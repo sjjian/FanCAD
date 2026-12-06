@@ -56,14 +56,14 @@ abstract class _RegionBooleanCommand extends Command {
   RegionOp get operation;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.length < 2) {
       return CommandResult.failed('$label needs at least two REGION objects.');
     }
     final regions = <RegionEntity>[];
     for (final id in ids) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity is RegionEntity) {
         regions.add(entity);
       } else {
@@ -81,7 +81,7 @@ abstract class _RegionBooleanCommand extends Command {
     }
     final keep = run.value<bool>('keepSources') ?? false;
     final first = regions.first;
-    final committed = context.edit(label, (transaction) {
+    final committed = editCommand(session, run, label, (transaction) {
       if (!keep) transaction.eraseAll(ids);
       transaction.add(
         RegionEntity(
@@ -98,9 +98,9 @@ abstract class _RegionBooleanCommand extends Command {
       );
     }
     if (committed.change.added.isNotEmpty) {
-      context.selection.replace(committed.change.added);
+      session.selection.replace(committed.change.added);
     } else {
-      context.selection.clear();
+      session.selection.clear();
     }
     return CommandResult(
       status: CommandStatus.ok,

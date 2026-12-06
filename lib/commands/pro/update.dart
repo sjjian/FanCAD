@@ -40,16 +40,16 @@ const _spec = CommandSpec(
 );
 
 class LayoutUpdateCommand extends Command {
-  const LayoutUpdateCommand();
+  const LayoutUpdateCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     var requested = run.value<String>('name')?.trim() ?? '';
-    if (requested.isEmpty) requested = context.document.activeLayoutName;
-    final source = layoutNamed(context.document, requested);
+    if (requested.isEmpty) requested = session.document.activeLayoutName;
+    final source = layoutNamed(session.document, requested);
     if (source == null) {
       return CommandResult.failed('No layout named $requested');
     }
@@ -79,7 +79,7 @@ class LayoutUpdateCommand extends Command {
       return const CommandResult.failed('Model is reserved.');
     }
     if (rename) {
-      final clash = context.document.layouts.any(
+      final clash = session.document.layouts.any(
         (layout) =>
             layout.name.toLowerCase() == newName.toLowerCase() &&
             layout.name.toLowerCase() != source.name.toLowerCase(),
@@ -89,7 +89,7 @@ class LayoutUpdateCommand extends Command {
       }
     }
 
-    final changed = _changedLayout(run, context, source);
+    final changed = _changedLayout(run, session, source);
     if (changed.error != null) return CommandResult.failed(changed.error!);
     final updated = changed.layout;
 
@@ -100,16 +100,16 @@ class LayoutUpdateCommand extends Command {
       );
     }
     if (!changed.didChange && !rename) {
-      _activate(context, newName);
+      _activate(session, shell, newName);
       return CommandResult.ok(
         message: 'Active layout is $newName',
         data: {'name': newName, 'active': true},
       );
     }
 
-    final wasActive = context.document.activeLayoutName == source.name;
+    final wasActive = session.document.activeLayoutName == source.name;
     final switchAfterCommit = makeActive && !wasActive;
-    final committed = context.edit('Edit Layout', (transaction) {
+    final committed = editCommand(session, run, 'Edit Layout', (transaction) {
       if (rename) {
         transaction.putLayout(updated.copyWith(name: newName));
         if (wasActive) transaction.setActiveLayout(newName);
@@ -122,19 +122,19 @@ class LayoutUpdateCommand extends Command {
       return const CommandResult.failed('The layout was not changed.');
     }
 
-    final maximized = context.drawing.maximizedLayout(context.session);
+    final maximized = shell.maximizedLayout(session);
     if (rename && maximized == source.name) {
-      context.drawing.setMaximizedViewport(
-        context.session,
+      shell.setMaximizedViewport(
+        session,
         layout: newName,
-        index: context.drawing.maximizedViewport(context.session),
+        index: shell.maximizedViewport(session),
       );
     }
     if (switchAfterCommit) {
-      _activate(context, newName);
+      _activate(session, shell, newName);
     } else {
-      context.view.invalidate();
-      if (wasActive && changed.paperChanged) context.view.zoomTo(null);
+      shell.invalidate();
+      if (wasActive && changed.paperChanged) shell.zoomTo(null);
     }
     return CommandResult(
       status: CommandStatus.ok,
@@ -152,17 +152,17 @@ class LayoutUpdateCommand extends Command {
     );
   }
 
-  void _activate(CommandContext context, String name) {
-    if (context.document.activeLayoutName == name) return;
-    context.document.setActiveLayout(name);
-    context.drawing.setMaximizedViewport(context.session);
-    context.view.invalidate();
-    context.view.zoomTo(null);
+  void _activate(DocumentSession session, CommandHost shell, String name) {
+    if (session.document.activeLayoutName == name) return;
+    session.document.setActiveLayout(name);
+    shell.setMaximizedViewport(session);
+    shell.invalidate();
+    shell.zoomTo(null);
   }
 
   _LayoutChange _changedLayout(
-    CommandRun run,
-    CommandContext context,
+    CommandParams run,
+    DocumentSession session,
     Layout layout,
   ) {
     if (layout.isModelSpace) return _LayoutChange(layout: layout);
@@ -179,7 +179,7 @@ class LayoutUpdateCommand extends Command {
     final rotation = rotationArg == null
         ? layout.plotRotation
         : Layout.normalizePlotRotation(rotationArg);
-    final window = _plotWindow(run, context, layout);
+    final window = _plotWindow(run, layout);
     if (window.error != null) {
       return _LayoutChange(layout: layout, error: window.error);
     }
@@ -228,11 +228,7 @@ class LayoutUpdateCommand extends Command {
     );
   }
 
-  static _WindowChange _plotWindow(
-    CommandRun run,
-    CommandContext context,
-    Layout layout,
-  ) {
+  static _WindowChange _plotWindow(CommandParams run, Layout layout) {
     if (run.value<bool>('window') == false) {
       return const _WindowChange();
     }

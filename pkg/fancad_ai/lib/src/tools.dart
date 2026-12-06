@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 
 import 'provider.dart';
@@ -34,7 +35,10 @@ final CommandDefinition _execApproval = HandlerCommand(
   handler: _execNotACommand,
 );
 
-Future<CommandResult> _execNotACommand(CommandContext context) async =>
+Future<CommandResult> _execNotACommand(
+  DocumentSession session,
+  CommandParams run,
+) async =>
     const CommandResult.failed('exec is not a drawing command');
 
 /// The command a tool call will run.

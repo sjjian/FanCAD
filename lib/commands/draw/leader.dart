@@ -20,7 +20,6 @@ const _spec = CommandSpec(
       kind: InputKind.points,
       name: 'points',
       required: false,
-      handOff: true,
       description: 'Array of [x, y] vertices, first is the arrow tip',
     ),
     InputDecl(
@@ -56,14 +55,14 @@ class DrawLeaderCommand extends Command {
   String? get icon => 'leader';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final points = run.value<List<Vec2>>('points') ?? const <Vec2>[];
     if (points.length < 2) {
       return const CommandResult.failed('A leader needs at least two points.');
     }
     final created = DimensionOperations.leader(
       points,
-      props: EntityProps(layer: context.document.currentLayer),
+      props: EntityProps(layer: session.document.currentLayer),
       annotation: run.value<String>('text') ?? '',
       textHeight: run.value<double>('height') ?? 2.5,
       hasArrowHead: run.value<bool>('arrow') ?? true,
@@ -73,6 +72,6 @@ class DrawLeaderCommand extends Command {
         'A leader needs at least two distinct points.',
       );
     }
-    return commitDraw(context, 'Leader', created);
+    return commitDraw(session, run, 'Leader', created);
   }
 }

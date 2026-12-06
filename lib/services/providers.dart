@@ -7,7 +7,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../storage/app_settings.dart';
 import '../storage/settings.dart';
 import 'clipboard.dart';
-import 'command/locked_skips.dart';
 import 'text_search.dart';
 
 part 'providers.g.dart';
@@ -32,7 +31,7 @@ DrawingFileService drawingFiles(Ref ref) => const DrawingFileService();
 
 @Riverpod(keepAlive: true)
 CommandRegistry commandRegistry(Ref ref) {
-  final registry = CommandRegistry(decorateResult: noteLockedSkips);
+  final registry = CommandRegistry();
   ref.onDispose(registry.dispose);
   return registry;
 }

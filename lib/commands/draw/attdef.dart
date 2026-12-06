@@ -53,7 +53,7 @@ class DrawAttdefCommand extends Command {
   String? get icon => 'text';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final tag = (run.value<String>('tag') ?? '').trim();
     if (tag.isEmpty) {
       return const CommandResult.failed('An attribute needs a tag.');
@@ -61,10 +61,10 @@ class DrawAttdefCommand extends Command {
     final prompt = (run.value<String>('prompt') ?? tag).trim();
     final value = run.value<String>('value') ?? '';
     final height = run.value<double>('height') ?? 2.5;
-    return commitDraw(context, 'Attdef', [
+    return commitDraw(session, run, 'Attdef', [
       AttdefEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         position: run.value<Vec2>('at')!,
         tag: tag,
         prompt: prompt,

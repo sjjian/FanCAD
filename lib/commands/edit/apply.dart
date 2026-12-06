@@ -62,7 +62,7 @@ class EditApplyCommand extends Command {
   }
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final raw = run.value<Object?>('operations');
     if (raw is! List) {
       return const CommandResult.failed(
@@ -74,9 +74,9 @@ class EditApplyCommand extends Command {
     final created = <int>[];
     CommittedTransaction? committed;
     try {
-      committed = context.edit(undoLabel, (transaction) {
+      committed = editCommand(session, run, undoLabel, (transaction) {
         if (run.value<bool>('replace') == true) {
-          for (final entity in context.document.entities.toList()) {
+          for (final entity in session.document.entities.toList()) {
             transaction.erase(entity.id);
           }
         }
@@ -86,7 +86,7 @@ class EditApplyCommand extends Command {
           switch (operation['op']) {
             case 'add':
               created.add(
-                transaction.add(_buildEntity(context.document, operation)),
+                transaction.add(_buildEntity(session.document, operation)),
               );
             case 'erase':
               for (final id in _idsOf(operation['ids'])) {
@@ -95,7 +95,7 @@ class EditApplyCommand extends Command {
             case 'transform':
               final matrix = _transformMatrix(operation);
               for (final id in _idsOf(operation['ids'])) {
-                final entity = context.document.entity(id);
+                final entity = session.document.entity(id);
                 if (entity == null) continue;
                 transaction.modify(entity.transformed(matrix));
               }
@@ -103,7 +103,7 @@ class EditApplyCommand extends Command {
               final props = operation['props'];
               if (props is! Map) break;
               for (final id in _idsOf(operation['ids'])) {
-                final entity = context.document.entity(id);
+                final entity = session.document.entity(id);
                 if (entity == null) continue;
                 transaction.modify(
                   entity.withProps(
@@ -119,7 +119,6 @@ class EditApplyCommand extends Command {
     } on _EditFailure catch (error) {
       return CommandResult.failed(error.message);
     }
-    final blocked = context.skippedByLock.toList()..sort();
     return CommandResult.ok(
       message: created.isEmpty
           ? 'Applied $undoLabel.'
@@ -127,7 +126,6 @@ class EditApplyCommand extends Command {
       data: {
         'applied': committed != null,
         'created': created,
-        if (blocked.isNotEmpty) 'blockedByLockedLayer': blocked,
         if (committed != null) 'label': committed.label,
       },
     );

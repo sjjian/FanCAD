@@ -42,9 +42,10 @@ class CopyBaseCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+c'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
       captureClipboard(
-        context,
+        session,
+        run,
         store,
         ids: run.value<List<int>>('ids') ?? const <int>[],
         base: run.value<Vec2>('from'),

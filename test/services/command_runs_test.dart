@@ -15,7 +15,7 @@ void main() {
       title: 'Wait',
       inputs: [InputDecl(kind: InputKind.text, name: 'value')],
     ),
-    handler: (_) async => const CommandResult.ok(),
+    handler: (_, _) async => const CommandResult.ok(),
   );
 
   setUp(() {
@@ -24,7 +24,7 @@ void main() {
     runtime = CommandRuns()
       ..bind(
         registry: registry,
-        services: CommandServices.none,
+        host: CommandHost.none,
         write: (_) {},
       );
     session = DocumentSession(id: 'a', document: CadDocument());
@@ -36,7 +36,6 @@ void main() {
     final result = runtime.run(
       definition: wait,
       session: session,
-      interactive: true,
     );
     await Future<void>.delayed(Duration.zero);
 
@@ -55,22 +54,10 @@ void main() {
     expect(runtime.stateFor('a').phase, CommandSessionPhase.done);
   });
 
-  test('a headless run with a missing value fails instead of hanging', () async {
-    final result = await runtime.run(
-      definition: wait,
-      session: session,
-      interactive: false,
-    );
-    expect(result.isFailed, isTrue);
-    expect(result.message, contains('value'));
-    expect(runtime.runningFor('a'), isNull);
-  });
-
   test('removeTab drops its session and repeat history', () async {
     final pending = runtime.run(
       definition: wait,
       session: session,
-      interactive: true,
     );
     await Future<void>.delayed(Duration.zero);
     runtime.removeTab('a');

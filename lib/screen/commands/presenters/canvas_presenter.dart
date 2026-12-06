@@ -496,12 +496,14 @@ class PointRunAdapter implements CommandTextSink {
       values[input.name] = index == 0 ? points.first : points.last;
       index++;
     }
-    session.submit(
-      CommandStep.values(values, {
-        'vertices': points,
-        'closed': closed,
-      }),
-    );
+    final pointsKey = _spec.any((input) => input.name == 'vertices')
+        ? 'vertices'
+        : 'points';
+    session.submit({
+      ...values,
+      pointsKey: points,
+      if (_spec.any((input) => input.name == 'closed')) 'closed': closed,
+    });
   }
 
   void dispose() {

@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import 'helpers.dart';
@@ -39,12 +40,12 @@ class BlockUpdateCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('Block information needs a name.');
     }
-    final block = insertableBlock(context.document, requested);
+    final block = insertableBlock(session.document, requested);
     if (block == null) {
       return CommandResult.failed(
         'There is no insertable block named "$requested".',
@@ -68,7 +69,7 @@ class BlockUpdateCommand extends Command {
     }
     final renaming = newName != block.name;
     if (renaming) {
-      final taken = context.document.blocks.keys.any(
+      final taken = session.document.blocks.keys.any(
         (existing) =>
             existing.toUpperCase() == newName.toUpperCase() &&
             existing.toUpperCase() != block.name.toUpperCase(),
@@ -92,8 +93,8 @@ class BlockUpdateCommand extends Command {
       return CommandResult.ok(message: 'Block "${block.name}" is unchanged.');
     }
 
-    final inserts = insertsOfBlock(context.document, block.name);
-    final committed = context.edit('Edit Block Info', (transaction) {
+    final inserts = insertsOfBlock(session.document, block.name);
+    final committed = editCommand(session, run, 'Edit Block Info', (transaction) {
       if (renaming && !transaction.renameBlock(block.name, newName)) return;
       if (renaming) {
         for (final entity in inserts) {
@@ -101,7 +102,7 @@ class BlockUpdateCommand extends Command {
           transaction.modify(insertWithBlockName(entity, newName));
         }
       }
-      final current = context.document.blocks[newName];
+      final current = session.document.blocks[newName];
       if (current != null && current.description != description) {
         transaction.putBlock(current.copyWith(description: description));
       }

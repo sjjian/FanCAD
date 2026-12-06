@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
+import '../command.dart';
+
 import '../../services/assistant_images.dart';
 import '../../services/clipboard.dart';
 
 Future<CommandResult> captureClipboard(
-  CommandContext context,
+  DocumentSession session,
+  CommandParams run,
   ClipboardStore store, {
   required List<int> ids,
   required String verb,
@@ -15,8 +18,8 @@ Future<CommandResult> captureClipboard(
   Vec2? base,
 }) async {
   if (ids.isEmpty) return const CommandResult.cancelled();
-  base ??= ClipPayload.lowerLeftOf(context.document, ids);
-  final clip = ClipPayload.extract(context.document, ids, basePoint: base);
+  base ??= ClipPayload.lowerLeftOf(session.document, ids);
+  final clip = ClipPayload.extract(session.document, ids, basePoint: base);
   if (clip == null) return const CommandResult.cancelled();
   store.clip = clip;
   // The picture clear talks to the system pasteboard. Awaiting it keeps
@@ -31,7 +34,7 @@ Future<CommandResult> captureClipboard(
     );
   }
 
-  final committed = context.edit('Cut', (transaction) {
+  final committed = editCommand(session, run, 'Cut', (transaction) {
     transaction.eraseAll(ids);
   });
   final erased = committed?.change.removed.length ?? 0;
@@ -43,7 +46,7 @@ Future<CommandResult> captureClipboard(
       data: {'count': clip.entities.length, 'erased': 0},
     );
   }
-  context.selection.clear();
+  session.selection.clear();
   return CommandResult(
     status: CommandStatus.ok,
     message:
@@ -55,7 +58,8 @@ Future<CommandResult> captureClipboard(
 }
 
 Future<CommandResult> pasteClipboard(
-  CommandContext context,
+  DocumentSession session,
+  CommandParams run,
   ClipboardStore store, {
   required bool asBlock,
   required bool original,
@@ -81,7 +85,7 @@ Future<CommandResult> pasteClipboard(
       : original
       ? 'Paste to Original Coordinates'
       : 'Paste';
-  final committed = context.edit(label, (transaction) {
+  final committed = editCommand(session, run, label, (transaction) {
     clip.paste(transaction, insertion: insertion, asBlock: asBlock);
   });
   if (committed == null) {
@@ -90,12 +94,12 @@ Future<CommandResult> pasteClipboard(
   final added = committed.change.added;
   // Block contents are also "added"; selection should be the objects that
   // landed in the current space, not the internals of imported blocks.
-  final space = context.document.currentBlockName;
+  final space = session.document.currentBlockName;
   final visible = [
     for (final id in added)
-      if (context.document.ownerOf(id) == space) id,
+      if (session.document.ownerOf(id) == space) id,
   ];
-  context.selection.replace(visible.isEmpty ? added : visible);
+  session.selection.replace(visible.isEmpty ? added : visible);
   return CommandResult(
     status: CommandStatus.ok,
     message: asBlock

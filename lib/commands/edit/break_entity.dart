@@ -44,10 +44,10 @@ class EditBreakCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final targetId = run.value<int>('target');
     if (targetId == null) return const CommandResult.cancelled();
-    final target = context.document.entity(targetId);
+    final target = session.document.entity(targetId);
     if (target is! LineEntity &&
         target is! PolylineEntity &&
         target is! ArcEntity &&
@@ -69,7 +69,7 @@ class EditBreakCommand extends Command {
       );
     }
 
-    final committed = context.edit('Break', (transaction) {
+    final committed = editCommand(session, run, 'Break', (transaction) {
       if (pieces.isEmpty) {
         transaction.erase(targetId);
         return;
@@ -84,7 +84,7 @@ class EditBreakCommand extends Command {
         'Nothing was broken; the object may be on a locked layer.',
       );
     }
-    context.selection.replace([
+    session.selection.replace([
       if (pieces.isNotEmpty) pieces.first.id,
       ...committed.change.added,
     ]);

@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -31,12 +32,12 @@ class SelectAllCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+a'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = [
-      for (final entity in context.document.activeEntities)
-        if (context.document.isSelectable(entity)) entity.id,
+      for (final entity in session.document.activeEntities)
+        if (session.document.isSelectable(entity)) entity.id,
     ];
-    context.selection.replace(ids);
+    session.selection.replace(ids);
     return CommandResult.ok(message: '${ids.length} object(s) selected.');
   }
 }
@@ -51,8 +52,8 @@ class SelectNoneCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+a'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    context.selection.clear();
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    session.selection.clear();
     return const CommandResult.ok();
   }
 }

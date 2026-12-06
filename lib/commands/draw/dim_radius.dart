@@ -58,21 +58,21 @@ class DrawDimRadiusCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final target = _dimensionTarget(run, context, 'Radius');
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final target = _dimensionTarget(run, session, 'Radius');
     if (target.error != null) return CommandResult.failed(target.error!);
     final entity = DimensionOperations.radiusDimension(
       target.entity!,
       run.value<Vec2>('dimLine')!,
-      props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleNameOfRun(run, context),
+      props: EntityProps(layer: session.document.currentLayer),
+      styleName: dimStyleNameOfRun(run, session),
     );
     if (entity == null) {
       return const CommandResult.failed(
         'The circle or arc has no radius to measure.',
       );
     }
-    return commitDraw(context, 'Radius Dimension', [entity]);
+    return commitDraw(session, run, 'Radius Dimension', [entity]);
   }
 }
 
@@ -86,34 +86,34 @@ class DrawDimDiameterCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final target = _dimensionTarget(run, context, 'Diameter');
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final target = _dimensionTarget(run, session, 'Diameter');
     if (target.error != null) return CommandResult.failed(target.error!);
     final entity = DimensionOperations.diameterDimension(
       target.entity!,
       run.value<Vec2>('dimLine')!,
-      props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleNameOfRun(run, context),
+      props: EntityProps(layer: session.document.currentLayer),
+      styleName: dimStyleNameOfRun(run, session),
     );
     if (entity == null) {
       return const CommandResult.failed(
         'The circle or arc has no diameter to measure.',
       );
     }
-    return commitDraw(context, 'Diameter Dimension', [entity]);
+    return commitDraw(session, run, 'Diameter Dimension', [entity]);
   }
 }
 
 ({CadEntity? entity, String? error}) _dimensionTarget(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
   String label,
 ) {
   final targetId = run.value<int>('target');
   if (targetId == null) {
     return (entity: null, error: null);
   }
-  final target = context.document.entity(targetId);
+  final target = session.document.entity(targetId);
   if (target == null || (target is! CircleEntity && target is! ArcEntity)) {
     return (entity: null, error: '$label dimension needs a circle or an arc.');
   }

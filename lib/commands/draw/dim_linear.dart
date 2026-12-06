@@ -72,8 +72,8 @@ class DrawDimLinearCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final origins = _dimOrigins(run, context, command: 'DIMLINEAR');
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final origins = _dimOrigins(run, session, command: 'DIMLINEAR');
     if (origins.error != null) {
       return CommandResult.failed(origins.error!);
     }
@@ -81,8 +81,8 @@ class DrawDimLinearCommand extends Command {
       origins.first,
       origins.second,
       run.value<Vec2>('dimLine')!,
-      props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleNameOfRun(run, context),
+      props: EntityProps(layer: session.document.currentLayer),
+      styleName: dimStyleNameOfRun(run, session),
       sourceIds: origins.sourceIds,
     );
     if (entity == null) {
@@ -91,7 +91,7 @@ class DrawDimLinearCommand extends Command {
         'horizontal or vertical length.',
       );
     }
-    return commitDraw(context, 'Linear Dimension', [entity]);
+    return commitDraw(session, run, 'Linear Dimension', [entity]);
   }
 }
 
@@ -105,8 +105,8 @@ class DrawDimAlignedCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final origins = _dimOrigins(run, context, command: 'DIMALIGNED');
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final origins = _dimOrigins(run, session, command: 'DIMALIGNED');
     if (origins.error != null) {
       return CommandResult.failed(origins.error!);
     }
@@ -114,26 +114,26 @@ class DrawDimAlignedCommand extends Command {
       origins.first,
       origins.second,
       run.value<Vec2>('dimLine')!,
-      props: EntityProps(layer: context.document.currentLayer),
-      styleName: dimStyleNameOfRun(run, context),
+      props: EntityProps(layer: session.document.currentLayer),
+      styleName: dimStyleNameOfRun(run, session),
       sourceIds: origins.sourceIds,
     );
     if (entity == null) {
       return const CommandResult.failed('The two origins are the same point.');
     }
-    return commitDraw(context, 'Aligned Dimension', [entity]);
+    return commitDraw(session, run, 'Aligned Dimension', [entity]);
   }
 }
 
 /// Two extension-line origins: a line's endpoints, or two picked points.
 ({Vec2 first, Vec2 second, List<int> sourceIds, String? error}) _dimOrigins(
-  CommandRun run,
-  CommandContext context, {
+  CommandParams run,
+  DocumentSession session, {
   required String command,
 }) {
   final targetId = run.value<int>('target');
   if (targetId != null) {
-    final target = context.document.entity(targetId);
+    final target = session.document.entity(targetId);
     if (target is! LineEntity) {
       return (
         first: const Vec2.zero(),

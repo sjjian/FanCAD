@@ -35,7 +35,7 @@ class EditChangeLineweightCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final raw = run.value<String>('weight') ?? '';
@@ -47,7 +47,7 @@ class EditChangeLineweightCommand extends Command {
       );
     }
 
-    final committed = context.edit('Change Lineweight', (transaction) {
+    final committed = editCommand(session, run, 'Change Lineweight', (transaction) {
       transaction.setLineWeightOf(ids, weight);
     });
     if (committed == null) {

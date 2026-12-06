@@ -37,13 +37,14 @@ class EditMoveCommand extends Command {
   String? get icon => 'move';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final from = run.value<Vec2>('from')!;
     final to = run.value<Vec2>('to')!;
     return applyEditTransform(
-      context,
+      session,
+      run,
       'Move',
       ids,
       Mat3.translation(to.x - from.x, to.y - from.y),

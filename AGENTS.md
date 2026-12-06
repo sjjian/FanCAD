@@ -6,6 +6,8 @@
 
 FanCAD 是 AI 原生的专业 2D CAD 桌面应用（Flutter），支持 DWG/DXF 读写、内置 AI 助手、对本机暴露 MCP 服务、以及可由 AI 自行添加插件的插件系统。目标平台 Windows、macOS（发布包仅 Apple Silicon / arm64）、Linux，许可证 GPLv3。设置保存在应用支持目录的 `settings.json`。
 
+命令架构重构的硬约束见 `docs/command-architecture.md`，改 `fancad_command`、`Workspace.invoke` 或命令交互前先读该文件。
+
 ### 技术栈
 
 - Dart SDK `^3.10.3`；CI 固定 Flutter 3.38.4（stable）。

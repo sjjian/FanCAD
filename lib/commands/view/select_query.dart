@@ -69,7 +69,7 @@ class SelectQueryCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final layer = _clean(run.value<String>('layer'));
     final kindText = _clean(run.value<String>('kind'));
     final colorText = _clean(run.value<String>('color'));
@@ -89,7 +89,7 @@ class SelectQueryCommand extends Command {
       );
     }
 
-    if (layer != null && context.document.layer(layer) == null) {
+    if (layer != null && session.document.layer(layer) == null) {
       return CommandResult.failed('There is no layer named "$layer".');
     }
 
@@ -129,7 +129,7 @@ class SelectQueryCommand extends Command {
     String? blockKey;
     if (blockText != null) {
       blockKey = blockText.toUpperCase();
-      final known = context.document.insertableBlocks.any(
+      final known = session.document.insertableBlocks.any(
         (block) => block.name.toUpperCase() == blockKey,
       );
       if (!known) {
@@ -141,7 +141,7 @@ class SelectQueryCommand extends Command {
 
     final lineTypeNeedle = lineTypeText?.toLowerCase();
     final ids = [
-      for (final entity in context.document.activeEntities)
+      for (final entity in session.document.activeEntities)
         if ((layer == null || entity.props.layer == layer) &&
             (kind == null || entity.kind == kind) &&
             (color == null || entity.props.color == color) &&
@@ -151,10 +151,10 @@ class SelectQueryCommand extends Command {
             (blockKey == null ||
                 (entity is InsertEntity &&
                     entity.blockName.toUpperCase() == blockKey)) &&
-            context.document.isSelectable(entity))
+            session.document.isSelectable(entity))
           entity.id,
     ];
-    context.selection.replace(ids);
+    session.selection.replace(ids);
     return CommandResult.ok(message: '${ids.length} object(s) selected.');
   }
 }

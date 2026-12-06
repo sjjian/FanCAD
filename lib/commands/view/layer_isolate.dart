@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -22,14 +23,14 @@ class LayerIsolateCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final raw = (run.value<String>('name') ?? '').trim();
-    final name = context.document.layer(raw)?.name ?? raw;
-    if (context.document.layer(name) == null) {
+    final name = session.document.layer(raw)?.name ?? raw;
+    if (session.document.layer(name) == null) {
       return CommandResult.failed('There is no layer named "$name".');
     }
-    final committed = context.edit('Isolate Layer', (transaction) {
-      for (final layer in context.document.layers.values) {
+    final committed = editCommand(session, run, 'Isolate Layer', (transaction) {
+      for (final layer in session.document.layers.values) {
         transaction.putLayer(layer.copyWith(visible: layer.name == name));
       }
     });

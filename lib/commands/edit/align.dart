@@ -60,7 +60,7 @@ class EditAlignCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final source1 = run.value<Vec2>('source1')!;
@@ -68,7 +68,8 @@ class EditAlignCommand extends Command {
     final source2 = run.value<Vec2>('source2');
     final dest2 = run.value<Vec2>('dest2');
     return applyEditTransform(
-      context,
+      session,
+      run,
       'Align',
       ids,
       Mat3.align(

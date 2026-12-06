@@ -26,7 +26,7 @@ const _spec = CommandSpec(
       kind: InputKind.points,
       name: 'points',
       required: false,
-      handOff: true,
+      interactive: true,
       description: 'Array of [x, y] points',
     ),
   ],
@@ -39,7 +39,7 @@ class DrawSplineCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final points = run.value<List<Vec2>>('points') ?? const <Vec2>[];
     if (points.length < 2) {
       return const CommandResult.failed(
@@ -51,11 +51,11 @@ class DrawSplineCommand extends Command {
     final spline = fit
         ? EditOperations.splineFromFit(
             points,
-            props: EntityProps(layer: context.document.currentLayer),
+            props: EntityProps(layer: session.document.currentLayer),
           )
         : EditOperations.splineFromControls(
             points,
-            props: EntityProps(layer: context.document.currentLayer),
+            props: EntityProps(layer: session.document.currentLayer),
           );
     if (spline == null) {
       return CommandResult.failed(
@@ -64,7 +64,7 @@ class DrawSplineCommand extends Command {
             : 'Need at least two control points.',
       );
     }
-    return commitDraw(context, 'Spline', [spline]);
+    return commitDraw(session, run, 'Spline', [spline]);
   }
 }
 

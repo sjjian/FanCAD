@@ -80,7 +80,7 @@ const _spec = CommandSpec(
 );
 
 class PrintExportCommand extends Command {
-  const PrintExportCommand();
+  const PrintExportCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -89,19 +89,19 @@ class PrintExportCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
-      runExport(run, context);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
+      runExport(run, session, shell);
 }
 
-Layout? plotLayout(CommandRun run, CommandContext context) {
+Layout? plotLayout(CommandParams run, DocumentSession session) {
   final requested = run.value<String>('layout')?.trim() ?? '';
-  if (requested.isEmpty) return context.document.activeLayout;
-  return layoutNamed(context.document, requested);
+  if (requested.isEmpty) return session.document.activeLayout;
+  return layoutNamed(session.document, requested);
 }
 
 (String?, Bounds2?) resolvePlotWindow(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
   Layout layout,
 ) {
   final first = run.value<Vec2>('corner1');
@@ -135,15 +135,16 @@ String plotSuggestedName(String title, String extension) {
 /// A scripted [path] is used as-is. An interactive run with no path opens the
 /// save dialog. A headless run with no path stops the command.
 Future<({String? path, CommandResult? stop})> resolvePlotPath(
-  CommandRun run,
-  CommandContext context, {
+  CommandParams run,
+  DocumentSession session,
+  CommandHost shell, {
   required String extension,
   required String typeLabel,
   required List<String> uniformTypeIdentifiers,
 }) async {
   final given = run.value<String>('path')?.trim() ?? '';
   if (given.isNotEmpty) return (path: given, stop: null);
-  if (!context.isInteractive) {
+  if (!run.interactive) {
     return (
       path: null,
       stop: const CommandResult.failed('A destination path is required.'),
@@ -152,7 +153,7 @@ Future<({String? path, CommandResult? stop})> resolvePlotPath(
   try {
     final chosen = await saveFileDialog(
       suggestedName: plotSuggestedName(
-        context.drawing.drawingTitle(context.session),
+        shell.drawingTitle(session),
         extension,
       ),
       extensions: [extension],
@@ -171,12 +172,12 @@ Future<({String? path, CommandResult? stop})> resolvePlotPath(
   }
 }
 
-String exportedPlotMessage(CommandContext context, String path) =>
-    context.l10n.exported_file(p.basename(path));
+String exportedPlotMessage(CommandHost shell, String path) =>
+    l10nForLanguage(shell.locale).exported_file(p.basename(path));
 
 /// Names from a comma-separated string. Null when the argument was omitted,
 /// which means every printable layer.
-Set<String>? exportLayerFilter(CommandRun run) {
+Set<String>? exportLayerFilter(CommandParams run) {
   if (!run.has('layers')) return null;
   final text = run.value<String>('layers')?.trim() ?? '';
   if (text.isEmpty) return {};
@@ -200,39 +201,44 @@ Set<String> defaultPlotLayers(CadDocument document) {
 }
 
 /// Interactive runs with no path open the export pane. A path writes now.
-Future<CommandResult> runExport(CommandRun run, CommandContext context) async {
+Future<CommandResult> runExport(
+  CommandParams run,
+  DocumentSession session,
+  CommandHost shell,
+) async {
   final given = run.value<String>('path')?.trim() ?? '';
   if (given.isEmpty) {
-    if (!context.isInteractive) {
+    if (!run.interactive) {
       final requested = run.value<String>('format')?.trim() ?? '';
       if (ExportFormat.tryParse(requested) == ExportFormat.png) {
-        return _readPngResult(run, context);
+        return _readPngResult(run, session, shell);
       }
       return const CommandResult.failed('A destination path is required.');
     }
     final requestedFormat = run.value<String>('format')?.trim() ?? '';
     final requestedScope = run.value<String>('scope')?.trim() ?? '';
-    context.ui.openExport(
+    shell.openExport(
       format: requestedFormat.isEmpty ? null : requestedFormat,
       scope: requestedScope.isEmpty ? null : requestedScope,
     );
     return const CommandResult.ok();
   }
 
-  final format = _exportFormat(run, context, given);
+  final format = _exportFormat(run, given);
   if (format == null) {
     return const CommandResult.failed('Unknown export format.');
   }
-  final layout = plotLayout(run, context);
+  final layout = plotLayout(run, session);
   if (layout == null) {
     return CommandResult.failed(
       'No layout named ${run.value<String>('layout')}',
     );
   }
-  final window = _exportWindow(run, context, layout);
+  final window = _exportWindow(run, session, shell, layout);
   if (window.$1 != null) return CommandResult.failed(window.$1!);
   return writePlot(
-    context,
+    session,
+    shell,
     given,
     layout,
     window: window.$2,
@@ -241,7 +247,7 @@ Future<CommandResult> runExport(CommandRun run, CommandContext context) async {
   );
 }
 
-String? _exportFormat(CommandRun run, CommandContext context, String path) {
+String? _exportFormat(CommandParams run, String path) {
   final requested = run.value<String>('format')?.trim() ?? '';
   if (requested.isNotEmpty) {
     return ExportFormat.tryParse(requested)?.extension;
@@ -252,29 +258,33 @@ String? _exportFormat(CommandRun run, CommandContext context, String path) {
 }
 
 (String?, Bounds2?) _exportWindow(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
+  CommandHost shell,
   Layout layout,
 ) {
   final hasCorners =
       run.value<Vec2>('corner1') != null || run.value<Vec2>('corner2') != null;
-  if (hasCorners) return resolvePlotWindow(run, context, layout);
+  if (hasCorners) return resolvePlotWindow(run, session, layout);
   final requested = run.value<String>('scope')?.trim() ?? '';
   if (requested.isEmpty) return (null, null);
   final scope = ExportScope.tryParse(requested);
   if (scope == null) return ('Unknown export scope.', null);
   return switch (scope) {
     ExportScope.extents || ExportScope.window => (null, null),
-    ExportScope.view => _visiblePlotWindow(context),
-    ExportScope.selection => _selectionPlotWindow(context),
+    ExportScope.view => _visiblePlotWindow(session, shell),
+    ExportScope.selection => _selectionPlotWindow(session),
   };
 }
 
-(String?, Bounds2?) _visiblePlotWindow(CommandContext context) {
-  final sessionView = context.drawing.describeSession(
-    context.session,
+(String?, Bounds2?) _visiblePlotWindow(
+  DocumentSession session,
+  CommandHost shell,
+) {
+  final sessionView = shell.describeSession(
+    session,
   )['viewport'];
-  final described = context.view.describeView();
+  final described = shell.describeView();
   final box =
       _boundsOf(sessionView is Map ? sessionView['visible'] : null) ??
       _boundsOf(sessionView is Map ? sessionView['frame'] : null) ??
@@ -319,22 +329,23 @@ Future<Uint8List> readPlotPng({
 }
 
 Future<CommandResult> _readPngResult(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
+  CommandHost shell,
 ) async {
-  final layout = plotLayout(run, context);
+  final layout = plotLayout(run, session);
   if (layout == null) {
     return CommandResult.failed(
       'No layout named ${run.value<String>('layout')}',
     );
   }
-  final window = _exportWindow(run, context, layout);
+  final window = _exportWindow(run, session, shell, layout);
   if (window.$1 != null) return CommandResult.failed(window.$1!);
-  final argb = context.view.canvasColor;
+  final argb = shell.canvasColor;
   final png = await readPlotPng(
-    document: context.document,
+    document: session.document,
     layout: layout,
-    shxFonts: await context.drawing.loadShxFontsFor(context.session),
+    shxFonts: await shell.loadShxFontsFor(session),
     window: window.$2,
     layers: exportLayerFilter(run),
     canvas: argb == null ? null : Color(argb),
@@ -355,25 +366,26 @@ Map<String, Object?> _pngImageField(Uint8List png) => {
   'data': base64Encode(png),
 };
 
-(String?, Bounds2?) _selectionPlotWindow(CommandContext context) {
+(String?, Bounds2?) _selectionPlotWindow(DocumentSession session) {
   final box = selectionPlotWindow(
-    context.document,
-    context.session.selection.ids,
+    session.document,
+    session.selection.ids,
   );
   if (box == null) return ('Nothing is selected.', null);
   return (null, box);
 }
 
 Future<CommandResult> writePlot(
-  CommandContext context,
+  DocumentSession session,
+  CommandHost shell,
   String path,
   Layout layout, {
   Bounds2? window,
   Set<String>? layers,
   required String format,
 }) async {
-  final document = context.document;
-  final shxFonts = await context.drawing.loadShxFontsFor(context.session);
+  final document = session.document;
+  final shxFonts = await shell.loadShxFontsFor(session);
   switch (format) {
     case 'svg':
       final svg = const Plotter().toSvg(
@@ -385,7 +397,7 @@ Future<CommandResult> writePlot(
       );
       await File(path).writeAsString(svg);
       return CommandResult.ok(
-        message: exportedPlotMessage(context, path),
+        message: exportedPlotMessage(shell, path),
         data: {'path': path, 'bytes': svg.length, 'layout': layout.name},
       );
     case 'pdf':
@@ -398,7 +410,7 @@ Future<CommandResult> writePlot(
       );
       await File(path).writeAsBytes(pdf);
       return CommandResult.ok(
-        message: exportedPlotMessage(context, path),
+        message: exportedPlotMessage(shell, path),
         data: {'path': path, 'bytes': pdf.length, 'layout': layout.name},
       );
     case 'png':
@@ -413,7 +425,7 @@ Future<CommandResult> writePlot(
       final bytes = format == 'jpg' ? _encodeJpg(png) : png;
       await File(path).writeAsBytes(bytes);
       return CommandResult.ok(
-        message: exportedPlotMessage(context, path),
+        message: exportedPlotMessage(shell, path),
         data: {
           'path': path,
           'bytes': bytes.length,

@@ -50,8 +50,8 @@ class LayerUpdateCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final source = context.document.layer(run.value<String>('name') ?? '');
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final source = session.document.layer(run.value<String>('name') ?? '');
     if (source == null) {
       return CommandResult.failed(
         'There is no layer named "${run.value<String>('name') ?? ''}".',
@@ -74,7 +74,7 @@ class LayerUpdateCommand extends Command {
       if (newName.toLowerCase() == 'model') {
         return const CommandResult.failed('Model is reserved.');
       }
-      final clash = context.document.layers.keys.any(
+      final clash = session.document.layers.keys.any(
         (name) =>
             name.toLowerCase() == newName.toLowerCase() &&
             name.toLowerCase() != source.name.toLowerCase(),
@@ -88,7 +88,7 @@ class LayerUpdateCommand extends Command {
     final lineType = run.value<String>('lineType')?.trim();
     if (lineType != null &&
         lineType.isNotEmpty &&
-        !_lineTypeExists(context.document, lineType)) {
+        !_lineTypeExists(session.document, lineType)) {
       return CommandResult.failed('Unknown linetype "$lineType".');
     }
     final lineWeightRaw = run.value<String>('lineWeight')?.trim();
@@ -111,7 +111,7 @@ class LayerUpdateCommand extends Command {
     final locked = run.value<bool>('locked') ?? source.locked;
     final plottable = run.value<bool>('plottable') ?? source.plottable;
     final makeCurrent = run.value<bool>('makeCurrent') ?? false;
-    final wasCurrent = context.document.currentLayer == source.name;
+    final wasCurrent = session.document.currentLayer == source.name;
     if (frozen && (wasCurrent || makeCurrent)) {
       return const CommandResult.failed('A frozen layer cannot be current.');
     }
@@ -132,7 +132,7 @@ class LayerUpdateCommand extends Command {
     final shouldRename = newName != source.name;
     final shouldPut = !_sameProperties(source, updated);
     final shouldSwitch =
-        makeCurrent && context.document.currentLayer != newName;
+        makeCurrent && session.document.currentLayer != newName;
     if (!shouldRename && !shouldPut && !shouldSwitch) {
       return CommandResult.ok(
         message: 'Layer "${source.name}" is unchanged.',
@@ -140,7 +140,7 @@ class LayerUpdateCommand extends Command {
       );
     }
 
-    final committed = context.edit('Edit Layer', (transaction) {
+    final committed = editCommand(session, run, 'Edit Layer', (transaction) {
       if (shouldRename) {
         transaction.renameLayer(source.name, newName);
       }

@@ -19,6 +19,7 @@ void main() {
             return true;
           },
           newDocument: workspace.newDocument,
+          host: workspace.commandHost,
           closeActive: (session, {bool force = false}) =>
               workspace.closeSession(session, force: force),
           saveActive: (session, path) async => path,
@@ -34,6 +35,7 @@ void main() {
         files: (workspace) => FileCommands(
           openFile: (_) async => false,
           newDocument: workspace.newDocument,
+          host: workspace.commandHost,
           closeActive: (session, {bool force = false}) =>
               workspace.closeSession(session, force: force),
           saveActive: (session, path) async => path,
@@ -90,6 +92,7 @@ void main() {
         files: (workspace) => FileCommands(
           openFile: (_) async => false,
           newDocument: workspace.newDocument,
+          host: workspace.commandHost,
           closeActive: (session, {bool force = false}) => true,
           saveActive: (session, path) async {
             written = path;
@@ -114,6 +117,7 @@ void main() {
         files: (workspace) => FileCommands(
           openFile: (_) async => false,
           newDocument: workspace.newDocument,
+          host: workspace.commandHost,
           closeActive: (session, {bool force = false}) => true,
           saveActive: (session, path) async {
             saved = true;
@@ -141,6 +145,7 @@ void main() {
         files: (workspace) => FileCommands(
           openFile: (_) async => false,
           newDocument: workspace.newDocument,
+          host: workspace.commandHost,
           closeActive: (session, {bool force = false}) => true,
           saveActive: (session, path) async {
             saved = true;
@@ -173,6 +178,7 @@ void main() {
         files: (workspace) => FileCommands(
           openFile: (_) async => false,
           newDocument: workspace.newDocument,
+          host: workspace.commandHost,
           closeActive: (session, {bool force = false}) =>
               workspace.closeSession(session, force: force),
           saveActive: (session, path) => workspace.saveSession(session, path),
@@ -351,6 +357,7 @@ void main() {
         files: (workspace) => FileCommands(
           openFile: openFile,
           newDocument: workspace.newDocument,
+          host: workspace.commandHost,
           closeActive: (session, {bool force = false}) => true,
           saveActive: (session, path) async => path,
           recentFiles: () => recent,

@@ -267,7 +267,7 @@ void main() {
         title: 'Fail',
         inputs: const [],
       ),
-      handler: (_) async => const CommandResult.failed('boom'),
+      handler: (_, _) async => const CommandResult.failed('boom'),
     ),
     );
     addTearDown(registration.dispose);
@@ -632,7 +632,7 @@ void main() {
       expect(ws.state.notices.first.message, 'n9');
 
       expect(
-        await ws.commandServices.requestApproval('Erase', '2 entities'),
+        await ws.commandHost.requestApproval('Erase', '2 entities'),
         isFalse,
       );
       expect(
@@ -951,7 +951,7 @@ void main() {
 
   test('a leftover empty workspace has no view and no leftover last ids', () {
     final ws = workspace();
-    expect(ws.commandServices.describeView(), isEmpty);
+    expect(ws.commandHost.describeView(), isEmpty);
     expect(ws.state.lastCreatedIds, isEmpty);
     expect(ws.state.lastModifiedIds, isEmpty);
     expect(ws.collectedPointCount, 0);
@@ -961,7 +961,7 @@ void main() {
     final app = Headless();
     final id = await app.drawLine(0, 0, 10, 0);
     expect(app.workspace.state.lastCreatedIds, [id]);
-    expect(app.workspace.commandServices.describeView(), isNotEmpty);
+    expect(app.workspace.commandHost.describeView(), isNotEmpty);
   });
 
   test('hover highlights join the pending overlay list and clear on exit', () {

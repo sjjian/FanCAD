@@ -23,13 +23,13 @@ class QueryLayersCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final counts = <String, int>{};
-    for (final entity in context.document.entities) {
+    for (final entity in session.document.entities) {
       counts.update(entity.props.layer, (n) => n + 1, ifAbsent: () => 1);
     }
     final layers = [
-      for (final layer in context.document.layers.values)
+      for (final layer in session.document.layers.values)
         {
           'name': layer.name,
           'color': cadColorToJson(layer.color),
@@ -37,7 +37,7 @@ class QueryLayersCommand extends Command {
           'visible': layer.visible,
           'frozen': layer.frozen,
           'locked': layer.locked,
-          'current': layer.name == context.document.currentLayer,
+          'current': layer.name == session.document.currentLayer,
           'count': counts[layer.name] ?? 0,
         },
     ];

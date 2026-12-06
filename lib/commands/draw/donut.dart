@@ -43,7 +43,7 @@ class DrawDonutCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final inside = run.value<double>('inside')!;
     final outside = run.value<double>('outside')!;
     if (inside < 0 || outside < 0) {
@@ -57,8 +57,8 @@ class DrawDonutCommand extends Command {
       );
     }
     final centers =
-        run.extra<List<Vec2>>('centers') ?? [run.value<Vec2>('center')!];
-    final props = EntityProps(layer: context.document.currentLayer);
+        [run.value<Vec2>('center')!];
+    final props = EntityProps(layer: session.document.currentLayer);
     final created = <CadEntity>[];
     for (final center in centers) {
       final donut = EditOperations.donut(
@@ -70,6 +70,6 @@ class DrawDonutCommand extends Command {
       if (donut != null) created.add(donut);
     }
     if (created.isEmpty) return const CommandResult.cancelled();
-    return commitDraw(context, 'Donut', created);
+    return commitDraw(session, run, 'Donut', created);
   }
 }

@@ -38,12 +38,12 @@ class DrawDivideCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final targetId = run.value<int>('target');
     if (targetId == null) {
       return const CommandResult.cancelled();
     }
-    final target = context.document.entity(targetId);
+    final target = session.document.entity(targetId);
     if (target is! LineEntity &&
         target is! PolylineEntity &&
         target is! ArcEntity &&
@@ -59,13 +59,12 @@ class DrawDivideCommand extends Command {
       );
     }
     final points =
-        run.extra<List<Vec2>>('points') ??
         EditOperations.divide(target as Curve, segments);
     if (points.isEmpty) {
       return const CommandResult.failed('Nothing to place.');
     }
-    final props = EntityProps(layer: context.document.currentLayer);
-    return commitDraw(context, 'Divide', [
+    final props = EntityProps(layer: session.document.currentLayer);
+    return commitDraw(session, run, 'Divide', [
       for (final at in points) PointEntity(id: 0, props: props, position: at),
     ]);
   }

@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import 'commands.dart';
@@ -46,7 +47,7 @@ class FileActivateCommand extends Command {
   bool get requiresDrawing => false;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final selector = _activateSelector(run);
     if (selector.isEmpty) {
       return const CommandResult.failed(
@@ -63,7 +64,7 @@ class FileActivateCommand extends Command {
   }
 }
 
-String _activateSelector(CommandRun run) {
+String _activateSelector(CommandParams run) {
   for (final name in const ['id', 'path', 'title']) {
     final value = run.value<String>(name)?.trim();
     if (value != null && value.isNotEmpty) return value;

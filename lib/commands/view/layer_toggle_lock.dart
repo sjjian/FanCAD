@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -29,15 +30,15 @@ class LayerToggleLockCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final raw = (run.value<String>('name') ?? '').trim();
-    final name = context.document.layer(raw)?.name ?? raw;
-    final layer = context.document.layer(name);
+    final name = session.document.layer(raw)?.name ?? raw;
+    final layer = session.document.layer(name);
     if (layer == null) {
       return CommandResult.failed('There is no layer named "$name".');
     }
     final locked = run.value<bool>('locked') ?? !layer.locked;
-    final committed = context.edit('Layer Lock', (transaction) {
+    final committed = editCommand(session, run, 'Layer Lock', (transaction) {
       transaction.putLayer(layer.copyWith(locked: locked));
     });
     return CommandResult(

@@ -1,21 +1,15 @@
-import '../spec/input_decl.dart';
+import 'command.dart';
 
-/// Builds the JSON Schema for one declared input.
-///
-/// Every input uses the same envelope: `kind` selects the value variant and the
-/// remaining field carries the value. Keeping the envelope here means a
-/// command's schema and the value the command receives cannot drift apart.
+/// Builds the JSON Schema for one declared parameter.
 Map<String, Object?> inputSchemaOf(InputDecl input) => {
   'description': input.description.isEmpty ? input.name : input.description,
   ..._schemaFieldsOf(input),
 };
 
-/// JSON Schema object for a whole input list.
+/// JSON Schema object for a whole parameter list.
 Map<String, Object?> inputSchemaFor(Iterable<InputDecl> inputs) => {
   'type': 'object',
-  'properties': {
-    for (final input in inputs) input.name: inputSchemaOf(input),
-  },
+  'properties': {for (final input in inputs) input.name: inputSchemaOf(input)},
   'required': [
     for (final input in inputs)
       if (input.required) input.name,
@@ -60,9 +54,7 @@ Map<String, Object?> _schemaFieldsOf(InputDecl input) => switch (input.kind) {
       },
     },
   ),
-  InputKind.distance ||
-  InputKind.number ||
-  InputKind.angle => _tag(
+  InputKind.distance || InputKind.number || InputKind.angle => _tag(
     'number',
     required: ['value'],
     fields: {

@@ -36,7 +36,7 @@ class EditChangeLinetypeCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final raw = (run.value<String>('linetype') ?? '').trim();
@@ -52,7 +52,7 @@ class EditChangeLinetypeCommand extends Command {
     } else if (lower == 'byblock') {
       applied = 'ByBlock';
     } else {
-      final existing = _lineTypeNamed(context.document, raw);
+      final existing = _lineTypeNamed(session.document, raw);
       final stock = existing ?? LineTypeDef.builtin(raw);
       if (stock == null) {
         return CommandResult.failed(
@@ -64,7 +64,7 @@ class EditChangeLinetypeCommand extends Command {
       if (existing == null) install = stock;
     }
 
-    final committed = context.edit('Change Linetype', (transaction) {
+    final committed = editCommand(session, run, 'Change Linetype', (transaction) {
       if (install != null) transaction.putLineType(install);
       transaction.setLineTypeOf(ids, applied);
     });

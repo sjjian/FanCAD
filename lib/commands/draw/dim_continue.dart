@@ -85,8 +85,8 @@ class DrawDimContinueCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
-      _execute(run, context, spacing: 0, label: 'Continue Dimension');
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
+      _execute(run, session, spacing: 0, label: 'Continue Dimension');
 }
 
 class DrawDimBaselineCommand extends Command {
@@ -99,7 +99,7 @@ class DrawDimBaselineCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) {
     final spacing = run.value<double>('spacing') ?? 8;
     if (spacing <= 1e-9) {
       return Future.value(
@@ -110,7 +110,7 @@ class DrawDimBaselineCommand extends Command {
     }
     return _execute(
       run,
-      context,
+      session,
       spacing: spacing,
       label: 'Baseline Dimension',
     );
@@ -118,15 +118,15 @@ class DrawDimBaselineCommand extends Command {
 }
 
 Future<CommandResult> _execute(
-  CommandRun run,
-  CommandContext context, {
+  CommandParams run,
+  DocumentSession session, {
   required double spacing,
   required String label,
 }) {
   final baseId = run.value<int>('base');
   final base = baseId == null
       ? null
-      : continuableDimension(context.document.entity(baseId));
+      : continuableDimension(session.document.entity(baseId));
   if (base == null) {
     return Future.value(
       const CommandResult.failed(
@@ -134,9 +134,9 @@ Future<CommandResult> _execute(
       ),
     );
   }
-  final origins = run.extra<List<Vec2>>('origins') ?? _suppliedOrigins(run);
+  final origins = _suppliedOrigins(run);
   if (origins.isEmpty) return Future.value(const CommandResult.cancelled());
-  final layer = EntityProps(layer: context.document.currentLayer);
+  final layer = EntityProps(layer: session.document.currentLayer);
   final created = <CadEntity>[];
   var current = base;
   for (final origin in origins) {
@@ -163,10 +163,10 @@ Future<CommandResult> _execute(
     created.add(next);
     current = next;
   }
-  return Future.value(commitDraw(context, label, created));
+  return Future.value(commitDraw(session, run, label, created));
 }
 
-List<Vec2> _suppliedOrigins(CommandRun run) => [
+List<Vec2> _suppliedOrigins(CommandParams run) => [
   ...?run.value<List<Vec2>>('points'),
   ?run.value<Vec2>('next'),
 ];

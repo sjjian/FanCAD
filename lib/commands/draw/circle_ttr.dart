@@ -53,19 +53,19 @@ class DrawCircleTtrCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final first = context.document.entity(run.value<int>('first')!);
-    final second = context.document.entity(run.value<int>('second')!);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final first = session.document.entity(run.value<int>('first')!);
+    final second = session.document.entity(run.value<int>('second')!);
     if (first == null || second == null) {
       return const CommandResult.failed('A tangent object no longer exists.');
     }
     final pick1 =
         run.value<Vec2>('pick1') ??
-        run.extra<Vec2>('pick1') ??
+        run.value<Vec2>('pick1') ??
         tangentPick(first);
     final pick2 =
         run.value<Vec2>('pick2') ??
-        run.extra<Vec2>('pick2') ??
+        run.value<Vec2>('pick2') ??
         tangentPick(second);
     final radius = run.value<double>('radius')!;
     if (radius <= 0) {
@@ -77,7 +77,7 @@ class DrawCircleTtrCommand extends Command {
       radius,
       pick1,
       pick2,
-      props: EntityProps(layer: context.document.currentLayer),
+      props: EntityProps(layer: session.document.currentLayer),
     );
     if (circle == null) {
       return const CommandResult.failed(
@@ -85,7 +85,7 @@ class DrawCircleTtrCommand extends Command {
         'picked sides.',
       );
     }
-    return commitDraw(context, 'Circle', [circle]);
+    return commitDraw(session, run, 'Circle', [circle]);
   }
 }
 

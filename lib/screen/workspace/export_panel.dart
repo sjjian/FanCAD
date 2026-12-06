@@ -80,7 +80,7 @@ class ExportPanel extends ConsumerWidget {
                         context,
                         preview,
                         _visibleText(
-                          workspace.commandServices.describeView()['visible'],
+                          workspace.commandHost.describeView()['visible'],
                         ),
                       ),
                     )

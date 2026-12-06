@@ -35,18 +35,18 @@ class EditDimTeditCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <DimensionEntity>[
       for (final id in ids)
-        if (context.document.entity(id) case final DimensionEntity dim) dim,
+        if (session.document.entity(id) case final DimensionEntity dim) dim,
     ];
     if (targets.isEmpty) {
       return const CommandResult.failed('Select at least one dimension.');
     }
     final at = run.value<Vec2>('at')!;
-    final committed = context.edit('Move Dimension Text', (transaction) {
+    final committed = editCommand(session, run, 'Move Dimension Text', (transaction) {
       for (final dim in targets) {
         final moved = _dimensionTextAt(dim, at);
         if (moved.textPosition == dim.textPosition &&

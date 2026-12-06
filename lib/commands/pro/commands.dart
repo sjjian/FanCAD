@@ -1,5 +1,7 @@
 import 'package:fancad_command/fancad_command.dart';
 
+import '../command_host.dart';
+
 import 'attach.dart';
 import 'audit.dart';
 import 'bind.dart';
@@ -24,25 +26,25 @@ import 'vpscale.dart';
 class ProCommands {
   const ProCommands._();
 
-  static List<CommandDefinition> all() => [
+  static List<CommandDefinition> all(CommandHost host) => [
     LayoutListCommand(),
-    LayoutNewCommand(),
-    LayoutUpdateCommand(),
-    LayoutDeleteCommand(),
-    LayoutCopyCommand(),
-    LayoutOrderCommand(),
+    LayoutNewCommand(host),
+    LayoutUpdateCommand(host),
+    LayoutDeleteCommand(host),
+    LayoutCopyCommand(host),
+    LayoutOrderCommand(host),
     LayoutMviewCommand(),
-    LayoutVpscaleCommand(),
-    LayoutVplockCommand(),
-    LayoutVponCommand(),
-    LayoutVplayerCommand(),
-    LayoutVpmaxCommand(),
-    LayoutVpminCommand(),
-    PrintExportCommand(),
-    XrefAttachCommand(),
-    XrefReloadCommand(),
-    XrefDetachCommand(),
-    XrefBindCommand(),
-    FileAuditCommand(),
+    LayoutVpscaleCommand(host),
+    LayoutVplockCommand(host),
+    LayoutVponCommand(host),
+    LayoutVplayerCommand(host),
+    LayoutVpmaxCommand(host),
+    LayoutVpminCommand(host),
+    PrintExportCommand(host),
+    XrefAttachCommand(host),
+    XrefReloadCommand(host),
+    XrefDetachCommand(host),
+    XrefBindCommand(host),
+    FileAuditCommand(host),
   ];
 }

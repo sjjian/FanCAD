@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -29,15 +30,15 @@ class EditExplodeCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
-    final committed = context.edit('Explode', (transaction) {
+    final committed = editCommand(session, run, 'Explode', (transaction) {
       for (final id in ids) {
-        final entity = context.document.entity(id);
+        final entity = session.document.entity(id);
         if (entity == null) continue;
-        final pieces = entity.explode(context.document);
+        final pieces = entity.explode(session.document);
         if (pieces.isEmpty) continue;
         transaction
           ..addAll(pieces)
@@ -49,7 +50,7 @@ class EditExplodeCommand extends Command {
         'None of the selected objects can be exploded.',
       );
     }
-    context.selection.replace(committed.change.added);
+    session.selection.replace(committed.change.added);
     return CommandResult(
       status: CommandStatus.ok,
       message:

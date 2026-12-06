@@ -50,13 +50,13 @@ const _spec = CommandSpec(
 );
 
 class EditPolarArrayCommand extends Command {
-  const EditPolarArrayCommand();
+  const EditPolarArrayCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final count = run.value<int>('count') ?? 6;
@@ -80,9 +80,9 @@ class EditPolarArrayCommand extends Command {
 
     var box = const Bounds2.empty();
     for (final id in ids) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity != null) {
-        box = box.union(context.document.boundsOfEntity(entity));
+        box = box.union(session.document.boundsOfEntity(entity));
       }
     }
     final centroid = box.isEmpty ? const Vec2.zero() : box.center;
@@ -96,14 +96,14 @@ class EditPolarArrayCommand extends Command {
 
     final copies = count - 1;
     if (copies * ids.length > 5000) {
-      final proceed = await context.ui.requestApproval(
+      final proceed = await shell.requestApproval(
         'Create a large array?',
         'This would add ${copies * ids.length} objects to the drawing.',
       );
       if (!proceed) return const CommandResult.cancelled();
     }
 
-    final committed = context.edit('Polar Array', (transaction) {
+    final committed = editCommand(session, run, 'Polar Array', (transaction) {
       for (var i = 1; i < count; i++) {
         transaction.duplicate(ids, matrixFor(step * i));
       }
@@ -111,7 +111,7 @@ class EditPolarArrayCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('Nothing was arrayed.');
     }
-    context.selection.replace(committed.change.added);
+    session.selection.replace(committed.change.added);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Polar array: ${committed.change.added.length} copies created.',

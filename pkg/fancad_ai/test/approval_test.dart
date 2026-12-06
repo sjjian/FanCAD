@@ -1,20 +1,21 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_ai/fancad_ai.dart';
+import 'package:fancad_core/fancad_core.dart';
 import 'package:fancad_ops/fancad_ops.dart';
 import 'package:test/test.dart';
 
-CommandDescriptor _command({
+HandlerCommand _command({
   required String id,
   required String title,
   CommandRisk risk = CommandRisk.edit,
-}) => CommandDescriptor(
+}) => HandlerCommand(
       spec: CommandSpec(
         id: id,
         title: title,
         inputs: const [],
       ),
       risk: risk,
-      handler: (_) async => const CommandResult.ok(),
+      handler: (_, _) async => const CommandResult.ok(),
     );
 
 void main() {
@@ -54,7 +55,7 @@ void main() {
 
   test('arguments can make a call destructive', () {
     const policy = ApprovalPolicy();
-    final apply = CommandDescriptor(
+    final apply = HandlerCommand(
       spec: CommandSpec(
         id: 'edit.apply',
         title: 'Apply',
@@ -62,7 +63,7 @@ void main() {
       ),
       riskOf: (args) =>
           args['replace'] == true ? CommandRisk.destructive : CommandRisk.edit,
-      handler: (_) async => const CommandResult.ok(),
+      handler: (_, _) async => const CommandResult.ok(),
     );
     expect(policy.requiresApproval(apply), isFalse);
     expect(policy.requiresApproval(apply, const {'replace': false}), isFalse);
@@ -121,8 +122,8 @@ void main() {
         LlmToolCall(id: '2', name: 'file_save', arguments: {'path': '/a.dxf'}),
       ],
       commands: [
-        CommandDescriptor(spec: CommandSpec(id: 'edit.erase', title: 'Erase', inputs: []), handler: _noop),
-        CommandDescriptor(spec: CommandSpec(id: 'file.save', title: 'Save', inputs: []), handler: _noop),
+        HandlerCommand(spec: CommandSpec(id: 'edit.erase', title: 'Erase', inputs: []), handler: _noop),
+        HandlerCommand(spec: CommandSpec(id: 'file.save', title: 'Save', inputs: []), handler: _noop),
       ],
       highlightIds: [1],
     );
@@ -155,8 +156,8 @@ void main() {
         ),
       ],
       commands: [
-        CommandDescriptor(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
-        CommandDescriptor(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
+        HandlerCommand(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
+        HandlerCommand(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
       ],
     );
 
@@ -170,10 +171,10 @@ void main() {
   test('a leftover draw batch does not wait for approval', () {
     final ellipseRegistry = CommandRegistry()
       ..register(
-        CommandDescriptor(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
+        HandlerCommand(spec: CommandSpec(id: 'draw.ellipse', title: 'Ellipse', inputs: []), handler: _noop),
       )
       ..register(
-        CommandDescriptor(
+        HandlerCommand(
       spec: CommandSpec(
         id: 'edit.erase',
         title: 'Erase',
@@ -225,5 +226,5 @@ void main() {
   });
 }
 
-Future<CommandResult> _noop(CommandContext context) async =>
+Future<CommandResult> _noop(DocumentSession session, CommandParams run) async =>
     const CommandResult.ok();

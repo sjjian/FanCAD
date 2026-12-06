@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -31,7 +32,7 @@ class FileNewCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+n'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     files.newDocument();
     return const CommandResult.ok(message: 'New drawing created.');
   }

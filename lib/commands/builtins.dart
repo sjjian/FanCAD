@@ -1,5 +1,7 @@
 import 'package:fancad_command/fancad_command.dart';
+
 import '../services/clipboard.dart';
+import 'command_host.dart';
 
 import 'clipboard/commands.dart';
 import 'draw/commands.dart';
@@ -19,18 +21,19 @@ import 'view/commands.dart';
 Disposable registerBuiltinCommands(
   CommandRegistry registry, {
   required FileCommands fileCommands,
+  required CommandHost host,
   ClipboardStore? clipboard,
 }) {
   final scope = DisposableBag(debugLabel: 'builtin-commands');
   for (final descriptor in [
     ...fileCommands.all(),
     ...DrawCommands.all(),
-    ...EditCommands.all(),
+    ...EditCommands.all(host),
     ...ClipboardCommands(store: clipboard ?? ClipboardStore()).all(),
-    ...ViewCommands.all(),
-    ...QueryCommands.all(),
-    ...PerfCommands.all(),
-    ...ProCommands.all(),
+    ...ViewCommands.all(host),
+    ...QueryCommands.all(host),
+    ...PerfCommands.all(host),
+    ...ProCommands.all(host),
   ]) {
     scope.add(registry.register(descriptor));
   }

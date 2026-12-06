@@ -56,30 +56,30 @@ const _closeSpec = CommandSpec(
 
 /// Creates an empty block definition, optionally opening the block editor.
 class BlockNewCommand extends Command {
-  const BlockNewCommand();
+  const BlockNewCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _newSpec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final requested = (run.value<String>('name') ?? '').trim();
     final name = requested.isEmpty
-        ? _uniqueBlockName(context.document)
+        ? _uniqueBlockName(session.document)
         : requested;
     if (name.startsWith('*')) {
       return const CommandResult.failed(
         'Block names that start with * are reserved.',
       );
     }
-    final taken = context.document.blocks.keys.any(
+    final taken = session.document.blocks.keys.any(
       (existing) => existing.toUpperCase() == name.toUpperCase(),
     );
     if (taken) {
       return CommandResult.failed('A block named "$name" already exists.');
     }
     final description = run.value<String>('description')?.trim() ?? '';
-    final committed = context.edit('Block', (transaction) {
+    final committed = editCommand(session, run, 'Block', (transaction) {
       transaction.putBlock(
         BlockRecord(name: name, entityIds: const [], description: description),
       );
@@ -87,7 +87,7 @@ class BlockNewCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The block was not created.');
     }
-    if (context.isInteractive && !openBlockEditor(context, name)) {
+    if (run.interactive && !openBlockEditor(session, shell, name)) {
       return CommandResult.failed('Block "$name" cannot be edited.');
     }
     return CommandResult(
@@ -110,29 +110,29 @@ class BlockNewCommand extends Command {
 }
 
 class BlockEditCommand extends Command {
-  const BlockEditCommand();
+  const BlockEditCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _editSpec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('BEDIT needs a block name.');
     }
-    final block = insertableBlock(context.document, requested);
+    final block = insertableBlock(session.document, requested);
     if (block == null) {
       return CommandResult.failed(
         'There is no insertable block named "$requested".',
       );
     }
-    if (context.document.editedBlockName == block.name) {
+    if (session.document.editedBlockName == block.name) {
       return CommandResult.ok(
         message: 'Already editing block "${block.name}".',
       );
     }
-    if (!openBlockEditor(context, block.name)) {
+    if (!openBlockEditor(session, shell, block.name)) {
       return CommandResult.failed('Block "${block.name}" cannot be edited.');
     }
     return CommandResult(
@@ -144,23 +144,23 @@ class BlockEditCommand extends Command {
 }
 
 class BlockCloseCommand extends Command {
-  const BlockCloseCommand();
+  const BlockCloseCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _closeSpec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final name = context.document.editedBlockName;
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final name = session.document.editedBlockName;
     if (name == null) {
-      context.view.dropHeldView();
+      shell.dropHeldView();
       return const CommandResult.ok(message: 'Not editing a block.');
     }
-    context.selection.clear();
-    context.document.setEditedBlock(null);
-    context.view.invalidate();
-    if (!context.view.restoreHeldView()) {
-      context.view.zoomTo(null);
+    session.selection.clear();
+    session.document.setEditedBlock(null);
+    shell.invalidate();
+    if (!shell.restoreHeldView()) {
+      shell.zoomTo(null);
     }
     return CommandResult.ok(message: 'Closed block "$name".');
   }

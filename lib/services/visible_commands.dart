@@ -130,7 +130,7 @@ class VisibleCommands {
   /// The verb is compared with the exact id so `query.area` still executes
   /// while `AA` or `Area` does not while the query group is hidden.
   ParsedCommandLine? parseForExecution(String input) {
-    final parsed = registry.parseCommandLine(input);
+    final parsed = _parseCommandLine(registry, input);
     final definition = parsed?.definition;
     if (parsed == null || definition == null) return parsed;
     if (policy.isVisible(definition)) return parsed;
@@ -144,4 +144,89 @@ class VisibleCommands {
       verb: parsed.verb,
     );
   }
+}
+
+/// Parses a command-line entry into a command and positional arguments.
+///
+/// This is UI policy, not command protocol, so it lives with [VisibleCommands]
+/// instead of in `fancad_command`.
+ParsedCommandLine? _parseCommandLine(CommandRegistry registry, String input) {
+  final trimmed = input.trim();
+  if (trimmed.isEmpty) return null;
+  final tokens = _tokenize(trimmed);
+  if (tokens.isEmpty) return null;
+  final descriptor = registry.find(tokens.first);
+  if (descriptor == null) {
+    return ParsedCommandLine(
+      raw: trimmed,
+      definition: null,
+      args: const {},
+      verb: tokens.first,
+    );
+  }
+  final args = <String, Object?>{};
+  final positional = <String>[];
+  for (final token in tokens.skip(1)) {
+    final separator = token.indexOf('=');
+    if (separator > 0) {
+      args[token.substring(0, separator)] = token.substring(separator + 1);
+    } else {
+      positional.add(token);
+    }
+  }
+  var index = 0;
+  for (final input in descriptor.inputs) {
+    if (index >= positional.length) break;
+    if (args.containsKey(input.name)) continue;
+    args[input.name] = positional[index++];
+  }
+  return ParsedCommandLine(
+    raw: trimmed,
+    definition: descriptor,
+    args: args,
+    verb: tokens.first,
+    extra: positional.skip(index).toList(),
+  );
+}
+
+List<String> _tokenize(String input) {
+  final tokens = <String>[];
+  final buffer = StringBuffer();
+  var inQuotes = false;
+  for (var i = 0; i < input.length; i++) {
+    final char = input[i];
+    if (char == '"') {
+      inQuotes = !inQuotes;
+      continue;
+    }
+    if (!inQuotes && (char == ' ' || char == '\t')) {
+      if (buffer.isNotEmpty) {
+        tokens.add(buffer.toString());
+        buffer.clear();
+      }
+      continue;
+    }
+    buffer.write(char);
+  }
+  if (buffer.isNotEmpty) tokens.add(buffer.toString());
+  return tokens;
+}
+
+/// The result of parsing a command-line entry.
+class ParsedCommandLine {
+  const ParsedCommandLine({
+    required this.raw,
+    required this.definition,
+    required this.args,
+    required this.verb,
+    this.extra = const [],
+  });
+
+  final String raw;
+  final CommandDefinition? definition;
+  final Map<String, Object?> args;
+  final String verb;
+  final List<String> extra;
+
+  bool get isResolved => definition != null;
 }

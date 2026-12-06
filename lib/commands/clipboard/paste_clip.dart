@@ -54,9 +54,10 @@ class PasteClipCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+v'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
       pasteClipboard(
-        context,
+        session,
+        run,
         store,
         asBlock: false,
         original: false,
@@ -76,9 +77,10 @@ class PasteBlockCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+v'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
       pasteClipboard(
-        context,
+        session,
+        run,
         store,
         asBlock: true,
         original: false,

@@ -19,7 +19,7 @@ const _spec = CommandSpec(
 );
 
 class QuerySessionCommand extends Command {
-  const QuerySessionCommand();
+  const QuerySessionCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -28,11 +28,11 @@ class QuerySessionCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final hosted = context.drawing.describeSession(context.session);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final hosted = shell.describeSession(session);
     final data = hosted.isNotEmpty
         ? hosted
-        : _fromSession(context.drawing, context.session);
+        : _fromSession(shell, session);
     final count = data['selectionCount'];
     final n = count is int ? count : 0;
     final running = data['runningCommand'];
@@ -47,13 +47,13 @@ class QuerySessionCommand extends Command {
 }
 
 Map<String, Object?> _fromSession(
-  CommandDrawingPort drawing,
+  CommandHost shell,
   DocumentSession session,
 ) {
-  final path = drawing.drawingPath(session)?.trim() ?? '';
+  final path = shell.drawingPath(session)?.trim() ?? '';
   return {
     'drawingId': session.id,
-    'title': drawing.drawingTitle(session),
+    'title': shell.drawingTitle(session),
     if (path.isNotEmpty) 'path': path,
     'selectionCount': session.selection.ids.length,
     'viewport': null,

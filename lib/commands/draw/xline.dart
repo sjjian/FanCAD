@@ -37,7 +37,7 @@ class DrawXlineCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final origin = run.value<Vec2>('origin')!;
     final through = run.value<Vec2>('through')!;
     final direction = through - origin;
@@ -46,10 +46,10 @@ class DrawXlineCommand extends Command {
         'The two points coincide, so the line has no direction.',
       );
     }
-    return commitDraw(context, 'Xline', [
+    return commitDraw(session, run, 'Xline', [
       XLineEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         origin: origin,
         direction: direction,
       ),

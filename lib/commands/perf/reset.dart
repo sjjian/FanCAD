@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -30,7 +31,7 @@ const _spec = CommandSpec(
 );
 
 class PerfResetCommand extends Command {
-  const PerfResetCommand();
+  const PerfResetCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -39,16 +40,9 @@ class PerfResetCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final stats = context.renderStats;
-    if (stats == null) {
-      return const CommandResult.ok(
-        message: 'Performance statistics are not available in this host.',
-        data: {'supported': false},
-      );
-    }
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final regen = run.value<bool>('regen') ?? true;
-    stats.resetRenderStats(context.session, regen: regen);
+    shell.resetRenderStats(session, regen: regen);
     return CommandResult.ok(
       message: regen
           ? 'Frame samples cleared; display regenerated.'

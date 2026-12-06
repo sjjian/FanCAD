@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import 'viewport_helpers.dart';
@@ -36,14 +37,14 @@ const _spec = CommandSpec(
 );
 
 class LayoutVponCommand extends Command {
-  const LayoutVponCommand();
+  const LayoutVponCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final layout = context.document.activeLayout;
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final layout = session.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed('VPON only works on a paper layout.');
     }
@@ -51,7 +52,7 @@ class LayoutVponCommand extends Command {
       return const CommandResult.failed('This layout has no viewports.');
     }
 
-    final index = viewportIndexFrom(run, context, layout);
+    final index = viewportIndexFrom(run, session, layout);
     if (index == null) {
       return const CommandResult.failed('No viewport was selected.');
     }
@@ -64,7 +65,7 @@ class LayoutVponCommand extends Command {
       );
     }
 
-    final committed = context.edit('Viewport on', (transaction) {
+    final committed = editCommand(session, run, 'Viewport on', (transaction) {
       final next = [...layout.viewports];
       next[index] = viewport.copyWith(isOn: on);
       transaction.putLayout(layout.copyWith(viewports: next));
@@ -72,7 +73,7 @@ class LayoutVponCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The viewport was not changed.');
     }
-    context.view.invalidate();
+    shell.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Viewport is now ${on ? 'on' : 'off'}.',

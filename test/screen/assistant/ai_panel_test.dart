@@ -1116,5 +1116,5 @@ PendingChangeSet _leftoverPending() => const PendingChangeSet(
   ],
 );
 
-Future<CommandResult> _noop(CommandContext context) async =>
+Future<CommandResult> _noop(DocumentSession session, CommandParams run) async =>
     const CommandResult.ok();

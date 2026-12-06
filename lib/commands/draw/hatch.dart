@@ -60,7 +60,7 @@ class DrawHatchCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final pattern = run.value<String>('pattern') ?? 'SOLID';
     final scale = run.value<double>('scale') ?? 1;
     if (scale <= 0) {
@@ -69,7 +69,7 @@ class DrawHatchCommand extends Command {
     final angle = (run.value<double>('angle') ?? 0) * math.pi / 180;
     final inside = run.value<Vec2>('inside');
     final ids = run.value<List<int>>('ids') ?? const <int>[];
-    final loops = _hatchLoops(context, inside: inside, ids: ids);
+    final loops = _hatchLoops(session, inside: inside, ids: ids);
     if (loops.isEmpty) {
       return CommandResult.failed(
         inside == null && ids.isNotEmpty
@@ -77,10 +77,10 @@ class DrawHatchCommand extends Command {
             : 'No closed boundary encloses that point.',
       );
     }
-    return commitDraw(context, 'Hatch', [
+    return commitDraw(session, run, 'Hatch', [
       HatchEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         loops: loops,
         patternName: pattern.toUpperCase(),
         solid: pattern.toUpperCase() == 'SOLID',
@@ -92,38 +92,38 @@ class DrawHatchCommand extends Command {
 }
 
 List<HatchLoop> _hatchLoops(
-  CommandContext context, {
+  DocumentSession session, {
   required Vec2? inside,
   required List<int> ids,
 }) {
   if (inside != null) {
     return EditOperations.boundaryFromPick(
-      _hatchCandidates(context, ids),
+      _hatchCandidates(session, ids),
       inside,
     );
   }
-  if (ids.isNotEmpty) return hatchLoopsFromClosed(context, ids);
+  if (ids.isNotEmpty) return hatchLoopsFromClosed(session, ids);
   return const [];
 }
 
-Iterable<CadEntity> _hatchCandidates(CommandContext context, List<int> ids) {
+Iterable<CadEntity> _hatchCandidates(DocumentSession session, List<int> ids) {
   if (ids.isNotEmpty) {
     return [
       for (final id in ids)
-        if (context.document.entity(id) != null) context.document.entity(id)!,
+        if (session.document.entity(id) != null) session.document.entity(id)!,
     ];
   }
-  return context.document.activeEntities;
+  return session.document.activeEntities;
 }
 
 /// Closed rings from explicit ids; shared with REGION.
-List<HatchLoop> hatchLoopsFromClosed(CommandContext context, List<int> ids) {
+List<HatchLoop> hatchLoopsFromClosed(DocumentSession session, List<int> ids) {
   final loops = <HatchLoop>[];
   for (final id in ids) {
-    final entity = context.document.entity(id);
+    final entity = session.document.entity(id);
     if (entity == null) continue;
     final sink = PolylineSink();
-    entity.emit(context.document.emitContext(tolerance: 0.05), sink);
+    entity.emit(session.document.emitContext(tolerance: 0.05), sink);
     for (var i = 0; i < sink.polylines.length; i++) {
       if (!sink.closedFlags[i]) continue;
       if (sink.polylines[i].length < 6) continue;

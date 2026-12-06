@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../../services/clipboard.dart';
 import '../command.dart';
@@ -55,9 +56,10 @@ class CopyClipCommand extends Command {
   String? get icon => 'copy';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
       captureClipboard(
-        context,
+        session,
+        run,
         store,
         ids: run.value<List<int>>('ids') ?? const <int>[],
         verb: 'COPYCLIP',
@@ -80,9 +82,10 @@ class CutClipCommand extends Command implements CommandKeybindings {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
       captureClipboard(
-        context,
+        session,
+        run,
         store,
         ids: run.value<List<int>>('ids') ?? const <int>[],
         verb: 'CUTCLIP',

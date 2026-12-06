@@ -1,6 +1,8 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
+import '../command_host.dart';
+
 import 'activate.dart';
 import 'close.dart';
 import 'dialog.dart';
@@ -27,6 +29,7 @@ class FileCommands {
     this.activeSessionId,
     this.activateDrawing,
     this.chooseSavePath,
+    this.host,
   });
 
   /// Opens a path and makes it the active document.
@@ -57,14 +60,17 @@ class FileCommands {
   /// Override for tests. Production leaves this null and uses [saveFileDialog].
   final Future<String?> Function({String suggestedName})? chooseSavePath;
 
+  /// Shell capabilities for save, close and list.
+  final CommandHost? host;
+
   List<CommandDefinition> all() => [
     FileNewCommand(this),
     FileOpenCommand(this),
-    FileSaveCommand(this),
-    FileSaveAsCommand(this),
-    FileCloseCommand(this),
+    FileSaveCommand(this, host ?? CommandHost.none),
+    FileSaveAsCommand(this, host ?? CommandHost.none),
+    FileCloseCommand(this, host ?? CommandHost.none),
     FileOpenRecentCommand(this),
-    FileListCommand(this),
+    FileListCommand(this, host ?? CommandHost.none),
     FileActivateCommand(this),
   ];
 

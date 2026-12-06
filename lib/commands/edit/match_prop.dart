@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -34,10 +35,10 @@ class EditMatchPropCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final sourceId = run.value<int>('source');
     if (sourceId == null) return const CommandResult.cancelled();
-    final source = context.document.entity(sourceId);
+    final source = session.document.entity(sourceId);
     if (source == null) {
       return const CommandResult.failed('The source object no longer exists.');
     }
@@ -47,9 +48,9 @@ class EditMatchPropCommand extends Command {
         .toList();
     if (destinations.isEmpty) return const CommandResult.cancelled();
 
-    final committed = context.edit('Match Properties', (transaction) {
+    final committed = editCommand(session, run, 'Match Properties', (transaction) {
       for (final id in destinations) {
-        final target = context.document.entity(id);
+        final target = session.document.entity(id);
         if (target == null) continue;
         transaction.setProps(
           id,

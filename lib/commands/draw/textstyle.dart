@@ -69,7 +69,7 @@ class AnnotTextstyleCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final name = run.value<String>('name')?.trim() ?? '';
     final makeCurrent = run.value<bool>('current') ?? false;
     final hasEdits =
@@ -79,25 +79,25 @@ class AnnotTextstyleCommand extends Command {
         run.value<double>('widthFactor') != null ||
         run.value<double>('oblique') != null;
     if (name.isEmpty && !hasEdits && !makeCurrent) {
-      return _listTextStyles(context);
+      return _listTextStyles(session);
     }
 
-    final target = name.isEmpty ? context.document.currentTextStyle : name;
+    final target = name.isEmpty ? session.document.currentTextStyle : name;
     if (target.isEmpty) {
       return const CommandResult.failed('A text style needs a name.');
     }
-    final existing = context.document.namedTextStyle(target);
+    final existing = session.document.namedTextStyle(target);
     if (!hasEdits) {
       if (existing == null) {
         return CommandResult.failed('No text style named $target.');
       }
-      if (!makeCurrent || context.document.currentTextStyle == existing.name) {
+      if (!makeCurrent || session.document.currentTextStyle == existing.name) {
         return CommandResult.ok(
           message: 'Current text style is ${existing.name}.',
           data: _textStyleData(existing, current: existing.name),
         );
       }
-      final committed = context.edit('Current Text Style', (transaction) {
+      final committed = editCommand(session, run, 'Current Text Style', (transaction) {
         transaction.setCurrentTextStyle(existing.name);
       });
       if (committed == null) {
@@ -114,10 +114,10 @@ class AnnotTextstyleCommand extends Command {
     }
 
     final base = existing ?? TextStyleDef(name: target);
-    final next = _textStyleFromArgs(run, context, base);
+    final next = _textStyleFromArgs(run, session, base);
     if (next.$1 != null) return CommandResult.failed(next.$1!);
     final style = next.$2!;
-    final committed = context.edit('Text Style', (transaction) {
+    final committed = editCommand(session, run, 'Text Style', (transaction) {
       transaction.putTextStyle(style);
       if (makeCurrent || existing == null) {
         transaction.setCurrentTextStyle(style.name);
@@ -135,17 +135,17 @@ class AnnotTextstyleCommand extends Command {
         style,
         current: makeCurrent || existing == null
             ? style.name
-            : context.document.currentTextStyle,
+            : session.document.currentTextStyle,
       ),
       transaction: committed,
     );
   }
 }
 
-CommandResult _listTextStyles(CommandContext context) {
-  final current = context.document.currentTextStyle;
+CommandResult _listTextStyles(DocumentSession session) {
+  final current = session.document.currentTextStyle;
   final styles = [
-    for (final style in context.document.textStyles.values)
+    for (final style in session.document.textStyles.values)
       _textStyleData(style, current: current),
   ];
   return CommandResult.ok(
@@ -168,8 +168,8 @@ Map<String, Object?> _textStyleData(
 };
 
 (String?, TextStyleDef?) _textStyleFromArgs(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
   TextStyleDef base,
 ) {
   final font = run.value<String>('font')?.trim();

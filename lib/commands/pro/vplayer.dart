@@ -42,14 +42,14 @@ const _spec = CommandSpec(
 );
 
 class LayoutVplayerCommand extends Command {
-  const LayoutVplayerCommand();
+  const LayoutVplayerCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final layout = context.document.activeLayout;
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final layout = session.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed(
         'VPLAYER only works on a paper layout.',
@@ -59,7 +59,7 @@ class LayoutVplayerCommand extends Command {
       return const CommandResult.failed('This layout has no viewports.');
     }
 
-    final index = _viewportIndex(run, context, layout);
+    final index = _viewportIndex(run, session, layout);
     if (index == null) {
       return const CommandResult.failed('No viewport was selected.');
     }
@@ -75,7 +75,7 @@ class LayoutVplayerCommand extends Command {
 
     final resolved = <String>[];
     for (final name in requested) {
-      final layer = layerNamed(context.document, name);
+      final layer = layerNamed(session.document, name);
       if (layer == null) {
         return CommandResult.failed('There is no layer named "$name".');
       }
@@ -108,7 +108,7 @@ class LayoutVplayerCommand extends Command {
       );
     }
 
-    final committed = context.edit('Viewport layer', (transaction) {
+    final committed = editCommand(session, run, 'Viewport layer', (transaction) {
       final next = [...layout.viewports];
       next[index] = viewport.copyWith(frozenLayers: nextFrozen);
       transaction.putLayout(layout.copyWith(viewports: next));
@@ -118,7 +118,7 @@ class LayoutVplayerCommand extends Command {
         'The viewport layers were not changed.',
       );
     }
-    context.view.invalidate();
+    shell.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: freeze
@@ -131,14 +131,14 @@ class LayoutVplayerCommand extends Command {
 }
 
 /// The caller's index, the live selection, or the only viewport on the sheet.
-int? _viewportIndex(CommandRun run, CommandContext context, Layout layout) {
+int? _viewportIndex(CommandParams run, DocumentSession session, Layout layout) {
   final requested = run.value<int>('index');
   if (requested != null) {
     return requested >= 0 && requested < layout.viewports.length
         ? requested
         : null;
   }
-  final selected = context.selection.viewportIndices;
+  final selected = session.selection.viewportIndices;
   if (selected.length == 1 &&
       selected.single >= 0 &&
       selected.single < layout.viewports.length) {

@@ -36,7 +36,7 @@ class DrawRayCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final origin = run.value<Vec2>('origin')!;
     final through = run.value<Vec2>('through')!;
     final direction = through - origin;
@@ -45,10 +45,10 @@ class DrawRayCommand extends Command {
         'The two points coincide, so the ray has no direction.',
       );
     }
-    return commitDraw(context, 'Ray', [
+    return commitDraw(session, run, 'Ray', [
       RayEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         origin: origin,
         direction: direction,
       ),

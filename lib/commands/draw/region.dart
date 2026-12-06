@@ -40,21 +40,21 @@ class DrawRegionCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final inside = run.value<Vec2>('inside');
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (inside == null && ids.isEmpty) return const CommandResult.cancelled();
-    final geometry = _regionGeometry(context, inside: inside, ids: ids);
+    final geometry = _regionGeometry(session, inside: inside, ids: ids);
     if (geometry == null) return const CommandResult.cancelled();
     if (geometry.components.isEmpty) {
       return const CommandResult.failed(
         'None of the selected objects form a closed boundary.',
       );
     }
-    return commitDraw(context, 'Region', [
+    return commitDraw(session, run, 'Region', [
       RegionEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         components: geometry.components,
         approximated: geometry.approximated,
       ),
@@ -63,37 +63,37 @@ class DrawRegionCommand extends Command {
 }
 
 RegionGeometry? _regionGeometry(
-  CommandContext context, {
+  DocumentSession session, {
   required Vec2? inside,
   required List<int> ids,
 }) {
   if (inside != null) {
     final loops = EditOperations.boundaryFromPick(
-      _candidates(context, ids),
+      _candidates(session, ids),
       inside,
     );
     return RegionGeometry.fromLoops(_toRegionLoops(loops), approximated: true);
   }
   if (ids.isNotEmpty) {
-    final selected = _candidates(context, ids).toList();
+    final selected = _candidates(session, ids).toList();
     final exact = const RegionBuilder().build(selected);
     if (exact != null && exact.components.isNotEmpty) return exact;
     return RegionGeometry.fromLoops(
-      _toRegionLoops(hatchLoopsFromClosed(context, ids)),
+      _toRegionLoops(hatchLoopsFromClosed(session, ids)),
       approximated: true,
     );
   }
   return null;
 }
 
-Iterable<CadEntity> _candidates(CommandContext context, List<int> ids) {
+Iterable<CadEntity> _candidates(DocumentSession session, List<int> ids) {
   if (ids.isNotEmpty) {
     return [
       for (final id in ids)
-        if (context.document.entity(id) != null) context.document.entity(id)!,
+        if (session.document.entity(id) != null) session.document.entity(id)!,
     ];
   }
-  return context.document.activeEntities;
+  return session.document.activeEntities;
 }
 
 List<RegionLoop> _toRegionLoops(List<HatchLoop> loops) => [

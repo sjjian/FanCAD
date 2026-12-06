@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -23,7 +24,7 @@ const _spec = CommandSpec(
 );
 
 class PerfSessionCommand extends Command {
-  const PerfSessionCommand();
+  const PerfSessionCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -32,15 +33,8 @@ class PerfSessionCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final stats = context.renderStats;
-    if (stats == null) {
-      return const CommandResult.ok(
-        message: 'Performance statistics are not available in this host.',
-        data: {'supported': false},
-      );
-    }
-    final data = stats.describeRender(context.session);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final data = shell.describeRender(session);
     if (data.isEmpty) {
       return const CommandResult.ok(
         message: 'This session has no canvas to measure.',

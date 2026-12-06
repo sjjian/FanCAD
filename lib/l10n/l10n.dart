@@ -397,13 +397,6 @@ extension FanCadL10nLookups on AppLocalizations {
       count == 1 ? import_warning_title_one : import_warning_title_many(count);
 }
 
-/// Interactive command copy. [CommandServices.locale] chooses the language;
-/// headless tests with [CommandServices.none] stay English.
-extension FanCadCommandCopy on CommandContext {
-  AppLocalizations get l10n =>
-      lookupAppLocalizations(Locale(FanCadLanguage.parse(ui.locale)));
-}
-
 /// Registry search plus leftover Chinese titles the English index cannot see.
 ///
 /// The command list keeps its registry score order, but every field is
@@ -417,7 +410,7 @@ List<CommandDefinition> searchCommandsLocalized(
   AppLocalizations l10n, {
   int limit = 60,
 }) {
-  final fromRegistry = registry.search(query, limit: limit);
+  final fromRegistry = _searchRegistry(registry, query, limit);
   final tokens = [
     for (final token in query.trim().toLowerCase().split(RegExp(r'\s+')))
       if (token.isNotEmpty) token,
@@ -455,4 +448,53 @@ List<CommandDefinition> searchCommandsLocalized(
   ];
   if (extra.isEmpty) return scored;
   return [...scored, ...extra].take(limit).toList();
+}
+
+
+List<CommandDefinition> _searchRegistry(
+  CommandRegistry registry,
+  String query,
+  int limit,
+) {
+  final normalized = query.trim().toLowerCase();
+  if (normalized.isEmpty) {
+    final sorted = registry.all.toList()
+      ..sort((a, b) => a.title.compareTo(b.title));
+    return sorted.take(limit).toList();
+  }
+  final scored = <(int, CommandDefinition)>[];
+  for (final descriptor in registry.all) {
+    final score = _scoreCommand(descriptor, normalized);
+    if (score > 0) scored.add((score, descriptor));
+  }
+  scored.sort((a, b) {
+    final byScore = b.$1.compareTo(a.$1);
+    return byScore != 0 ? byScore : a.$2.title.compareTo(b.$2.title);
+  });
+  return [for (final entry in scored.take(limit)) entry.$2];
+}
+
+int _scoreCommand(CommandDefinition descriptor, String query) {
+  final title = descriptor.title.toLowerCase();
+  final id = descriptor.id.toLowerCase();
+  if (title == query || id == query) return 1000;
+  for (final alias in descriptor.aliases) {
+    if (alias.toLowerCase() == query) return 900;
+  }
+  if (title.startsWith(query)) return 800;
+  if (id.startsWith(query)) return 700;
+  if (title.contains(query)) return 600;
+  if (id.contains(query)) return 500;
+  if (descriptor.category.toLowerCase().contains(query)) return 300;
+  if (_isSubsequence(query, title)) return 200;
+  if (_isSubsequence(query, id)) return 150;
+  return 0;
+}
+
+bool _isSubsequence(String needle, String haystack) {
+  var index = 0;
+  for (var i = 0; i < haystack.length && index < needle.length; i++) {
+    if (haystack[i] == needle[index]) index++;
+  }
+  return index == needle.length;
 }

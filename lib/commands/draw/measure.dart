@@ -44,10 +44,10 @@ class DrawMeasureCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final targetId = run.value<int>('target');
     if (targetId == null) return const CommandResult.cancelled();
-    final target = context.document.entity(targetId);
+    final target = session.document.entity(targetId);
     if (target == null) return const CommandResult.cancelled();
     if (target is! LineEntity &&
         target is! PolylineEntity &&
@@ -59,7 +59,7 @@ class DrawMeasureCommand extends Command {
     }
     final pick =
         run.value<Vec2>('pick') ??
-        run.extra<Vec2>('pick') ??
+        run.value<Vec2>('pick') ??
         _defaultPick(target);
     final spacing = run.value<double>('spacing')!;
     if (spacing <= 0) {
@@ -71,8 +71,8 @@ class DrawMeasureCommand extends Command {
         'The object is shorter than the spacing, so nothing was placed.',
       );
     }
-    final props = EntityProps(layer: context.document.currentLayer);
-    return commitDraw(context, 'Measure', [
+    final props = EntityProps(layer: session.document.currentLayer);
+    return commitDraw(session, run, 'Measure', [
       for (final at in points) PointEntity(id: 0, props: props, position: at),
     ]);
   }

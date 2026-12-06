@@ -1,16 +1,18 @@
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
+import '../command.dart';
+
 /// Text style for a v2 run: the argument, else the document's current style.
-String textStyleNameOfRun(CommandRun run, CommandContext context) {
+String textStyleNameOfRun(CommandParams run, DocumentSession session) {
   final name = run.value<String>('style')?.trim() ?? '';
-  return name.isEmpty ? context.document.currentTextStyle : name;
+  return name.isEmpty ? session.document.currentTextStyle : name;
 }
 
 /// Dimension style for a v2 run: the argument, else the current DIMSTYLE.
-String dimStyleNameOfRun(CommandRun run, CommandContext context) {
+String dimStyleNameOfRun(CommandParams run, DocumentSession session) {
   final name = run.value<String>('style')?.trim() ?? '';
-  return name.isEmpty ? context.document.currentDimStyle : name;
+  return name.isEmpty ? session.document.currentDimStyle : name;
 }
 
 List<String> vertexKeywords(int count) => [
@@ -24,19 +26,20 @@ List<String> vertexKeywords(int count) => [
 /// summarised and undone as a unit, and what lets the UI select what was just
 /// drawn without guessing at ids.
 CommandResult commitDraw(
-  CommandContext context,
+  DocumentSession session,
+  CommandParams run,
   String label,
   List<CadEntity> entities, {
   String? message,
 }) {
   if (entities.isEmpty) return const CommandResult.cancelled();
-  final committed = context.edit(label, (transaction) {
+  final committed = editCommand(session, run, label, (transaction) {
     transaction.addAll(entities);
   });
   if (committed == null) {
     return const CommandResult.failed('Nothing was created.');
   }
-  context.selection.replace(committed.change.added);
+  session.selection.replace(committed.change.added);
   return CommandResult(
     status: CommandStatus.ok,
     message:

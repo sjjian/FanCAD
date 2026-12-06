@@ -42,7 +42,7 @@ class DrawEllipseCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final center = run.value<Vec2>('center')!;
     final axisEnd = run.value<Vec2>('axisEnd')!;
     final otherRadius = run.value<double>('otherRadius')!;
@@ -50,13 +50,13 @@ class DrawEllipseCommand extends Command {
       center: center,
       axisEnd: axisEnd,
       otherRadius: otherRadius,
-      props: EntityProps(layer: context.document.currentLayer),
+      props: EntityProps(layer: session.document.currentLayer),
     );
     if (ellipse == null) {
       return const CommandResult.failed(
         'The ellipse needs a positive axis length.',
       );
     }
-    return commitDraw(context, 'Ellipse', [ellipse]);
+    return commitDraw(session, run, 'Ellipse', [ellipse]);
   }
 }

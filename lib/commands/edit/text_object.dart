@@ -98,12 +98,12 @@ class EditTextObjectCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <CadEntity>[
       for (final id in ids)
-        if (context.document.entity(id) case final CadEntity entity)
+        if (session.document.entity(id) case final CadEntity entity)
           if (isTextEditTarget(entity)) entity,
     ];
     if (targets.isEmpty) {
@@ -156,7 +156,7 @@ class EditTextObjectCommand extends Command {
     }
     final rotationDegrees = hasRotation
         ? run.value<double>('rotation') ??
-              (textRotationOf(first, document: context.document) ?? 0) *
+              (textRotationOf(first, document: session.document) ?? 0) *
                   180 /
                   math.pi
         : null;
@@ -170,14 +170,14 @@ class EditTextObjectCommand extends Command {
         : rotationDegrees * math.pi / 180;
     var styleName = hasStyle ? (run.value<String>('style') ?? '').trim() : null;
     if (hasStyle && (styleName == null || styleName.isEmpty)) {
-      styleName = textStyleNameOf(first) ?? context.document.currentTextStyle;
+      styleName = textStyleNameOf(first) ?? session.document.currentTextStyle;
     }
     TextStyleDef? styleDef;
     if (hasStyle) {
       if (styleName == null || styleName.isEmpty) {
         return const CommandResult.failed('A text style needs a name.');
       }
-      styleDef = context.document.namedTextStyle(styleName);
+      styleDef = session.document.namedTextStyle(styleName);
       if (styleDef == null) {
         return CommandResult.failed(
           'There is no text style named "$styleName".',
@@ -223,7 +223,7 @@ class EditTextObjectCommand extends Command {
       return const CommandResult.failed('Text cannot be empty.');
     }
 
-    final committed = context.edit('Edit Text', (transaction) {
+    final committed = editCommand(session, run, 'Edit Text', (transaction) {
       for (final entity in targets) {
         var next = entity;
         if (text != null) {
@@ -264,9 +264,9 @@ class EditTextObjectCommand extends Command {
         if (entity is DimensionEntity) {
           final field = text != null
               ? decodeDrawnText(text)
-              : textEditFieldValue(entity, document: context.document);
+              : textEditFieldValue(entity, document: session.document);
           final label = editedDimensionBlockLabel(
-            context.document,
+            session.document,
             entity,
             field,
             rotationRadians: rotationRadians,

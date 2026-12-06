@@ -45,22 +45,23 @@ class DrawArcCommand extends Command {
   String? get icon => 'arc';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final start = run.value<Vec2>('start')!;
     final via = run.value<Vec2>('via')!;
     final end = run.value<Vec2>('end')!;
-    final props = EntityProps(layer: context.document.currentLayer);
+    final props = EntityProps(layer: session.document.currentLayer);
     final arc = EditOperations.arcThrough(start, via, end, props: props);
     if (arc == null) {
       // Three collinear points describe a straight line. Producing the line is
       // more useful than refusing, and it is what the user drew.
       return commitDraw(
-        context,
+        session,
+        run,
         'Line',
         [LineEntity(id: 0, props: props, start: start, end: end)],
         message: 'The three points were collinear, so a line was drawn.',
       );
     }
-    return commitDraw(context, 'Arc', [arc]);
+    return commitDraw(session, run, 'Arc', [arc]);
   }
 }

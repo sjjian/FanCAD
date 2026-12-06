@@ -28,12 +28,12 @@ class DrawPointCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final at = run.value<Vec2>('at')!;
-    return commitDraw(context, 'Point', [
+    return commitDraw(session, run, 'Point', [
       PointEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         position: at,
       ),
     ]);

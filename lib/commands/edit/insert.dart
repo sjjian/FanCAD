@@ -36,6 +36,12 @@ const _spec = CommandSpec(
       description: 'Array of additional [x, y] insertion points',
     ),
     InputDecl(
+      kind: InputKind.json,
+      name: 'attributes',
+      required: false,
+      description: 'Attribute tag to value map',
+    ),
+    InputDecl(
       kind: InputKind.distance,
       name: 'scale',
       required: false,
@@ -53,18 +59,18 @@ const _spec = CommandSpec(
 );
 
 class EditInsertCommand extends Command {
-  const EditInsertCommand();
+  const EditInsertCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('INSERT needs a block name.');
     }
-    final block = insertableBlock(context.document, requested);
+    final block = insertableBlock(session.document, requested);
     if (block == null) {
       return CommandResult.failed(
         'There is no insertable block named "$requested".',
@@ -75,20 +81,22 @@ class EditInsertCommand extends Command {
       return const CommandResult.failed('Insert scale cannot be zero.');
     }
     final rotation = (run.value<double>('rotation') ?? 0) * math.pi / 180;
-    final points =
-        run.extra<List<Vec2>>('insertPoints') ??
-        [?run.value<Vec2>('at'), ...?run.value<List<Vec2>>('points')];
+    final points = [
+      ?run.value<Vec2>('at'),
+      ...?run.value<List<Vec2>>('points'),
+    ];
     if (points.isEmpty) return const CommandResult.cancelled();
 
-    final layer = EntityProps(layer: context.document.currentLayer);
+    final layer = EntityProps(layer: session.document.currentLayer);
     // Place with the definition defaults, then open the attribute editor for
     // a single reference. This is the same order the insert button uses.
-    final attributes = attributeDefaults(context.document, block.name);
-    for (final def in context.document.attdefsOf(block.name)) {
-      final provided = context.args[def.tag];
-      if (provided != null) attributes[def.tag] = '$provided';
+    final attributes = attributeDefaults(session.document, block.name);
+    final provided = run.value<Map<String, Object?>>('attributes');
+    if (provided != null) {
+      for (final entry in provided.entries) {
+        attributes[entry.key] = '${entry.value}';
+      }
     }
-    attributes.addAll(run.extra<Map<String, String>>('attributes') ?? const {});
     final created = [
       for (final at in points)
         InsertEntity(
@@ -101,23 +109,23 @@ class EditInsertCommand extends Command {
           attributes: attributes,
         ),
     ];
-    final committed = context.edit('Insert', (transaction) {
+    final committed = editCommand(session, run, 'Insert', (transaction) {
       transaction.addAll(created);
     });
     if (committed == null) {
       return const CommandResult.failed('Nothing was inserted.');
     }
-    context.selection.replace(committed.change.added);
+    session.selection.replace(committed.change.added);
     final added = committed.change.added;
-    if (context.isInteractive &&
+    if (run.interactive &&
         added.length == 1 &&
-        context.document
+        session.document
             .attdefsOf(block.name)
             .any((definition) => definition.asksOnInsert)) {
       // The editor refuses to open while the command still counts as running,
       // so the request lands after this run has reported its result.
       Future<void>.delayed(Duration.zero, () {
-        context.ui.requestAttributeEdit(added.single);
+        shell.requestAttributeEdit(added.single);
       });
     }
     return CommandResult(

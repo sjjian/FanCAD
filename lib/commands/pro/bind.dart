@@ -27,23 +27,23 @@ const _spec = CommandSpec(
 );
 
 class XrefBindCommand extends Command {
-  const XrefBindCommand();
+  const XrefBindCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final targets = xrefsFromRun(run, context);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final targets = xrefsFromRun(run, session);
     if (targets.isEmpty) {
       return const CommandResult.failed('No xref was selected.');
     }
 
     final names = [for (final block in targets) block.name];
-    final committed = context.edit('Bind xref', (transaction) {
+    final committed = editCommand(session, run, 'Bind xref', (transaction) {
       for (final block in targets) {
         const XrefResolver().bind(
-          host: context.document,
+          host: session.document,
           name: block.name,
           transaction: transaction,
         );
@@ -52,7 +52,7 @@ class XrefBindCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The xref was not bound.');
     }
-    context.view.invalidate();
+    shell.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: names.length == 1

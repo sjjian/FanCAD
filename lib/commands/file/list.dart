@@ -18,7 +18,7 @@ const _spec = CommandSpec(
 );
 
 class FileListCommand extends Command {
-  const FileListCommand(this.files);
+  const FileListCommand(this.files, CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -31,7 +31,7 @@ class FileListCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final sessions = files.listSessions?.call() ?? const <DocumentSession>[];
     final activeId = files.activeSessionId?.call();
     return CommandResult.ok(
@@ -41,9 +41,9 @@ class FileListCommand extends Command {
           for (final session in sessions)
             {
               'id': session.id,
-              'title': context.drawing.drawingTitle(session),
-              'path': context.drawing.drawingPath(session),
-              'dirty': context.drawing.drawingIsDirty(session),
+              'title': shell.drawingTitle(session),
+              'path': shell.drawingPath(session),
+              'dirty': shell.drawingIsDirty(session),
               'active': session.id == activeId,
               'entityCount': session.document.entityCount,
               'activeLayout': session.document.activeLayoutName,

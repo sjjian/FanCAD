@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -22,9 +23,9 @@ class LayoutListCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final layouts = [
-      for (final layout in context.document.layouts)
+      for (final layout in session.document.layouts)
         {
           'name': layout.name,
           'model': layout.isModelSpace,
@@ -35,7 +36,7 @@ class LayoutListCommand extends Command {
           'plotScale': layout.plotScale,
           'plotFit': layout.plotFit,
           'plotOffset': [layout.plotOffsetX, layout.plotOffsetY],
-          'current': layout.name == context.document.activeLayoutName,
+          'current': layout.name == session.document.activeLayoutName,
           if (layout.plotWindow case final box?)
             'plotWindow': [box.minX, box.minY, box.maxX, box.maxY],
         },

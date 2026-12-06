@@ -53,7 +53,7 @@ class QueryEntitiesCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final layer = run.value<String>('layer');
     final kind = run.value<String>('kind')?.toLowerCase();
     final limit = run.value<int>('limit') ?? 200;
@@ -70,10 +70,10 @@ class QueryEntitiesCommand extends Command {
     // descent, which is the difference between a usable AI tool and a timeout
     // on a large drawing.
     final candidates = window == null
-        ? context.document.activeEntities
+        ? session.document.activeEntities
         : [
-            for (final id in context.document.queryVisible(window))
-              ?context.document.entity(id),
+            for (final id in session.document.queryVisible(window))
+              ?session.document.entity(id),
           ];
 
     final matches = <Map<String, Object?>>[];
@@ -83,7 +83,7 @@ class QueryEntitiesCommand extends Command {
       if (kind != null && entity.kind.name.toLowerCase() != kind) continue;
       total++;
       if (matches.length < limit) {
-        matches.add(describeEntity(context.document, entity));
+        matches.add(describeEntity(session.document, entity));
       }
     }
     return CommandResult(

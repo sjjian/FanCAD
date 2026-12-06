@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -27,15 +28,15 @@ class LayerToggleVisibleCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final raw = (run.value<String>('name') ?? '').trim();
-    final name = context.document.layer(raw)?.name ?? raw;
-    final layer = context.document.layer(name);
+    final name = session.document.layer(raw)?.name ?? raw;
+    final layer = session.document.layer(name);
     if (layer == null) {
       return CommandResult.failed('There is no layer named "$name".');
     }
     final visible = run.value<bool>('visible') ?? !layer.visible;
-    final committed = context.edit('Layer Visibility', (transaction) {
+    final committed = editCommand(session, run, 'Layer Visibility', (transaction) {
       transaction.putLayer(layer.copyWith(visible: visible));
     });
     return CommandResult(

@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -24,7 +25,7 @@ const _spec = CommandSpec(
 
 class WorkbenchPreferencesCommand extends Command
     implements CommandKeybindings {
-  const WorkbenchPreferencesCommand();
+  const WorkbenchPreferencesCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -41,9 +42,9 @@ class WorkbenchPreferencesCommand extends Command
   bool get repeatable => false;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final tab = run.value<String>('tab') ?? '';
-    context.ui.revealPanel(switch (tab) {
+    shell.revealPanel(switch (tab) {
       'assistant' => 'preferences:assistant',
       'models' => 'preferences:models',
       'fonts' => 'preferences:fonts',

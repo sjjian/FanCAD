@@ -41,7 +41,7 @@ class DrawCircle3pCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final first = run.value<Vec2>('first')!;
     final second = run.value<Vec2>('second')!;
     final third = run.value<Vec2>('third')!;
@@ -49,13 +49,13 @@ class DrawCircle3pCommand extends Command {
       first,
       second,
       third,
-      props: EntityProps(layer: context.document.currentLayer),
+      props: EntityProps(layer: session.document.currentLayer),
     );
     if (circle == null) {
       return const CommandResult.failed(
         'The three points are collinear, so they do not define a circle.',
       );
     }
-    return commitDraw(context, 'Circle', [circle]);
+    return commitDraw(session, run, 'Circle', [circle]);
   }
 }

@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -32,10 +33,10 @@ class EditEraseCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-    final committed = context.edit('Erase', (transaction) {
+    final committed = editCommand(session, run, 'Erase', (transaction) {
       transaction.eraseAll(ids);
     });
     if (committed == null) {
@@ -43,7 +44,7 @@ class EditEraseCommand extends Command {
         'Nothing was erased; the objects may be on a locked layer.',
       );
     }
-    context.selection.clear();
+    session.selection.clear();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Erased ${committed.change.removed.length} object(s).',

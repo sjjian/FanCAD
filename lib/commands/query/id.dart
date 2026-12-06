@@ -32,15 +32,15 @@ class QueryIdCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final at = run.value<Vec2>('at')!;
-    context.write(
-      '  X = ${at.x.toStringAsFixed(4)}  Y = ${at.y.toStringAsFixed(4)}',
-    );
+    final line =
+        '  X = ${at.x.toStringAsFixed(4)}  Y = ${at.y.toStringAsFixed(4)}';
     return CommandResult(
       status: CommandStatus.ok,
       message: 'X = ${at.x.toStringAsFixed(4)}, Y = ${at.y.toStringAsFixed(4)}',
       data: {'x': at.x, 'y': at.y},
+      notes: [line],
     );
   }
 }

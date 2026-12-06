@@ -1,5 +1,5 @@
 name: fancad_command
-description: "FanCAD command protocol: declarations, run values, registry and host ports."
+description: "FanCAD command protocol: declarations, parameters, results and registry."
 version: 0.1.0
 publish_to: 'none'
 resolution: workspace
@@ -10,10 +10,13 @@ environment:
 dependencies:
   fancad_core:
     path: ../fancad_core
+  freezed_annotation: ^3.1.0
   meta: ^1.16.0
 
 dev_dependencies:
+  build_runner: ^2.5.4
   fancad_test:
     path: ../fancad_test
+  freezed: ^3.1.0
   lints: ^6.0.0
   test: ^1.25.0

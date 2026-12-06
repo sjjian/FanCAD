@@ -71,7 +71,7 @@ class EditChamferCommand extends Command {
   String? get icon => 'chamfer';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final dist1 = run.value<double>('dist1') ?? 0;
     if (dist1 < 0) {
       return const CommandResult.failed('Distances cannot be negative.');
@@ -80,18 +80,18 @@ class EditChamferCommand extends Command {
     if (dist2 < 0) {
       return const CommandResult.failed('Distances cannot be negative.');
     }
-    final all = run.value<bool>('all') ?? run.extra<bool>('autoAll') ?? false;
+    final all = run.value<bool>('all') ?? false;
     final firstId = run.value<int>('first');
     final secondId = run.value<int>('second');
     if (firstId == null) return const CommandResult.cancelled();
-    final first = context.document.entity(firstId);
+    final first = session.document.entity(firstId);
     if (first == null) return const CommandResult.cancelled();
 
     if (first is PolylineEntity && (secondId == null || secondId == firstId)) {
-      return _chamferPolyline(run, context, first, dist1, dist2, all);
+      return _chamferPolyline(run, session, first, dist1, dist2, all);
     }
 
-    final second = secondId == null ? null : context.document.entity(secondId);
+    final second = secondId == null ? null : session.document.entity(secondId);
     if (first is! LineEntity || second is! LineEntity) {
       return const CommandResult.failed(
         'Chamfer a polyline vertex, or two lines.',
@@ -103,7 +103,7 @@ class EditChamferCommand extends Command {
 
     final pick1 =
         run.value<Vec2>('pick1') ??
-        run.extra<Vec2>('pickChoice') ??
+        null ??
         first.midpoint;
     final pick2 = run.value<Vec2>('pick2') ?? second.midpoint;
     final result = EditOperations.chamferLines(
@@ -113,7 +113,7 @@ class EditChamferCommand extends Command {
       dist2,
       pick1,
       pick2,
-      cutProps: EntityProps(layer: context.document.currentLayer),
+      cutProps: EntityProps(layer: session.document.currentLayer),
     );
     if (result == null) {
       return const CommandResult.failed(
@@ -121,7 +121,7 @@ class EditChamferCommand extends Command {
       );
     }
 
-    final committed = context.edit('Chamfer', (transaction) {
+    final committed = editCommand(session, run, 'Chamfer', (transaction) {
       transaction
         ..modify(result.first)
         ..modify(result.second);
@@ -132,7 +132,7 @@ class EditChamferCommand extends Command {
         'Nothing was chamfered; the lines may be on a locked layer.',
       );
     }
-    context.selection.replace([
+    session.selection.replace([
       result.first.id,
       result.second.id,
       ...committed.change.added,
@@ -152,8 +152,8 @@ class EditChamferCommand extends Command {
 }
 
 Future<CommandResult> _chamferPolyline(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
   PolylineEntity polyline,
   double dist1,
   double dist2,
@@ -164,7 +164,7 @@ Future<CommandResult> _chamferPolyline(
       'A polyline chamfer needs positive distances.',
     );
   }
-  final pick = run.value<Vec2>('pick1') ?? run.extra<Vec2>('pickChoice');
+  final pick = run.value<Vec2>('pick1');
   if (!all && pick == null) {
     return const CommandResult.failed('Pick the polyline vertex to bevel.');
   }
@@ -186,7 +186,7 @@ Future<CommandResult> _chamferPolyline(
                 'an arc.',
     );
   }
-  final committed = context.edit('Chamfer', (transaction) {
+  final committed = editCommand(session, run, 'Chamfer', (transaction) {
     transaction.modify(result);
   });
   if (committed == null) {
@@ -194,7 +194,7 @@ Future<CommandResult> _chamferPolyline(
       'Nothing was chamfered; the polyline may be on a locked layer.',
     );
   }
-  context.selection.replace([polyline.id]);
+  session.selection.replace([polyline.id]);
   return CommandResult(
     status: CommandStatus.ok,
     message: all

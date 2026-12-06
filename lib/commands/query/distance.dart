@@ -29,7 +29,7 @@ class QueryDistanceCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final from = run.value<Vec2>('from')!;
     final to = run.value<Vec2>('to')!;
     final delta = to - from;

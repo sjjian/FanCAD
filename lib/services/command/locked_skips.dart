@@ -1,16 +1,21 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 /// Adds the locked-layer note a person needs after a partial edit.
 ///
 /// This is app policy, not registry behavior: the command layer only knows that
 /// a transaction skipped some ids. The app decides how to phrase that and that
 /// an edit which changed nothing becomes a failure for every caller.
-CommandResult noteLockedSkips(CommandResult result, CommandContext context) {
-  final ids = context.skippedByLock;
+CommandResult noteLockedSkips(
+  CommandResult result,
+  DocumentSession session,
+  Iterable<int> skipped,
+) {
+  final ids = skipped.toSet();
   if (ids.isEmpty) return result;
   final layers = <String>{};
   for (final id in ids) {
-    final entity = context.document.entity(id);
+    final entity = session.document.entity(id);
     if (entity != null) layers.add(entity.props.layer);
   }
   final sortedLayers = layers.toList()..sort();

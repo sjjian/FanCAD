@@ -37,12 +37,12 @@ class EditTextContentCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final targets = <CadEntity>[
       for (final id in ids)
-        if (context.document.entity(id) case final CadEntity entity)
+        if (session.document.entity(id) case final CadEntity entity)
           if (isTextEditTarget(entity)) entity,
     ];
     if (targets.isEmpty) {
@@ -54,7 +54,7 @@ class EditTextContentCommand extends Command {
     final hasText = run.has('text');
     final incoming = hasText
         ? (run.value<String>('text') ?? '')
-        : textEditFieldValue(targets.first, document: context.document);
+        : textEditFieldValue(targets.first, document: session.document);
     final text = hasText
         ? incoming
         : textEditCommitValue(targets.first, incoming);
@@ -63,9 +63,9 @@ class EditTextContentCommand extends Command {
     }
 
     final field = hasText ? decodeDrawnText(text) : incoming;
-    final committed = context.edit('Edit Text', (transaction) {
+    final committed = editCommand(session, run, 'Edit Text', (transaction) {
       for (final entity in targets) {
-        if (textEditFieldValue(entity, document: context.document) != field) {
+        if (textEditFieldValue(entity, document: session.document) != field) {
           final updated = entityWithEditedText(
             entity,
             textEditCommitValue(entity, field),
@@ -74,7 +74,7 @@ class EditTextContentCommand extends Command {
         }
         if (entity is DimensionEntity) {
           final label = editedDimensionBlockLabel(
-            context.document,
+            session.document,
             entity,
             field,
           );

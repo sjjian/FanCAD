@@ -19,7 +19,7 @@ void main() {
         aliases: aliases,
         inputs: const [],
       ),
-      handler: (_) async => const CommandResult.ok(),
+      handler: (_, _) async => const CommandResult.ok(),
     );
 
   setUp(() {

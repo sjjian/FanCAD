@@ -44,13 +44,12 @@ class EditCopyCommand extends Command {
   String? get icon => 'copy';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final from = run.value<Vec2>('from')!;
     final destinations = <Vec2>[
       run.value<Vec2>('to')!,
-      ...?run.extra<List<Vec2>>('moreDestinations'),
       ...?run.value<List<Vec2>>('destinations'),
     ];
 
@@ -62,7 +61,7 @@ class EditCopyCommand extends Command {
       return const CommandResult.cancelled('The transform is a no-op.');
     }
 
-    final committed = context.edit('Copy', (transaction) {
+    final committed = editCommand(session, run, 'Copy', (transaction) {
       for (final matrix in matrices) {
         transaction.duplicate(ids, matrix);
       }
@@ -72,7 +71,7 @@ class EditCopyCommand extends Command {
         'Copy affected nothing; the objects may be on a locked layer.',
       );
     }
-    context.selection.replace(committed.change.added);
+    session.selection.replace(committed.change.added);
     return CommandResult(
       status: CommandStatus.ok,
       message: matrices.length == 1

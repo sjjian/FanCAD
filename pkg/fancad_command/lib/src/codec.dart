@@ -1,13 +1,10 @@
 import 'dart:convert';
 
-import '../spec/input_decl.dart';
 import 'package:fancad_core/fancad_core.dart';
 
-/// Parses a point, a vertex list, a set of ids or a window from a caller value.
-///
-/// AI, MCP and scripts send shorthand shapes; tagged values are accepted too.
-/// Every host funnels through here so a declared kind and the value a command
-/// receives cannot drift apart.
+import 'command.dart';
+
+/// Parses a point from a caller value.
 Vec2? parsePointValue(Object? value) {
   if (value == null) return null;
   if (value is Vec2) return value;
@@ -32,11 +29,7 @@ Vec2? parsePointValue(Object? value) {
   return null;
 }
 
-/// Parses a run of vertices.
-///
-/// Models often send a JSON string, a `{points: ...}` wrapper, a map keyed by
-/// index, or a flat `[x1, y1, x2, y2]` list. Those still have to become
-/// vertices.
+/// Parses a run of vertices from a caller value.
 List<Vec2> parsePointsValue(Object? value) {
   if (value == null) return const [];
   if (value is String) {
@@ -45,12 +38,11 @@ List<Vec2> parsePointsValue(Object? value) {
     try {
       return parsePointsValue(jsonDecode(trimmed));
     } catch (_) {
-      // Pairs are separated by `;` or whitespace, and a pair is `x,y`. A space
-      // is ambiguous until the comma is pinned down first: `10 , 20` is one
-      // pair, while `10,20 30,40` is two.
       final pairs = [
         for (final part
-            in trimmed.replaceAll(RegExp(r'\s*,\s*'), ',').split(RegExp(r'[;\s]+')))
+            in trimmed
+                .replaceAll(RegExp(r'\s*,\s*'), ',')
+                .split(RegExp(r'[;\s]+')))
           if (part.contains(',')) ?parsePointValue(part),
       ];
       return pairs;
@@ -104,14 +96,11 @@ List<int>? parseSelectionValue(Object? value) {
   return null;
 }
 
-/// Decodes one caller argument or prompt answer into the declared kind.
-///
-/// Accepts the tagged JSON wire form, a typed Dart value, the command-line
-/// text form, and the raw shapes an AI tool call produces.
+/// Decodes one caller argument into the declared kind.
 Object? decodeInputValue(Object? raw, InputDecl decl, {Vec2? base}) {
   if (raw == null) return null;
   if (raw is Map && raw['kind'] is String && decl.kind != InputKind.json) {
-    final tagged = _decodeTagged(raw, decl);
+    final tagged = _decodeTagged(raw);
     if (tagged != null) return tagged;
   }
 
@@ -154,7 +143,6 @@ Object? decodeInputValue(Object? raw, InputDecl decl, {Vec2? base}) {
         if (const {'n', 'no', 'false', '0', 'off'}.contains(normalized)) {
           return false;
         }
-        if (const {'yes', 'no'}.contains(normalized)) return normalized == 'yes';
       }
       return null;
     case InputKind.selection:
@@ -174,7 +162,8 @@ Object? decodeInputValue(Object? raw, InputDecl decl, {Vec2? base}) {
   }
 }
 
-Object? _decodeTagged(Map raw, InputDecl decl) {  switch (raw['kind']) {
+Object? _decodeTagged(Map<Object?, Object?> raw) {
+  switch (raw['kind']) {
     case 'point':
       final x = raw['x'];
       final y = raw['y'];
@@ -202,9 +191,6 @@ Object? _decodeTagged(Map raw, InputDecl decl) {  switch (raw['kind']) {
 }
 
 /// Encodes a resolved value back into the tagged JSON wire form.
-///
-/// Scripts read `fancad.args`, and help output shows declared defaults; both
-/// see the same `{kind, ...}` envelope a tool call sends.
 Object? encodeInputValue(Object? value, InputDecl decl) {
   if (value == null) return null;
   switch (decl.kind) {

@@ -10,6 +10,8 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../commands/builtins.dart';
+import '../commands/command.dart';
+import '../commands/command_host.dart';
 import '../commands/file/commands.dart';
 import '../l10n/l10n.dart';
 import '../models/command_input.dart';
@@ -128,15 +130,17 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
           listSessions: () => [for (final id in state.sessionIds) ?session(id)],
           activeSessionId: () => activeSession?.id,
           activateDrawing: activateDrawing,
+          host: _commandHost,
         );
     final registration = registerBuiltinCommands(
       commands,
       fileCommands: fileCommands,
+      host: _commandHost,
       clipboard: clipboard,
     );
     commandRuns.bind(
       registry: commands,
-      services: _commandServices,
+      host: _commandHost,
       write: (message) => commandLine.write(message),
     );
     ref.onDispose(() {
@@ -194,10 +198,10 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
 
   CommandRegistry get commandRegistry => commands;
 
-  CommandServices get commandServices => _commandServices;
+  CommandHost get commandHost => _commandHost;
 
-  late final WorkspaceCommandServices _commandServices =
-      WorkspaceCommandServices(this);
+  late final WorkspaceCommandHost _commandHost =
+      WorkspaceCommandHost(this);
 
   /// The current workspace snapshot, for host services that project it.
   WorkspaceModel get model => _store;
@@ -1116,7 +1120,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   /// [CommandRuns] owns the tab's session and executes the definition once its
   /// values are complete. The wrappers below only choose an origin.
   Future<CommandResult> invoke(CommandCall call) async {
-    final plan = _planCommandRun(call);
+    final plan = _planCommandParams(call);
     if (plan.result != null) return plan.result!;
     if (plan.failure != null) {
       commandLine.writeError(plan.failure!);
@@ -1124,19 +1128,21 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     }
     final definition = plan.definition!;
     final target = plan.session!;
-    final handOff =
-        call.source == ChangeSource.ai &&
-        _shouldHandOff(definition, plan.args ?? call.args);
-    final interactive = call.origin == CommandOrigin.user || handOff;
-    final result = await commandRuns.run(
-      definition: definition,
-      session: target,
-      args: plan.args ?? call.args,
-      source: call.source,
-      log: call.log,
-      interactive: interactive,
-      handOff: handOff,
-    );
+    final args = plan.args ?? call.args;
+    final interactive = call.origin == CommandOrigin.user;
+    final result = interactive
+        ? await commandRuns.run(
+            definition: definition,
+            session: target,
+            args: args,
+            source: call.source,
+          )
+        : await _executeOnce(
+            definition: definition,
+            session: target,
+            args: args,
+            source: call.source,
+          );
     _notifySkippedLocks(result);
     _rememberResult(result);
     if (interactive) _report(definition, result, target.id);
@@ -1245,15 +1251,15 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   ///
   /// Admission, target selection and AI concurrency live here exactly once.
   /// The caller keeps only what is genuinely different: its origin and source.
-  _CommandRunPlan _planCommandRun(CommandCall call) {
+  _CommandParamsPlan _planCommandParams(CommandCall call) {
     final definition = visibleCommands.findForExecution(call.id);
     if (definition == null) {
-      return _CommandRunPlan.failure('Unknown command: ${call.id}');
+      return _CommandParamsPlan.failure('Unknown command: ${call.id}');
     }
     final host = !definition.requiresDrawing;
     final interactive = call.origin == CommandOrigin.user;
     if (interactive && _store.assistantBusy && !host) {
-      return _CommandRunPlan.failure(
+      return _CommandParamsPlan.failure(
         'The assistant is working. Stop it before starting a command.',
       );
     }
@@ -1261,7 +1267,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       final isExtensionCommand = definition.id.startsWith('extension.');
       final wantsExtension = call.origin == CommandOrigin.extension;
       if (isExtensionCommand != wantsExtension) {
-        return _CommandRunPlan.failure(
+        return _CommandParamsPlan.failure(
           isExtensionCommand
               ? '${definition.id} cannot be called through runHeadless.'
               : 'Not a saved extension: ${call.id}',
@@ -1275,7 +1281,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     if (requestedTabName != null && requestedTabName.trim().isNotEmpty) {
       final found = findDrawing(requestedTabName);
       if (found == null) {
-        return _CommandRunPlan.failure(
+        return _CommandParamsPlan.failure(
           drawingNotFoundMessage(requestedTabName),
         );
       }
@@ -1296,7 +1302,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       final message = current.loading
           ? 'Still opening ${current.title}.'
           : current.openError;
-      return _CommandRunPlan.failure(message);
+      return _CommandParamsPlan.failure(message);
     }
 
     if (interactive) {
@@ -1304,7 +1310,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
         final message = _missingDocumentMessage(definition.id);
         if (message != null &&
             !(definition.id == 'file.close' && current != null)) {
-          return _CommandRunPlan.failure(message);
+          return _CommandParamsPlan.failure(message);
         }
       }
       // Host commands that must not invent a leftover blank tab: file pickers
@@ -1318,7 +1324,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
               : (host
                     ? (current ?? _transient())
                     : newDocument(title: 'Drawing1')));
-      return _CommandRunPlan.target(
+      return _CommandParamsPlan.target(
         definition: definition,
         args: call.args,
         session: tab.session,
@@ -1330,7 +1336,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     // command handler to close a document that never finished opening.
     if (wantsShell) {
       closeSession(current.session, force: true);
-      return _CommandRunPlan.handled(const CommandResult.ok());
+      return _CommandParamsPlan.handled(const CommandResult.ok());
     }
     if (requestedSession == null && current?.isStartPage == true && !host) {
       newDocument();
@@ -1344,23 +1350,23 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
       // Extensions only touch files in their folder. All of them have to run
       // when the window is empty.
       if (_runsWithoutDocument(definition.id)) {
-        return _CommandRunPlan.target(
+        return _CommandParamsPlan.target(
           definition: definition,
           args: call.args,
           session: _transient().session,
         );
       }
-      return _CommandRunPlan.failure('No drawing is open');
+      return _CommandParamsPlan.failure('No drawing is open');
     }
     if (call.source == ChangeSource.ai) {
       final running = commandRuns.runningFor(target.id);
       if (running != null && definition.risk != CommandRisk.readOnly) {
-        return _CommandRunPlan.failure(
+        return _CommandParamsPlan.failure(
           '$running is running. Stop it or wait before changing the drawing.',
         );
       }
     }
-    return _CommandRunPlan.target(
+    return _CommandParamsPlan.target(
       definition: definition,
       args: call.args,
       session: target,
@@ -1485,28 +1491,35 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
     return run(parsed.definition!.id, args: parsed.args);
   }
 
-  /// Whether an AI call may wait for its next value at the crosshair.
+  /// Runs one command with the parameters the caller supplied.
   ///
-  /// Only geometry is handed off. A selection or a text value is refused, so a
-  /// headless erase cannot consume the objects a person has selected.
-  static bool _shouldHandOff(
-    CommandDefinition definition,
-    Map<String, Object?> args,
-  ) {
-    for (final input in definition.inputs) {
-      if (args.containsKey(input.name)) continue;
-      if (input.handOff) return true;
-      if (!input.required) continue;
-      return switch (input.kind) {
-        InputKind.point ||
-        InputKind.points ||
-        InputKind.distance ||
-        InputKind.angle ||
-        InputKind.window => true,
-        _ => false,
-      };
+  /// This is the non-interactive path: no session is created and a missing
+  /// required value is an error, not a prompt.
+  static Future<CommandResult> _executeOnce({
+    required CommandDefinition definition,
+    required DocumentSession session,
+    required Map<String, Object?> args,
+    required ChangeSource source,
+  }) async {
+    final params = decodeCommandParams(
+      definition,
+      args,
+      source: source,
+      interactive: false,
+    );
+    final missing = firstMissingInput(definition, params);
+    if (missing != null) {
+      return CommandResult.failed(
+        '${definition.title} needs ${missing.name}.',
+      );
     }
-    return false;
+    try {
+      return await definition.execute(session, params);
+    } on CommandCancelled catch (cancelled) {
+      return CommandResult.cancelled(cancelled.reason);
+    } catch (error) {
+      return CommandResult.failed('$error');
+    }
   }
 
   void _report(
@@ -1664,7 +1677,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
   }
 
   // -------------------------------------------------------------------------
-  // CommandServices
+  // CommandHost
   // -------------------------------------------------------------------------
 
   void notify(String message, {bool isError = false}) {
@@ -2042,8 +2055,8 @@ class WorkspaceNotifier extends _$WorkspaceNotifier {
 }
 
 /// Where one command run should execute, or why it cannot.
-class _CommandRunPlan {
-  _CommandRunPlan.target({
+class _CommandParamsPlan {
+  _CommandParamsPlan.target({
     required this.definition,
     required this.args,
     required this.session,
@@ -2051,14 +2064,14 @@ class _CommandRunPlan {
   }) : failure = null,
        result = null;
 
-  _CommandRunPlan.failure(this.failure)
+  _CommandParamsPlan.failure(this.failure)
     : definition = null,
       args = null,
       session = null,
       tab = null,
       result = null;
 
-  _CommandRunPlan.handled(this.result)
+  _CommandParamsPlan.handled(this.result)
     : definition = null,
       args = null,
       session = null,

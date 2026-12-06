@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import 'layout_helpers.dart';
@@ -24,7 +25,7 @@ const _spec = CommandSpec(
 );
 
 class LayoutDeleteCommand extends Command {
-  const LayoutDeleteCommand();
+  const LayoutDeleteCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -33,16 +34,16 @@ class LayoutDeleteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) {
-      if (!context.document.activeLayout.isModelSpace) {
-        requested = context.document.activeLayoutName;
+      if (!session.document.activeLayout.isModelSpace) {
+        requested = session.document.activeLayoutName;
       } else {
         return const CommandResult.failed('No layout was chosen.');
       }
     }
-    final layout = layoutNamed(context.document, requested);
+    final layout = layoutNamed(session.document, requested);
     if (layout == null) {
       return CommandResult.failed('No layout named $requested');
     }
@@ -51,20 +52,20 @@ class LayoutDeleteCommand extends Command {
     }
 
     final paperIds = [
-      for (final entity in context.document.entitiesOf(layout.blockName))
+      for (final entity in session.document.entitiesOf(layout.blockName))
         entity.id,
     ];
     final sharedBlock =
-        context.document.layouts
+        session.document.layouts
             .where((item) => item.blockName == layout.blockName)
             .length >
         1;
-    final wasActive = context.document.activeLayoutName == layout.name;
-    final modelName = context.document.layouts
+    final wasActive = session.document.activeLayoutName == layout.name;
+    final modelName = session.document.layouts
         .firstWhere((item) => item.isModelSpace)
         .name;
 
-    final proceed = await context.ui.requestApproval(
+    final proceed = await shell.requestApproval(
       'Delete layout "${layout.name}"?',
       sharedBlock
           ? 'This removes the layout tab. Its paper block is shared with '
@@ -73,7 +74,7 @@ class LayoutDeleteCommand extends Command {
     );
     if (!proceed) return const CommandResult.cancelled();
 
-    final committed = context.edit('Delete Layout', (transaction) {
+    final committed = editCommand(session, run, 'Delete Layout', (transaction) {
       if (!sharedBlock) {
         for (final id in paperIds) {
           transaction.erase(id);
@@ -85,8 +86,8 @@ class LayoutDeleteCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The layout was not deleted.');
     }
-    context.view.invalidate();
-    context.view.zoomTo(null);
+    shell.invalidate();
+    shell.zoomTo(null);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Layout "${layout.name}" deleted.',

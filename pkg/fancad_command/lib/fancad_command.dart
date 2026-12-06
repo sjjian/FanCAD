@@ -1,28 +1,22 @@
 /// FanCAD command protocol.
 ///
-/// One declaration, one definition and one run:
+/// A command is a declaration plus one call:
 ///
-/// * [CommandSpec] says what a command is and which values it needs.
-/// * [CommandDefinition] adds the effect and the host-facing metadata.
-/// * [CommandRun] carries the values one call collected.
+/// * [CommandSpec] says what a command is and which parameters it needs.
+/// * [CommandDefinition] adds the effect.
+/// * A caller supplies the parameters and consumes the [CommandResult].
 ///
-/// The package also owns the registry, the chain that applies values, the
-/// input codec shared by the command line and tool calls, and the narrow host
-/// ports a command may use. It imports no Flutter code and no app code.
+/// The package owns the registry, the parameter codec and the JSON schema. It
+/// has no interaction flow, no host context and no session state. It imports
+/// no Flutter code and no app code.
 library;
 
 export 'package:fancad_core/fancad_core.dart' show CommandCancelled;
 
-export 'src/runtime/command_context.dart';
-export 'src/runtime/command_definition.dart';
-export 'src/runtime/command_registry.dart';
-export 'src/runtime/command_result.dart';
-export 'src/runtime/command_risk.dart';
-export 'src/runtime/command_services.dart';
-export 'src/runtime/disposable.dart';
-export 'src/runtime/input_codec.dart';
-export 'src/runtime/input_schema.dart';
-export 'src/spec/command_run.dart';
-export 'src/spec/command_spec.dart';
-export 'src/spec/command_step.dart';
-export 'src/spec/input_decl.dart';
+export 'src/codec.dart';
+export 'src/command.dart';
+export 'src/params.dart';
+export 'src/registry.dart';
+export 'src/result.dart';
+export 'src/risk.dart';
+export 'src/schema.dart';

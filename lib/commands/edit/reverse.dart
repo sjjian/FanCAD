@@ -30,13 +30,13 @@ class EditReverseCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final reversed = <CadEntity>[];
     for (final id in ids) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity == null) continue;
       final next = EditOperations.reverse(entity);
       if (next != null) reversed.add(next);
@@ -47,7 +47,7 @@ class EditReverseCommand extends Command {
       );
     }
 
-    final committed = context.edit('Reverse', (transaction) {
+    final committed = editCommand(session, run, 'Reverse', (transaction) {
       for (final entity in reversed) {
         transaction.modify(entity);
       }

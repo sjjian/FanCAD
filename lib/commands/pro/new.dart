@@ -44,21 +44,21 @@ const _spec = CommandSpec(
 );
 
 class LayoutNewCommand extends Command {
-  const LayoutNewCommand();
+  const LayoutNewCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final requested = run.value<String>('name')?.trim() ?? '';
     final name = requested.isEmpty
-        ? nextLayoutName(context.document)
+        ? nextLayoutName(session.document)
         : requested;
     if (name.toLowerCase() == 'model') {
       return const CommandResult.failed('Model is reserved.');
     }
-    final clash = context.document.layouts.any(
+    final clash = session.document.layouts.any(
       (layout) => layout.name.toLowerCase() == name.toLowerCase(),
     );
     if (clash) {
@@ -71,25 +71,25 @@ class LayoutNewCommand extends Command {
     }
     final makeActive = run.value<bool>('makeActive') ?? true;
     var tabOrder = 0;
-    for (final layout in context.document.layouts) {
+    for (final layout in session.document.layouts) {
       if (layout.tabOrder > tabOrder) tabOrder = layout.tabOrder;
     }
     final layout = Layout(
       name: name,
-      blockName: nextPaperBlock(context.document),
+      blockName: nextPaperBlock(session.document),
       tabOrder: tabOrder + 1,
       paperWidth: width,
       paperHeight: height,
     );
-    final committed = context.edit('New Layout', (transaction) {
+    final committed = editCommand(session, run, 'New Layout', (transaction) {
       transaction.putLayout(layout);
       if (makeActive) transaction.setActiveLayout(name);
     });
     if (committed == null) {
       return const CommandResult.failed('The layout was not created.');
     }
-    context.view.invalidate();
-    if (makeActive) context.view.zoomTo(null);
+    shell.invalidate();
+    if (makeActive) shell.zoomTo(null);
     return CommandResult(
       status: CommandStatus.ok,
       message: makeActive

@@ -65,26 +65,26 @@ class EditFilletCommand extends Command {
   String? get icon => 'fillet';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final radius = run.value<double>('radius') ?? 0;
     if (radius < 0) {
       return const CommandResult.failed('The radius cannot be negative.');
     }
-    final all = run.value<bool>('all') ?? run.extra<bool>('autoAll') ?? false;
+    final all = run.value<bool>('all') ?? false;
     final firstId = run.value<int>('first');
     final secondId = run.value<int>('second');
     if (firstId == null) return const CommandResult.cancelled();
-    final first = context.document.entity(firstId);
+    final first = session.document.entity(firstId);
     if (first == null) return const CommandResult.cancelled();
 
     if (first is RegionEntity) {
-      return _filletRegion(run, context, first, radius, all);
+      return _filletRegion(run, session, first, radius, all);
     }
     if (first is PolylineEntity && (secondId == null || secondId == firstId)) {
-      return _filletPolyline(run, context, first, radius, all);
+      return _filletPolyline(run, session, first, radius, all);
     }
 
-    final second = secondId == null ? null : context.document.entity(secondId);
+    final second = secondId == null ? null : session.document.entity(secondId);
     if (first is! LineEntity || second is! LineEntity) {
       return const CommandResult.failed(
         'Fillet a polyline vertex, or two lines.',
@@ -96,7 +96,7 @@ class EditFilletCommand extends Command {
 
     final pick1 =
         run.value<Vec2>('pick1') ??
-        run.extra<Vec2>('pickChoice') ??
+        null ??
         first.midpoint;
     final pick2 = run.value<Vec2>('pick2') ?? second.midpoint;
     final result = EditOperations.filletLines(
@@ -105,7 +105,7 @@ class EditFilletCommand extends Command {
       radius,
       pick1,
       pick2,
-      arcProps: EntityProps(layer: context.document.currentLayer),
+      arcProps: EntityProps(layer: session.document.currentLayer),
     );
     if (result == null) {
       return const CommandResult.failed(
@@ -113,7 +113,7 @@ class EditFilletCommand extends Command {
       );
     }
 
-    final committed = context.edit('Fillet', (transaction) {
+    final committed = editCommand(session, run, 'Fillet', (transaction) {
       transaction
         ..modify(result.first)
         ..modify(result.second);
@@ -124,7 +124,7 @@ class EditFilletCommand extends Command {
         'Nothing was filleted; the lines may be on a locked layer.',
       );
     }
-    context.selection.replace([
+    session.selection.replace([
       result.first.id,
       result.second.id,
       ...committed.change.added,
@@ -143,8 +143,8 @@ class EditFilletCommand extends Command {
 }
 
 Future<CommandResult> _filletRegion(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
   RegionEntity region,
   double radius,
   bool all,
@@ -154,7 +154,7 @@ Future<CommandResult> _filletRegion(
       'A region fillet needs a positive radius.',
     );
   }
-  final pick = run.value<Vec2>('pick1') ?? run.extra<Vec2>('pickChoice');
+  final pick = run.value<Vec2>('pick1');
   if (!all && pick == null) {
     return const CommandResult.failed('Pick the region vertex to round.');
   }
@@ -178,7 +178,7 @@ Future<CommandResult> _filletRegion(
     approximated: result.approximated,
     valid: region.valid,
   );
-  final committed = context.edit('Fillet', (transaction) {
+  final committed = editCommand(session, run, 'Fillet', (transaction) {
     transaction.modify(filleted);
   });
   if (committed == null) {
@@ -186,7 +186,7 @@ Future<CommandResult> _filletRegion(
       'Nothing was filleted; the region may be on a locked layer.',
     );
   }
-  context.selection.replace([region.id]);
+  session.selection.replace([region.id]);
   return CommandResult(
     status: CommandStatus.ok,
     message: all
@@ -200,8 +200,8 @@ Future<CommandResult> _filletRegion(
 }
 
 Future<CommandResult> _filletPolyline(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
   PolylineEntity polyline,
   double radius,
   bool all,
@@ -211,7 +211,7 @@ Future<CommandResult> _filletPolyline(
       'A polyline fillet needs a positive radius.',
     );
   }
-  final pick = run.value<Vec2>('pick1') ?? run.extra<Vec2>('pickChoice');
+  final pick = run.value<Vec2>('pick1');
   if (!all && pick == null) {
     return const CommandResult.failed('Pick the polyline vertex to round.');
   }
@@ -227,7 +227,7 @@ Future<CommandResult> _filletPolyline(
                 'the adjoining segments, or the corner may already be an arc.',
     );
   }
-  final committed = context.edit('Fillet', (transaction) {
+  final committed = editCommand(session, run, 'Fillet', (transaction) {
     transaction.modify(result);
   });
   if (committed == null) {
@@ -235,7 +235,7 @@ Future<CommandResult> _filletPolyline(
       'Nothing was filleted; the polyline may be on a locked layer.',
     );
   }
-  context.selection.replace([polyline.id]);
+  session.selection.replace([polyline.id]);
   return CommandResult(
     status: CommandStatus.ok,
     message: all

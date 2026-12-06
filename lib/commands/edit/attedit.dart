@@ -50,19 +50,18 @@ class EditAtteditCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     final inserts = [
       for (final id in ids)
-        if (context.document.entity(id) is InsertEntity)
-          context.document.entity(id)! as InsertEntity,
+        if (session.document.entity(id) is InsertEntity)
+          session.document.entity(id)! as InsertEntity,
     ];
     if (inserts.isEmpty) {
       return const CommandResult.failed('ATTEDIT needs a block reference.');
     }
     final supplied =
-        _stringMap(run.value<Object?>('values')) ??
-        run.extra<Map<String, String>>('attributeUpdates');
+        _stringMap(run.value<Object?>('values'));
     final tag = run.value<String>('tag')?.trim();
     final hasValue = run.has('value');
     final value = run.value<String>('value');
@@ -70,7 +69,7 @@ class EditAtteditCommand extends Command {
     var sawEditable = false;
     for (final insert in inserts) {
       final editable = [
-        for (final def in context.document.attdefsOf(insert.blockName))
+        for (final def in session.document.attdefsOf(insert.blockName))
           if (!def.constant) def,
       ];
       if (editable.isEmpty) continue;
@@ -97,7 +96,7 @@ class EditAtteditCommand extends Command {
         sawEditable ? 'Nothing changed.' : 'That block has no attributes.',
       );
     }
-    final written = context.edit('Attedit', (transaction) {
+    final written = editCommand(session, run, 'Attedit', (transaction) {
       for (final insert in updates) {
         transaction.modify(insert);
       }

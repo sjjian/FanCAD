@@ -39,7 +39,7 @@ class DrawPolygonCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final sides = run.value<int>('sides')!;
     final center = run.value<Vec2>('center')!;
     final radius = run.value<double>('radius')!;
@@ -49,12 +49,12 @@ class DrawPolygonCommand extends Command {
     if (radius <= 0) {
       return const CommandResult.failed('The radius must be positive.');
     }
-    return commitDraw(context, 'Polygon', [
+    return commitDraw(session, run, 'Polygon', [
       EditOperations.polygon(
         center: center,
         radius: radius,
         sides: sides,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
       ),
     ]);
   }

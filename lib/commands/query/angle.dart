@@ -44,7 +44,7 @@ class QueryAngleCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final vertex = run.value<Vec2>('vertex')!;
     final first = run.value<Vec2>('first')!;
     final second = run.value<Vec2>('second')!;
@@ -65,16 +65,16 @@ class QueryAngleCommand extends Command {
     }
     final signed = sweep * 180 / math.pi;
     final interior = sweep.abs() * 180 / math.pi;
-    context.write(
-      '  Angle = ${interior.toStringAsFixed(4)}°  '
-      '(signed ${signed.toStringAsFixed(4)}°)',
-    );
+    final line =
+        '  Angle = ${interior.toStringAsFixed(4)}°  '
+        '(signed ${signed.toStringAsFixed(4)}°)';
     return CommandResult(
       status: CommandStatus.ok,
       message:
           'Angle = ${interior.toStringAsFixed(4)}°, '
           'signed = ${signed.toStringAsFixed(2)}°',
       data: {'angle': interior, 'signed': signed},
+      notes: [line],
     );
   }
 }

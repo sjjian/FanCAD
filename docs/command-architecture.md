@@ -1,0 +1,221 @@
+# 命令架构重构方案
+
+> 状态：关键决策已确认。`pkg/fancad_command/lib/` 已整体删除，按本文重建。
+> 当前全仓仍有 215 个文件 import `fancad_command`，属于“故意编译不过”的中间状态。
+
+## 1. 目标
+
+命令层只做一件事：
+
+```text
+命令类型 + 参数 = 执行结果
+```
+
+没有流程、没有上下文、没有交互状态。交互流程属于 UI；UI、AI、MCP 都只是调用方，调用命令后各自消费 `CommandResult`。
+
+## 2. 特别重要的注意点
+
+以下边界是硬约束，后续实现和 review 都以此为准。
+
+1. **`fancad_command` 包内只保留命令定义和注册。**
+   - 包内允许：`CommandSpec`、`InputDecl`、`InputKind`、`Command`、`CommandParams`、`CommandResult`、`CommandRegistry`、纯参数编解码、JSON Schema。
+   - 包内禁止：`CommandContext`、`CommandServices`、`CommandSession`、`CommandRuns`、`CommandStep`、`CommandChain`、`Completer`、交互队列、等待 UI 的逻辑。
+   - `CommandSession` 只允许存在于 app 的 services 层，作为轻量状态。
+
+2. **命令就是一个调用。**
+   - 命令不知道“当前输入到第几步”。
+   - 命令不提问、不等待、不持有 session、不持有 presenter。
+   - 缺参数由调用方处理，命令只接收完整参数并返回结果。
+
+3. **流程只在 UI。**
+   - 命令行、画布工具、表单各自收集参数。
+   - 收集完成后调用 `Workspace.invoke(CommandCall)`。
+   - hub 上关闭、按 Escape、取消绘制，都是 UI 自己结束本地流程，不需要通知 services 里的“命令会话”。
+
+4. **session 是 services 里按 workspace/tab 存放的简单状态，不是框架。**
+   - 用普通 `Map<String, CommandSession>` 存即可，不建 `CommandRuns`、`CommandView`、stream、订阅树。
+   - `CommandSession` 只记：当前命令、已收集参数、当前输入。
+   - UI 通过 `add / submit / skip / cancel` 推进；关闭 hub 就是 `cancel`，没有额外流程。
+   - session 不持有 presenter、不感知 UI、不等待 UI；命令执行仍然是 `Command.execute(session, params)`。
+   - AI / MCP 不创建 session，直接 `Workspace.invoke(CommandCall)`；缺参数直接失败。
+
+5. **不传递上下文。**
+   - 命令签名不接收 context / services / host ports 聚合对象。
+   - 命令只需要 `DocumentSession`（作用对象）和 `CommandParams`（参数）。
+   - 缩放、面板、审批、文件对话框等宿主能力通过**构造函数注入**；哪个命令需要就注入哪个，不做统一抽象。
+
+6. **所有参数必须声明。**
+   - 删除 `extras` / `raw`。
+   - 命令需要的每个值都写进 `CommandSpec.inputs`。
+   - 交互过程中产生、但不属于声明参数的值，提升为正式参数，不再保留“额外值”通道。
+   - 删除 `handOff`。`interactive` 只作为“这个可选参数需要 UI 主动询问”的提示保留；它不是流程状态，非用户调用直接忽略。
+
+7. **`Workspace.invoke(CommandCall)` 是唯一执行入口。**
+   - UI 的 session 在参数齐了以后，最终也调用 `invoke`。
+   - AI、MCP、扩展、测试直接调用 `invoke`。
+   - 不再保留 `run` / `runHeadless` / `runExtension` 里的第二套执行语义；它们只能做 origin/source 的薄包装。
+
+8. **删除旧框架，重新写，不在旧架构上打补丁。**
+   - 旧包 `fancad_command_v2`、`fancad_command_runtime` 不再恢复。
+   - `fancad_command` 从空目录重建，不复制旧 runtime 的 session/chain/context。
+   - app 侧旧 interaction / presenter 先删后写。
+
+9. **按组 port，不一次性铺开。**
+   - 顺序：`file -> view -> query -> draw -> edit -> pro -> clipboard -> perf -> extension`。
+   - 普通命令 1 个业务文件 + 测试。
+   - 复杂命令最多 1 个 UI adapter。
+   - 全仓 UI adapter 目标 ≤ 15。
+
+10. **不要靠反复跑全量测试推进。**
+    - 先删结构、再建骨架、再做垂直切片。
+    - 每个阶段只跑相关测试；全量测试留到阶段收尾。
+
+11. **AI 缺参数直接报错。**
+    - 不再把缺的几何参数交给十字光标。
+    - `Workspace.invoke` 返回 `failed`，消息明确指出缺少哪个参数。
+    - 是否重试、是否让用户补，由 AI / MCP 调用方自己决定。
+
+12. **`fancad_command` 里的数据对象用 Freezed 定义。**
+    - `CommandSpec`、`InputDecl`、`CommandParams`、`CommandResult` 统一 `@freezed`，生成 `copyWith`、`==`、`hashCode`。
+    - `CommandResult` 用 Freezed union 保留 `CommandResult.ok / cancelled / failed` 和通用构造，调用方不用改。
+    - services 里的 session 快照、Riverpod state、测试断言可以直接持有这些对象，不再手写相等或复制逻辑。
+    - 枚举（`InputKind`、`CommandStatus`、`CommandRisk`、`AiExposure`）保持普通 `enum`。
+    - `CommandDefinition` / `HandlerCommand` 是行为对象，不用 Freezed。
+
+## 3. 目标调用链
+
+```text
+UI
+  │  add / submit / skip / cancel
+  ▼
+Workspace.sessionFor(tabId)        AI / MCP
+  │  （普通 Map 里的 CommandSession）   │
+  │                                    │ 完整参数
+  └──────────────┬─────────────────────┘
+                 ▼
+          Workspace.invoke(CommandCall)
+                 │ 解析命令 + 解码参数
+                 ▼
+          Command.execute(session, params)
+                 ▼
+             CommandResult
+                 │
+                 ├─ UI：写 history / 显示提示 / 刷新面板
+                 ├─ AI：作为工具结果
+                 └─ MCP：序列化为响应
+```
+
+## 4. `fancad_command` 目标结构
+
+```text
+pkg/fancad_command/
+  pubspec.yaml
+  lib/
+    fancad_command.dart
+    src/
+      command.dart      CommandSpec / InputDecl / InputKind / Command（Freezed 值对象）
+      params.dart       CommandParams（Freezed）
+      result.dart       CommandResult（Freezed union）/ CommandStatus
+      registry.dart     CommandRegistry / DuplicateCommandException
+      codec.dart        parse / decode / encode（纯函数）
+      schema.dart       JSON Schema（MCP / AI 共用）
+```
+
+不进入包的内容：
+
+- 任何 UI 概念：prompt、candidate、presenter、adapter、input sink
+- 任何流程概念：session、phase、current input、skip、cancel step
+- 任何宿主能力：zoom、panel、approval、file dialog、render stats
+
+## 5. 命令契约
+
+当前建议签名：
+
+```dart
+abstract class Command {
+  CommandSpec get spec;
+
+  Future<CommandResult> execute(
+    DocumentSession session,
+    CommandParams params,
+  );
+}
+```
+
+说明：
+
+- `session` 是这次命令作用的图纸，不是上下文。
+- `params` 只包含声明参数和 `ChangeSource`。
+- 宿主能力通过构造函数注入，例如：
+
+```dart
+class ViewZoomInCommand extends Command {
+  const ViewZoomInCommand(this.view);
+  final ViewHost view;
+
+  @override
+  Future<CommandResult> execute(DocumentSession session, CommandParams params) =>
+      view.zoomBy(1.25);
+}
+```
+
+## 6. UI 侧职责
+
+- 命令行：把输入解析成参数；缺参数时由命令行自己提示；完整后调用 `invoke`。
+- 画布：点、窗口、选择集等由画布工具收集；收集完成后一次性调用 `invoke`。
+- AI / MCP：参数齐了就执行；缺参数返回 `cancelled` / `failed`，由调用方决定重试或问人。
+- 不再有“AI 缺几何参数 → services 挂着等十字光标”的隐式流程；需要的话由 UI 显式接管。
+
+## 7. app 侧删除/重写清单
+
+删除：
+
+删除：
+
+- `lib/services/command/command_runs.dart`
+- `lib/services/command/command_runs.g.dart`
+- `lib/models/command_session.freezed.dart`（如不再需要）
+- `lib/screen/commands/presenters/canvas_presenter.dart`（先删，再按新 UI 流程重写）
+
+保留/重写：
+
+- `lib/services/command/command_call.dart`：作为 `invoke` 的调用数据。
+- `lib/services/command/command_session.dart`：简化为普通状态对象，不含 stream、Completer、presenter。
+- `lib/services/workspace.dart`：持有 `Map<String, CommandSession>`；`invoke` 负责一次执行。
+- `lib/models/command_session.dart`：只留 UI 需要的快照，不做复杂状态机。
+- `lib/screen/command_line/`：命令行调用 session 的 `add / skip / cancel`。
+- `lib/screen/workspace/`：画布工具调用 session 的 `submit` / `cancel`。
+
+## 8. 迁移顺序
+
+1. 从空目录重建 `fancad_command` 最小骨架。
+2. 重写 `Workspace.invoke`，只做 resolve + decode + execute + result。
+3. 把 app 侧 session/runner 简化成 `Map<String, CommandSession>`，删除 runner、stream、复杂 model。
+4. 先跑通垂直切片：
+   - `file.new`
+   - `query.entities`
+   - `draw.circle`（完整参数）
+   - `draw.line`（完整参数）
+   - `edit.erase`
+5. 再补 UI 收集层：
+   - 命令行补参
+   - 画布点/窗口/选择集
+6. 按组 port，并补 manifest parity。
+
+## 9. 验收标准
+
+- `pkg/fancad_command` 中没有 context / services / session / chain / step。
+- `Workspace.invoke` 不持有 `Completer`，不等待 UI。
+- 任意入口都用同一套 `Command.execute`。
+- UI 关闭/取消不会留下 services 里的悬挂会话。
+- 命令缺参数时，行为由调用方决定，而不是由命令层隐式等待。
+- 普通命令 1 个业务文件 + 测试；复杂命令最多 1 个 UI adapter。
+
+## 10. 已确认的决定
+
+1. **命令签名**：`execute(DocumentSession session, CommandParams params)`。`session` 是作用对象，不是上下文。
+2. **宿主能力**：构造函数注入。需要什么注入什么，不建统一 host 层。
+3. **参数**：彻底去掉 `extras` / `raw` / `handOff` / `interactive`；所有值都在 `CommandSpec.inputs` 声明。
+4. **AI 缺参数**：直接 `failed`，消息写明缺哪个参数；不交给十字光标，不创建等待中的 session。
+5. **session 存放**：services 里按 tab 用普通 `Map<String, CommandSession>` 存；不建 `CommandRuns` / `CommandView` / stream 体系。
+6. **数据对象**：`fancad_command` 的 `CommandSpec`、`InputDecl`、`CommandParams` 用 Freezed 定义，便于 services / Riverpod / 测试直接比较和复制。

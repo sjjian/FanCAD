@@ -5,14 +5,14 @@ import 'package:test/test.dart';
 void main() {
   test('a leftover cancel becomes a failed tool error the model can read', () {
     final operation = operationFromCommand(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'draw.polyline',
         title: 'Polyline',
         description: 'Draws a connected sequence of segments.',
         inputs: const [InputDecl(kind: InputKind.points, name: 'points', required: false)],
       ),
-      handler: (_) async => const CommandResult.ok(),
+      handler: (_, _) async => const CommandResult.ok(),
     ),
       (id, args, {tab}) async => const CommandResult.ok(),
     );
@@ -43,13 +43,13 @@ void main() {
 
   test('an ok result is handed back verbatim', () {
     final operation = operationFromCommand(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'draw.line',
         title: 'Line',
         inputs: const [],
       ),
-      handler: (_) async => const CommandResult.ok(),
+      handler: (_, _) async => const CommandResult.ok(),
     ),
       (id, args, {tab}) async => const CommandResult.ok(),
     );

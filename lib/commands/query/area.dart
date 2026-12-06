@@ -30,14 +30,14 @@ class QueryAreaCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     var area = 0.0;
     var perimeter = 0.0;
     var counted = 0;
     for (final id in ids) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity == null) continue;
       final each = EditOperations.areaOf(entity).abs();
       if (each == 0) continue;

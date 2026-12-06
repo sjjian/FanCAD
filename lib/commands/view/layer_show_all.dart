@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -20,15 +21,15 @@ class LayerShowAllCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final hidden = [
-      for (final layer in context.document.layers.values)
+      for (final layer in session.document.layers.values)
         if (!layer.visible) layer,
     ];
     if (hidden.isEmpty) {
       return const CommandResult.ok(message: 'All layers are already on.');
     }
-    final committed = context.edit('Show All Layers', (transaction) {
+    final committed = editCommand(session, run, 'Show All Layers', (transaction) {
       for (final layer in hidden) {
         transaction.putLayer(layer.copyWith(visible: true));
       }

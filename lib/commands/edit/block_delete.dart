@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../../l10n/l10n.dart';
 import '../command.dart';
@@ -20,7 +21,7 @@ const _spec = CommandSpec(
 );
 
 class BlockDeleteCommand extends Command {
-  const BlockDeleteCommand();
+  const BlockDeleteCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -29,12 +30,12 @@ class BlockDeleteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('Block deletion needs a name.');
     }
-    final block = insertableBlock(context.document, requested);
+    final block = insertableBlock(session.document, requested);
     if (block == null) {
       return CommandResult.failed(
         'There is no insertable block named "$requested".',
@@ -45,16 +46,16 @@ class BlockDeleteCommand extends Command {
         'External references cannot be deleted; detach them instead.',
       );
     }
-    if (context.document.editedBlockName?.toUpperCase() ==
+    if (session.document.editedBlockName?.toUpperCase() ==
         block.name.toUpperCase()) {
       return const CommandResult.failed(
         'Close the block editor before deleting this block.',
       );
     }
 
-    final inserts = insertsOfBlock(context.document, block.name);
+    final inserts = insertsOfBlock(session.document, block.name);
     final hasLockedReference = inserts.any(
-      (entity) => !context.document.isLayerEditable(entity.props.layer),
+      (entity) => !session.document.isLayerEditable(entity.props.layer),
     );
     if (hasLockedReference) {
       return const CommandResult.failed(
@@ -63,9 +64,9 @@ class BlockDeleteCommand extends Command {
     }
 
     if (inserts.isNotEmpty || block.entityIds.isNotEmpty) {
-      final proceed = await context.ui.requestApproval(
-        context.l10n.block_delete_approval_title(block.name),
-        context.l10n.block_delete_approval_details(
+      final proceed = await shell.requestApproval(
+        l10n.block_delete_approval_title(block.name),
+        l10n.block_delete_approval_details(
           inserts.length,
           block.entityIds.length,
         ),
@@ -74,7 +75,7 @@ class BlockDeleteCommand extends Command {
     }
 
     final ids = [for (final entity in inserts) entity.id];
-    final committed = context.edit('Delete Block', (transaction) {
+    final committed = editCommand(session, run, 'Delete Block', (transaction) {
       transaction
         ..eraseAll(ids)
         ..removeBlock(block.name);

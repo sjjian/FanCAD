@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/workspace.dart';
 
-Future<CommandResult> _noop(CommandContext context) async =>
+Future<CommandResult> _noop(DocumentSession session, CommandParams run) async =>
     const CommandResult.ok();
 
 void main() {

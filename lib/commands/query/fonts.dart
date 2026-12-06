@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -21,7 +22,7 @@ const _spec = CommandSpec(
 );
 
 class QueryFontsCommand extends Command {
-  const QueryFontsCommand();
+  const QueryFontsCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -30,11 +31,11 @@ class QueryFontsCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final table = await context.drawing.loadShxFontsFor(context.session);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final table = await shell.loadShxFontsFor(session);
     final families = table.families.toList()..sort();
     final styles = <Map<String, Object?>>[];
-    for (final style in context.document.textStyles.values) {
+    for (final style in session.document.textStyles.values) {
       final main = table.lookup(style.fontFamily);
       final bigName = style.bigFontFamily.trim();
       final big = bigName.isEmpty ? null : table.lookup(bigName);

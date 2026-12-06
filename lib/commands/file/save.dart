@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -34,7 +35,7 @@ const _saveAsSpec = CommandSpec(
 );
 
 class FileSaveCommand extends Command implements CommandKeybindings {
-  const FileSaveCommand(this.files);
+  const FileSaveCommand(this.files, CommandHost host) : super(host: host);
 
   final FileCommands files;
 
@@ -48,13 +49,13 @@ class FileSaveCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+s'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    var path = context.drawing.drawingPath(context.session);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    var path = shell.drawingPath(session);
     if (path == null || path.isEmpty) {
       late final String? chosen;
       try {
         chosen = await files.pickSavePath(
-          context.drawing.drawingTitle(context.session),
+          shell.drawingTitle(session),
         );
       } catch (error) {
         return CommandResult.failed('The file dialog failed: $error');
@@ -62,7 +63,7 @@ class FileSaveCommand extends Command implements CommandKeybindings {
       if (chosen == null) return const CommandResult.cancelled();
       path = chosen;
     }
-    final written = await files.saveActive(context.session, path);
+    final written = await files.saveActive(session, path);
     return written == null
         ? const CommandResult.failed('The file was not written.')
         : CommandResult.ok(message: 'Saved to $written');
@@ -70,7 +71,7 @@ class FileSaveCommand extends Command implements CommandKeybindings {
 }
 
 class FileSaveAsCommand extends Command implements CommandKeybindings {
-  const FileSaveAsCommand(this.files);
+  const FileSaveAsCommand(this.files, CommandHost host) : super(host: host);
 
   final FileCommands files;
 
@@ -85,13 +86,13 @@ class FileSaveAsCommand extends Command implements CommandKeybindings {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     var path = run.value<String>('path');
     if (path == null || path.isEmpty) {
       late final String? chosen;
       try {
         chosen = await files.pickSavePath(
-          context.drawing.drawingTitle(context.session),
+          shell.drawingTitle(session),
         );
       } catch (error) {
         return CommandResult.failed('The file dialog failed: $error');
@@ -99,7 +100,7 @@ class FileSaveAsCommand extends Command implements CommandKeybindings {
       if (chosen == null) return const CommandResult.cancelled();
       path = chosen;
     }
-    final written = await files.saveActive(context.session, path);
+    final written = await files.saveActive(session, path);
     return written == null
         ? const CommandResult.failed('The file was not written.')
         : CommandResult.ok(message: 'Saved to $written');

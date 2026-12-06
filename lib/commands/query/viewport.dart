@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -16,7 +17,7 @@ const _spec = CommandSpec(
 );
 
 class QueryViewportCommand extends Command {
-  const QueryViewportCommand();
+  const QueryViewportCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -25,8 +26,8 @@ class QueryViewportCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final view = context.view.describeView();
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final view = shell.describeView();
     if (view.isEmpty) {
       return const CommandResult.failed('No view is open.');
     }

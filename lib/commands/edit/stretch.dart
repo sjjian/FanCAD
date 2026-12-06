@@ -53,7 +53,7 @@ class EditStretchCommand extends Command {
   String? get icon => 'stretch';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final first = run.value<Vec2>('corner1')!;
     final second = run.value<Vec2>('corner2')!;
     final window = Bounds2.fromCorners(first, second);
@@ -61,16 +61,16 @@ class EditStretchCommand extends Command {
       return const CommandResult.failed('The stretch window is empty.');
     }
     final ids =
-        run.value<List<int>>('ids') ?? context.document.queryVisible(window);
+        run.value<List<int>>('ids') ?? session.document.queryVisible(window);
     final from = run.value<Vec2>('from')!;
     final to = run.value<Vec2>('to')!;
     final delta = to - from;
     if (delta.lengthSquared < 1e-20) {
       return const CommandResult.cancelled('The displacement is zero.');
     }
-    final committed = context.edit('Stretch', (transaction) {
+    final committed = editCommand(session, run, 'Stretch', (transaction) {
       for (final id in ids) {
-        final entity = context.document.entity(id);
+        final entity = session.document.entity(id);
         if (entity == null) continue;
         final stretched = EditOperations.stretch(entity, window, delta);
         if (stretched != null) transaction.modify(stretched);

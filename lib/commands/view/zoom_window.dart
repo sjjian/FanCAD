@@ -26,16 +26,16 @@ const _spec = CommandSpec(
 );
 
 class ViewZoomWindowCommand extends Command {
-  const ViewZoomWindowCommand();
+  const ViewZoomWindowCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final first = run.value<Vec2>('corner1')!;
     final second = run.value<Vec2>('corner2')!;
-    context.view.zoomTo(Bounds2.fromCorners(first, second));
+    shell.zoomTo(Bounds2.fromCorners(first, second));
     return const CommandResult.ok();
   }
 }

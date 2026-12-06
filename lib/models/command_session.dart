@@ -15,7 +15,7 @@ abstract class CommandSessionModel with _$CommandSessionModel {
   const factory CommandSessionModel({
     @Default(CommandSessionPhase.idle) CommandSessionPhase phase,
     String? commandId,
-    CommandRun? values,
+    CommandParams? values,
     InputDecl? current,
     CommandResult? result,
   }) = _CommandSessionModel;

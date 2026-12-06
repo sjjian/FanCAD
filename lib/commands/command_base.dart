@@ -21,12 +21,14 @@ abstract interface class CommandKeybindings {
 /// every selected insert points at the same block, that name is marked
 /// `current`. It is a hint, not an answer, so the step still waits for Enter.
 InputCandidates blockCandidates(
-  CommandContext context, {
+  CadDocument document,
+  Iterable<int> selection,
+  AppLocalizations l10n, {
   bool includeXref = true,
 }) => blockCandidatesFor(
-  context.document,
-  context.selection.ids,
-  context.l10n,
+  document,
+  selection,
+  l10n,
   includeXref: includeXref,
 );
 
@@ -68,8 +70,11 @@ InputCandidates blockCandidatesFor(
 }
 
 /// Existing layer names, with the layer shared by the selection marked.
-InputCandidates layerCandidates(CommandContext context) =>
-    layerCandidatesFor(context.document, context.selection.ids, context.l10n);
+InputCandidates layerCandidates(
+  CadDocument document,
+  Iterable<int> selection,
+  AppLocalizations l10n,
+) => layerCandidatesFor(document, selection, l10n);
 
 InputCandidates layerCandidatesFor(
   CadDocument document,
@@ -99,8 +104,11 @@ InputCandidates layerCandidatesFor(
 );
 
 /// Existing external references, with a selected one marked.
-InputCandidates xrefCandidates(CommandContext context) =>
-    xrefCandidatesFor(context.document, context.selection.ids, context.l10n);
+InputCandidates xrefCandidates(
+  CadDocument document,
+  Iterable<int> selection,
+  AppLocalizations l10n,
+) => xrefCandidatesFor(document, selection, l10n);
 
 InputCandidates xrefCandidatesFor(
   CadDocument document,

@@ -26,7 +26,7 @@ const _spec = CommandSpec(
 );
 
 class XrefDetachCommand extends Command {
-  const XrefDetachCommand();
+  const XrefDetachCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -35,19 +35,19 @@ class XrefDetachCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final targets = xrefsFromRun(run, context);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final targets = xrefsFromRun(run, session);
     if (targets.isEmpty) {
       return const CommandResult.failed('No xref was selected.');
     }
 
     final names = [for (final block in targets) block.name];
     final upper = {for (final name in names) name.toUpperCase()};
-    final inserts = context.document.entities
+    final inserts = session.document.entities
         .whereType<InsertEntity>()
         .where((entity) => upper.contains(entity.blockName.toUpperCase()))
         .length;
-    final proceed = await context.ui.requestApproval(
+    final proceed = await shell.requestApproval(
       names.length == 1
           ? 'Detach ${names.single}?'
           : 'Detach ${names.length} xrefs?',
@@ -56,10 +56,10 @@ class XrefDetachCommand extends Command {
     );
     if (!proceed) return const CommandResult.cancelled();
 
-    final committed = context.edit('Detach xref', (transaction) {
+    final committed = editCommand(session, run, 'Detach xref', (transaction) {
       for (final block in targets) {
         const XrefResolver().detach(
-          host: context.document,
+          host: session.document,
           name: block.name,
           transaction: transaction,
         );
@@ -68,8 +68,8 @@ class XrefDetachCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The xref was not detached.');
     }
-    context.selection.clear();
-    context.view.invalidate();
+    session.selection.clear();
+    shell.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message: names.length == 1

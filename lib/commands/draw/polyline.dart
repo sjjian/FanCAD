@@ -19,7 +19,7 @@ const _spec = CommandSpec(
       kind: InputKind.points,
       name: 'points',
       required: false,
-      handOff: true,
+      interactive: true,
       description: 'Array of [x, y] vertices',
     ),
     InputDecl(
@@ -42,7 +42,7 @@ class DrawPolylineCommand extends Command {
   String? get icon => 'polyline';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final points = run.value<List<Vec2>>('points') ?? const <Vec2>[];
     if (points.length < 2) {
       return const CommandResult.failed(
@@ -50,10 +50,10 @@ class DrawPolylineCommand extends Command {
         'vertices.',
       );
     }
-    return commitDraw(context, 'Polyline', [
+    return commitDraw(session, run, 'Polyline', [
       PolylineEntity.fromPoints(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         points: points,
         closed: run.value<bool>('closed') ?? false,
       ),

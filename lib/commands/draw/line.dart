@@ -26,6 +26,18 @@ const _spec = CommandSpec(
       from: 'start',
       description: 'End of the first segment',
     ),
+    InputDecl(
+      kind: InputKind.points,
+      name: 'vertices',
+      required: false,
+      description: 'Full vertex run collected by the canvas adapter',
+    ),
+    InputDecl(
+      kind: InputKind.confirm,
+      name: 'closed',
+      required: false,
+      description: 'Close the run back to its first vertex',
+    ),
   ],
 );
 
@@ -39,10 +51,10 @@ class DrawLineCommand extends Command {
   String? get icon => 'line';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final props = EntityProps(layer: context.document.currentLayer);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final props = EntityProps(layer: session.document.currentLayer);
     final created = <CadEntity>[];
-    final vertices = run.extra<List<Vec2>>('vertices');
+    final vertices = run.value<List<Vec2>>('vertices');
     if (vertices != null && vertices.length >= 2) {
       for (var i = 0; i + 1 < vertices.length; i++) {
         if (vertices[i].distanceTo(vertices[i + 1]) > 1e-12) {
@@ -56,7 +68,7 @@ class DrawLineCommand extends Command {
           );
         }
       }
-      if ((run.extra<bool>('closed') ?? false) &&
+      if ((run.value<bool>('closed') ?? false) &&
           vertices.length >= 3 &&
           vertices.last.distanceTo(vertices.first) > 1e-12) {
         created.add(
@@ -76,6 +88,6 @@ class DrawLineCommand extends Command {
       }
     }
     if (created.isEmpty) return const CommandResult.cancelled();
-    return commitDraw(context, 'Line', created);
+    return commitDraw(session, run, 'Line', created);
   }
 }

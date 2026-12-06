@@ -43,20 +43,19 @@ enum InputError {
   invalidJson,
 }
 
-/// One drawing tab's command state machine.
+/// One drawing tab's current command values.
 ///
-/// The UI sends values. This class decodes them against the current
-/// [InputDecl], publishes the next [CommandSessionModel], and runs the command
-/// when every required value is present. It never asks a question and never
-/// holds a widget.
+/// The UI sends values; this object stores them and calls the command once
+/// every required parameter is present. It has no presenter and does not wait
+/// for a widget. A plain map in the workspace owns these by tab id.
 class CommandSession {
   CommandSession({
     required this.tabId,
     required this.definition,
-    required this.context,
-    required this.interactive,
-    this.handOff = false,
-    this.decorate,
+    required this.session,
+    required this.source,
+    this.interactive = true,
+    this.onChanged,
   }) : _state = CommandSessionModel(
          phase: CommandSessionPhase.idle,
          commandId: definition.id,
@@ -64,31 +63,21 @@ class CommandSession {
 
   final String tabId;
   final CommandDefinition definition;
-  final CommandContext context;
+  final DocumentSession session;
+  final ChangeSource source;
   final bool interactive;
 
-  /// Whether a caller that is not the user may wait for geometry at the canvas.
-  final bool handOff;
+  /// Called after every state change, so the tab cache can notify the UI.
+  final void Function(CommandSessionModel state)? onChanged;
 
-  /// Host policy applied to the finished result, such as the locked-layer note.
-  final CommandResult Function(CommandResult result)? decorate;
-
-  final StreamController<CommandSessionModel> _changes =
-      StreamController<CommandSessionModel>.broadcast(sync: true);
-
-  CommandRun? _run;
-  final Set<String> _skipped = {};
+  final Map<String, Object?> _values = {};
   Completer<CommandResult>? _done;
   CommandSessionModel _state;
   bool _disposed = false;
 
   CommandSessionModel get state => _state;
-  Stream<CommandSessionModel> get changes async* {
-    yield _state;
-    yield* _changes.stream;
-  }
 
-  CommandRun? get values => _state.values;
+  CommandParams? get values => _state.values;
   InputDecl? get current => _state.current;
 
   /// Starts the run. Returns the result once the command executes.
@@ -98,121 +87,71 @@ class CommandSession {
 
     final done = Completer<CommandResult>();
     _done = done;
-    _run = _decodeArguments(args);
-    final next = _nextInput();
-    if (next == null || !interactive) {
-      // A headless run still reaches the command's admission hook, so an
-      // extension can report a missing parameter as a failure rather than a
-      // cancellation.
-      unawaited(_execute());
-    } else {
-      _publish(phase: CommandSessionPhase.collecting, current: next);
-    }
+    _decodeArguments(args);
+    _advance();
     return done.future;
   }
 
   /// Applies one raw answer to the current input.
   Future<AddResult> add(Object? raw) async {
     final step = _state.current;
-    final run = _run;
-    if (_state.phase != CommandSessionPhase.collecting ||
-        step == null ||
-        run == null) {
+    if (_state.phase != CommandSessionPhase.collecting || step == null) {
       return const AddRejected(InputError.noCurrentInput);
     }
 
     if (raw is String && raw.trim().isEmpty) {
       if (step.kind == InputKind.selection) {
-        final ids = context.selection.ids.toList();
+        final ids = session.selection.ids.toList();
         if (ids.isEmpty) {
           return const AddRejected(InputError.invalidSelection);
         }
-        return _apply(_withValue(step, ids));
+        return _accept(step, ids);
       }
-      if (step.required) {
-        return AddRejected(_errorFor(step.kind));
-      }
+      if (step.required) return AddRejected(_errorFor(step.kind));
       return skip();
     }
 
-    final anchor = step.from == null ? null : run.value<Vec2>(step.from!);
+    final anchor = step.from == null ? null : _values[step.from!] as Vec2?;
     final value = decodeInputValue(raw, step, base: anchor);
-    if (value == null) {
-      return AddRejected(_errorFor(step.kind));
-    }
-    return _apply(_withValue(step, value));
+    if (value == null) return AddRejected(_errorFor(step.kind));
+    return _accept(step, value);
   }
 
-  /// Applies a multi-value step from a custom UI adapter.
-  Future<AddResult> submit(CommandStep step) async {
-    final current = _state.current;
-    if (_state.phase != CommandSessionPhase.collecting || current == null) {
+  /// Applies values a UI adapter collected for several parameters at once.
+  Future<AddResult> submit(Map<String, Object?> values) async {
+    if (_state.phase != CommandSessionPhase.collecting ||
+        _state.current == null) {
       return const AddRejected(InputError.noCurrentInput);
     }
-    switch (step) {
-      case CommandStepCancel():
-        cancel();
-        return const AddRejected(InputError.noCurrentInput);
-      case CommandStepSkip():
-        return skip();
-      case CommandStepValues(:final values, :final extras):
-        var progressed = false;
-        for (final entry in values.entries) {
-          final decl = _declNamed(entry.key);
-          if (decl == null) {
-            _withExtra(entry.key, entry.value);
-            progressed = true;
-            continue;
-          }
-          final raw = entry.value;
-          if (raw == null) {
-            if (decl.required) {
-              return AddRejected(_errorFor(decl.kind));
-            }
-            _skipped.add(decl.name);
-            progressed = true;
-            continue;
-          }
-          final run = _run;
-          final base = decl.from == null
-              ? null
-              : run?.value<Vec2>(decl.from!);
-          final decoded = decodeInputValue(raw, decl, base: base);
-          if (decoded == null) {
-            if (decl.required) {
-              return AddRejected(_errorFor(decl.kind));
-            }
-            continue;
-          }
-          _withValue(decl, decoded);
-          progressed = true;
-        }
-        for (final entry in extras.entries) {
-          _withExtra(entry.key, entry.value);
-          progressed = true;
-        }
-        if (!progressed) {
-          return const AddRejected(InputError.noCurrentInput);
-        }
-        return _apply(_run!);
+    if (values.isEmpty) return const AddRejected(InputError.noCurrentInput);
+    for (final entry in values.entries) {
+      final decl = _declNamed(entry.key);
+      if (decl == null) return const AddRejected(InputError.noCurrentInput);
+      final value = entry.value;
+      if (value == null) {
+        if (decl.required) return AddRejected(_errorFor(decl.kind));
+        continue;
+      }
+      _values[decl.name] = value;
     }
+    return _advance();
   }
 
-  /// Leaves an optional input to its declared default.
+  /// Leaves an optional input unsupplied.
   Future<AddResult> skip() async {
     final current = _state.current;
     if (_state.phase != CommandSessionPhase.collecting || current == null) {
       return const AddRejected(InputError.noCurrentInput);
     }
-    _skipped.add(current.name);
-    return _apply(_run!);
+    if (current.required) return AddRejected(_errorFor(current.kind));
+    _values.remove(current.name);
+    return _advance();
   }
 
   /// Cancels the run. The caller waiting on [start] sees a cancelled result.
   void cancel([String reason = 'Cancelled']) {
     if (_disposed) return;
-    _run = null;
-    _skipped.clear();
+    _values.clear();
     _publish(phase: CommandSessionPhase.idle);
     final done = _done;
     _done = null;
@@ -221,89 +160,81 @@ class CommandSession {
     }
   }
 
-  CommandRun _decodeArguments(Map<String, Object?> args) {
-    var run = CommandRun(definition.spec);
+  void _decodeArguments(Map<String, Object?> args) {
     for (final input in definition.inputs) {
       if (!args.containsKey(input.name)) continue;
-      final base = input.from == null
-          ? null
-          : run.value<Vec2>(input.from!);
+      final base = input.from == null ? null : _values[input.from!] as Vec2?;
       final value = decodeInputValue(args[input.name], input, base: base);
-      if (value == null) continue;
-      run = CommandRun(definition.spec, {
-        ...run.values,
-        input.name: value,
-      }, run.extras);
+      if (value != null) _values[input.name] = value;
     }
-    return run;
   }
 
-  CommandRun _withValue(InputDecl decl, Object? value) {
-    final run = _run!;
-    return CommandRun(definition.spec, {
-      ...run.values,
-      decl.name: value,
-    }, run.extras);
+  Future<AddResult> _accept(InputDecl step, Object? value) {
+    _values[step.name] = value;
+    return _advance();
   }
 
-  void _withExtra(String name, Object? value) {
-    final run = _run!;
-    _run = CommandRun(definition.spec, run.values, {
-      ...run.extras,
-      name: value,
-    });
-  }
-
-  Future<AddResult> _apply(CommandRun run) async {
-    _run = run;
+  Future<AddResult> _advance() async {
     final next = _nextInput();
     if (next == null) return _execute();
     _publish(
       phase: CommandSessionPhase.collecting,
-      values: run,
       current: next,
+      values: CommandParams(
+        values: Map.unmodifiable(_values),
+        source: source,
+        interactive: interactive,
+      ),
     );
     return const AddAccepted();
   }
 
   Future<AddResult> _execute() async {
-    final run = _run;
-    if (run == null) return const AddRejected(InputError.noCurrentInput);
     final done = _done;
     _publish(
       phase: CommandSessionPhase.executing,
-      values: run,
-      current: null,
+      values: CommandParams(
+        values: Map.unmodifiable(_values),
+        source: source,
+        interactive: interactive,
+      ),
+    );
+    final params = CommandParams(
+      values: Map.unmodifiable(_values),
+      source: source,
+      interactive: interactive,
     );
     CommandResult result;
-    try {
-      result = await definition.runPrepared(run, context);
-    } on CommandCancelled catch (cancelled) {
-      result = CommandResult.cancelled(cancelled.reason);
-    } catch (error) {
-      result = CommandResult.failed('$error');
+    final missing = _missingInput();
+    if (missing != null) {
+      result = definition.missingRequired(missing);
+    } else {
+      try {
+        result = await definition.execute(session, params);
+      } on CommandCancelled catch (cancelled) {
+        result = CommandResult.cancelled(cancelled.reason);
+      } catch (error) {
+        result = CommandResult.failed('$error');
+      }
     }
-    result = decorate?.call(result) ?? result;
-    _run = null;
-    _skipped.clear();
-    _publish(
-      phase: CommandSessionPhase.done,
-      values: run,
-      result: result,
-    );
+    _publish(phase: CommandSessionPhase.done, values: params, result: result);
     _done = null;
     if (done != null && !done.isCompleted) done.complete(result);
     return AddCompleted(result);
   }
 
-  InputDecl? _nextInput() {
-    final run = _run;
-    if (run == null) return null;
+  InputDecl? _missingInput() {
     for (final input in definition.inputs) {
-      if (run.has(input.name) || _skipped.contains(input.name)) continue;
+      if (input.required && !_values.containsKey(input.name)) return input;
+    }
+    return null;
+  }
+
+  InputDecl? _nextInput() {
+    for (final input in definition.inputs) {
+      if (_values.containsKey(input.name)) continue;
       if (input.required) return input;
       if (interactive && input.interactive) return input;
-      if (handOff && input.handOff) return input;
     }
     return null;
   }
@@ -317,7 +248,7 @@ class CommandSession {
 
   void _publish({
     required CommandSessionPhase phase,
-    CommandRun? values,
+    CommandParams? values,
     InputDecl? current,
     CommandResult? result,
   }) {
@@ -329,24 +260,20 @@ class CommandSession {
       current: current,
       result: result,
     );
-    if (!_changes.isClosed) _changes.add(_state);
+    onChanged?.call(_state);
   }
 
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _run = null;
-    _skipped.clear();
+    _values.clear();
     final done = _done;
-    // A command that closes its own tab is still executing. Its result belongs
-    // to the caller, so only a waiting collection is cancelled here.
     if (_state.phase != CommandSessionPhase.executing) {
       _done = null;
       if (done != null && !done.isCompleted) {
         done.complete(const CommandResult.cancelled('Closed'));
       }
     }
-    _changes.close();
   }
 }
 

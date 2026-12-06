@@ -29,19 +29,19 @@ class EditToPolylineCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final lines = <LineEntity>[
       for (final id in ids)
-        if (context.document.entity(id) case final LineEntity line) line,
+        if (session.document.entity(id) case final LineEntity line) line,
     ];
     if (lines.isEmpty) {
       return const CommandResult.failed('Select at least one line to convert.');
     }
 
-    final committed = context.edit('Convert to Polyline', (transaction) {
+    final committed = editCommand(session, run, 'Convert to Polyline', (transaction) {
       for (final line in lines) {
         transaction
           ..add(
@@ -59,7 +59,7 @@ class EditToPolylineCommand extends Command {
         'Nothing was converted; the lines may be on a locked layer.',
       );
     }
-    context.selection.replace(committed.change.added);
+    session.selection.replace(committed.change.added);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Converted ${lines.length} line(s) to polylines.',

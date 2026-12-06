@@ -172,6 +172,7 @@ class ExtensionNotifier extends _$ExtensionNotifier {
       onEnabled: (name, enabled) {
         ref.read(appSettingsProvider).extensions.setDisabled(name, !enabled);
       },
+      host: ref.read(workspaceNotifierProvider.notifier).commandHost,
     );
     _commands = commands;
     final registry = ref.read(commandRegistryProvider);

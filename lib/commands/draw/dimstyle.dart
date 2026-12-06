@@ -86,7 +86,7 @@ class AnnotDimstyleCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final name = run.value<String>('name')?.trim() ?? '';
     final makeCurrent = run.value<bool>('current') ?? false;
     final hasEdits =
@@ -99,25 +99,25 @@ class AnnotDimstyleCommand extends Command {
         run.value<double>('textGap') != null ||
         (run.value<String>('textStyle')?.trim().isNotEmpty ?? false);
     if (name.isEmpty && !hasEdits && !makeCurrent) {
-      return _listDimStyles(context);
+      return _listDimStyles(session);
     }
 
-    final target = name.isEmpty ? context.document.currentDimStyle : name;
+    final target = name.isEmpty ? session.document.currentDimStyle : name;
     if (target.isEmpty) {
       return const CommandResult.failed('A dimension style needs a name.');
     }
-    final existing = context.document.namedDimStyle(target);
+    final existing = session.document.namedDimStyle(target);
     if (!hasEdits) {
       if (existing == null) {
         return CommandResult.failed('No dimension style named $target.');
       }
-      if (!makeCurrent || context.document.currentDimStyle == existing.name) {
+      if (!makeCurrent || session.document.currentDimStyle == existing.name) {
         return CommandResult.ok(
           message: 'Current dimension style is ${existing.name}.',
           data: _dimStyleData(existing, current: existing.name),
         );
       }
-      final committed = context.edit('Current DimStyle', (transaction) {
+      final committed = editCommand(session, run, 'Current DimStyle', (transaction) {
         transaction.setCurrentDimStyle(existing.name);
       });
       if (committed == null) {
@@ -134,10 +134,10 @@ class AnnotDimstyleCommand extends Command {
     }
 
     final base = existing ?? DimStyleDef(name: target);
-    final next = _dimStyleFromArgs(run, context, base);
+    final next = _dimStyleFromArgs(run, session, base);
     if (next.$1 != null) return CommandResult.failed(next.$1!);
     final style = next.$2!;
-    final committed = context.edit('DimStyle', (transaction) {
+    final committed = editCommand(session, run, 'DimStyle', (transaction) {
       transaction.putDimStyle(style);
       if (makeCurrent || existing == null) {
         transaction.setCurrentDimStyle(style.name);
@@ -155,17 +155,17 @@ class AnnotDimstyleCommand extends Command {
         style,
         current: makeCurrent || existing == null
             ? style.name
-            : context.document.currentDimStyle,
+            : session.document.currentDimStyle,
       ),
       transaction: committed,
     );
   }
 }
 
-CommandResult _listDimStyles(CommandContext context) {
-  final current = context.document.currentDimStyle;
+CommandResult _listDimStyles(DocumentSession session) {
+  final current = session.document.currentDimStyle;
   final styles = [
-    for (final style in context.document.dimStyles.values)
+    for (final style in session.document.dimStyles.values)
       _dimStyleData(style, current: current),
   ];
   return CommandResult.ok(
@@ -191,8 +191,8 @@ Map<String, Object?> _dimStyleData(
 };
 
 (String?, DimStyleDef?) _dimStyleFromArgs(
-  CommandRun run,
-  CommandContext context,
+  CommandParams run,
+  DocumentSession session,
   DimStyleDef base,
 ) {
   final textHeight = run.value<double>('textHeight') ?? base.textHeight;

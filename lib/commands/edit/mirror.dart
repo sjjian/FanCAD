@@ -45,7 +45,7 @@ class EditMirrorCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final first = run.value<Vec2>('first')!;
@@ -56,7 +56,8 @@ class EditMirrorCommand extends Command {
       );
     }
     return applyEditTransform(
-      context,
+      session,
+      run,
       'Mirror',
       ids,
       Mat3.mirror(first, second - first),

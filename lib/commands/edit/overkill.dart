@@ -35,25 +35,25 @@ class EditOverkillCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final provided = run.value<List<int>>('ids');
     final ids = <int>[
       if (provided != null && provided.isNotEmpty)
         ...provided
       else
-        for (final entity in context.document.activeEntities)
-          if (context.document.isSelectable(entity)) entity.id,
+        for (final entity in session.document.activeEntities)
+          if (session.document.isSelectable(entity)) entity.id,
     ];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final plan = EditOperations.overkill([
-      for (final id in ids) ?context.document.entity(id),
+      for (final id in ids) ?session.document.entity(id),
     ]);
     if (plan.isEmpty) {
       return const CommandResult.ok(message: 'No duplicate geometry.');
     }
 
-    final committed = context.edit('Overkill', (transaction) {
+    final committed = editCommand(session, run, 'Overkill', (transaction) {
       for (final entity in plan.replace) {
         transaction.modify(entity);
       }
@@ -64,7 +64,7 @@ class EditOverkillCommand extends Command {
         'Nothing was deleted; the duplicates may be on a locked layer.',
       );
     }
-    context.selection.removeAll(committed.change.removed);
+    session.selection.removeAll(committed.change.removed);
     final erased = committed.change.removed.length;
     final merged = plan.replace.length;
     return CommandResult(

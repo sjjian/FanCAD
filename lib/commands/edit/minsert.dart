@@ -50,6 +50,12 @@ const _spec = CommandSpec(
       description: 'Distance between rows',
     ),
     InputDecl(
+      kind: InputKind.json,
+      name: 'attributes',
+      required: false,
+      description: 'Attribute tag to value map',
+    ),
+    InputDecl(
       kind: InputKind.distance,
       name: 'scale',
       required: false,
@@ -73,12 +79,12 @@ class EditMinsertCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final requested = (run.value<String>('name') ?? '').trim();
     if (requested.isEmpty) {
       return const CommandResult.failed('MINSERT needs a block name.');
     }
-    final block = insertableBlock(context.document, requested);
+    final block = insertableBlock(session.document, requested);
     if (block == null) {
       return CommandResult.failed(
         'There is no insertable block named "$requested".',
@@ -116,15 +122,18 @@ class EditMinsertCommand extends Command {
     }
     final rotation = (run.value<double>('rotation') ?? 0) * math.pi / 180;
     final at = run.value<Vec2>('at')!;
-    final attributes = {
-      ...attributeDefaults(context.document, block.name),
-      ...?run.extra<Map<String, String>>('attributes'),
-    };
-    final committed = context.edit('MInsert', (transaction) {
+    final attributes = attributeDefaults(session.document, block.name);
+    final provided = run.value<Map<String, Object?>>('attributes');
+    if (provided != null) {
+      for (final entry in provided.entries) {
+        attributes[entry.key] = '${entry.value}';
+      }
+    }
+    final committed = editCommand(session, run, 'MInsert', (transaction) {
       transaction.add(
         InsertEntity(
           id: 0,
-          props: EntityProps(layer: context.document.currentLayer),
+          props: EntityProps(layer: session.document.currentLayer),
           blockName: block.name,
           position: at,
           scale: Vec2(scale, scale),
@@ -140,7 +149,7 @@ class EditMinsertCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('Nothing was inserted.');
     }
-    context.selection.replace(committed.change.added);
+    session.selection.replace(committed.change.added);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'MInsert "${block.name}": $columns×$rows references.',

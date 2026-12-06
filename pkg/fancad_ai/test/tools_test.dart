@@ -20,14 +20,14 @@ void main() {
   test('a dotted path resolves back to the original command', () {
     final registry = CommandRegistry();
     registry.register(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'query.summary',
         title: 'Summary',
         inputs: const [],
       ),
       risk: CommandRisk.readOnly,
-      handler: (_) async => const CommandResult.ok(),
+      handler: (_, _) async => const CommandResult.ok(),
     ),
     );
     expect(commandForPath(registry, 'query.summary')?.id, 'query.summary');

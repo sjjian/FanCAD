@@ -1,5 +1,7 @@
 import 'package:fancad_command/fancad_command.dart';
 
+import '../command_host.dart';
+
 import 'isolate.dart';
 import 'layer_delete.dart';
 import 'layer_isolate.dart';
@@ -28,14 +30,14 @@ import 'zoom_window.dart';
 class ViewCommands {
   const ViewCommands._();
 
-  static List<CommandDefinition> all() => [
-    WorkbenchPreferencesCommand(),
-    ViewZoomExtentsCommand(),
-    ViewZoomWindowCommand(),
-    ViewZoomInCommand(),
-    ViewZoomOutCommand(),
-    ViewZoomSelectedCommand(),
-    ViewRegenCommand(),
+  static List<CommandDefinition> all(CommandHost host) => [
+    WorkbenchPreferencesCommand(host),
+    ViewZoomExtentsCommand(host),
+    ViewZoomWindowCommand(host),
+    ViewZoomInCommand(host),
+    ViewZoomOutCommand(host),
+    ViewZoomSelectedCommand(host),
+    ViewRegenCommand(host),
     ViewUnitsCommand(),
     SelectAllCommand(),
     SelectNoneCommand(),
@@ -43,13 +45,13 @@ class ViewCommands {
     ViewIsolateObjectsCommand(),
     ViewHideObjectsCommand(),
     ViewUnisolateObjectsCommand(),
-    LayerNewCommand(),
+    LayerNewCommand(host),
     LayerUpdateCommand(),
     LayerSetCurrentCommand(),
     LayerToggleVisibleCommand(),
     LayerIsolateCommand(),
     LayerShowAllCommand(),
     LayerToggleLockCommand(),
-    LayerDeleteCommand(),
+    LayerDeleteCommand(host),
   ];
 }

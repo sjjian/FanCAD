@@ -33,13 +33,13 @@ const _spec = CommandSpec(
 );
 
 class LayerNewCommand extends Command {
-  const LayerNewCommand();
+  const LayerNewCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final name = run.value<String>('name')?.trim() ?? '';
     if (name.isEmpty) {
       return const CommandResult.failed('A layer needs a name.');
@@ -49,7 +49,7 @@ class LayerNewCommand extends Command {
         'Layer names cannot contain < > / \\ " : ; ? * | =',
       );
     }
-    final clash = context.document.layers.keys.any(
+    final clash = session.document.layers.keys.any(
       (existing) => existing.toLowerCase() == name.toLowerCase(),
     );
     if (clash) {
@@ -74,7 +74,7 @@ class LayerNewCommand extends Command {
       return const CommandResult.failed('A frozen layer cannot be current.');
     }
     final lineType = run.value<String>('lineType')?.trim() ?? '';
-    if (lineType.isNotEmpty && !_lineTypeExists(context.document, lineType)) {
+    if (lineType.isNotEmpty && !_lineTypeExists(session.document, lineType)) {
       return CommandResult.failed('Unknown linetype "$lineType".');
     }
     final layer = LayerDef(
@@ -88,14 +88,14 @@ class LayerNewCommand extends Command {
       plottable: run.value<bool>('plottable') ?? true,
       transparency: transparency,
     );
-    final committed = context.edit('New Layer', (transaction) {
+    final committed = editCommand(session, run, 'New Layer', (transaction) {
       transaction.putLayer(layer);
       if (makeCurrent) transaction.setCurrentLayer(name);
     });
     if (committed == null) {
       return const CommandResult.failed('The layer was not created.');
     }
-    context.ui.revealPanel('layers');
+    shell.revealPanel('layers');
     return CommandResult(
       status: CommandStatus.ok,
       message: makeCurrent

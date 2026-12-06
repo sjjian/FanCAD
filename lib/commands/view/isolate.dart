@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -47,12 +48,12 @@ class ViewIsolateObjectsCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+i'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final keep = ids.toSet();
     final hidden = [
-      for (final entity in context.document.activeEntities)
+      for (final entity in session.document.activeEntities)
         if (!keep.contains(entity.id) && entity.props.visible) entity.id,
     ];
     if (hidden.isEmpty) {
@@ -60,7 +61,7 @@ class ViewIsolateObjectsCommand extends Command implements CommandKeybindings {
         message: 'The rest of the drawing is already hidden.',
       );
     }
-    final committed = context.edit('Isolate Objects', (transaction) {
+    final committed = editCommand(session, run, 'Isolate Objects', (transaction) {
       transaction.setVisibleOf(hidden, false);
     });
     return CommandResult(
@@ -81,13 +82,13 @@ class ViewHideObjectsCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+shift+h'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
-    final committed = context.edit('Hide Objects', (transaction) {
+    final committed = editCommand(session, run, 'Hide Objects', (transaction) {
       transaction.setVisibleOf(ids, false);
     });
-    context.selection.clear();
+    session.selection.clear();
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Hid ${ids.length} object(s).',

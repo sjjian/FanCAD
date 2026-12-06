@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
+
+import '../command_host.dart';
 import 'package:fancad_extension/fancad_extension.dart';
 import 'package:path/path.dart' as p;
 
@@ -22,6 +25,7 @@ class ExtensionCommands {
     required this.runSource,
     this.onChanged,
     this.onEnabled,
+    this.host,
     Set<String>? disabled,
   }) : disabled = {...?disabled};
 
@@ -50,6 +54,9 @@ class ExtensionCommands {
   /// out of the command line until it is enabled again.
   final Set<String> disabled;
 
+  /// Shell capabilities for approval prompts.
+  final CommandHost? host;
+
   final Map<String, String> errors = {};
 
   /// Extensions the last rebind could not register, with the reason.
@@ -66,7 +73,7 @@ class ExtensionCommands {
     ExtensionsListCommand(this),
     ExtensionsReadCommand(this),
     ExtensionsWriteCommand(this),
-    ExtensionsDeleteCommand(this),
+    ExtensionsDeleteCommand(this, host ?? CommandHost.none),
     ExtensionsRunCommand(this),
   ];
 
@@ -246,7 +253,7 @@ class ExtensionsDocCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     return const CommandResult.ok(
       message: 'Extension guide',
       data: {'guide': extensionGuide},
@@ -276,7 +283,7 @@ class ExtensionsListCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final entries = extensions.list();
     return CommandResult.ok(
       message: '${entries.length} extension(s)',
@@ -320,7 +327,7 @@ class ExtensionsReadCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final name = run.value<String>('name') ?? '';
     final file = extensions.fileFor(name);
     if (file == null) {
@@ -369,7 +376,7 @@ class ExtensionsWriteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final name = run.value<String>('name') ?? '';
     final content = run.value<String>('content');
     if (content == null) {
@@ -393,7 +400,8 @@ class ExtensionsWriteCommand extends Command {
 }
 
 class ExtensionsDeleteCommand extends Command {
-  ExtensionsDeleteCommand(this.extensions);
+  ExtensionsDeleteCommand(this.extensions, CommandHost host)
+    : super(host: host);
 
   final ExtensionCommands extensions;
 
@@ -413,7 +421,7 @@ class ExtensionsDeleteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final name = run.value<String>('name') ?? '';
     final file = extensions.fileFor(name);
     if (file == null) {
@@ -421,7 +429,7 @@ class ExtensionsDeleteCommand extends Command {
     }
     final stem = extensionStem(name)!;
     if (file.existsSync()) {
-      final proceed = await context.ui.requestApproval(
+      final proceed = await shell.requestApproval(
         'Delete extension "$stem"?',
         'The saved script is removed permanently.',
       );
@@ -470,7 +478,7 @@ class ExtensionsRunCommand extends Command {
   AiExposure get aiExposure => AiExposure.hostOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final inline = run.value<String>('source');
     if (inline == null || inline.trim().isEmpty) {
       return const CommandResult.failed(
@@ -517,26 +525,11 @@ class ExtensionInvokeCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> runPrepared(CommandRun run, CommandContext context) {
-    if (!context.isInteractive && !context.canHandOff) {
-      final missing = [
-        for (final input in entry.params)
-          if (input.required &&
-              run.value(input.name) == null &&
-              input.defaultValue == null)
-            input.name,
-      ];
-      if (missing.isNotEmpty) {
-        return Future.value(
-          CommandResult.failed('$id needs ${missing.join(', ')}'),
-        );
-      }
-    }
-    return super.runPrepared(run, context);
-  }
+  CommandResult missingRequired(InputDecl input) =>
+      CommandResult.failed('$id needs ${input.name}');
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final file = extensions.fileFor(entry.name);
     if (file == null || !file.existsSync()) {
       return CommandResult.failed('No such extension: ${entry.name}');
@@ -577,7 +570,7 @@ Map<String, Object?> _paramJson(InputDecl param) => {
 };
 
 /// The JSON a script receives for one collected value.
-Object? _jsonValue(CommandRun run, InputDecl param) {
+Object? _jsonValue(CommandParams run, InputDecl param) {
   final typed = run.value<Object?>(param.name) ?? param.defaultValue;
   if (typed == null) return null;
   return encodeInputValue(typed, param);

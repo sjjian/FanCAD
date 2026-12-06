@@ -35,17 +35,17 @@ class DrawCircle2pCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final first = run.value<Vec2>('first')!;
     final second = run.value<Vec2>('second')!;
     final radius = first.distanceTo(second) / 2;
     if (radius <= 0) {
       return const CommandResult.failed('The two points coincide.');
     }
-    return commitDraw(context, 'Circle', [
+    return commitDraw(session, run, 'Circle', [
       CircleEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         center: first.lerp(second, 0.5),
         radius: radius,
       ),

@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -15,24 +16,24 @@ const _spec = CommandSpec(
 );
 
 class LayoutVpminCommand extends Command {
-  const LayoutVpminCommand();
+  const LayoutVpminCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final name = context.drawing.maximizedLayout(context.session);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final name = shell.maximizedLayout(session);
     if (name == null) {
       return const CommandResult.failed('No viewport is maximized.');
     }
-    if (!context.document.setActiveLayout(name)) {
-      context.drawing.setMaximizedViewport(context.session);
+    if (!session.document.setActiveLayout(name)) {
+      shell.setMaximizedViewport(session);
       return CommandResult.failed('Layout "$name" is gone.');
     }
-    context.drawing.setMaximizedViewport(context.session);
-    context.view.invalidate();
-    context.view.zoomTo(null);
+    shell.setMaximizedViewport(session);
+    shell.invalidate();
+    shell.zoomTo(null);
     return CommandResult.ok(
       message: 'Returned to $name.',
       data: {'layout': name},

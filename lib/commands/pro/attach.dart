@@ -31,20 +31,20 @@ const _spec = CommandSpec(
 );
 
 class XrefAttachCommand extends Command {
-  const XrefAttachCommand();
+  const XrefAttachCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final path = run.value<String>('path') ?? '';
-    final imported = await context.drawing.drawingFiles.open(path);
+    final imported = await shell.drawingFiles.open(path);
     final at = run.value<Vec2>('at') ?? const Vec2.zero();
     late String name;
-    final committed = context.edit('Attach xref', (transaction) {
+    final committed = editCommand(session, run, 'Attach xref', (transaction) {
       name = const XrefResolver().attach(
-        host: context.document,
+        host: session.document,
         foreign: imported.document,
         path: path,
         blockName: run.value<String>('name'),
@@ -55,7 +55,7 @@ class XrefAttachCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The xref was not attached.');
     }
-    context.view.invalidate();
+    shell.invalidate();
     return CommandResult(
       status: CommandStatus.ok,
       message:

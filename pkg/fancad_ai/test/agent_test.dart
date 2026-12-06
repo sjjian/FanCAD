@@ -16,6 +16,37 @@ LlmToolCall _run(
   arguments: {'action': 'run', 'path': path, if (args.isNotEmpty) 'args': args},
 );
 
+
+CommandParams _decodeRun(
+  CommandDefinition definition,
+  Map<String, Object?> args,
+  ChangeSource source,
+) {
+  var run = CommandParams(source: source);
+  for (final input in definition.inputs) {
+    if (!args.containsKey(input.name)) continue;
+    final base = input.from == null ? null : run.value<Vec2>(input.from!);
+    final value = decodeInputValue(args[input.name], input, base: base);
+    if (value == null) continue;
+    run = run.copyWith(values: {...run.values, input.name: value});
+  }
+  return run;
+}
+
+Future<CommandResult> _runCommand(
+  CommandRegistry registry,
+  DocumentSession session,
+  String id,
+  Map<String, Object?> args,
+  ChangeSource source,
+) {
+  final definition = registry.find(id);
+  if (definition == null) {
+    return Future.value(CommandResult.failed('Unknown command $id'));
+  }
+  return definition.execute(session, _decodeRun(definition, args, source));
+}
+
 void main() {
   late CommandRegistry registry;
   late DocumentSession session;
@@ -26,7 +57,7 @@ void main() {
     session = DocumentSession(id: 't', document: CadDocument());
     ran = [];
     registry.register(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'query.summary',
         title: 'Summary',
@@ -34,16 +65,16 @@ void main() {
         inputs: const [],
       ),
       risk: CommandRisk.readOnly,
-      handler: (context) async {
+      handler: (session, run) async {
           ran.add('query.summary');
           return CommandResult.ok(
-            data: {'entityCount': context.document.entityCount},
+            data: {'entityCount': session.document.entityCount},
           );
         },
     ),
     );
     registry.register(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'draw.line',
         title: 'Line',
@@ -53,30 +84,30 @@ void main() {
           InputDecl(kind: InputKind.point, name: 'end'),
         ],
       ),
-      handler: (context) async {
+      handler: (session, run) async {
           ran.add('draw.line');
-          context.edit('LINE', (transaction) {
+          session.edit('LINE', (transaction) {
             transaction.add(
               LineEntity(
                 id: 0,
-                start: parsePointValue(context.args['start']) ?? const Vec2.zero(),
-                end: parsePointValue(context.args['end']) ?? const Vec2(1, 0),
+                start: run.value<Vec2>('start') ?? const Vec2.zero(),
+                end: run.value<Vec2>('end') ?? const Vec2(1, 0),
               ),
             );
-          });
+          }, source: run.source);
           return const CommandResult.ok(message: 'drew a line');
         },
     ),
     );
     registry.register(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'edit.erase',
         title: 'Erase',
         inputs: const [],
       ),
       risk: CommandRisk.destructive,
-      handler: (context) async {
+      handler: (_, _) async {
           ran.add('edit.erase');
           return const CommandResult.ok();
         },
@@ -89,17 +120,7 @@ void main() {
     Map<String, Object?> args, {
     String? tab,
   }) {
-    return registry.run(
-      id,
-      args: args,
-      source: ChangeSource.ai,
-      contextBuilder: (descriptor) => CommandContext(
-        session: session,
-        args: args,
-        source: ChangeSource.ai,
-        commandId: id,
-      ),
-    );
+    return _runCommand(registry, session, id, args, ChangeSource.ai);
   }
 
   test('a text-only reply does not touch the drawing', () async {
@@ -184,14 +205,14 @@ void main() {
 
   test('a drawing png follows every tool result in that turn', () async {
     registry.register(
-      CommandDescriptor(
+      HandlerCommand(
       spec: CommandSpec(
         id: 'print.export',
         title: 'Export',
         inputs: const [],
       ),
       risk: CommandRisk.readOnly,
-      handler: (context) async => CommandResult.ok(
+      handler: (_, _) async => CommandResult.ok(
           data: {
             'bytes': 4,
             'image': {
@@ -390,13 +411,13 @@ void main() {
     'unknown and thrown tools become failed rows; an unlisted command still runs',
     () async {
       registry.register(
-        CommandDescriptor(
+        HandlerCommand(
       spec: CommandSpec(
         id: 'view.zoomIn',
         title: 'Zoom In',
         inputs: const [],
       ),
-      handler: (_) async {
+      handler: (_, _) async {
             ran.add('view.zoomIn');
             return const CommandResult.ok();
           },
@@ -466,7 +487,7 @@ void main() {
   test('a leftover incomplete tool call retries without streaming', () async {
     final lineRegistry = CommandRegistry()
       ..register(
-        CommandDescriptor(
+        HandlerCommand(
       spec: CommandSpec(
         id: 'draw.line',
         title: 'Line',
@@ -475,16 +496,16 @@ void main() {
             InputDecl(kind: InputKind.point, name: 'end'),
           ],
       ),
-      handler: (context) async {
-            context.edit('LINE', (transaction) {
+      handler: (session, run) async {
+            session.edit('LINE', (transaction) {
               transaction.add(
                 LineEntity(
                   id: 0,
-                  start: parsePointValue(context.args['start']) ?? const Vec2.zero(),
-                  end: parsePointValue(context.args['end']) ?? const Vec2(1, 0),
+                  start: run.value<Vec2>('start') ?? const Vec2.zero(),
+                  end: run.value<Vec2>('end') ?? const Vec2(1, 0),
                 ),
               );
-            });
+            }, source: run.source);
             return const CommandResult.ok();
           },
     ),
@@ -494,17 +515,8 @@ void main() {
     final agent = AgentLoop(
       provider: provider,
       registry: lineRegistry,
-      execute: (id, args, {tab}) => lineRegistry.run(
-        id,
-        args: args,
-        source: ChangeSource.ai,
-        contextBuilder: (descriptor) => CommandContext(
-          session: lineSession,
-          args: args,
-          source: ChangeSource.ai,
-          commandId: id,
-        ),
-      ),
+      execute: (id, args, {tab}) =>
+          _runCommand(lineRegistry, lineSession, id, args, ChangeSource.ai),
       policy: const ApprovalPolicy(autoApproveEdits: true),
     );
 

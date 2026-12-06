@@ -50,10 +50,10 @@ class EditLengthenCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final targetId = run.value<int>('target');
     if (targetId == null) return const CommandResult.cancelled();
-    final target = context.document.entity(targetId);
+    final target = session.document.entity(targetId);
     if (target is! LineEntity &&
         target is! PolylineEntity &&
         target is! ArcEntity) {
@@ -87,7 +87,7 @@ class EditLengthenCommand extends Command {
       return const CommandResult.cancelled('The length is unchanged.');
     }
 
-    final committed = context.edit('Lengthen', (transaction) {
+    final committed = editCommand(session, run, 'Lengthen', (transaction) {
       transaction.modify(result);
     });
     if (committed == null) {
@@ -95,7 +95,7 @@ class EditLengthenCommand extends Command {
         'Nothing was lengthened; the object may be on a locked layer.',
       );
     }
-    context.selection.replace([targetId]);
+    session.selection.replace([targetId]);
     return CommandResult(
       status: CommandStatus.ok,
       message:

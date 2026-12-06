@@ -32,8 +32,8 @@ void main() {
         title: 'Mark',
         inputs: const [],
       ),
-      handler: (context) async {
-            seen = context.source;
+      handler: (_, run) async {
+            seen = run.source;
             return const CommandResult.ok(data: {'ok': true});
           },
     ),
@@ -62,7 +62,7 @@ void main() {
         title: 'Exec',
         inputs: const [],
       ),
-      handler: (context) async {
+      handler: (_, _) async {
             ran = true;
             return const CommandResult.ok();
           },
@@ -91,7 +91,7 @@ void main() {
         title: 'rings',
         inputs: const [],
       ),
-      handler: (context) async {
+      handler: (_, _) async {
             ran = true;
             return const CommandResult.ok();
           },

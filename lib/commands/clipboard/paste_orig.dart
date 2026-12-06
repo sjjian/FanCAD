@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../../services/clipboard.dart';
 import '../command.dart';
@@ -26,6 +27,6 @@ class PasteOrigCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) =>
-      pasteClipboard(context, store, asBlock: false, original: true);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) =>
+      pasteClipboard(session, run, store, asBlock: false, original: true);
 }

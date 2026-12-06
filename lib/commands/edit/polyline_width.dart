@@ -36,13 +36,13 @@ class EditPolylineWidthCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
 
     final targets = <PolylineEntity>[
       for (final id in ids)
-        if (context.document.entity(id) case final PolylineEntity polyline)
+        if (session.document.entity(id) case final PolylineEntity polyline)
           polyline,
     ];
     if (targets.isEmpty) {
@@ -56,7 +56,7 @@ class EditPolylineWidthCommand extends Command {
       return const CommandResult.failed('The width cannot be negative.');
     }
 
-    final committed = context.edit('Polyline Width', (transaction) {
+    final committed = editCommand(session, run, 'Polyline Width', (transaction) {
       for (final polyline in targets) {
         if ((polyline.constantWidth - width).abs() < 1e-12) continue;
         transaction.modify(

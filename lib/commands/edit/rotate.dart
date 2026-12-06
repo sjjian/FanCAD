@@ -45,13 +45,14 @@ class EditRotateCommand extends Command {
   String? get icon => 'rotate';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final base = run.value<Vec2>('base')!;
     final angle = (run.value<double>('angle') ?? 0) * math.pi / 180;
     return applyEditTransform(
-      context,
+      session,
+      run,
       'Rotate',
       ids,
       Mat3.rotationAbout(angle, base),

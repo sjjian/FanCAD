@@ -1,5 +1,7 @@
 import 'package:fancad_command/fancad_command.dart';
 
+import '../command_host.dart';
+
 import 'align.dart';
 import 'apply.dart';
 import 'array.dart';
@@ -57,7 +59,7 @@ import 'undo.dart';
 class EditCommands {
   const EditCommands._();
 
-  static List<CommandDefinition> all() => [
+  static List<CommandDefinition> all(CommandHost host) => [
     EditEraseCommand(),
     EditApplyCommand(),
     EditOverkillCommand(),
@@ -68,8 +70,8 @@ class EditCommands {
     EditScaleCommand(),
     EditMirrorCommand(),
     EditAlignCommand(),
-    EditArrayCommand(),
-    EditPolarArrayCommand(),
+    EditArrayCommand(host),
+    EditPolarArrayCommand(host),
     EditOffsetCommand(),
     EditTrimCommand(),
     EditExtendCommand(),
@@ -81,14 +83,14 @@ class EditCommands {
     EditBreakCommand(),
     EditLengthenCommand(),
     EditExplodeCommand(),
-    EditBlockCommand(),
-    EditInsertCommand(),
+    EditBlockCommand(host),
+    EditInsertCommand(host),
     EditMinsertCommand(),
-    BlockNewCommand(),
+    BlockNewCommand(host),
     BlockUpdateCommand(),
-    BlockDeleteCommand(),
-    BlockEditCommand(),
-    BlockCloseCommand(),
+    BlockDeleteCommand(host),
+    BlockEditCommand(host),
+    BlockCloseCommand(host),
     EditJoinCommand(),
     EditCloseCommand(),
     EditOpenCommand(),

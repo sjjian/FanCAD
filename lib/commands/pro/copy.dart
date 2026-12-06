@@ -31,22 +31,22 @@ const _spec = CommandSpec(
 );
 
 class LayoutCopyCommand extends Command {
-  const LayoutCopyCommand();
+  const LayoutCopyCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     var requested = run.value<String>('name')?.trim() ?? '';
     if (requested.isEmpty) {
-      if (!context.document.activeLayout.isModelSpace) {
-        requested = context.document.activeLayoutName;
+      if (!session.document.activeLayout.isModelSpace) {
+        requested = session.document.activeLayoutName;
       } else {
         return const CommandResult.failed('No layout was chosen.');
       }
     }
-    final source = layoutNamed(context.document, requested);
+    final source = layoutNamed(session.document, requested);
     if (source == null) {
       return CommandResult.failed('No layout named $requested');
     }
@@ -55,11 +55,11 @@ class LayoutCopyCommand extends Command {
     }
 
     var destName = run.value<String>('to')?.trim() ?? '';
-    if (destName.isEmpty) destName = nextLayoutName(context.document);
+    if (destName.isEmpty) destName = nextLayoutName(session.document);
     if (destName.toLowerCase() == 'model') {
       return const CommandResult.failed('Model is reserved.');
     }
-    final clash = context.document.layouts.any(
+    final clash = session.document.layouts.any(
       (layout) => layout.name.toLowerCase() == destName.toLowerCase(),
     );
     if (clash) {
@@ -67,12 +67,12 @@ class LayoutCopyCommand extends Command {
     }
 
     var tabOrder = 0;
-    for (final layout in context.document.layouts) {
+    for (final layout in session.document.layouts) {
       if (layout.tabOrder > tabOrder) tabOrder = layout.tabOrder;
     }
     final dest = Layout(
       name: destName,
-      blockName: nextPaperBlock(context.document),
+      blockName: nextPaperBlock(session.document),
       tabOrder: tabOrder + 1,
       paperWidth: source.paperWidth,
       paperHeight: source.paperHeight,
@@ -84,8 +84,8 @@ class LayoutCopyCommand extends Command {
       plotOffsetY: source.plotOffsetY,
       viewports: [...source.viewports],
     );
-    final paper = context.document.entitiesOf(source.blockName).toList();
-    final committed = context.edit('Copy Layout', (transaction) {
+    final paper = session.document.entitiesOf(source.blockName).toList();
+    final committed = editCommand(session, run, 'Copy Layout', (transaction) {
       transaction
         ..putLayout(dest)
         ..setActiveLayout(destName);
@@ -96,8 +96,8 @@ class LayoutCopyCommand extends Command {
     if (committed == null) {
       return const CommandResult.failed('The layout was not copied.');
     }
-    context.view.invalidate();
-    context.view.zoomTo(null);
+    shell.invalidate();
+    shell.zoomTo(null);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Layout "$destName" copied from "${source.name}".',

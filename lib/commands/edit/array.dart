@@ -41,13 +41,13 @@ const _spec = CommandSpec(
 );
 
 class EditArrayCommand extends Command {
-  const EditArrayCommand();
+  const EditArrayCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final columns = run.value<int>('columns') ?? 3;
@@ -68,14 +68,14 @@ class EditArrayCommand extends Command {
     // A large array is easy to ask for by accident and expensive to undo by
     // hand, so a confirmation stands between the request and the drawing.
     if (total * ids.length > 5000) {
-      final proceed = await context.ui.requestApproval(
+      final proceed = await shell.requestApproval(
         'Create a large array?',
         'This would add ${total * ids.length} objects to the drawing.',
       );
       if (!proceed) return const CommandResult.cancelled();
     }
 
-    final committed = context.edit('Array', (transaction) {
+    final committed = editCommand(session, run, 'Array', (transaction) {
       for (var row = 0; row < rows; row++) {
         for (var column = 0; column < columns; column++) {
           if (row == 0 && column == 0) continue;

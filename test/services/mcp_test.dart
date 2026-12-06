@@ -17,6 +17,7 @@ void main() {
         files: (workspace) => FileCommands(
           openFile: (_) async => false,
           newDocument: workspace.newDocument,
+          host: workspace.commandHost,
           closeActive: (session, {bool force = false}) => false,
           saveActive: (session, _) async => null,
           recentFiles: () => const <String>[],

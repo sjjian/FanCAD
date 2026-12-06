@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -27,15 +28,15 @@ class ViewUnisolateObjectsCommand extends Command
   List<String> get keybindings => const ['ctrl+shift+u'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final hidden = [
-      for (final entity in context.document.activeEntities)
+      for (final entity in session.document.activeEntities)
         if (!entity.props.visible) entity.id,
     ];
     if (hidden.isEmpty) {
       return const CommandResult.ok(message: 'Nothing is hidden.');
     }
-    final committed = context.edit('Unisolate Objects', (transaction) {
+    final committed = editCommand(session, run, 'Unisolate Objects', (transaction) {
       transaction.setVisibleOf(hidden, true);
     });
     return CommandResult(

@@ -79,7 +79,7 @@ class DrawMtextCommand extends Command {
   String? get icon => 'text';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final raw = run.value<String>('content') ?? '';
     if (raw.isEmpty) {
       return const CommandResult.cancelled('No text was entered.');
@@ -88,8 +88,8 @@ class DrawMtextCommand extends Command {
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n')
         .replaceAll('\n', r'\P');
-    final styleName = textStyleNameOfRun(run, context);
-    final style = context.document.namedTextStyle(styleName);
+    final styleName = textStyleNameOfRun(run, session);
+    final style = session.document.namedTextStyle(styleName);
     if (style == null) {
       return CommandResult.failed('There is no text style named "$styleName".');
     }
@@ -110,10 +110,10 @@ class DrawMtextCommand extends Command {
       );
     }
 
-    return commitDraw(context, 'MText', [
+    return commitDraw(session, run, 'MText', [
       MTextEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         position: run.value<Vec2>('at')!,
         content: content,
         height: height,
@@ -126,7 +126,7 @@ class DrawMtextCommand extends Command {
   }
 }
 
-int? _mtextAttachment(CommandRun run) {
+int? _mtextAttachment(CommandParams run) {
   final code = run.value<int>('attachment');
   if (code != null) {
     if (code < 1 || code > 9) return null;

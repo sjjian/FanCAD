@@ -48,18 +48,18 @@ class DrawCenterMarkCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final size = run.value<double>('size') ?? 2.5;
     final extend = run.value<bool>('extend') ?? true;
     final created = <CadEntity>[];
     for (final id in ids) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity == null) continue;
       final marks = DimensionOperations.centerMark(
         entity,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         size: size,
         extend: extend,
       );
@@ -70,6 +70,6 @@ class DrawCenterMarkCommand extends Command {
         'Center mark needs a circle or an arc.',
       );
     }
-    return commitDraw(context, 'Center Mark', created);
+    return commitDraw(session, run, 'Center Mark', created);
   }
 }

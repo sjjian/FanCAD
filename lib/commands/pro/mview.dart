@@ -43,8 +43,8 @@ class LayoutMviewCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final layout = context.document.activeLayout;
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final layout = session.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed('MVIEW only works on a paper layout.');
     }
@@ -56,8 +56,8 @@ class LayoutMviewCommand extends Command {
       return const CommandResult.failed('The viewport has no area.');
     }
 
-    final model = context.document.boundsOf(
-      context.document.modelSpaceBlockName,
+    final model = session.document.boundsOf(
+      session.document.modelSpaceBlockName,
     );
     final supplied = run.value<double>('scale');
     var scale = 1.0;
@@ -77,9 +77,9 @@ class LayoutMviewCommand extends Command {
       paperBounds: paper,
       modelCenter: model.isEmpty ? const Vec2.zero() : model.center,
       scale: scale,
-      layer: context.document.currentLayer,
+      layer: session.document.currentLayer,
     );
-    final committed = context.edit('MVIEW', (transaction) {
+    final committed = editCommand(session, run, 'MVIEW', (transaction) {
       transaction.putLayout(
         layout.copyWith(viewports: [...layout.viewports, viewport]),
       );
@@ -92,7 +92,7 @@ class LayoutMviewCommand extends Command {
       message: 'Viewport added to ${layout.name}.',
       data: {
         'layout': layout.name,
-        'viewports': context.document.activeLayout.viewports.length,
+        'viewports': session.document.activeLayout.viewports.length,
         'scale': scale,
       },
       transaction: committed,

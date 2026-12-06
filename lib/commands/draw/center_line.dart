@@ -48,21 +48,21 @@ class DrawCenterLineCommand extends Command {
   String? get icon => 'dimension';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final firstId = run.value<int>('first');
     final secondId = run.value<int>('second');
     if (firstId == null || secondId == null || firstId == secondId) {
       return const CommandResult.cancelled();
     }
-    final first = context.document.entity(firstId);
-    final second = context.document.entity(secondId);
+    final first = session.document.entity(firstId);
+    final second = session.document.entity(secondId);
     if (first == null || second == null) {
       return const CommandResult.cancelled();
     }
     final line = DimensionOperations.centerLine(
       first,
       second,
-      props: EntityProps(layer: context.document.currentLayer),
+      props: EntityProps(layer: session.document.currentLayer),
       extension: run.value<double>('extension') ?? 2.5,
     );
     if (line == null) {
@@ -71,6 +71,6 @@ class DrawCenterLineCommand extends Command {
         'with different centres.',
       );
     }
-    return commitDraw(context, 'Centerline', [line]);
+    return commitDraw(session, run, 'Centerline', [line]);
   }
 }

@@ -114,9 +114,10 @@ void main() {
       expect(result.data!['perimeter'], closeTo(14, 1e-9));
     });
 
-    test('list cancels when nothing is selected', () async {
+    test('list fails when nothing is selected', () async {
       final result = await run('query.list');
-      expect(result.status, CommandStatus.cancelled);
+      expect(result.status, CommandStatus.failed);
+      expect(result.message, contains('ids'));
     });
 
     test('list reports geometry for the selected objects', () async {

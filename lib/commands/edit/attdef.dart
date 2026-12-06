@@ -116,11 +116,11 @@ class EditAttdefCommand extends Command {
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     final targets = <AttdefEntity>[
       for (final id in ids)
-        if (context.document.entity(id) case final AttdefEntity def) def,
+        if (session.document.entity(id) case final AttdefEntity def) def,
     ];
     if (targets.isEmpty) {
       return const CommandResult.failed(
@@ -138,9 +138,9 @@ class EditAttdefCommand extends Command {
         'Select one attribute definition when changing its tag.',
       );
     }
-    final blockName = context.document.editedBlockName;
+    final blockName = session.document.editedBlockName;
     if (hasTag && blockName != null) {
-      for (final def in context.document.attdefsOf(blockName)) {
+      for (final def in session.document.attdefsOf(blockName)) {
         if (def.id == targets.first.id) continue;
         if (def.tag.toUpperCase() == tag!.toUpperCase()) {
           return CommandResult.failed(
@@ -187,7 +187,7 @@ class EditAttdefCommand extends Command {
       if (styleName.isEmpty) {
         return const CommandResult.failed('A text style needs a name.');
       }
-      styleDef = context.document.namedTextStyle(styleName);
+      styleDef = session.document.namedTextStyle(styleName);
       if (styleDef == null) {
         return CommandResult.failed(
           'There is no text style named "$styleName".',
@@ -279,7 +279,7 @@ class EditAttdefCommand extends Command {
 
       if (tag != null && tag != target.tag && blockName != null) {
         final conflict = _migrateTag(
-          context.document,
+          session.document,
           blockName,
           target.tag,
           tag,
@@ -292,7 +292,7 @@ class EditAttdefCommand extends Command {
     if (updates.isEmpty && migrations.isEmpty) {
       return const CommandResult.failed('Nothing changed.');
     }
-    final written = context.edit('Edit Attribute Definition', (transaction) {
+    final written = editCommand(session, run, 'Edit Attribute Definition', (transaction) {
       for (final def in updates) {
         transaction.modify(def);
       }

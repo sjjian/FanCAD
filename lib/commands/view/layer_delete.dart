@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -17,7 +18,7 @@ const _spec = CommandSpec(
 );
 
 class LayerDeleteCommand extends Command {
-  const LayerDeleteCommand();
+  const LayerDeleteCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -26,28 +27,28 @@ class LayerDeleteCommand extends Command {
   CommandRisk get risk => CommandRisk.destructive;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final raw = (run.value<String>('name') ?? '').trim();
-    final name = context.document.layer(raw)?.name ?? raw;
+    final name = session.document.layer(raw)?.name ?? raw;
     if (name == '0' || name.toLowerCase() == 'defpoints') {
       return const CommandResult.failed('This layer cannot be deleted.');
     }
-    if (context.document.layer(name) == null) {
+    if (session.document.layer(name) == null) {
       return CommandResult.failed('There is no layer named "$name".');
     }
     final victims = [
-      for (final entity in context.document.entities)
+      for (final entity in session.document.entities)
         if (entity.props.layer == name) entity.id,
     ];
     if (victims.isNotEmpty) {
-      final proceed = await context.ui.requestApproval(
+      final proceed = await shell.requestApproval(
         'Delete layer "$name"?',
         'This also deletes ${victims.length} object(s) on that layer.',
       );
       if (!proceed) return const CommandResult.cancelled();
     }
-    final committed = context.edit('Delete Layer', (transaction) {
-      if (context.document.currentLayer == name) {
+    final committed = editCommand(session, run, 'Delete Layer', (transaction) {
+      if (session.document.currentLayer == name) {
         transaction.setCurrentLayer('0');
       }
       transaction

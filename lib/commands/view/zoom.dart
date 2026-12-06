@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -22,7 +23,7 @@ const _outSpec = CommandSpec(
 );
 
 class ViewZoomInCommand extends Command implements CommandKeybindings {
-  const ViewZoomInCommand();
+  const ViewZoomInCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _inSpec;
@@ -34,14 +35,14 @@ class ViewZoomInCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+=', 'ctrl+numpadadd'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    context.view.zoomBy(2);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    shell.zoomBy(2);
     return const CommandResult.ok();
   }
 }
 
 class ViewZoomOutCommand extends Command implements CommandKeybindings {
-  const ViewZoomOutCommand();
+  const ViewZoomOutCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _outSpec;
@@ -53,8 +54,8 @@ class ViewZoomOutCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+-', 'ctrl+numpadsubtract'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    context.view.zoomBy(0.5);
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    shell.zoomBy(0.5);
     return const CommandResult.ok();
   }
 }

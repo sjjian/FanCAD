@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:fancad_command/fancad_command.dart';
 import 'package:fancad_core/fancad_core.dart';
 
+import '../command.dart';
+
 List<Vec2> editPointList(Object? value) => parsePointsValue(value);
 
 /// Attribute values a fresh INSERT starts with, without asking anything.
@@ -451,23 +453,23 @@ ObjectEditor? objectEditorFor(
 /// together.
 ///
 /// Returns false when [name] is not a block the editor can open.
-bool openBlockEditor(CommandContext context, String name) {
-  final entering = context.document.editedBlockName == null;
-  context.selection.clear();
-  final normalized = _normalizeBlockBasePoint(context.document, name);
-  final edited = context.document.setEditedBlock(name);
-  if (normalized || edited) context.view.invalidate();
+bool openBlockEditor(DocumentSession session, CommandHost shell, String name) {
+  final entering = session.document.editedBlockName == null;
+  session.selection.clear();
+  final normalized = _normalizeBlockBasePoint(session.document, name);
+  final edited = session.document.setEditedBlock(name);
+  if (normalized || edited) shell.invalidate();
   if (!edited) return false;
   if (entering) {
     // A layout switch can leave a camera from an earlier edit. Replace it
     // with the view on screen now, which is the one close should restore.
-    context.view.dropHeldView();
-    context.view.holdView();
+    shell.dropHeldView();
+    shell.holdView();
   }
-  context.view.zoomTo(null);
+  shell.zoomTo(null);
   // The block list is what the user needs next, so the sidebar follows the
   // canvas into block edit whichever command opened it.
-  context.ui.revealPanel('blocks');
+  shell.revealPanel('blocks');
   return true;
 }
 
@@ -533,7 +535,8 @@ InsertEntity insertWithBlockName(InsertEntity entity, String newName) =>
 // -------------------------------------------------------------------------
 
 CommandResult applyEditTransform(
-  CommandContext context,
+  DocumentSession session,
+  CommandParams run,
   String label,
   List<int> ids,
   Mat3 matrix, {
@@ -542,7 +545,7 @@ CommandResult applyEditTransform(
   if (matrix.isIdentity) {
     return const CommandResult.cancelled('The transform is a no-op.');
   }
-  final committed = context.edit(label, (transaction) {
+  final committed = editCommand(session, run, label, (transaction) {
     if (copy) {
       transaction.duplicate(ids, matrix);
     } else {
@@ -554,7 +557,7 @@ CommandResult applyEditTransform(
       '$label affected nothing; the objects may be on a locked layer.',
     );
   }
-  if (copy) context.selection.replace(committed.change.added);
+  if (copy) session.selection.replace(committed.change.added);
   return CommandResult(
     status: CommandStatus.ok,
     message: '$label: ${ids.length} object(s).',

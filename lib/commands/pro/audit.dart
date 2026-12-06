@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 
@@ -15,7 +16,7 @@ const _spec = CommandSpec(
 );
 
 class FileAuditCommand extends Command {
-  const FileAuditCommand();
+  const FileAuditCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -24,13 +25,13 @@ class FileAuditCommand extends Command {
   CommandRisk get risk => CommandRisk.readOnly;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final dir = Directory.systemTemp.createTempSync('fancad_audit');
     final path = '${dir.path}/audit.dxf';
     try {
-      final report = await context.drawing.drawingFiles.audit(
+      final report = await shell.drawingFiles.audit(
         path,
-        context.document,
+        session.document,
       );
       return CommandResult.ok(message: report.summary, data: report.toJson());
     } finally {

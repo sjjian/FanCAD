@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import 'viewport_helpers.dart';
@@ -30,31 +31,31 @@ const _spec = CommandSpec(
 );
 
 class LayoutVpmaxCommand extends Command {
-  const LayoutVpmaxCommand();
+  const LayoutVpmaxCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    if (context.drawing.maximizedLayout(context.session) != null &&
-        context.document.activeLayout.isModelSpace) {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    if (shell.maximizedLayout(session) != null &&
+        session.document.activeLayout.isModelSpace) {
       return CommandResult.ok(
         message: 'Viewport is already maximized.',
         data: {
-          'layout': context.drawing.maximizedLayout(context.session),
-          'index': context.drawing.maximizedViewport(context.session),
+          'layout': shell.maximizedLayout(session),
+          'index': shell.maximizedViewport(session),
         },
       );
     }
-    final layout = context.document.activeLayout;
+    final layout = session.document.activeLayout;
     if (layout.isModelSpace) {
       return const CommandResult.failed('VPMAX only works on a paper layout.');
     }
     if (layout.viewports.isEmpty) {
       return const CommandResult.failed('This layout has no viewports.');
     }
-    final index = viewportIndexFrom(run, context, layout);
+    final index = viewportIndexFrom(run, session, layout);
     if (index == null) {
       return const CommandResult.failed('No viewport was selected.');
     }
@@ -64,19 +65,19 @@ class LayoutVpmaxCommand extends Command {
         'Turn the viewport on before maximizing it.',
       );
     }
-    final model = context.document.layouts.firstWhere(
+    final model = session.document.layouts.firstWhere(
       (item) => item.isModelSpace,
     );
-    if (!context.document.setActiveLayout(model.name)) {
+    if (!session.document.setActiveLayout(model.name)) {
       return const CommandResult.failed('Model space is missing.');
     }
-    context.drawing.setMaximizedViewport(
-      context.session,
+    shell.setMaximizedViewport(
+      session,
       layout: layout.name,
       index: index,
     );
-    context.view.invalidate();
-    context.view.zoomTo(viewport.modelWindow);
+    shell.invalidate();
+    shell.zoomTo(viewport.modelWindow);
     return CommandResult.ok(
       message: 'Maximized viewport $index from ${layout.name}.',
       data: {

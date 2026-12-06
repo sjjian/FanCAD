@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CommandSessionModel {
 
- CommandSessionPhase get phase; String? get commandId; CommandRun? get values; InputDecl? get current; CommandResult? get result;
+ CommandSessionPhase get phase; String? get commandId; CommandParams? get values; InputDecl? get current; CommandResult? get result;
 /// Create a copy of CommandSessionModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -45,7 +45,7 @@ abstract mixin class $CommandSessionModelCopyWith<$Res>  {
   factory $CommandSessionModelCopyWith(CommandSessionModel value, $Res Function(CommandSessionModel) _then) = _$CommandSessionModelCopyWithImpl;
 @useResult
 $Res call({
- CommandSessionPhase phase, String? commandId, CommandRun? values, InputDecl? current, CommandResult? result
+ CommandSessionPhase phase, String? commandId, CommandParams? values, InputDecl? current, CommandResult? result
 });
 
 
@@ -67,7 +67,7 @@ class _$CommandSessionModelCopyWithImpl<$Res>
 phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
 as CommandSessionPhase,commandId: freezed == commandId ? _self.commandId : commandId // ignore: cast_nullable_to_non_nullable
 as String?,values: freezed == values ? _self.values : values // ignore: cast_nullable_to_non_nullable
-as CommandRun?,current: freezed == current ? _self.current : current // ignore: cast_nullable_to_non_nullable
+as CommandParams?,current: freezed == current ? _self.current : current // ignore: cast_nullable_to_non_nullable
 as InputDecl?,result: freezed == result ? _self.result : result // ignore: cast_nullable_to_non_nullable
 as CommandResult?,
   ));
@@ -154,7 +154,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CommandSessionPhase phase,  String? commandId,  CommandRun? values,  InputDecl? current,  CommandResult? result)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CommandSessionPhase phase,  String? commandId,  CommandParams? values,  InputDecl? current,  CommandResult? result)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CommandSessionModel() when $default != null:
 return $default(_that.phase,_that.commandId,_that.values,_that.current,_that.result);case _:
@@ -175,7 +175,7 @@ return $default(_that.phase,_that.commandId,_that.values,_that.current,_that.res
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CommandSessionPhase phase,  String? commandId,  CommandRun? values,  InputDecl? current,  CommandResult? result)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CommandSessionPhase phase,  String? commandId,  CommandParams? values,  InputDecl? current,  CommandResult? result)  $default,) {final _that = this;
 switch (_that) {
 case _CommandSessionModel():
 return $default(_that.phase,_that.commandId,_that.values,_that.current,_that.result);case _:
@@ -195,7 +195,7 @@ return $default(_that.phase,_that.commandId,_that.values,_that.current,_that.res
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CommandSessionPhase phase,  String? commandId,  CommandRun? values,  InputDecl? current,  CommandResult? result)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CommandSessionPhase phase,  String? commandId,  CommandParams? values,  InputDecl? current,  CommandResult? result)?  $default,) {final _that = this;
 switch (_that) {
 case _CommandSessionModel() when $default != null:
 return $default(_that.phase,_that.commandId,_that.values,_that.current,_that.result);case _:
@@ -215,7 +215,7 @@ class _CommandSessionModel implements CommandSessionModel {
 
 @override@JsonKey() final  CommandSessionPhase phase;
 @override final  String? commandId;
-@override final  CommandRun? values;
+@override final  CommandParams? values;
 @override final  InputDecl? current;
 @override final  CommandResult? result;
 
@@ -249,7 +249,7 @@ abstract mixin class _$CommandSessionModelCopyWith<$Res> implements $CommandSess
   factory _$CommandSessionModelCopyWith(_CommandSessionModel value, $Res Function(_CommandSessionModel) _then) = __$CommandSessionModelCopyWithImpl;
 @override @useResult
 $Res call({
- CommandSessionPhase phase, String? commandId, CommandRun? values, InputDecl? current, CommandResult? result
+ CommandSessionPhase phase, String? commandId, CommandParams? values, InputDecl? current, CommandResult? result
 });
 
 
@@ -271,7 +271,7 @@ class __$CommandSessionModelCopyWithImpl<$Res>
 phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
 as CommandSessionPhase,commandId: freezed == commandId ? _self.commandId : commandId // ignore: cast_nullable_to_non_nullable
 as String?,values: freezed == values ? _self.values : values // ignore: cast_nullable_to_non_nullable
-as CommandRun?,current: freezed == current ? _self.current : current // ignore: cast_nullable_to_non_nullable
+as CommandParams?,current: freezed == current ? _self.current : current // ignore: cast_nullable_to_non_nullable
 as InputDecl?,result: freezed == result ? _self.result : result // ignore: cast_nullable_to_non_nullable
 as CommandResult?,
   ));

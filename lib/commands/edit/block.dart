@@ -37,13 +37,13 @@ const _spec = CommandSpec(
 );
 
 class EditBlockCommand extends Command {
-  const EditBlockCommand();
+  const EditBlockCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final ids = run.value<List<int>>('ids') ?? const <int>[];
     if (ids.isEmpty) return const CommandResult.cancelled();
     final name = (run.value<String>('name') ?? '').trim();
@@ -55,18 +55,18 @@ class EditBlockCommand extends Command {
         'Block names that start with * are reserved.',
       );
     }
-    final taken = context.document.blocks.keys.any(
+    final taken = session.document.blocks.keys.any(
       (existing) => existing.toUpperCase() == name.toUpperCase(),
     );
     if (taken) {
       return CommandResult.failed('A block named "$name" already exists.');
     }
     final base = run.value<Vec2>('base')!;
-    final space = context.document.currentBlockName;
+    final space = session.document.currentBlockName;
     final members = <CadEntity>[];
     for (final id in ids) {
-      if (context.document.ownerOf(id) != space) continue;
-      final entity = context.document.entity(id);
+      if (session.document.ownerOf(id) != space) continue;
+      final entity = session.document.entity(id);
       if (entity == null) continue;
       members.add(entity);
     }
@@ -80,7 +80,7 @@ class EditBlockCommand extends Command {
     // drawing looks unchanged.
     final shift = Mat3.translation(-base.x, -base.y);
     final description = run.value<String>('description')?.trim() ?? '';
-    final committed = context.edit('Block', (transaction) {
+    final committed = editCommand(session, run, 'Block', (transaction) {
       transaction.putBlock(
         BlockRecord(name: name, entityIds: const [], description: description),
       );
@@ -92,7 +92,7 @@ class EditBlockCommand extends Command {
       transaction.add(
         InsertEntity(
           id: 0,
-          props: EntityProps(layer: context.document.currentLayer),
+          props: EntityProps(layer: session.document.currentLayer),
           blockName: name,
           position: base,
           attributes: {
@@ -108,17 +108,17 @@ class EditBlockCommand extends Command {
     }
     final insertIds = [
       for (final id in committed.change.added)
-        if (context.document.entity(id) is InsertEntity) id,
+        if (session.document.entity(id) is InsertEntity) id,
     ];
     // BLOCK ends on the base point pick, so nothing is left for the user to
     // act on. Keeping the insert selected would leave the whole block dashed
     // with grips until the next click on the canvas.
-    context.selection.clear();
+    session.selection.clear();
     // Open the new definition instead: seeing the block on its own is a better
     // confirmation than a line of text, and that is where edits continue.
     // Headless callers (MCP, extensions, a fully-specified AI call) keep the
     // insert on screen and leave the editor closed.
-    if (context.isInteractive) openBlockEditor(context, name);
+    if (run.interactive) openBlockEditor(session, shell, name);
     return CommandResult(
       status: CommandStatus.ok,
       message: 'Block "$name": ${members.length} object(s) defined.',

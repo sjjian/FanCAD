@@ -66,13 +66,13 @@ class DrawTextCommand extends Command {
   String? get icon => 'text';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final content = run.value<String>('content') ?? '';
     if (content.isEmpty) {
       return const CommandResult.cancelled('No text was entered.');
     }
-    final styleName = textStyleNameOfRun(run, context);
-    final style = context.document.namedTextStyle(styleName);
+    final styleName = textStyleNameOfRun(run, session);
+    final style = session.document.namedTextStyle(styleName);
     if (style == null) {
       return CommandResult.failed('There is no text style named "$styleName".');
     }
@@ -89,10 +89,10 @@ class DrawTextCommand extends Command {
     final rotationDegrees = run.value<double>('rotation') ?? 0;
     final rotation = rotationDegrees * math.pi / 180;
 
-    return commitDraw(context, 'Text', [
+    return commitDraw(session, run, 'Text', [
       TextEntity(
         id: 0,
-        props: EntityProps(layer: context.document.currentLayer),
+        props: EntityProps(layer: session.document.currentLayer),
         position: run.value<Vec2>('at')!,
         content: content,
         height: height,

@@ -42,7 +42,7 @@ class EditOffsetCommand extends Command {
   String? get icon => 'offset';
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
     final distance = run.value<double>('distance') ?? 0;
     if (distance <= 0) {
       return const CommandResult.failed('The distance must be positive.');
@@ -54,7 +54,7 @@ class EditOffsetCommand extends Command {
     final created = <CadEntity>[];
     final skipped = <String>[];
     for (final id in ids) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity == null) continue;
       final offset = EditOperations.offset(entity, distance, side);
       if (offset == null) {
@@ -68,13 +68,13 @@ class EditOffsetCommand extends Command {
         'Offset is not supported for ${skipped.toSet().join(', ')}.',
       );
     }
-    final committed = context.edit('Offset', (transaction) {
+    final committed = editCommand(session, run, 'Offset', (transaction) {
       transaction.addAll(created);
     });
     if (committed == null) {
       return const CommandResult.failed('Nothing was offset.');
     }
-    context.selection.replace(committed.change.added);
+    session.selection.replace(committed.change.added);
     return CommandResult(
       status: CommandStatus.ok,
       message: skipped.isEmpty

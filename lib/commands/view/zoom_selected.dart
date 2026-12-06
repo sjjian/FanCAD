@@ -15,28 +15,28 @@ const _spec = CommandSpec(
 );
 
 class ViewZoomSelectedCommand extends Command {
-  const ViewZoomSelectedCommand();
+  const ViewZoomSelectedCommand(CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final ids = context.selection.ids;
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final ids = session.selection.ids;
     if (ids.isEmpty) {
       return const CommandResult.failed('Nothing is selected.');
     }
     var box = const Bounds2.empty();
     for (final id in ids) {
-      final entity = context.document.entity(id);
+      final entity = session.document.entity(id);
       if (entity != null) {
-        box = box.union(context.document.boundsOfEntity(entity));
+        box = box.union(session.document.boundsOfEntity(entity));
       }
     }
     if (box.isEmpty) {
       return const CommandResult.failed('The selection has no extent.');
     }
-    context.view.zoomTo(box);
+    shell.zoomTo(box);
     return const CommandResult.ok();
   }
 }

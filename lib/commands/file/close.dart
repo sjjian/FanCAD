@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -16,7 +17,7 @@ const _spec = CommandSpec(
 );
 
 class FileCloseCommand extends Command implements CommandKeybindings {
-  const FileCloseCommand(this.files);
+  const FileCloseCommand(this.files, CommandHost host) : super(host: host);
 
   @override
   CommandSpec get spec => _spec;
@@ -27,18 +28,18 @@ class FileCloseCommand extends Command implements CommandKeybindings {
   List<String> get keybindings => const ['ctrl+w'];
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    if (files.closeActive(context.session, force: false)) {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    if (files.closeActive(session, force: false)) {
       return const CommandResult.ok();
     }
     // Unsaved work is the one case where a command refuses and hands the
     // decision back, rather than choosing on the user's behalf.
-    final discard = await context.ui.requestApproval(
+    final discard = await shell.requestApproval(
       'Unsaved changes',
-      '"${context.drawing.drawingTitle(context.session)}" has unsaved changes.',
+      '"${shell.drawingTitle(session)}" has unsaved changes.',
     );
     if (!discard) return const CommandResult.cancelled();
-    files.closeActive(context.session, force: true);
+    files.closeActive(session, force: true);
     return const CommandResult.ok(message: 'Drawing closed.');
   }
 }

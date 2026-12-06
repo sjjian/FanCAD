@@ -7,14 +7,14 @@ void main() {
   test('host tools stay out of the command registry', () {
     final registry = CommandRegistry()
       ..register(
-        CommandDescriptor(
+        HandlerCommand(
       spec: CommandSpec(
         id: 'query.selection',
         title: 'Query Selection',
         inputs: const [],
       ),
       risk: CommandRisk.readOnly,
-      handler: (_) async => const CommandResult.ok(),
+      handler: (_, _) async => const CommandResult.ok(),
     ),
       );
     expect(registry.find('session.supply'), isNull);

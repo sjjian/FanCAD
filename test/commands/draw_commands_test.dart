@@ -1366,7 +1366,8 @@ void main() {
 
     test('a missing location cannot invent a point', () async {
       final result = await run('draw.point');
-      expect(result.status, CommandStatus.cancelled);
+      expect(result.status, CommandStatus.failed);
+      expect(result.message, contains('at'));
       expect(document.entityCount, 0);
     });
 

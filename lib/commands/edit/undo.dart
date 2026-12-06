@@ -1,4 +1,5 @@
 import 'package:fancad_command/fancad_command.dart';
+import 'package:fancad_core/fancad_core.dart';
 
 import '../command.dart';
 import '../command_base.dart';
@@ -39,9 +40,9 @@ class EditUndoCommand extends Command implements CommandKeybindings {
   bool get repeatable => false;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final label = context.session.history.nextUndoLabel;
-    if (!context.session.undo()) {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final label = session.history.nextUndoLabel;
+    if (!session.undo()) {
       return const CommandResult.failed('There is nothing to undo.');
     }
     return CommandResult.ok(message: 'Undo: ${label ?? 'change reversed'}');
@@ -64,9 +65,9 @@ class EditRedoCommand extends Command implements CommandKeybindings {
   bool get repeatable => false;
 
   @override
-  Future<CommandResult> execute(CommandRun run, CommandContext context) async {
-    final label = context.session.history.nextRedoLabel;
-    if (!context.session.redo()) {
+  Future<CommandResult> execute(DocumentSession session, CommandParams run) async {
+    final label = session.history.nextRedoLabel;
+    if (!session.redo()) {
       return const CommandResult.failed('There is nothing to redo.');
     }
     return CommandResult.ok(message: 'Redo: ${label ?? 'change re-applied'}');
