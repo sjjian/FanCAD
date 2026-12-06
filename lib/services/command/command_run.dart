@@ -37,13 +37,19 @@ abstract interface class CommandRunHost {
 /// run per tab, so switching drawings only switches which state the UI
 /// renders.
 class CommandRun {
-  CommandRun({required this.tabId, required this.host});
+  CommandRun({required this.tabId, required CommandRunHost Function() hostOf})
+    : _hostOf = hostOf;
 
   /// Drawing tab this run belongs to.
   final String tabId;
 
+  final CommandRunHost Function() _hostOf;
+
   /// Application hooks the run cannot own itself.
-  final CommandRunHost host;
+  ///
+  /// Resolved on use, because the runtime is created before the workbench has
+  /// bound the interactive host.
+  CommandRunHost get host => _hostOf();
 
   final StreamController<CommandState> _changes =
       StreamController<CommandState>.broadcast(sync: true);

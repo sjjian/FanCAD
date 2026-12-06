@@ -1482,7 +1482,7 @@ class WorkspaceNotifier extends _$WorkspaceNotifier
               primary: argsInput,
               fallbackOf: () {
                 final run = commandRuns.runFor(target.id);
-                handed = commandRuns.createInput(
+                handed = run.host.createInput(
                   run: run,
                   descriptor: descriptor,
                   session: target,

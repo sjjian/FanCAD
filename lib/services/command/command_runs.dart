@@ -17,9 +17,9 @@ part 'command_runs.g.dart';
 ///
 /// This is the application runtime: the pure command protocol stays in
 /// `fancad_command`, while the tab cache and the host binding live in services.
-/// A host supplies the pieces that need Flutter, render state or a command
-/// line: building the input, cancelling prompts and tearing down tools.
-class CommandRuns implements CommandRunHost {
+/// The host arrives after the provider is created, so each run resolves it
+/// lazily instead of the cache forwarding every call.
+class CommandRuns {
   CommandRunHost? _host;
 
   final Map<String, CommandRun> _runs = {};
@@ -42,7 +42,7 @@ class CommandRuns implements CommandRunHost {
   CommandRun runFor(String tabId) {
     final existing = _runs[tabId];
     if (existing != null) return existing;
-    final run = CommandRun(tabId: tabId, host: this);
+    final run = CommandRun(tabId: tabId, hostOf: () => _boundHost);
     _runs[tabId] = run;
     return run;
   }
@@ -109,27 +109,6 @@ class CommandRuns implements CommandRunHost {
     _runs.clear();
     _host = null;
   }
-
-  @override
-  CommandRegistry get commandRegistry => _boundHost.commandRegistry;
-
-  @override
-  CommandServices get commandServices => _boundHost.commandServices;
-
-  @override
-  CommandInput createInput({
-    required CommandRun run,
-    required CommandDescriptor descriptor,
-    required DocumentSession session,
-    required CommandArgs args,
-    required List<CommandParam> params,
-  }) => _boundHost.createInput(
-    run: run,
-    descriptor: descriptor,
-    session: session,
-    args: args,
-    params: params,
-  );
 }
 
 /// The shared command runtime for the current provider container.
